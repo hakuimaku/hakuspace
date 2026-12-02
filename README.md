@@ -23,7 +23,7 @@ Wayland dotfiles and desktop shell for Hyprland / Niri / MangoWM / Labwc
     <a href="https://github.com/hakuimaku/hakuspace"><img alt="Repo Size" src="https://img.shields.io/github/repo-size/hakuimaku/hakuspace?style=for-the-badge&label=Repo%20Size&labelColor=%23000000&color=%23212121&logo=github&logoColor=%23FFFFFF"></a>
 </p>
 
-| <img width="1920" height="1080" alt="Hikai topbar, HakuMenu, terminal and file manager" src="assets/screenshot/hikai-1.webp" /> | <img width="1920" height="1080" alt="Hikai leftbar, Control Center, Temp Note and Task Manager" src="assets/screenshot/hikai-2.webp" /> |
+| <img width="1920" height="1080" alt="Hikai topbar, HakuMenu, terminal and file manager" src="assets/screenshot/hikai-1.webp" /> | <img width="1920" height="1080" alt="Hikai leftbar, Dashboard, Temp Note and Task Manager overlay pills" src="assets/screenshot/hikai-3.webp" /> |
 |--|--|
 | <img width="1920" height="1080" alt="Classic retro topbar, Rofi launcher and SwayNC notification center" src="assets/screenshot/classic-1.webp" /> | <img width="1920" height="1080" alt="Classic desktop on Labwc with fastfetch terminal and file manager" src="assets/screenshot/classic-2.webp" /> |
 
