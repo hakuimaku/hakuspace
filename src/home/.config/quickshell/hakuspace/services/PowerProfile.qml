@@ -8,6 +8,7 @@ QtObject {
     property int subscribers: 0
     property string profile: ""
     property bool refreshPending: false
+    property bool _pendingSound: false
 
     // Register visible controls and fetch their initial state.
     function acquire() {
@@ -35,6 +36,7 @@ QtObject {
         var profiles = ["performance", "balanced", "power-saver"]
         var index = profiles.indexOf(profile)
         if (index < 0) return
+        _pendingSound = true
         action.command = ["powerprofilesctl", "set", profiles[(index + 1) % profiles.length]]
         action.running = true
     }
@@ -58,8 +60,13 @@ QtObject {
         stdout: SplitParser {
             onRead: data => {
                 var value = data.trim()
-                if (value === "performance" || value === "balanced" || value === "power-saver")
+                if (value === "performance" || value === "balanced" || value === "power-saver") {
                     root.profile = value
+                    if (root._pendingSound) {
+                        root._pendingSound = false
+                        SoundEffects.play("power.profile")
+                    }
+                }
             }
         }
     }

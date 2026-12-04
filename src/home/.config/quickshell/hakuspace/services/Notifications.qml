@@ -228,6 +228,11 @@ QtObject {
             var updated = records.slice()
             updated.push(snapshot(notification, null, key))
             records = boundedRecords(updated)
+            var hints = notification.hints || {}
+            if (!notification.lastGeneration && !hints["x-hakuspace-silent"]) {
+                SoundEffects.play(notification.urgency === NotificationUrgency.Critical
+                    ? "notify.critical" : "notify.normal")
+            }
         } else if (_handles[key] !== notification) {
             // Replacement may supply another protocol object with the same id.
             _handles[key] = notification
@@ -265,6 +270,7 @@ QtObject {
     function dismiss(key) {
         var index = indexOfKey(key)
         if (index < 0) return
+        SoundEffects.play("notify.dismiss")
         var updated = records.slice()
         updated[index] = Object.assign({}, updated[index], { dismissed: true, popupEligible: false })
         records = boundedRecords(updated)
@@ -281,6 +287,7 @@ QtObject {
     // Clears all stored records and dismisses active handles.
     function clearAll() {
         if (records.length === 0) return
+        SoundEffects.play("notify.dismiss")
         records = []
         var keys = Object.keys(_handles)
         for (var i = 0; i < keys.length; ++i) _handles[keys[i]].dismiss()

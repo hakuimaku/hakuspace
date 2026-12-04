@@ -73,6 +73,7 @@ QtObject {
                 // Notify the OSD only after polling the resulting sink state.
                 if (root.pendingFeedback && !root.refreshPending) {
                     root.pendingFeedback = false
+                    SoundEffects.play(root.muted ? "osd.mute" : "osd.volume")
                     root.userChanged()
                 }
             }

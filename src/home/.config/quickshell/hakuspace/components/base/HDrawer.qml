@@ -4,12 +4,18 @@ import "../../services"
 Item {
     id: root
     property bool open: false
+    property bool _soundInitialized: false
     property bool leftToRight: true
     property bool vertical: false
     property bool topToBottom: true
     property real spacing: vertical ? ScreenGeometry.leftModuleGap : Theme.gap
     property Item trigger: null
     default property alias content: container.data
+
+    Component.onCompleted: _soundInitialized = true
+    onOpenChanged: {
+        if (_soundInitialized) SoundEffects.play(open ? "drawer.open" : "drawer.close")
+    }
 
     readonly property real activeSpacing: vertical
         ? (container.implicitHeight > 0 ? spacing * Math.min(1, clipArea.height / container.implicitHeight) : 0)

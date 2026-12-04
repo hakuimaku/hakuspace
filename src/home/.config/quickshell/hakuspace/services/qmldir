@@ -54,3 +54,4 @@ singleton TaskManagerPins 1.0 TaskManagerPins.qml
 singleton TaskManagerOverlayState 1.0 TaskManagerOverlayState.qml
 singleton GeneralMenuService 1.0 GeneralMenuService.qml
 singleton DrunHistory 1.0 DrunHistory.qml
+singleton SoundEffects 1.0 SoundEffects.qml

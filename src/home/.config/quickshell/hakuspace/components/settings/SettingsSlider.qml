@@ -32,6 +32,7 @@ Slider {
         else event.accepted = false
     }
     onActiveFocusChanged: { if (!activeFocus) keyboardEditing = false }
+    onMoved: SoundEffects.play("ui.slider.tick")
     Accessible.description: keyboardEditing ? "Arrow keys adjust the value. Enter or Escape finishes editing."
         : "Enter edits the value. Arrow keys move focus."
 

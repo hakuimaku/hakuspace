@@ -76,6 +76,7 @@ QtObject {
             remainingSec = left
             running = false
             paused = true
+            SoundEffects.play("timer.pause")
             return
         }
         if (remainingSec <= 0) {
@@ -84,6 +85,7 @@ QtObject {
         _targetEpochMs = Date.now() + remainingSec * 1000
         running = true
         paused = false
+        SoundEffects.play("timer.start")
     }
 
     function reset() {
@@ -99,9 +101,11 @@ QtObject {
         if (left <= 0) {
             var completedMinutes = selectedMinutes
             reset()
+            SoundEffects.play("timer.complete")
             Quickshell.execDetached([
                 "notify-send",
                 "-a", "HakuSpace",
+                "-h", "string:x-hakuspace-silent:1",
                 "Focus Timer",
                 completedMinutes + " min session complete"
             ])

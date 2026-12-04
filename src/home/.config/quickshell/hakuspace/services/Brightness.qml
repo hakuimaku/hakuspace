@@ -71,6 +71,7 @@ QtObject {
                 root.level = maximum > 0 && !isNaN(value) ? Math.round(value / maximum * 100) : -1
                 if (root.pendingFeedback && !root.refreshPending) {
                     root.pendingFeedback = false
+                    SoundEffects.play("osd.brightness")
                     root.userChanged()
                 }
             }

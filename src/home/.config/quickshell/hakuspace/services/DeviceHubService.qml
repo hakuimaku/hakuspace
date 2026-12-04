@@ -206,6 +206,8 @@ QtObject {
                 root._refreshPending = true
                 return
             }
+            var wasInitialized = root.initialized
+            var prevSinkCount = root.sinks.length
             root.initialized = true
             if (code === 0) {
                 try {
@@ -221,6 +223,10 @@ QtObject {
                     if (sinksJson !== root._lastSinksJson) {
                         root._lastSinksJson = sinksJson
                         root.sinks = nextSinks
+                        if (wasInitialized) {
+                            if (nextSinks.length > prevSinkCount) SoundEffects.play("device.connect")
+                            else if (nextSinks.length < prevSinkCount) SoundEffects.play("device.disconnect")
+                        }
                     }
                     if (sourcesJson !== root._lastSourcesJson) {
                         root._lastSourcesJson = sourcesJson
