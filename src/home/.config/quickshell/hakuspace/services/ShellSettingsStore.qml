@@ -61,6 +61,12 @@ QtObject {
     readonly property bool dockShowDevices: values.dock.showDevices
     // Idle consumes only saved policy; editing a timeout cannot suspend during preview.
     readonly property bool idleEnabled: savedValues.idle.enabled
+    readonly property bool soundEnabled: !!(values.sound && values.sound.enabled)
+    readonly property int soundVolume: (values.sound && Number.isInteger(values.sound.volume)) ? values.sound.volume : 70
+    readonly property bool soundSystem: !!(values.sound && values.sound.system)
+    readonly property bool soundPanels: !!(values.sound && values.sound.panels)
+    readonly property bool soundControls: !!(values.sound && values.sound.controls)
+    readonly property bool soundHover: !!(values.sound && values.sound.hover)
 
     // Produce independent snapshots so Discard never shares mutable nested objects.
     function defaults() {
@@ -69,8 +75,8 @@ QtObject {
     // Mirror the backend contract before applying or accepting a response.
     function validate(draft) {
         var schema = defaults()
-        if (!draft || draft.version !== Defaults.shellSchemaVersion || Object.keys(draft).length !== 7) return false
-        for (var section of ["appearance", "roundedScreen", "topbar", "dock", "idle", "chrome"]) {
+        if (!draft || draft.version !== Defaults.shellSchemaVersion || Object.keys(draft).length !== 8) return false
+        for (var section of ["appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"]) {
             if (!draft[section] || Object.keys(draft[section]).length !== Object.keys(schema[section]).length) return false
             for (var key in schema[section]) {
                 var value = draft[section][key]
@@ -103,6 +109,10 @@ QtObject {
                 if (key === "baseRadius" && (!Number.isInteger(value) || value < 0 || value > 24)) return false
                 if (key === "colorMode" && ["dark", "light"].indexOf(value) < 0) return false
                 if (key === "surfaceTone" && ["ink", "dark", "soft"].indexOf(value) < 0) return false
+                if (section === "sound") {
+                    if (key === "volume") { if (!Number.isInteger(value) || value < 0 || value > 100) return false }
+                    else if (typeof value !== "boolean") return false
+                }
             }
         }
         return true
@@ -150,7 +160,7 @@ QtObject {
     function apply(keys) {
         if (!ready || (!dirty && !migrationPending && !(keys && keys.length)) || !valid || loading || saving) return
         var patch = {}
-        for (var section of ["appearance", "roundedScreen", "topbar", "dock", "idle", "chrome"]) {
+        for (var section of ["appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"]) {
             for (var key in values[section]) {
                 if (keys ? !keys.includes(section + "." + key) : sameValue(values[section][key], savedValues[section][key])) continue
                 if (!patch[section]) patch[section] = {}
@@ -184,7 +194,7 @@ QtObject {
         // Merge pending edits onto the confirmed disk snapshot.
         var draft = JSON.parse(JSON.stringify(data.values))
         if (preserveDraft) {
-            for (var section of ["appearance", "roundedScreen", "topbar", "dock", "idle", "chrome"]) {
+            for (var section of ["appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"]) {
                 for (var key in values[section]) {
                     if (section === "appearance" && key === "colorMode") continue
                     if (!sameValue(values[section][key], savedValues[section][key])) draft[section][key] = values[section][key]

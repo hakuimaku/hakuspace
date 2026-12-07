@@ -35,6 +35,7 @@ Item {
     property string borderColor: "transparent"
     property int blinkDuration: HAnimation.normal
     property real visualScale: 1.0
+    property string hoverSound: "ui.hover"
 
     signal clicked()
     signal rightClicked()
@@ -136,6 +137,7 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onEntered: {
             root.hovered = true
+            if (root.hoverSound.length > 0) SoundEffects.play(root.hoverSound)
             root.requestTooltip()
         }
         onExited: {

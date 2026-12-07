@@ -79,6 +79,7 @@ QtObject {
         root.clearGeneration += 1
         root.clearInputRequested()
         root.refocusInputRequested()
+        SoundEffects.play("lock.engage")
         return "ok"
     }
 
@@ -115,6 +116,7 @@ QtObject {
             root.statusMessage = "AUTH ERROR"
             root.failureCount += 1
             root._clearAndRefocus()
+            SoundEffects.play("lock.error")
             return false
         }
         return true
@@ -164,6 +166,7 @@ QtObject {
                 root.successSinceMs = Date.now()
                 root.authState = "Success"
                 root.statusMessage = "UNLOCKING"
+                SoundEffects.play("lock.unlock")
                 unlockTimer.interval = Math.max(1, root.unlockDelayMs)
                 unlockTimer.restart()
             } else if (result === PamResult.Failed || result === PamResult.MaxTries) {
@@ -171,11 +174,13 @@ QtObject {
                 root.statusMessage = result === PamResult.MaxTries ? "MAX TRIES" : "TRY AGAIN"
                 root.failureCount += 1
                 root._clearAndRefocus()
+                SoundEffects.play("lock.error")
             } else {
                 root.authState = "Error"
                 root.statusMessage = "AUTH ERROR"
                 root.failureCount += 1
                 root._clearAndRefocus()
+                SoundEffects.play("lock.error")
             }
         }
         onError: err => {
@@ -186,6 +191,7 @@ QtObject {
             root.statusMessage = "AUTH ERROR"
             root.failureCount += 1
             root._clearAndRefocus()
+            SoundEffects.play("lock.error")
         }
     }
 
@@ -209,6 +215,7 @@ QtObject {
             root.statusMessage = "AUTH ERROR"
             root.failureCount += 1
             root._clearAndRefocus()
+            SoundEffects.play("lock.error")
         }
     }
 }

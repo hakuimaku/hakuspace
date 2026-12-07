@@ -45,6 +45,8 @@ Rectangle {
     property Item coordinateSpace: null
     property color normalColor: Theme.accent
     property color dangerColor: Theme.dangerFill
+    property string switchSound: "tab.switch"
+    property Item _soundLastTargetItem: null
 
     // Maps geometry from target Item into container coordinates and updates target bounds.
     function syncTarget(forceSnap) {
@@ -77,11 +79,17 @@ Rectangle {
 
     // Assigns target item and immediately snaps selection pill geometry to it.
     function snapToItem(item) {
+        _soundLastTargetItem = item;
         targetItem = item;
         syncTarget(true);
     }
 
     onTargetItemChanged: {
+        var prev = _soundLastTargetItem;
+        _soundLastTargetItem = targetItem;
+        if (targetItem && prev && targetItem !== prev && absoluteInitialized && shown && visible && switchSound.length > 0) {
+            SoundEffects.play(switchSound);
+        }
         if (targetItem) {
             syncTarget(!absoluteInitialized);
         }
@@ -286,6 +294,8 @@ Rectangle {
             return;
         }
 
+        if (switchSound.length > 0) SoundEffects.play(switchSound);
+
         var goingLeft = targetStart < animatedStartIndex;
         var lead = root.duration;
         var trail = Math.round(root.duration * root.trailFactor);
@@ -304,6 +314,7 @@ Rectangle {
         syncIndexedTarget();
         if (!shown) {
             absoluteInitialized = false;
+            _soundLastTargetItem = null;
         }
     }
 

@@ -105,7 +105,7 @@ Row {
                     anchors.fill: parent
                     acceptedButtons: Qt.LeftButton
                     hoverEnabled: true
-                    onEntered: blTooltip.active = true
+                    onEntered: { blTooltip.active = true; SoundEffects.play("ui.hover") }
                     onExited: blTooltip.active = false
                     onClicked: Quickshell.execDetached([Env.binDir + "/nightlight_toggle.sh"])
                     onWheel: (wheel) => Brightness.change("brightnessctl set " + (wheel.angleDelta.y > 0 ? "1%+" : "1%-"))
@@ -137,7 +137,7 @@ Row {
                     anchors.fill: parent
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     hoverEnabled: true
-                    onEntered: volTooltip.active = true
+                    onEntered: { volTooltip.active = true; SoundEffects.play("ui.hover") }
                     onExited: volTooltip.active = false
                     onClicked: (mouse) => {
                         if (mouse.button === Qt.RightButton) {
@@ -181,7 +181,7 @@ Row {
                     id: batMA
                     anchors.fill: parent
                     hoverEnabled: true
-                    onEntered: batTooltip.active = true
+                    onEntered: { batTooltip.active = true; SoundEffects.play("ui.hover") }
                     onExited: batTooltip.active = false
                 }
                 HTooltip { id: batTooltip; target: batItem; text: "Battery: " + batItem.capacity + "%" + (batItem.isCharging ? " (Charging)" : "") }

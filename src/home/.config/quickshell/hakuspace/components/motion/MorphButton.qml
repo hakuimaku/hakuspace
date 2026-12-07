@@ -12,6 +12,8 @@ Rectangle {
     property bool externalHovered: false
     property bool externalPressed: false
     property bool selectedOverridesHover: false
+    property string clickSound: "ui.click"
+    property string hoverSound: "ui.hover"
 
     property color idleColor: Theme.surface
     property color hoverColor: Theme.surfaceHi
@@ -180,6 +182,12 @@ Rectangle {
         enabled: root.interactive && root.enabled
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.clicked()
+        onEntered: {
+            if (root.hoverSound.length > 0) SoundEffects.play(root.hoverSound)
+        }
+        onClicked: {
+            if (root.clickSound.length > 0) SoundEffects.play(root.clickSound)
+            root.clicked()
+        }
     }
 }

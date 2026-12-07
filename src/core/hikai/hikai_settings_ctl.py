@@ -11,7 +11,7 @@ from pathlib import Path
 
 # Keep runtime state outside this versioned preference schema.
 DEFAULTS = {
-    "version": 12,
+    "version": 13,
     "chrome": {
         "statusEdge": "top",
         "notificationPopupPosition": "center",
@@ -22,6 +22,7 @@ DEFAULTS = {
         "hakuMenuOpenTrigger": "hover",
     },
     "appearance": {"baseRadius": 12, "surfaceTone": "dark", "colorMode": "dark"},
+    "sound": {"enabled": True, "volume": 70, "system": True, "panels": True, "controls": True, "hover": True},
     "roundedScreen": {"radius": 20, "borderThickness": 4},
     "dock": {"visibilityMode": "autohide", "exclusiveSpace": False, "iconSize": 36,
              "hoverLift": 14, "hoverScale": 0, "showTrash": True, "showDevices": True},
@@ -64,9 +65,9 @@ def validate(values, partial=False):
         raise ValueError("expected a shell settings object with known fields")
     if not partial and set(values) != set(DEFAULTS):
         raise ValueError("missing shell settings fields")
-    if "version" in values and (type(values["version"]) is not int or values["version"] != 12):
+    if "version" in values and (type(values["version"]) is not int or values["version"] != 13):
         raise ValueError("unsupported schema version")
-    for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome"):
+    for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"):
         if section not in values:
             continue
         # Validate sections before merging so an invalid patch cannot erase data.
@@ -109,6 +110,11 @@ def validate(values, partial=False):
                     valid = type(value) is bool
             elif section == "roundedScreen":
                 valid = type(value) is int and 0 <= value <= (24 if key == "radius" else 6)
+            elif section == "sound":
+                if key == "volume":
+                    valid = type(value) is int and 0 <= value <= 100
+                else:
+                    valid = type(value) is bool
             elif key == "baseRadius":
                 valid = type(value) is int and 0 <= value <= 24
             elif key == "colorMode":
@@ -169,13 +175,13 @@ def migrate(values):
         values["appearance"]["colorMode"] = "dark"
         return migrate(values)[0], True
     if type(original_version) is int and original_version == 7:
-        if set(values) != set(DEFAULTS) - {"idle", "chrome"}:
+        if set(values) != set(DEFAULTS) - {"idle", "chrome", "sound"}:
             raise ValueError("invalid version 7 shell settings")
         values = copy.deepcopy(values)
         values.update(version=9, idle=copy.deepcopy(DEFAULTS["idle"]))
         return migrate(values)[0], True
     if type(original_version) is int and original_version == 8:
-        if set(values) != set(DEFAULTS) - {"chrome"}:
+        if set(values) != set(DEFAULTS) - {"chrome", "sound"}:
             raise ValueError("invalid version 8 shell settings")
         values = copy.deepcopy(values)
         values["version"] = 9
@@ -203,7 +209,7 @@ def migrate(values):
             values["topbar"].setdefault("cavaStyle", "box")
         return migrate(values)[0], True
     if type(original_version) is int and original_version == 10:
-        if set(values) != set(DEFAULTS) - {"chrome"}:
+        if set(values) not in (set(DEFAULTS) - {"chrome", "sound"}, set(DEFAULTS) - {"chrome"}):
             raise ValueError("invalid version 10 shell settings")
         values = copy.deepcopy(values)
         values.update(version=11, chrome=copy.deepcopy(DEFAULTS["chrome"]))
@@ -225,26 +231,21 @@ def migrate(values):
             legacy = [values["topbar"].pop(k) for k in ("powerProfile", "wallpaperWorkspace", "recorder") if k in values["topbar"]]
             if "drawerOptions" not in values["topbar"]:
                 values["topbar"]["drawerOptions"] = any(bool(v) for v in legacy) if legacy else True
-        return validate(values), True
+        return migrate(values)[0], True
     if type(original_version) is int and original_version == 12:
-        migrated = False
+        values = copy.deepcopy(values)
         if type(values.get("chrome")) is dict:
             for key in ("notificationPopupPosition", "actionLayerAnimation", "hakuMenuHoverScale", "hakuMenuTabStyle", "navigationOpenTrigger", "hakuMenuOpenTrigger"):
                 current = values["chrome"].get(key)
                 if key not in values["chrome"] or type(current) is not str or current not in CHROME_ALLOWED[key]:
-                    if not migrated:
-                        values = copy.deepcopy(values)
                     values["chrome"][key] = DEFAULTS["chrome"][key]
-                    migrated = True
         if type(values.get("topbar")) is dict:
             for key in ("centerPromptEnabled", "centerPromptInterval", "centerPromptDuration", "centerPromptList"):
                 if key not in values["topbar"]:
-                    if not migrated:
-                        values = copy.deepcopy(values)
                     values["topbar"][key] = copy.deepcopy(DEFAULTS["topbar"][key])
-                    migrated = True
-        if migrated:
-            return validate(values), True
+        values["version"] = 13
+        values.setdefault("sound", copy.deepcopy(DEFAULTS["sound"]))
+        return validate(values), True
     return validate(values), False
 
 
@@ -326,7 +327,7 @@ def run(action):
         values, mode, migrated = read_file(parent_fd, path.name)
         if action == "write":
             patch = validate(json.loads(os.environ.get("HAKUSPACE_HIKAI_SETTINGS_JSON", "")), partial=True)
-            for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome"):
+            for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"):
                 values[section].update(patch.get(section, {}))
             validate(values)
         elif action == "reset":

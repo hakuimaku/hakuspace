@@ -113,7 +113,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
-        onEntered: { root.hovered = true; tooltipObj.active = true; }
+        onEntered: { root.hovered = true; SoundEffects.play("ui.hover"); tooltipObj.active = true; }
         onExited: { root.hovered = false; tooltipObj.active = false; }
     }
     

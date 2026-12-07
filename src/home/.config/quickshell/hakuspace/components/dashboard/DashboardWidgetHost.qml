@@ -68,6 +68,7 @@ Rectangle {
     function startTransition(direction) {
         var targetIndex = (committedIndex + direction + widgetCount) % widgetCount
         if (targetIndex === committedIndex) return
+        SoundEffects.play("tab.switch")
 
         transitionDirection = direction
         pendingIndex = targetIndex

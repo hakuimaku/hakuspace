@@ -129,6 +129,21 @@ QtObject {
     }
 
     property string navigationMode: "closed"
+    property string _prevNavigationMode: "closed"
+    onNavigationModeChanged: {
+        var prev = _prevNavigationMode
+        var next = navigationMode
+        if (next === prev) return
+        _prevNavigationMode = next
+        if (next === "handoff-dashboard") {
+            SoundEffects.play("dashboard.open")
+        } else if (next === "handoff-sidebar") {
+            SoundEffects.play("sidebar.open")
+        } else if (next === "open" || (next === "closed" && activePanel === "")) {
+            if (prev === "handoff-dashboard") SoundEffects.play("dashboard.close")
+            else if (prev === "handoff-sidebar") SoundEffects.play("sidebar.close")
+        }
+    }
     property string navigationScreenName: ""
     // Visual ownership intentionally outlives logical navigation state while
     // the close morph finishes, so TopBar left modules do not reappear under
@@ -143,6 +158,9 @@ QtObject {
     property var notificationPanel: null
     // Select the root page independently of HakuMenu's retained submode.
     property string hakuPanelTab: "hakumenu"
+    onHakuPanelTabChanged: {
+        if (activePanel === "hakumenu") SoundEffects.play("tab.switch")
+    }
     property string hakuMenuMode: "closed"
     property string hakuMenuScreenName: ""
     // Retain the source-selected presentation for the current menu lifetime.

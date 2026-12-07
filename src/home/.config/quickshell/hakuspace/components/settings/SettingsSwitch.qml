@@ -28,7 +28,10 @@ Item {
         focusPolicy: Qt.StrongFocus
         Accessible.name: root.Accessible.name || root.text
         Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
-        onToggled: root.toggled(checked)
+        onToggled: {
+            SoundEffects.play(checked ? "ui.toggle.on" : "ui.toggle.off")
+            root.toggled(checked)
+        }
         contentItem: Item {}
         indicator: Rectangle {
             anchors.centerIn: parent
