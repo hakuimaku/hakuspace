@@ -10,7 +10,48 @@ TopModule {
     // Use the same workspace model and activation for either bar axis.
     property bool vertical: false
     property string screenName: ""
-    property var items: WM.workspacesFor(screenName)
+    function isOtherOutputWs(ws) {
+        return multiScreen && ws && ws.output && screenName.length > 0 && ws.output !== screenName;
+    }
+
+    property var items: {
+        var raw = WM.workspacesFor(screenName);
+        if (!multiScreen || screenName.length === 0 || raw.length <= 1) return raw;
+        var local = [];
+        var other = [];
+        for (var i = 0; i < raw.length; i++) {
+            var ws = raw[i];
+            if (ws && ws.output && ws.output !== screenName) {
+                other.push(ws);
+            } else {
+                local.push(ws);
+            }
+        }
+        return other.length > 0 ? local.concat(other) : raw;
+    }
+    readonly property bool multiScreen: Quickshell.screens.length > 1
+    readonly property string primaryScreenName: {
+        var screens = Quickshell.screens;
+        if (!screens || screens.length === 0) return "";
+        for (var i = 0; i < screens.length; i++) {
+            var n = screens[i] && screens[i].name ? screens[i].name : "";
+            if (n.startsWith("eDP") || n.startsWith("LVDS") || n.startsWith("DSI")) {
+                return n;
+            }
+        }
+        return screens[0] && screens[0].name ? screens[0].name : "";
+    }
+    readonly property bool isExtendedScreen: multiScreen
+        && screenName.length > 0
+        && primaryScreenName.length > 0
+        && screenName !== primaryScreenName
+    readonly property bool activeOnOtherOutput: multiScreen
+        && activeIdx >= 0
+        && activeIdx < items.length
+        && items[activeIdx]
+        && items[activeIdx].output
+        && screenName.length > 0
+        && items[activeIdx].output !== screenName
     property int dot: 20
     property int gap: 6
     property int activeW: 50
@@ -36,7 +77,7 @@ TopModule {
             w += (i === activeIdx ? activeW : dot);
             if (i < n - 1) {
                 w += gap;
-                if (items[i] && items[i].special)
+                if ((items[i] && items[i].special) || (!isOtherOutputWs(items[i]) && isOtherOutputWs(items[i + 1])))
                     w += gap;
 
             }
@@ -49,7 +90,7 @@ TopModule {
         var x = 0;
         for (var i = 0; i < index; i++) {
             x += (i === activeIdx ? activeW : dot) + gap;
-            if (items[i] && items[i].special)
+            if ((items[i] && items[i].special) || (i + 1 < items.length && !isOtherOutputWs(items[i]) && isOtherOutputWs(items[i + 1])))
                 x += gap;
 
         }
@@ -67,7 +108,11 @@ TopModule {
         return -1
     }
 
-    color: Theme.surface
+    color: root.isExtendedScreen
+        ? Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.08))
+        : Theme.surface
+    border.width: root.isExtendedScreen ? 1 : 0
+    border.color: root.isExtendedScreen ? Qt.alpha(Theme.accent, 0.55) : "transparent"
     tooltip: ""
     implicitWidth: visible ? (vertical ? dot : totalWidth) + Theme.pad * 2 : 0
     implicitHeight: vertical ? totalWidth + Theme.pad * 2 : Theme.fontSize * 1.8
@@ -93,23 +138,55 @@ TopModule {
                 property var ws: root.items[index]
                 property bool isActive: index === root.activeIdx
                 property bool isHovered: containerMouseArea.hoveredIdx === index
+                readonly property bool isOtherOutput: root.multiScreen
+                    && ws
+                    && ws.output
+                    && root.screenName.length > 0
+                    && ws.output !== root.screenName
+                readonly property bool isOtherOutputActive: isOtherOutput && ws && ws.active && !ws.focused
 
                 width: root.vertical ? container.width : root.dot
                 height: root.dot
                 x: root.vertical ? 0 : root.slotX(index)
                 y: root.vertical ? root.slotX(index) : 0
 
-                // Background workspace dot indicating slot presence and occupancy.
+                // Background workspace dot indicating slot presence, occupancy, and extended-output ownership.
                 Rectangle {
                     objectName: "workspace-dot-" + index
                     anchors.centerIn: parent
                     width: root.dot
                     height: root.dot
-                    radius: root.dot / 2
-                    color: (ws && ws.special) ? "transparent" : Theme.workspaceDot
-                    border.width: (ws && ws.special) ? 2 : 0
-                    border.color: Theme.accent
-                    opacity: (ws && ws.special) ? 1 : (cell.isHovered ? 1 : ((ws && ws.occupied) || !WM.caps.occupied ? 1 : 0.7))
+                    radius: (cell.isOtherOutput && !(ws && ws.special))
+                        ? Math.max(4, Math.round(root.dot * 0.28))
+                        : root.dot / 2
+                    color: (ws && ws.special)
+                        ? "transparent"
+                        : (cell.isOtherOutputActive
+                            ? Qt.alpha(Theme.accent, 0.45)
+                            : (cell.isOtherOutput ? Qt.alpha(Theme.accent, 0.16) : Theme.workspaceDot))
+                    border.width: (ws && ws.special)
+                        ? 2
+                        : (cell.isOtherOutputActive ? 2 : (cell.isOtherOutput ? 1 : 0))
+                    border.color: (ws && ws.special)
+                        ? Theme.accent
+                        : (cell.isOtherOutputActive
+                            ? Theme.accent
+                            : (cell.isOtherOutput ? Qt.alpha(Theme.accent, 0.65) : "transparent"))
+                    opacity: (ws && ws.special)
+                        ? 1
+                        : (cell.isHovered || cell.isOtherOutputActive
+                            ? 1
+                            : ((ws && ws.occupied) || !WM.caps.occupied
+                                ? (cell.isOtherOutput ? 0.95 : 1)
+                                : 0.7))
+
+                    Behavior on radius {
+                        NumberAnimation {
+                            duration: HAnimation.effects
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: HAnimation.effectsCurve
+                        }
+                    }
 
                     // Animates dot color on occupancy or special state change.
                     Behavior on color {
@@ -239,8 +316,16 @@ TopModule {
             }
 
             height: root.vertical ? Math.max(root.dot, end - start) : root.dot
-            radius: root.dot / 2
+            radius: root.activeOnOtherOutput ? Math.max(5, Math.round(root.dot * 0.3)) : root.dot / 2
             color: Theme.accent
+
+            Behavior on radius {
+                NumberAnimation {
+                    duration: HAnimation.effects
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: HAnimation.effectsCurve
+                }
+            }
             x: root.vertical ? (container.width - root.dot) / 2 : start
             y: root.vertical ? start : 0
             width: root.vertical ? root.dot : Math.max(root.dot, end - start)
