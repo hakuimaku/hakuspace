@@ -173,6 +173,9 @@ registry_get_common_configs() {
     # 4. Home root dotfiles
     echo "$HOME_SRC_DIR/.nanorc|$HOME/.nanorc"
     echo "$HOME_SRC_DIR/.zshrc|$HOME/.zshrc"
+
+    # 5. Local desktop entries
+    echo "$HOME_SRC_DIR/.local/share/applications/hakuspace-nano.desktop|$HOME/.local/share/applications/hakuspace-nano.desktop"
 }
 
 # Once configs (install-only copy)
@@ -279,6 +282,9 @@ registry_get_managed_destinations() {
     # 6. Home dotfiles
     echo "$HOME/.nanorc"
     echo "$HOME/.zshrc"
+
+    # 7. Local desktop entries
+    echo "$HOME/.local/share/applications/hakuspace-nano.desktop"
 }
 
 # List all recognized module names for manual link / unlink
@@ -307,6 +313,7 @@ registry_list_modules() {
     echo "gtk-3.0"
     echo "nanorc"
     echo "zshrc"
+    echo "applications"
     echo "core"
 }
 
@@ -345,6 +352,9 @@ registry_resolve_module() {
             ;;
         zsh|zshrc|.zshrc)
             echo "$HOME_SRC_DIR/.zshrc|$HOME/.zshrc"
+            ;;
+        applications|hakuspace-nano)
+            echo "$HOME_SRC_DIR/.local/share/applications/hakuspace-nano.desktop|$HOME/.local/share/applications/hakuspace-nano.desktop"
             ;;
         starship|starship.toml)
             echo "$SOURCE_CONFIG/starship.toml|$DEST_CONFIG/starship.toml"

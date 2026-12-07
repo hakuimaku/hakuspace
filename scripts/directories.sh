@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # HakuSpace Necessary Directories Creation Module
-# Ensures base directories exist (~/.config, ~/.icons, ~/.themes, ~/Pictures/Wallpapers, ~/Pictures/Screenshots)
+# Ensures base directories exist (~/.config, ~/.icons, ~/.themes, ~/Templates, ~/Pictures/Wallpapers, ~/Pictures/Screenshots)
 
 set -e
 
@@ -19,6 +19,7 @@ create_directories() {
         "$HOME/.config"
         "$HOME/.icons"
         "$HOME/.themes"
+        "$HOME/Templates"
         "$HOME/Pictures/Wallpapers"
         "$HOME/Pictures/Screenshots"
     )

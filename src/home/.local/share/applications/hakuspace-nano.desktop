@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Nano (Kitty)
+GenericName=Text Editor
+Comment=Edit text files with nano inside Kitty
+Exec=kitty -e nano %F
+Icon=utilities-terminal
+Terminal=false
+NoDisplay=true
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;text/x-markdown;text/x-shellscript;text/x-python;text/x-c;text/x-c++;text/x-makefile;text/x-lua;text/x-log;text/csv;text/css;text/xml;application/json;application/schema+json;application/x-shellscript;application/x-yaml;application/toml;application/xml;application/javascript;application/x-theme;application/x-zerosize;

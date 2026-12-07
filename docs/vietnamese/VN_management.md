@@ -63,6 +63,12 @@ Mọi thiết lập cá nhân của bạn (autostart, biến môi trường, the
 - Cấu hình riêng của Quickshell nằm tại `~/hakucfg/hikai/hikai-shell.json`. Sync chuyển file cũ ở thư mục gốc khi chưa có file đích; nếu cả hai cùng tồn tại thì giữ nguyên cả hai và dùng file trong `hikai/`. Cấu hình dùng chung Classic/Hikai giữ đường dẫn chung.
 - Không tự ý ghi đè cấu hình cá nhân; file mẫu thiếu sẽ được bổ sung, còn `setting.sh` chỉ được nâng version khi người dùng xác nhận (kèm backup tự động).
 
+### Desktop Defaults & Thunar Templates
+Quản lý bởi `scripts/desktop_defaults.sh`:
+- Bổ sung các file mẫu vào `XDG_TEMPLATES_DIR` (mặc định `~/Templates`) cho menu **Create Document** trong Thunar mà không ghi đè file mẫu riêng của người dùng.
+- Tự điền các XDG MIME default còn thiếu hoặc trỏ tới `.desktop` không tồn tại (trình quản lý file, trình soạn thảo văn bản kèm fallback `kitty` + `nano`, xem ảnh/video/âm thanh, giải nén và trình duyệt), đồng thời giữ nguyên các lựa chọn hợp lệ trong `~/.config/mimeapps.list`.
+- Khi chạy `./update.sh`, `scripts/desktop_defaults.sh --update` đồng bộ bổ sung một lần duy nhất (lưu dấu tại `~/.local/state/hakuspace/thunar-defaults-synced`) để người dùng đang dùng HakuSpace nhận được template và default app còn thiếu mà không reset theme sáng/tối hay tạo lại template đã xóa.
+
 ### `~/.local/state/hakuspace` (Trạng thái hệ thống)
 Chứa style động, theme và cache runtime.
 - Khởi tạo qua `scripts/state.sh init`.

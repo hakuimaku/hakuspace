@@ -260,6 +260,7 @@ fi
 begin_block "5 - STATE & CONFIGURATION SYNC"
 "$HAKU_DIR/scripts/state.sh" init || record_failure $?
 "$HAKU_DIR/scripts/hakucfg.sh" sync || record_failure $?
+"$HAKU_DIR/scripts/desktop_defaults.sh" --update || record_failure $?
 
 # 8. Reload Active Components
 begin_block "6 - RELOAD ACTIVE COMPONENTS"

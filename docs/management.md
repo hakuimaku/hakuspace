@@ -174,6 +174,12 @@ All personal customizations (autostarts, environment variables, theme overrides)
 - Quickshell-specific configuration lives in `~/hakucfg/hikai/hikai-shell.json`. Sync moves the legacy root file when the destination is absent; an existing destination takes precedence and the legacy file is retained. Shared Classic/Hikai files keep their shared paths.
 - Preserved by default: missing templates are seeded, and version-mismatched `setting.sh` is only replaced after user confirmation (with an automatic backup).
 
+### Desktop Defaults & Thunar Templates
+Managed by `scripts/desktop_defaults.sh`:
+- Seeds starter document templates into `XDG_TEMPLATES_DIR` (falling back to `~/Templates`) for Thunar's **Create Document** menu without overwriting existing user templates.
+- Fills missing or broken XDG MIME defaults (file manager, text editor with a `kitty` + `nano` `.desktop` fallback, image/media viewers, archive manager, and browser) while preserving valid user choices in `~/.config/mimeapps.list`.
+- During `./update.sh`, `scripts/desktop_defaults.sh --update` runs a one-time additive sync (tracked in `~/.local/state/hakuspace/thunar-defaults-synced`) so existing users receive templates and missing defaults without resetting their color scheme or recreating templates they remove later.
+
 ### `~/.local/state/hakuspace` (Runtime State)
 Stores generated style variables, themes, and runtime tokens.
 - Initialized via `scripts/state.sh init`.
@@ -364,7 +370,7 @@ Package removal is manual because packages may be shared with other workflows. I
 Also review and restore any system-level choices made during installation:
 - Default login shell (e.g., Fish)
 - Display manager / TTY service configuration (e.g., Ly)
-- Desktop defaults (dark color preference, Thunar file manager association)
+- Desktop defaults (dark color preference, XDG MIME default applications, and starter files in `~/Templates`)
 - NixOS integration under `/etc/nixos`
 
 ### 5. Optional Assets Cleanup
