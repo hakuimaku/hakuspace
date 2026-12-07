@@ -38,22 +38,27 @@ Item {
     readonly property var taskbarReturnRect: panelOpen && bottomAttached && ChromeLayout.taskbarMode
         ? ScreenGeometry.taskbarCenterRects[modelData.name] || SafeZoneGeometry.rect(0, 0, 0, 0)
         : SafeZoneGeometry.rect(0, 0, 0, 0)
+    // HakuMenu reveals the active bar while open, so align attachment with the bar's live footprint.
+    readonly property real effectiveTopChrome: ChromeLayout.topBarMode ? Theme.topBarHeight : ScreenGeometry.topChromeHeight
+    readonly property real effectiveBottomHostReservation: ChromeLayout.taskbarMode
+        ? ScreenGeometry.taskbarHeight : ScreenGeometry.bottomHostReservation()
+    readonly property real effectiveLeftInset: ChromeLayout.leftBarMode ? ScreenGeometry.leftBarWidth : ScreenGeometry.leftInset
     readonly property var taskSize: Geometry.attachedTaskSize(screenWidth, screenHeight,
-        ScreenGeometry.leftInset, ScreenGeometry.rightInset,
-        bottomAttached ? ScreenGeometry.bottomHostReservation() + controlHeight : ScreenGeometry.topChromeHeight,
-        bottomAttached ? ScreenGeometry.bottomHostOppositeInset : ScreenGeometry.bottomInset, 0, Theme)
+        effectiveLeftInset, ScreenGeometry.rightInset,
+        bottomAttached ? effectiveBottomHostReservation + controlHeight : effectiveTopChrome,
+        bottomAttached ? effectiveTopChrome : ScreenGeometry.bottomInset, 0, Theme)
     readonly property real targetMenuWidth: Geometry.targetWidth(screenWidth, renderTab, UiState.hakuMenuMode,
-        ScreenGeometry.leftInset, ScreenGeometry.rightInset, Theme)
+        effectiveLeftInset, ScreenGeometry.rightInset, Theme)
     readonly property real maxMenuWidth: taskManagerTab ? taskSize.width
         : Math.max(targetMenuWidth, root.screenWidth * Theme.hakuMenuMaxWidthRatio)
     // Grow General editing within the existing top/bottom output reservations.
     readonly property real availableMenuHeight: Math.max(1, screenHeight
-        - (bottomAttached ? ScreenGeometry.bottomHostReservation() + controlHeight : ScreenGeometry.topChromeHeight)
-        - (bottomAttached ? ScreenGeometry.bottomHostOppositeInset : ScreenGeometry.bottomInset))
+        - (bottomAttached ? effectiveBottomHostReservation + controlHeight : effectiveTopChrome)
+        - (bottomAttached ? effectiveTopChrome : ScreenGeometry.bottomInset))
     readonly property real menuHeight: taskManagerTab ? taskSize.height
         : Math.min(Math.max(root.screenHeight * Theme.hakuMenuHeightRatio, Theme.hakuMenuMinHeight || 0, menu.editorHeight), availableMenuHeight)
     readonly property real surfaceHeight: menuHeight + controlHeight
-    readonly property real menuTop: bottomAttached ? ScreenGeometry.bottomHostTop(screenHeight) : ScreenGeometry.topChromeHeight
+    readonly property real menuTop: bottomAttached ? (screenHeight - effectiveBottomHostReservation) : effectiveTopChrome
     readonly property real bounceHeadroom: surfaceHeight * HAnimation.hakuMenuBounceHeadroom
     readonly property bool contentReady: isFinite(menu.width) && menu.width > 0
                                          && isFinite(menu.height) && menu.height > 0
@@ -288,7 +293,7 @@ Item {
             padX: 0
             padY: 0
             snap: 0
-            bounds: ScreenGeometry.horizontalBounds(root.screenWidth)
+            bounds: ({ start: root.effectiveLeftInset, end: Math.max(root.effectiveLeftInset, root.screenWidth - ScreenGeometry.rightInset) })
             openDuration: root.reducedMotion ? 0 : HAnimation.hakuMenuOpenDuration
             closeDuration: root.reducedMotion ? 0 : HAnimation.hakuMenuCloseDuration
             retargetDuration: root.reducedMotion ? 0 : HAnimation.hakuMenuResizeDuration

@@ -48,9 +48,9 @@ QtObject {
     property real leftInset: rendererProcess ? 0 : ScreenGeometry.leftInset
     property real rightInset: rendererProcess ? 0 : ScreenGeometry.rightInset
     property int edgeInset: rendererProcess ? 0 : (
-        position === "top" ? (effectiveLeftBar ? 0 : (effectiveTaskbar ? ScreenGeometry.topBorderThickness : Theme.topBarHeight))
-        : position === "bottom" ? (effectiveTaskbar ? ScreenGeometry.taskbarHeight : ScreenGeometry.borderThickness)
-        : position === "left" ? (effectiveLeftBar ? Math.round(ScreenGeometry.leftBarWidth) : ScreenGeometry.leftInset)
+        position === "top" ? (effectiveLeftBar ? 0 : (effectiveTaskbar || ChromeLayout.statusBarAutoHide ? ScreenGeometry.topBorderThickness : Theme.topBarHeight))
+        : position === "bottom" ? (effectiveTaskbar && !ChromeLayout.statusBarAutoHide ? ScreenGeometry.taskbarHeight : ScreenGeometry.borderThickness)
+        : position === "left" ? (effectiveLeftBar && !ChromeLayout.statusBarAutoHide ? Math.round(ScreenGeometry.leftBarWidth) : ScreenGeometry.leftInset)
         : 0
     )
     property int barCount: 64

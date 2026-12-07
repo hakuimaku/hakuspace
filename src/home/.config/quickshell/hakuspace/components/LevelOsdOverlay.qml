@@ -26,7 +26,7 @@ PanelWindow {
     readonly property real spanWidth: Math.min(Theme.levelOsdWidth,
                                                 Math.max(0, screenBounds.end - screenBounds.start - 2 * (Theme.largeRadius + 8)))
     readonly property real spanStart: (width - spanWidth) / 2
-    readonly property real attachmentY: ChromeLayout.topBarMode ? Theme.topBarHeight : ScreenGeometry.topBorderThickness
+    readonly property real attachmentY: ScreenGeometry.topChromeHeight
 
     // Attach the Taskbar OSD bridge to the rounded frame’s inner top edge.
     PanelWindow {
@@ -38,7 +38,7 @@ PanelWindow {
         exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
         color: "transparent"
-        visible: !ChromeLayout.topBarMode
+        visible: !ChromeLayout.topBarReserved
         mask: Region {}
         Bar.LevelOsdBridge { y: root.attachmentY }
     }

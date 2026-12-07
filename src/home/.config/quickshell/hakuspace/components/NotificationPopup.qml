@@ -19,7 +19,7 @@ Item {
     readonly property bool leftAttached: attachedMode && ChromeLayout.leftBarMode
     readonly property bool bottomAttached: attachedMode && !leftAttached && ScreenGeometry.bottomAttached
     readonly property int attachMode: leftAttached ? Flare.FlareHost.Left : bottomAttached ? Flare.FlareHost.Bottom : Flare.FlareHost.Top
-    readonly property real topOffset: ChromeLayout.topBarMode ? Theme.topBarHeight : ScreenGeometry.topBorderThickness
+    readonly property real topOffset: ScreenGeometry.topChromeHeight
     readonly property real attachmentY: attachedMode ? (leftAttached ? 0 : ScreenGeometry.chromeAttachmentY(modelData.height)) : topOffset
     readonly property var frameBounds: ScreenGeometry.horizontalBounds(modelData.width)
     readonly property var spanBounds: leftAttached

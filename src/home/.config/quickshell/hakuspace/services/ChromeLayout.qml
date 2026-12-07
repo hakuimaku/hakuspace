@@ -7,6 +7,10 @@ QtObject {
     readonly property bool statusBarMode: !taskbarMode
     readonly property bool leftBarMode: statusBarMode && ShellSettingsStore.statusEdge === "left"
     readonly property bool topBarMode: statusBarMode && !leftBarMode
+    readonly property bool statusBarAutoHide: ShellSettingsStore.barVisibilityMode === "autohide"
+    readonly property bool topBarReserved: topBarMode && !statusBarAutoHide
+    readonly property bool leftBarReserved: leftBarMode && !statusBarAutoHide
+    readonly property bool taskbarReserved: taskbarMode && !statusBarAutoHide
     readonly property bool dockbarRequested: AppState.dockbarManualState
     readonly property bool dockbarActive: statusBarMode && dockbarRequested
     readonly property bool taskbarActive: taskbarMode

@@ -12,10 +12,39 @@ Item {
     required property var modelData
     readonly property bool active: !!modelData && ChromeLayout.taskbarMode
     readonly property bool visualActive: !!modelData && (BarTransitionState.hostActive ? (BarTransitionState.visualEdge === "bottom") : ChromeLayout.taskbarMode)
+    readonly property bool always: ShellSettingsStore.barVisibilityMode === "always"
+    readonly property bool autoHideActive: visualActive && !always
+    readonly property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
+    readonly property real triggerHeight: 4
     // Default and IPC callers share the same output-specific bottom presentation.
     readonly property bool menuOwned: active && UiState.activePanel === "hakumenu"
         && UiState.hakuMenuStyle === "bottomFlare" && UiState.hakuMenuMode !== "closed"
         && UiState.hakuMenuScreenName === modelData.name
+    readonly property bool hakuMenuHold: autoHideActive && !!modelData && (
+        (UiState.activePanel === "hakumenu" && UiState.hakuMenuMode !== "closed" && UiState.hakuMenuScreenName === modelData.name)
+        || !!ScreenGeometry.hakuMenuVisuals[modelData.name]
+    )
+    readonly property bool externalHold: autoHideActive && !!modelData && (
+        hakuMenuHold
+        || (TooltipManager.activeBar === taskbarWindow && (TooltipManager.shown || TooltipManager.warm))
+        || (UiState.trayMenu && UiState.trayMenu.screenName === modelData.name)
+        || (UiState.activePanel === "appMenu" && UiState.appMenu && UiState.appMenu.screenName === modelData.name)
+    )
+    property bool revealed: false
+    readonly property bool shown: active && (always || revealed || externalHold)
+    property real revealProgress: shown ? 1.0 : 0.0
+    Behavior on revealProgress {
+        NumberAnimation {
+            duration: (root.always || root.reducedMotion) ? 0 : (root.shown ? HAnimation.dockOpenDuration : HAnimation.dockCloseDuration)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.shown ? HAnimation.dockOpenCurve : HAnimation.dockCloseCurve
+            onRunningChanged: {
+                if (running) lifetime.beginAnimationLease()
+                else lifetime.endAnimationLease()
+            }
+        }
+    }
+    readonly property real slideOffsetY: root.always ? 0 : root.targetHeight * (1 - root.revealProgress)
     readonly property real targetHeight: ScreenGeometry.taskbarHeight
     readonly property var safeRect: Safe.rect((taskbarWindow.width - appContent.viewportWidth) / 2 - Theme.hugRadius,
         taskbarWindow.height - targetHeight - appContent.headroom, appContent.viewportWidth + Theme.hugRadius * 2,
@@ -30,6 +59,28 @@ Item {
     onModelDataChanged: syncGeometry()
     Component.onCompleted: syncGeometry()
     Component.onDestruction: ScreenGeometry.setTaskbarCenterRect(registeredOutput, null)
+
+    function reveal() { if (autoHideActive && !menuOwned) revealed = true }
+    function close() { appContent.cancelTermination(); revealed = false }
+    onShownChanged: {
+        if (shown && autoHideActive) Qt.callLater(function() {
+            if (!root || !root.modelData || !root.shown || !root.autoHideActive || !lifetime || !hover) return
+            lifetime.forcePointerMode()
+            if (hover.hovered) lifetime.pointerEntered(hover.point.position.x, hover.point.position.y)
+        })
+    }
+    onAlwaysChanged: {
+        appContent.cancelTermination()
+        revealed = !always && hover.hovered
+    }
+    onVisualActiveChanged: if (!visualActive) revealed = false
+    onHakuMenuHoldChanged: {
+        if (!hakuMenuHold && !hover.hovered) revealed = false
+    }
+    onExternalHoldChanged: {
+        if (externalHold) lifetime.acquireExternalLease("external")
+        else lifetime.releaseExternalLease("external", false)
+    }
 
     // Revoke the previous output before publishing resized or restored geometry.
     function syncGeometry() {
@@ -49,23 +100,27 @@ Item {
         lifetime.reset()
     }
 
-    // Taskbar reserves exactly one fixed bottom zone for its entire lifetime.
+    // Taskbar reserves either the full bar height or the bottom screen rail in autohide mode.
     PanelWindow {
         screen: root.modelData
         anchors { bottom: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Bottom
         WlrLayershell.namespace: "hakuspace-taskbar-reservation"
-        visible: root.active
+        visible: root.active && (!ChromeLayout.statusBarAutoHide || ScreenGeometry.borderThickness > 0)
         color: "transparent"
-        implicitHeight: root.targetHeight
-        exclusiveZone: root.targetHeight
+        implicitHeight: ChromeLayout.statusBarAutoHide ? ScreenGeometry.borderThickness : root.targetHeight
+        exclusiveZone: ChromeLayout.statusBarAutoHide ? ScreenGeometry.borderThickness : root.targetHeight
         mask: Region {}
     }
     Base.SafeZoneController {
         id: lifetime
-        active: root.active && !root.menuOwned
-        containsPoint: function(x, y) { return Safe.contains(root.safeRect, x, y) }
-        onCloseRequested: appContent.cancelTermination()
+        active: root.active && !root.menuOwned && (root.always || root.shown)
+        closeOnPointerExit: true
+        containsPoint: function(x, y) {
+            return Safe.contains(root.safeRect, x, y)
+                || (root.autoHideActive && y >= taskbarWindow.height - root.targetHeight && y <= taskbarWindow.height && x >= 0 && x < taskbarWindow.width)
+        }
+        onCloseRequested: root.close()
     }
     PanelWindow {
         id: taskbarWindow
@@ -76,19 +131,25 @@ Item {
         implicitHeight: Math.ceil(root.targetHeight + Math.max(220, appContent.headroom))
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "hakuspace-taskbar"
-        WlrLayershell.keyboardFocus: root.active ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: (root.always ? root.active : root.shown) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         visible: !!root.modelData && BarTransitionState.bottomWindowMapped
         contentItem.visible: root.visualActive
         color: "transparent"
         mask: Region {
-            y: taskbarWindow.height - root.targetHeight
-            width: root.visualActive ? taskbarWindow.width : 0
-            height: root.visualActive ? root.targetHeight : 0
+            x: 0; y: taskbarWindow.height - root.triggerHeight
+            width: root.autoHideActive && !root.menuOwned ? taskbarWindow.width : 0
+            height: root.autoHideActive && !root.menuOwned ? root.triggerHeight : 0
+            Region {
+                x: 0
+                y: taskbarWindow.height - root.targetHeight + root.slideOffsetY
+                width: root.visualActive && (root.always || root.revealProgress > 0.001) ? taskbarWindow.width : 0
+                height: root.visualActive && (root.always || root.revealProgress > 0.001) ? Math.max(0, root.targetHeight - root.slideOffsetY) : 0
+            }
             Region {
                 x: root.safeRect.x; y: root.safeRect.y
-                width: root.visualActive && !root.menuOwned ? root.safeRect.width : 0
-                height: root.visualActive && !root.menuOwned ? root.safeRect.height : 0
+                width: root.visualActive && !root.menuOwned && (root.always || root.shown) ? root.safeRect.width : 0
+                height: root.visualActive && !root.menuOwned && (root.always || root.shown) ? root.safeRect.height : 0
             }
         }
         Connections {
@@ -101,46 +162,58 @@ Item {
             id: hover
             onHoveredChanged: {
                 if (!hovered) lifetime.pointerExited()
-                else lifetime.pointerEntered(point.position.x, point.position.y)
+                else {
+                    if (root.autoHideActive) {
+                        root.reveal()
+                        lifetime.forcePointerMode()
+                    }
+                    lifetime.pointerEntered(point.position.x, point.position.y)
+                }
             }
-            onPointChanged: lifetime.pointerMoved(point.position.x, point.position.y)
+            onPointChanged: {
+                if (hovered && root.autoHideActive && point.position.y >= taskbarWindow.height - root.triggerHeight) root.reveal()
+                lifetime.pointerMoved(point.position.x, point.position.y)
+            }
         }
-        Rectangle {
-            objectName: "taskbar-surface"
-            visible: root.visualActive
-            y: taskbarWindow.height - root.targetHeight
-            width: taskbarWindow.width
-            height: root.targetHeight
-            color: Theme.surface
-            border.width: 0
-        }
-        Bar.StatusModules {
-            id: statusModules
-            visible: root.visualActive
-            y: taskbarWindow.height - root.targetHeight
-            ownerWindow: taskbarWindow
-            screenName: root.modelData ? root.modelData.name : ""
-            presentation: "fullBottom"
-            opacity: BarTransitionState.hostActive ? BarTransitionState.modulesOpacity : 1
-        }
-        AppBar.AppBarContent {
-            id: appContent
-            visible: root.visualActive
-            anchors.fill: parent
-            modelData: root.modelData
-            hostWindow: taskbarWindow
-            inputLifetime: lifetime
-            activationSource: "taskbar"
-            active: root.active
-            shown: root.active && !root.menuOwned
-            suppressTooltips: root.menuOwned
-            enabled: !root.menuOwned
-            opacity: (root.menuOwned ? 0 : 1) * (BarTransitionState.hostActive ? BarTransitionState.modulesOpacity : 1)
-            targetHeight: root.targetHeight
-            safeRect: root.safeRect
-            viewportLimit: statusModules.centerViewportWidth
-            pointerX: hover.hovered ? hover.point.position.x : NaN
-            pointerY: hover.hovered ? hover.point.position.y : NaN
+        Item {
+            width: parent.width
+            height: parent.height
+            y: root.slideOffsetY
+            visible: root.visualActive && (root.always || root.revealProgress > 0.001)
+            Rectangle {
+                objectName: "taskbar-surface"
+                y: taskbarWindow.height - root.targetHeight
+                width: taskbarWindow.width
+                height: root.targetHeight
+                color: Theme.surface
+                border.width: 0
+            }
+            Bar.StatusModules {
+                id: statusModules
+                y: taskbarWindow.height - root.targetHeight
+                ownerWindow: taskbarWindow
+                screenName: root.modelData ? root.modelData.name : ""
+                presentation: "fullBottom"
+                opacity: BarTransitionState.hostActive ? BarTransitionState.modulesOpacity : 1
+            }
+            AppBar.AppBarContent {
+                id: appContent
+                anchors.fill: parent
+                modelData: root.modelData
+                hostWindow: taskbarWindow
+                inputLifetime: lifetime
+                activationSource: "taskbar"
+                active: root.active
+                shown: root.active && !root.menuOwned && (root.always || root.shown)
+                suppressTooltips: root.menuOwned
+                enabled: !root.menuOwned
+                opacity: (root.menuOwned ? 0 : 1) * (BarTransitionState.hostActive ? BarTransitionState.modulesOpacity : 1)
+                targetHeight: root.targetHeight
+                safeRect: root.safeRect
+                viewportLimit: statusModules.centerViewportWidth
+                pointerX: hover.hovered ? hover.point.position.x : NaN
+                pointerY: hover.hovered ? hover.point.position.y - root.slideOffsetY : NaN
+            }
         }
     }
 }

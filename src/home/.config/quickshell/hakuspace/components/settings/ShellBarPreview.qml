@@ -12,14 +12,14 @@ Column {
     readonly property bool leftbar: ChromeLayout.leftBarMode
     readonly property string activeLayout: ChromeLayout.taskbarMode ? "taskbar" : ChromeLayout.leftBarMode ? "leftbar" : "topbar"
     readonly property var previewZones: Catalog.barPreviewZones(activeLayout)
-    // Search targets the preview chip or the Top Bar center prompt settings below it.
+    // Search targets the preview chip, status bar visibility, or center prompt settings below it.
     function reveal(id) {
         var target = Navigation.collect(bar).find(item => item.descriptorId === id)
         if (target) {
             target.forceActiveFocus()
             return target
         }
-        return centerPromptForm.reveal(id)
+        return barBehaviorForm.reveal(id) || centerPromptForm.reveal(id)
     }
     spacing: Theme.spaceSm
     ShellLayoutControl {
@@ -85,6 +85,13 @@ Column {
                 }
             }
         }
+    }
+    GeneralSettingsForm {
+        id: barBehaviorForm
+        width: parent.width
+        category: "Shell"
+        onlyIds: ["shell.chrome.barVisibilityMode"]
+        shortcutTarget: root.shortcutTarget
     }
     SettingsReveal {
         id: centerPromptReveal

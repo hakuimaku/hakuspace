@@ -8,9 +8,9 @@ QtObject {
     // Physical display geometry is independent from component styling radii.
     readonly property real roundedRadius: ShellSettingsStore.roundedScreenRadius
     readonly property real borderThickness: ShellSettingsStore.roundedScreenBorderThickness
-    readonly property real topBorderThickness: ChromeLayout.taskbarMode || ChromeLayout.leftBarMode ? borderThickness : 0
+    readonly property real topBorderThickness: ChromeLayout.topBarReserved ? 0 : borderThickness
     // Top-only overlays keep their physical edge in every status layout.
-    readonly property real topChromeHeight: ChromeLayout.topBarMode ? Theme.topBarHeight : topBorderThickness
+    readonly property real topChromeHeight: ChromeLayout.topBarReserved ? Theme.topBarHeight : topBorderThickness
     readonly property real leftInset: borderThickness
     // Work-area chrome never changes the physical frame inset contract.
     // Vertical paint sits inside transparent touch slots with symmetric exterior gutters.
@@ -27,11 +27,11 @@ QtObject {
     readonly property real leftModuleInset: Math.max(6, Theme.gap - 2)
     readonly property real leftModuleHoverExtent: leftMetrics.hover
     readonly property real leftBarWidth: leftMetrics.rail
-    readonly property real leftChromeWidth: ChromeLayout.leftBarMode ? leftBarWidth : 0
+    readonly property real leftChromeWidth: ChromeLayout.leftBarReserved ? leftBarWidth : 0
     readonly property real reservedLeft: Math.max(leftInset, leftChromeWidth)
     readonly property real contentLeftEdge: reservedLeft
     readonly property real rightInset: borderThickness
-    readonly property real bottomInset: ChromeLayout.taskbarMode ? 0 : borderThickness
+    readonly property real bottomInset: ChromeLayout.taskbarReserved ? 0 : borderThickness
     // Reserve the rail opposite the active status bar.
     readonly property real frameBottomReservation: ChromeLayout.topBarMode ? bottomInset : 0
     // App artwork shares a baseline; status modules may require a taller Taskbar.
@@ -40,11 +40,11 @@ QtObject {
     readonly property real dockbarHeight: appBarHeight
     // A hidden Dock leaves bottom panels attached directly to the screen rail.
     readonly property bool bottomHostAvailable: ChromeLayout.taskbarMode || ChromeLayout.dockbarActive
-    readonly property real bottomHostOppositeInset: ChromeLayout.topBarMode ? Theme.topBarHeight : topBorderThickness
+    readonly property real bottomHostOppositeInset: ChromeLayout.topBarReserved ? Theme.topBarHeight : topBorderThickness
     // The return control occupies the panel's footer while its Dock is hidden.
     readonly property real bottomHostControlHeight: ChromeLayout.dockbarActive && !ChromeLayout.taskbarMode ? dockbarHeight : 0
     function bottomHostReservation() {
-        return bottomInset + (ChromeLayout.taskbarMode ? taskbarHeight : 0)
+        return bottomInset + (ChromeLayout.taskbarReserved ? taskbarHeight : 0)
     }
     function bottomHostTop(screenHeight) { return screenHeight - bottomHostReservation() }
     // Taskbar owners publish and revoke physical center lanes independently per output.
@@ -58,6 +58,14 @@ QtObject {
         if (rect) next[name] = rect
         else delete next[name]
         taskbarCenterRects = next
+    }
+    property var hakuMenuVisuals: ({})
+    function setHakuMenuVisual(name, active) {
+        if (!name || !!hakuMenuVisuals[name] === active) return
+        var next = Object.assign({}, hakuMenuVisuals)
+        if (active) next[name] = true
+        else delete next[name]
+        hakuMenuVisuals = next
     }
     property var shownDockbars: ({})
     function setDockbarShown(name, shown) {
@@ -76,11 +84,11 @@ QtObject {
     function leftbarUsableBottom(name) { return screenHeight(name) - bottomReservation(name) }
     // Keep the Dock centered while applying equal clearance on both sides.
     function dockWidthLimit(screenWidth) { return Math.max(0, screenWidth - 2 * (Math.max(reservedLeft, rightInset) + Theme.hugRadius)) }
-    function taskbarReservation() { return ChromeLayout.taskbarMode ? taskbarHeight : 0 }
+    function taskbarReservation() { return ChromeLayout.taskbarReserved ? taskbarHeight : 0 }
     // Measure attachment distances from the active status edge.
     readonly property bool bottomAttached: ChromeLayout.taskbarMode
-    readonly property real chromeBarHeight: bottomAttached ? taskbarHeight : topChromeHeight
-    function chromeAttachmentY(screenHeight) { return bottomAttached ? screenHeight - taskbarHeight : topChromeHeight }
+    readonly property real chromeBarHeight: bottomAttached ? (ChromeLayout.taskbarReserved ? taskbarHeight : bottomInset) : topChromeHeight
+    function chromeAttachmentY(screenHeight) { return bottomAttached ? (ChromeLayout.taskbarReserved ? screenHeight - taskbarHeight : screenHeight - bottomInset) : topChromeHeight }
     function attachedBodyY(screenHeight, contentHeight, distance) {
         return Geometry.attachedY(chromeAttachmentY(screenHeight), contentHeight, distance || 0, bottomAttached)
     }
@@ -88,7 +96,7 @@ QtObject {
     function attachedBodyRect(screenHeight, x, width, contentHeight, distance) {
         return {x: x, y: attachedBodyY(screenHeight, contentHeight, distance), width: width, height: contentHeight}
     }
-    function availableAttachedHeight(screenHeight) { return Math.max(0, screenHeight - chromeBarHeight - bottomInset - (bottomAttached ? topBorderThickness : 0)) }
+    function availableAttachedHeight(screenHeight) { return Math.max(0, screenHeight - chromeBarHeight - (bottomAttached ? topBorderThickness : bottomInset)) }
     // Resolve keyboard callers against the requested output rather than a primary-screen guess.
     function screenHeight(name) {
         for (var output of Quickshell.screens) if (output.name === name) return output.height

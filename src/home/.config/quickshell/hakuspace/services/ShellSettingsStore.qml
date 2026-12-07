@@ -24,6 +24,7 @@ QtObject {
     readonly property bool valid: validate(values)
     // Status edge remains independent from the legacy Taskbar request.
     readonly property string statusEdge: values.chrome.statusEdge
+    readonly property string barVisibilityMode: (values.chrome && values.chrome.barVisibilityMode === "autohide") ? "autohide" : "always"
     readonly property string notificationPopupPosition: values.chrome.notificationPopupPosition
     readonly property string actionLayerAnimation: (values.chrome && values.chrome.actionLayerAnimation) ? values.chrome.actionLayerAnimation : "scale"
     readonly property string hakuMenuHoverScale: (values.chrome && values.chrome.hakuMenuHoverScale) ? values.chrome.hakuMenuHoverScale : "1.05"
@@ -86,6 +87,7 @@ QtObject {
                 }
                 if (section === "chrome") {
                     var chromeAllowed = key === "statusEdge" ? ["top", "left"]
+                        : key === "barVisibilityMode" ? ["always", "autohide"]
                         : key === "notificationPopupPosition" ? ["center", "anchor"]
                         : key === "hakuMenuHoverScale" ? ["1.00", "1.05", "1.10"]
                         : key === "hakuMenuTabStyle" ? ["underline", "pill"]

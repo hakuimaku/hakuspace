@@ -90,6 +90,11 @@ ShellRoot {
 
     Variants {
         model: root.hikaiScreenModel
+        RoundedScreen {}
+    }
+
+    Variants {
+        model: root.hikaiScreenModel
         LazyLoader {
             id: topBarLoader
             required property var modelData
@@ -138,11 +143,6 @@ ShellRoot {
     Variants {
         model: root.hikaiScreenModel
         Wallpaper.WallpaperSurface {}
-    }
-
-    Variants {
-        model: root.hikaiScreenModel
-        RoundedScreen {}
     }
 
     Variants {

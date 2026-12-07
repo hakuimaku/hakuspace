@@ -8,8 +8,20 @@ Item {
     required property var modelData
     // Retain ownership through a screen becoming null during delegate teardown.
     property string outputName: ""
-    Component.onCompleted: outputName = modelData.name
-    Component.onDestruction: UiState.closeHakuMenuIfScreen(outputName)
+    readonly property bool visualActive: top.active || bottom.active
+    function syncVisualState() {
+        var name = modelData ? modelData.name : ""
+        if (outputName && outputName !== name) ScreenGeometry.setHakuMenuVisual(outputName, false)
+        outputName = name
+        ScreenGeometry.setHakuMenuVisual(name, visualActive)
+    }
+    Component.onCompleted: syncVisualState()
+    onModelDataChanged: syncVisualState()
+    onVisualActiveChanged: syncVisualState()
+    Component.onDestruction: {
+        ScreenGeometry.setHakuMenuVisual(outputName, false)
+        UiState.closeHakuMenuIfScreen(outputName)
+    }
     // Route each presentation through one edge-specific owner.
     readonly property bool panelOpen: !!((top.active && top.item && top.item.panelOpen) || (bottom.active && bottom.item && bottom.item.panelOpen))
     readonly property real targetMenuWidth: bottom.active && bottom.item ? bottom.item.targetMenuWidth

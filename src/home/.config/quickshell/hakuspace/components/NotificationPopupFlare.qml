@@ -20,7 +20,7 @@ PanelWindow {
     readonly property real screenH: root.modelData ? root.modelData.height : 0
     readonly property real earMargin: Math.ceil(Math.max(Theme.largeRadius + 4, Theme.hugRadius) + 8)
     readonly property real maxPopupStackH: Math.ceil(3 * (Theme.fontSize * 13 + (Theme.cardPadding + Theme.spaceXs) * 2 + Theme.spaceSm * 2) + 2 * Theme.spaceSm + Theme.hugRadius + 8)
-    readonly property real topOffset: ChromeLayout.topBarMode ? Theme.topBarHeight : ScreenGeometry.topBorderThickness
+    readonly property real topOffset: ScreenGeometry.topChromeHeight
     readonly property real boundedCenterW: Math.min(screenW, Math.ceil(450 + earMargin * 2))
     readonly property real boundedLeftW: Math.min(screenW, Math.ceil(ScreenGeometry.contentLeftEdge + 450 + Theme.hugRadius + 8))
     readonly property real boundedTopH: Math.min(screenH, Math.ceil(topOffset + maxPopupStackH))
