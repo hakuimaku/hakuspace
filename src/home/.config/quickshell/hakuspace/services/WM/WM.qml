@@ -8,24 +8,6 @@ Item {
     id: root
 
     property var workspaces: []
-    property string _lastFocusedWorkspaceKey: ""
-    property bool _workspacesInitialized: false
-
-    onWorkspacesChanged: {
-        var nextKey = ""
-        for (var i = 0; i < workspaces.length; ++i) {
-            var ws = workspaces[i]
-            if (ws && ws.focused) { nextKey = String(ws.key || ws.id || ws.name || ""); break }
-            if (!nextKey && ws && ws.active) nextKey = String(ws.key || ws.id || ws.name || "")
-        }
-        if (_workspacesInitialized && nextKey && nextKey !== _lastFocusedWorkspaceKey) {
-            SoundEffects.play("workspace.switch")
-        }
-        if (nextKey) {
-            _lastFocusedWorkspaceKey = nextKey
-            _workspacesInitialized = true
-        }
-    }
     property bool supported: backendName !== "none"
     property string backendName: "none"
     property bool labwcSession: false

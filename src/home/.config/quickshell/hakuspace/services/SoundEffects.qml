@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "."
 
 QtObject {
@@ -11,8 +12,17 @@ QtObject {
         && AppState.shellBackend === "hikai"
     readonly property real volume: Math.max(0.0, Math.min(1.0, ShellSettingsStore.soundVolume / 100.0))
     property bool available: true
-    property var _engine: null
+    property int _restartAttempts: 0
     property var _lastPlayedMs: ({})
+
+    function _localPath(resolved) {
+        var s = resolved ? resolved.toString() : ""
+        if (s.startsWith("file://")) s = decodeURIComponent(s.slice(7))
+        return s
+    }
+
+    readonly property string _scriptPath: _localPath(Qt.resolvedUrl("sound/hikai_sound_daemon.py"))
+    readonly property string _soundsDir: _localPath(Qt.resolvedUrl("../assets/sounds/obsidian"))
 
     readonly property var _events: ({
         "ui.hover": { group: "hover", cooldownMs: 45 },
@@ -29,7 +39,6 @@ QtObject {
         "sidebar.open": { group: "panels", cooldownMs: 90 },
         "sidebar.close": { group: "panels", cooldownMs: 90 },
         "tab.switch": { group: "panels", cooldownMs: 55 },
-        "workspace.switch": { group: "panels", cooldownMs: 65 },
         "osd.volume": { group: "system", cooldownMs: 45 },
         "osd.brightness": { group: "system", cooldownMs: 45 },
         "osd.mute": { group: "system", cooldownMs: 60 },
@@ -57,44 +66,60 @@ QtObject {
         return false
     }
 
-    function _ensureEngine() {
-        if (_engine || !available) return
-        var comp = Qt.createComponent(Qt.resolvedUrl("sound/SoundEffectEngine.qml"))
-        if (comp.status !== Component.Ready) {
-            available = false
-            console.warn("SoundEffects unavailable:", comp.errorString())
-            return
-        }
-        _engine = comp.createObject(root, {
-            baseUrl: Qt.resolvedUrl("../assets/sounds/obsidian/"),
-            masterVolume: root.volume
-        })
-        if (!_engine) {
-            available = false
-        }
-    }
-
-    function _releaseEngine() {
-        if (_engine) {
-            _engine.destroy()
-            _engine = null
+    function _stopDaemon() {
+        if (daemon.running) {
+            daemon.write("quit\n")
+            daemon.running = false
         }
     }
 
     onEnabledChanged: {
-        if (enabled) _ensureEngine()
-        else _releaseEngine()
-    }
-
-    onVolumeChanged: {
-        if (_engine) _engine.masterVolume = volume
+        if (enabled) {
+            _restartAttempts = 0
+            if (available && _scriptPath.length > 0 && _soundsDir.length > 0) {
+                daemon.running = true
+            }
+        } else {
+            _stopDaemon()
+        }
     }
 
     Component.onCompleted: {
-        if (enabled) _ensureEngine()
+        if (enabled && available && _scriptPath.length > 0 && _soundsDir.length > 0) {
+            daemon.running = true
+        }
     }
 
-    Component.onDestruction: _releaseEngine()
+    Component.onDestruction: _stopDaemon()
+
+    property Process daemon: Process {
+        running: false
+        stdinEnabled: true
+        command: ["python3", "-B", root._scriptPath, root._soundsDir]
+        stderr: SplitParser {
+            onRead: data => console.warn("SoundEffects:", data.trim())
+        }
+        onExited: (code, status) => {
+            if (!root.enabled) return
+            root._restartAttempts += 1
+            if (root._restartAttempts >= 3) {
+                root.available = false
+                console.warn("SoundEffects daemon stopped (exit " + code + "), disabling")
+            } else if (root.available) {
+                restartTimer.restart()
+            }
+        }
+    }
+
+    property Timer restartTimer: Timer {
+        interval: 500
+        repeat: false
+        onTriggered: {
+            if (root.enabled && root.available && !daemon.running) {
+                daemon.running = true
+            }
+        }
+    }
 
     function play(eventId) {
         if (!enabled || !available || volume <= 0) return false
@@ -109,8 +134,11 @@ QtObject {
         if (now - last < meta.cooldownMs) return false
         _lastPlayedMs[eventId] = now
 
-        _ensureEngine()
-        if (!_engine) return false
-        return _engine.play(eventId)
+        if (!daemon.running) {
+            daemon.running = true
+            return false
+        }
+        daemon.write("play " + eventId + " " + volume.toFixed(3) + "\n")
+        return true
     }
 }
