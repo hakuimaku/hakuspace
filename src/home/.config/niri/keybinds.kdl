@@ -119,3 +119,10 @@ binds {
     XF86MonBrightnessUp allow-when-locked=true { spawn-sh "$HOME/.local/bin/level_control.sh brightness-up"; }
     XF86MonBrightnessDown allow-when-locked=true { spawn-sh "$HOME/.local/bin/level_control.sh brightness-down"; }
 }
+
+recent-windows {
+    binds {
+        Alt+Tab { next-window scope="all"; }
+        Alt+Shift+Tab { previous-window scope="all"; }
+    }
+}
