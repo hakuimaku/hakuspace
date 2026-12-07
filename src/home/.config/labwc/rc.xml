@@ -362,10 +362,10 @@
 
         <!-- Window management -->
         <keybind key="A-Tab">
-        <action name="NextWindow" />
+        <action name="NextWindow" workspace="all" />
         </keybind>
         <keybind key="A-S-Tab">
-        <action name="PreviousWindow" />
+        <action name="PreviousWindow" workspace="all" />
         </keybind>
         <keybind key="W-m">
         <action name="ToggleMaximize" />
