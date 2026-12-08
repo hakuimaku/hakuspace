@@ -10,238 +10,204 @@
 -- See https://wiki.hypr.land/Configuring/Basics/Window-Rules/
 -- and https://wiki.hypr.land/Configuring/Basics/Workspace-Rules/
 
--- Set workspaces to be persistent, they are not destroyed when empty
-hl.workspace_rule({ workspace = "1", persistent = true })
-hl.workspace_rule({ workspace = "2", persistent = true })
+local function any_of(list)
+    return table.concat(list, "|")
+end
 
-suppressMaximizeRule = hl.window_rule({
-    name  = "suppress-maximize-events",
-    match = { class = ".*" },
+local function apply_rules(factory, defs)
+    for _, def in ipairs(defs) do
+        local spec = {}
+        for key, value in pairs(def) do
+            if key ~= "var" and key ~= "enabled" then
+                spec[key] = value
+            end
+        end
+        local rule = factory(spec)
+        if def.enabled ~= nil then
+            rule:set_enabled(def.enabled)
+        end
+        if def.var then
+            _G[def.var] = rule
+        end
+    end
+end
 
-    suppress_event = "maximize",
-})
+-- Keep primary workspaces persistent when empty.
+for _, ws in ipairs({ "1", "2" }) do
+    hl.workspace_rule({ workspace = ws, persistent = true })
+end
 
-fixXwaylandDrags = hl.window_rule({
-    name  = "fix-xwayland-drags",
-    match = {
-        class      = "^$",
-        title      = "^$",
-        xwayland   = true,
-        float      = true,
-        fullscreen = false,
-        pin        = false,
+local window_rules = {
+    -- Core behavior
+    {
+        var = "suppressMaximizeRule",
+        name = "suppress-maximize-events",
+        match = { class = ".*" },
+        suppress_event = "maximize",
+        enabled = true,
+    },
+    {
+        var = "fixXwaylandDrags",
+        name = "fix-xwayland-drags",
+        match = {
+            class      = "^$",
+            title      = "^$",
+            xwayland   = true,
+            float      = true,
+            fullscreen = false,
+            pin        = false,
+        },
+        no_focus = true,
+        enabled = true,
+    },
+    {
+        var = "hyprlandRunRule",
+        name = "move-hyprland-run",
+        match = { class = "hyprland-run" },
+        move = "20 monitor_h-120",
+        float = true,
+        enabled = true,
+    },
+    {
+        var = "codeSpecialWorkspace",
+        name = "code-scratchpad",
+        match = { class = any_of({ "code", "com.microsoft.VSCode" }) },
+        workspace = "special:magic",
+        enabled = false,
+    },
+    {
+        var = "fullscreenBorder",
+        name = "fullscreen-border-color",
+        match = { fullscreen = true },
+        border_color = "rgb(FF0000) rgb(880808)",
+        enabled = false,
     },
 
-    no_focus = true,
-})
+    -- Scrolling layout
+    {
+        var = "fullWidth_ScrollingLayout",
+        name = "full_width_scrolling",
+        match = {
+            class = any_of({
+                "code", "com.microsoft.VSCode", "app.zen_browser.zen",
+                "zen.*", "discord", "firefox", "google-chrome", "jetbrains.*",
+            }),
+        },
+        scrolling_width = 1.0,
+        enabled = true,
+    },
+    {
+        var = "specificWidth_ScrollingLayout",
+        name = "specific_width_scrolling",
+        match = { class = any_of({ "thunar", "Thunar" }) },
+        scrolling_width = 0.6,
+        enabled = true,
+    },
 
--- Hyprland-run windowrule
-hyprlandRunRule = hl.window_rule({
-    name  = "move-hyprland-run",
-    match = { class = "hyprland-run" },
+    -- Opacity
+    {
+        var = "opacityCertainApps",
+        name = "opacity-for-certain-apps",
+        match = {
+            class = any_of({
+                "thunar", "Thunar", "kitty", "code", "com.microsoft.VSCode", "jetbrains.*",
+            }),
+        },
+        opacity = 0.9,
+        enabled = true,
+    },
+    {
+        var = "hakuSpaceOpacityRule",
+        name = "opacity-haku",
+        match = { class = any_of({ "seycmd", "seyclock", "seylavat", "seycava" }) },
+        opacity = 0.8,
+        enabled = true,
+    },
 
-    move  = "20 monitor_h-120",
-    float = true,
-})
+    -- Floating windows
+    {
+        var = "floatingCenter",
+        name = "floating-center",
+        match = { class = any_of({ "imv", "mpv", "org.gnome.Calculator", "qs" }) },
+        float = true,
+        size = "800 600",
+        enabled = true,
+    },
+    {
+        var = "floatingApps",
+        name = "floating-apps",
+        match = { title = "Picture-in-Picture" },
+        float = true,
+        enabled = true,
+    },
+    {
+        var = "floatingXdgPortal",
+        name = "xdg-desktop-portal",
+        match = { class = any_of({ "xdg-desktop-portal-(gtk|gnome)", "hyprland-share-picker" }) },
+        float = true,
+        center = true,
+        size = "600 600",
+        enabled = true,
+    },
 
--- VS Code in special workspace
-codeSpecialWorkspace = hl.window_rule({
-    name  = "code-scratchpad",
-    match = { class = "code|com.microsoft.VSCode" },
+    -- Haku Space
+    {
+        name = "haku-left",
+        match = { class = "seycmd" },
+        scrolling_width = 0.6,
+    },
+    {
+        name = "haku-right",
+        match = { class = any_of({ "seyclock", "seylavat", "seycava" }) },
+        scrolling_width = 0.4,
+    },
+    {
+        name = "haku-desktop-icons",
+        match = { title = any_of({ "Rename.*", "Create.*" }) },
+        float = true,
+        size = "300 100",
+    },
+}
 
-    workspace = "special:magic",
-})
+local layer_rules = {
+    -- Classic / general layers
+    {
+        var = "rofiAnimation",
+        name = "rofi-slide",
+        match = { namespace = "rofi" },
+        animation = "slide",
+        blur = true,
+        ignore_alpha = 0.5,
+        enabled = true,
+    },
+    {
+        var = "waybarAnimation",
+        name = "waybar-fade",
+        match = { namespace = "waybar" },
+        animation = "fade",
+        enabled = true,
+    },
+    {
+        var = "swayncAnimation",
+        name = "swaync-control-center",
+        match = { namespace = "swaync-control-center" },
+        animation = "slide right",
+        enabled = true,
+    },
 
--- Set border color to red if window is fullscreen
-fullscreenBorder = hl.window_rule({
-    name  = "fullscreen-border-color",
-    match        = { fullscreen = true },
+    -- Haku Space layers
+    {
+        name = "haku-taskbar",
+        match = { namespace = "taskbar.*" },
+        blur = false,
+        animation = "slide bottom",
+    },
+    -- QML animates geometry directly for these surfaces.
+    { name = "haku-window-navigator",   match = { namespace = "hakuspace-window-navigator" },   no_anim = true },
+    { name = "haku-menu",               match = { namespace = "hakuspace-hakumenu.*" },       no_anim = true },
+    { name = "haku-notification-popup", match = { namespace = "hakuspace-notification-popup.*" }, no_anim = true },
+    { name = "haku-desktop-icons",      match = { namespace = "desktop-icons" },                no_anim = true },
+}
 
-    border_color = "rgb(FF0000) rgb(880808)",
-})
-
-
---------------------------------
-------- SCROLLING LAYOUT -------
---------------------------------
-
-fullWidth_ScrollingLayout = hl.window_rule({
-    name = "full_width_scrolling",
-    match = { class = "code|com.microsoft.VSCode|app.zen_browser.zen|zen.*|discord|firefox|google-chrome|jetbrains.*" },
-
-    scrolling_width = 1.0
-})
-
-specificWidth_ScrollingLayout = hl.window_rule({
-    name = "specific_width_scrolling",
-    match = { class = "thunar|Thunar" },
-
-    scrolling_width = 0.6
-})
-
---------------------------------
------------ OPACITY ------------
---------------------------------
-opacityCertainApps = hl.window_rule({
-    name  = "opacity-for-certain-apps",
-    match = { class = "thunar|Thunar|kitty|code|com.microsoft.VSCode|jetbrains.*" },
-
-    opacity = 0.9,
-})
-
--- Rules for haku.sh
-hakuSpaceOpacityRule = hl.window_rule({
-    name  = "opacity-haku",
-    match = { class = "seycmd|seyclock|seylavat|seycava" },
-
-    opacity = 0.8,
-})
-
-----------------------------------
------------ ANIMATIONS -----------
-----------------------------------
--- Animation for Rofi
-rofiAnimation = hl.layer_rule({
-    name = "rofi-slide",
-    match = { namespace = "rofi" },
-
-    animation = "slide",
-    blur = true,
-    ignore_alpha = 0.5,
-})
--- Animation for Waybar
-waybarAnimation = hl.layer_rule({
-    name = "waybar-fade",
-    match = { namespace = "waybar" },
-
-    animation = "fade",
-})
--- Slide for Swaync
-swayncAnimation = hl.layer_rule({
-    name = "swaync-control-center",
-    match = { namespace = "swaync-control-center" },
-
-    animation = "slide right",
-})
-
--------------------------------------------------
------------ Floating window for apps ------------
--------------------------------------------------
-floatingCenter = hl.window_rule({
-    name  = "floating-center",
-    match = { class = "imv|mpv|org.gnome.Calculator|qs" },
-
-    float = true,
-    size  = "800 600",
-})
-
-floatingApps = hl.window_rule({
-    name  = "floating-apps",
-    match = { title = "Picture-in-Picture" },
-
-    float = true,
-})
-
--- Portal dialogs (save, open, screen share picker) should float centered
-floatingXdgPortal = hl.window_rule({
-    name  = "xdg-desktop-portal",
-    match = { class = "xdg-desktop-portal-(gtk|gnome)|hyprland-share-picker" },
-
-    float = true,
-    center = true,
-    size  = "600 600",
-})
-
----------------------------------
-------- Haku Space Rules --------
----------------------------------
-
--- Rules for haku.sh | scrolling layout
-hl.window_rule({
-    name = "haku-left",
-    match = { class = "seycmd" },
-    scrolling_width = 0.6,
-})
-
-hl.window_rule({
-    name = "haku-right",
-    match = { class = "seyclock|seylavat|seycava" },
-    scrolling_width = 0.4,
-})
-
--- Taskbar style
-hl.layer_rule({
-    name = "haku-taskbar",
-    match = { namespace = "taskbar.*" },
-
-    blur = false,
-    animation = "slide bottom",
-})
-
--- Navigator geometry is animated by QML rather than the compositor.
-hl.layer_rule({
-    name = "haku-window-navigator",
-    match = { namespace = "hakuspace-window-navigator" },
-    no_anim = true,
-})
-
--- HakuMenu geometry is animated by QML rather than the compositor.
-hl.layer_rule({
-    name = "haku-menu",
-    match = { namespace = "hakuspace-hakumenu.*" },
-    no_anim = true,
-})
-
--- Notification popup geometry is animated by QML rather than the compositor.
-hl.layer_rule({
-    name = "haku-notification-popup",
-    match = { namespace = "hakuspace-notification-popup.*" },
-    no_anim = true,
-})
-
--- Desktop icons disable animations.
-hl.layer_rule({
-    name = "haku-desktop-icons",
-    match = { namespace = "desktop-icons" },
-    no_anim = true,
-})
-
--- Desktop icons style - Rename
-hl.window_rule({
-    name = "haku-desktop-icons",
-    match = { namespace = "desktop-icons" },
-    match = { title = "Rename.*|Create.*" },
-
-    float = true,
-    size = "300 100",
-})
-
-
----------------------------------------
----------- Turn on/off rules ----------
----------------------------------------
--- Hyprland useful rules, why not?
-suppressMaximizeRule:set_enabled(true)
-hyprlandRunRule:set_enabled(true)
-fixXwaylandDrags:set_enabled(true)
-
-codeSpecialWorkspace:set_enabled(false) -- VS Code in special workspace
-fullscreenBorder:set_enabled(false) -- Red border for fullscreen windows
-
--- Scrolling layout rules
-fullWidth_ScrollingLayout:set_enabled(true) -- Set width 100% for certain apps
-specificWidth_ScrollingLayout:set_enabled(true) -- Set width 60% for certain apps
-
--- Opacity rules
-opacityCertainApps:set_enabled(true) -- Specific apps opacity
-hakuSpaceOpacityRule:set_enabled(true) -- haku.sh kitty opacity
-
--- Animation rules
-rofiAnimation:set_enabled(true)
-waybarAnimation:set_enabled(true)
-swayncAnimation:set_enabled(true)
-
--- Floating window rules
-floatingCenter:set_enabled(true) -- Floating Centered apps (mpv, imv, calculator)
-floatingApps:set_enabled(true) -- Floating apps (pavucontrol)
-floatingXdgPortal:set_enabled(true) -- Floating xdg-desktop-portal-gtk (save, open, etc.)
+apply_rules(hl.window_rule, window_rules)
+apply_rules(hl.layer_rule, layer_rules)
