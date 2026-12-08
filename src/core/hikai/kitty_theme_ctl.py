@@ -30,6 +30,8 @@ def render(mode, surface, accent):
     ansi = ("#282828", "#cc241d", "#98971a", "#d79921", "#458588", "#b16286", "#689d6a", accent,
             "#595959", "#fb4934", "#b8bb26", "#fabd2f", "#83a598", "#d3869b", "#8ec07c", accent)
     colors.update((f"color{index}", derive(color)["light"]) for index, color in enumerate(ansi))
+    # Reverse ANSI black/white polarity with the surface so fg:black badges (e.g. Starship) stay readable on dark ANSI fills.
+    colors["color0"] = surface
     colors["color7"] = colors["color15"] = accent
     colors["url_color"] = colors["color4"]
     return "".join(f"{key} {value}\n" for key, value in colors.items())
