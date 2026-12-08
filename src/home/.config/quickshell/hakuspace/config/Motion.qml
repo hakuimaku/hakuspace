@@ -69,6 +69,10 @@ QtObject {
     readonly property int hakuMenuOpenDuration: 360
     // Haku menu close duration.
     readonly property int hakuMenuCloseDuration: 308
+    // Haku menu expand open duration.
+    readonly property int hakuMenuExpandOpenDuration: 260
+    // Haku menu expand close duration.
+    readonly property int hakuMenuExpandCloseDuration: 210
     // Haku menu open curve.
     readonly property list<real> hakuMenuOpenCurve: [0.88, 1.31, 0.25, 0.98, 1, 1]
     // Haku menu close curve.

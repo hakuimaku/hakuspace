@@ -29,6 +29,7 @@ QtObject {
     readonly property string hakuMenuHoverScale: (values.chrome && values.chrome.hakuMenuHoverScale) ? values.chrome.hakuMenuHoverScale : "1.05"
     readonly property real hakuMenuHoverScaleDelta: hakuMenuHoverScale === "1.00" ? 0 : hakuMenuHoverScale === "1.10" ? 0.1 : 0.05
     readonly property string hakuMenuTabStyle: (values.chrome && values.chrome.hakuMenuTabStyle === "pill") ? "pill" : "underline"
+    readonly property string hakuMenuAnimation: (values.chrome && values.chrome.hakuMenuAnimation === "slide") ? "slide" : "expand"
     readonly property string navigationOpenTrigger: (values.chrome && values.chrome.navigationOpenTrigger === "click") ? "click" : "hover"
     readonly property string hakuMenuOpenTrigger: (values.chrome && values.chrome.hakuMenuOpenTrigger === "click") ? "click" : "hover"
     readonly property int baseRadius: values.appearance.baseRadius
@@ -89,6 +90,7 @@ QtObject {
                         : key === "notificationPopupPosition" ? ["center", "anchor"]
                         : key === "hakuMenuHoverScale" ? ["1.00", "1.05", "1.10"]
                         : key === "hakuMenuTabStyle" ? ["underline", "pill"]
+                        : key === "hakuMenuAnimation" ? ["expand", "slide"]
                         : (key === "navigationOpenTrigger" || key === "hakuMenuOpenTrigger") ? ["hover", "click"]
                         : ["scale", "fade", "unfold", "blur", "slide"]
                     if (chromeAllowed.indexOf(value) < 0) return false

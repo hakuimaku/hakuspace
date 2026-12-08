@@ -278,7 +278,8 @@ Item {
             id: morph
             onSettled: isShown => { if (!isShown && !root.panelOpen) root.visuallyClosed = true }
             // Center the menu physically; the captured App Menu rect owns interaction only.
-            anchorRect: ({x: root.screenWidth / 2, y: root.menuTop, width: 0, height: 0})
+            readonly property real expandSeedWidth: Math.min(200, root.targetMenuWidth)
+            anchorRect: ({x: root.screenWidth / 2 - expandSeedWidth / 2, y: root.menuTop, width: expandSeedWidth, height: 0})
             hostRect: ({x: 0, y: 0, width: root.screenWidth, height: root.screenHeight})
             shown: root.panelOpen && root.contentReady
             contentW: root.targetMenuWidth
@@ -288,13 +289,16 @@ Item {
             padX: 0
             padY: 0
             snap: 0
+            openStyle: ShellSettingsStore.hakuMenuAnimation
             bounds: ScreenGeometry.horizontalBounds(root.screenWidth)
-            openDuration: root.reducedMotion ? 0 : HAnimation.hakuMenuOpenDuration
-            closeDuration: root.reducedMotion ? 0 : HAnimation.hakuMenuCloseDuration
+            openDuration: root.reducedMotion ? 0 : (openStyle === "expand" ? HAnimation.hakuMenuExpandOpenDuration : HAnimation.hakuMenuOpenDuration)
+            closeDuration: root.reducedMotion ? 0 : (openStyle === "expand" ? HAnimation.hakuMenuExpandCloseDuration : HAnimation.hakuMenuCloseDuration)
             retargetDuration: root.reducedMotion ? 0 : HAnimation.hakuMenuResizeDuration
             retargetHeightDuration: root.reducedMotion ? 0 : HAnimation.hakuMenuResizeDuration
             retargetHeightCurve: HAnimation.hakuMenuResizeCurve
             retargetWidthCurve: HAnimation.hakuMenuResizeCurve
+            openWidthCurve: HAnimation.dockOpenCurve
+            closeWidthCurve: HAnimation.dockCloseCurve
             openHeightCurve: HAnimation.hakuMenuOpenCurve
             closeHeightCurve: HAnimation.hakuMenuCloseCurve
         }

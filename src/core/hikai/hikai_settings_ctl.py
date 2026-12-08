@@ -11,13 +11,14 @@ from pathlib import Path
 
 # Keep runtime state outside this versioned preference schema.
 DEFAULTS = {
-    "version": 13,
+    "version": 14,
     "chrome": {
         "statusEdge": "top",
         "notificationPopupPosition": "center",
         "actionLayerAnimation": "scale",
         "hakuMenuHoverScale": "1.05",
         "hakuMenuTabStyle": "underline",
+        "hakuMenuAnimation": "expand",
         "navigationOpenTrigger": "hover",
         "hakuMenuOpenTrigger": "hover",
     },
@@ -54,6 +55,7 @@ CHROME_ALLOWED = {
     "actionLayerAnimation": ("scale", "fade", "unfold", "blur", "slide"),
     "hakuMenuHoverScale": ("1.00", "1.05", "1.10"),
     "hakuMenuTabStyle": ("underline", "pill"),
+    "hakuMenuAnimation": ("expand", "slide"),
     "navigationOpenTrigger": ("hover", "click"),
     "hakuMenuOpenTrigger": ("hover", "click"),
 }
@@ -65,7 +67,7 @@ def validate(values, partial=False):
         raise ValueError("expected a shell settings object with known fields")
     if not partial and set(values) != set(DEFAULTS):
         raise ValueError("missing shell settings fields")
-    if "version" in values and (type(values["version"]) is not int or values["version"] != 13):
+    if "version" in values and (type(values["version"]) is not int or values["version"] != 14):
         raise ValueError("unsupported schema version")
     for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"):
         if section not in values:
@@ -245,6 +247,14 @@ def migrate(values):
                     values["topbar"][key] = copy.deepcopy(DEFAULTS["topbar"][key])
         values["version"] = 13
         values.setdefault("sound", copy.deepcopy(DEFAULTS["sound"]))
+        return migrate(values)[0], True
+    if type(original_version) is int and original_version == 13:
+        values = copy.deepcopy(values)
+        if type(values.get("chrome")) is dict:
+            current = values["chrome"].get("hakuMenuAnimation")
+            if "hakuMenuAnimation" not in values["chrome"] or type(current) is not str or current not in CHROME_ALLOWED["hakuMenuAnimation"]:
+                values["chrome"]["hakuMenuAnimation"] = DEFAULTS["chrome"]["hakuMenuAnimation"]
+        values["version"] = 14
         return validate(values), True
     return validate(values), False
 
