@@ -185,7 +185,8 @@ class CockpitScreen(Screen):
         ("left", "opt_prev", "Prev"),
         ("right", "opt_next", "Next"),
         ("enter", "trigger", "Execute"),
-        ("q", "quit", "Quit"),
+        ("q", "quit_app", "Quit"),
+        ("ctrl+c", "quit_app", "Quit"),
     ]
 
     WMS = ["hyprland", "niri", "mango", "labwc"]
@@ -318,6 +319,9 @@ class CockpitScreen(Screen):
         )
 
         self.query_one("#right-pane", Static).update(top_info + host_info)
+
+    def action_quit_app(self) -> None:
+        self.app.exit()
 
     def action_move_up(self) -> None:
         self.cursor = (self.cursor - 1) % len(self.MENU_ROWS)

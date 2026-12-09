@@ -32,3 +32,5 @@ build/
 
 # Ignore local release summaries and reports
 /reports/
+
+.venv/

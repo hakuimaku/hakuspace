@@ -17,9 +17,11 @@ Options:
   --mode <name>      Deployment mode: symlink (default) or copy
   --dry-run          Print every step that would run; change nothing
   -y, --yes          Accept every prompt (unattended install)
+  --no-tui           Skip the control deck; run the plain CLI installer
   -h, --help         Show this help
 
 Examples:
+  ./install.sh                                # control deck (no arguments needed)
   ./install.sh --dry-run                      # preview, touches nothing
   ./install.sh --dry-run --wm niri --mode copy
   ./install.sh --wm niri --mode symlink
@@ -29,6 +31,7 @@ EOF
 
 ASSUME_YES=0
 DRY_RUN=0
+NO_TUI=0
 WM_ARGS=()
 MODE_ARG=""
 
@@ -44,6 +47,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         -y|--yes)
             ASSUME_YES=1
+            shift
+            ;;
+        --no-tui)
+            NO_TUI=1
             shift
             ;;
         --wm)
@@ -98,6 +105,28 @@ if (( ! DRY_RUN )); then
 fi
 [[ -d "$HAKU_DIR/src" ]] || { echo "Incomplete checkout: $HAKU_DIR/src missing. Re-clone HakuSpace." >&2; exit 1; }
 [[ -w "$HOME" ]] || { echo "HOME ($HOME) is not writable." >&2; exit 1; }
+
+# Bare ./install.sh opens the Textual control deck; any argument keeps the CLI.
+if (( ! DRY_RUN && ! NO_TUI )) && (( ${#INSTALL_ARGS[@]} == 0 )) && [[ -t 0 && -t 1 ]]; then
+    tui_python=""
+    for candidate in "$HAKU_DIR/.venv/bin/python" python3; do
+        command -v "$candidate" >/dev/null 2>&1 || continue
+        "$candidate" -c 'import textual' >/dev/null 2>&1 && { tui_python="$candidate"; break; }
+    done
+    if [[ -n "$tui_python" ]]; then
+        exec "$tui_python" "$HAKU_DIR/scripts/hakudeck.py"
+    fi
+    # First bare run: provision the deck's venv once, then never again.
+    if command -v python3 >/dev/null 2>&1; then
+        echo "Setting up the control deck (Textual) in .venv ..." >&2
+        if python3 -m venv "$HAKU_DIR/.venv" >/dev/null 2>&1 \
+           && "$HAKU_DIR/.venv/bin/pip" install --quiet --disable-pip-version-check textual==8.2.8; then
+            exec "$HAKU_DIR/.venv/bin/python" "$HAKU_DIR/scripts/hakudeck.py"
+        fi
+    fi
+    echo "Control deck unavailable (needs python3 + Textual); running the CLI installer." >&2
+    echo "  Manual setup: python3 -m venv .venv && .venv/bin/pip install textual==8.2.8" >&2
+fi
 
 if (( DRY_RUN )); then
     echo "DRY RUN: printing every step, changing nothing."
