@@ -160,5 +160,11 @@ Full technical and developer documentation lives in `docs/` (Vietnamese translat
 
 - Personal dotfiles setup — PRs and forks are welcome.
 - **Maintainer:** [hakuimaku](https://github.com/hakuimaku) · **Wallpapers:** [hakuspace-archive](https://github.com/hakuimaku/hakuspace-archive)
-- **Community attribution:** [tspillow](https://github.com/tspillow) contributed the former `tokyo` Waybar style (commits `5267a4df`, `4ea823c2`), removed when Classic unified around the 8-scheme layout; last retained at commit [`05957567`](https://github.com/hakuimaku/hakuspace/tree/059575675bd2e5a064d18e6697d9b14155a64937/src/home/.config/waybar/tokyo).
 - **License:** MIT
+
+### Community contributors
+
+| Contributor | Contribution | References |
+|---|---|---|
+| [tspillow](https://github.com/tspillow) | Created the `tokyo` Waybar style, retired when Classic adopted the 8-scheme layout. | [`5267a4df`](https://github.com/hakuimaku/hakuspace/commit/5267a4df), [`4ea823c2`](https://github.com/hakuimaku/hakuspace/commit/4ea823c2) · [Last version](https://github.com/hakuimaku/hakuspace/tree/059575675bd2e5a064d18e6697d9b14155a64937/src/home/.config/waybar/tokyo) |
+| [Arucaden](https://github.com/Arucaden) | Added auto-hide mode for Hikai status bars. | [PR #41](https://github.com/hakuimaku/hakuspace/pull/41) |
