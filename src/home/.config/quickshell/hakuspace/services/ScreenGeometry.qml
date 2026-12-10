@@ -59,6 +59,14 @@ QtObject {
         else delete next[name]
         taskbarCenterRects = next
     }
+    property var readyStatusBars: ({})
+    function setStatusBarReady(name, ready) {
+        if (!name || !!readyStatusBars[name] === ready) return
+        var next = Object.assign({}, readyStatusBars)
+        if (ready) next[name] = true
+        else delete next[name]
+        readyStatusBars = next
+    }
     property var hakuMenuVisuals: ({})
     function setHakuMenuVisual(name, active) {
         if (!name || !!hakuMenuVisuals[name] === active) return

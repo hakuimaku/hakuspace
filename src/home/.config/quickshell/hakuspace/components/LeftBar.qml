@@ -32,19 +32,22 @@ PanelWindow {
     )
     property bool revealed: false
     readonly property bool shown: statusActive && (always || revealed || externalHold)
-    property real revealProgress: shown ? 1.0 : 0.0
+    readonly property bool revealTarget: always || (statusActive && (revealed || externalHold))
+    readonly property bool barReady: statusActive && revealProgress >= 0.99
+    property string readyOutput: ""
+    property real revealProgress: revealTarget ? 1.0 : 0.0
     Behavior on revealProgress {
         NumberAnimation {
-            duration: (root.always || root.reducedMotion) ? 0 : (root.shown ? HAnimation.dockOpenDuration : HAnimation.dockCloseDuration)
+            duration: root.reducedMotion ? 0 : (root.revealTarget ? HAnimation.dockOpenDuration : HAnimation.dockCloseDuration)
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.shown ? HAnimation.dockOpenCurve : HAnimation.dockCloseCurve
+            easing.bezierCurve: root.revealTarget ? HAnimation.dockOpenCurve : HAnimation.dockCloseCurve
             onRunningChanged: {
                 if (running) lifetime.beginAnimationLease()
                 else lifetime.endAnimationLease()
             }
         }
     }
-    readonly property real barOffsetX: root.always ? 0 : -bar.width * (1 - root.revealProgress)
+    readonly property real barOffsetX: -bar.width * (1 - root.revealProgress)
 
     color: "transparent"
     visible: BarTransitionState.leftWindowMapped
@@ -52,6 +55,17 @@ PanelWindow {
 
     function reveal() { if (autoHideActive) revealed = true }
     function close() { revealed = false }
+    function syncReadyState() {
+        var name = modelData ? modelData.name : ""
+        if (readyOutput && readyOutput !== name) ScreenGeometry.setStatusBarReady(readyOutput, false)
+        readyOutput = name
+        ScreenGeometry.setStatusBarReady(name, barReady)
+    }
+
+    Component.onCompleted: syncReadyState()
+    Component.onDestruction: ScreenGeometry.setStatusBarReady(readyOutput, false)
+    onModelDataChanged: syncReadyState()
+    onBarReadyChanged: syncReadyState()
 
     onShownChanged: {
         if (shown && autoHideActive) Qt.callLater(function() {
@@ -82,7 +96,7 @@ PanelWindow {
         x: 0; y: 0
         width: root.autoHideActive ? root.triggerWidth : 0
         height: root.autoHideActive ? root.height : 0
-        Region { item: root.statusActive && (root.always || root.revealProgress > 0.001) ? bar : null }
+        Region { item: root.statusActive && root.revealProgress > 0.001 ? bar : null }
     }
 
     HoverHandler {
@@ -104,7 +118,7 @@ PanelWindow {
 
     Rectangle {
         id: bar
-        visible: root.statusActive && (root.always || root.revealProgress > 0.001)
+        visible: root.statusActive && root.revealProgress > 0.001
         x: root.barOffsetX
         width: ScreenGeometry.leftBarWidth
         height: parent.height

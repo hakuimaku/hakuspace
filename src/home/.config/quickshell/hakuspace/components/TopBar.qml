@@ -26,12 +26,15 @@ PanelWindow {
     )
     property bool revealed: false
     readonly property bool shown: statusActive && (always || revealed || externalHold)
-    property real revealProgress: shown ? 1.0 : 0.0
+    readonly property bool revealTarget: always || (statusActive && (revealed || externalHold))
+    readonly property bool barReady: statusActive && revealProgress >= 0.99
+    property string readyOutput: ""
+    property real revealProgress: revealTarget ? 1.0 : 0.0
     Behavior on revealProgress {
         NumberAnimation {
-            duration: (root.always || root.reducedMotion) ? 0 : (root.shown ? HAnimation.dockOpenDuration : HAnimation.dockCloseDuration)
+            duration: root.reducedMotion ? 0 : (root.revealTarget ? HAnimation.dockOpenDuration : HAnimation.dockCloseDuration)
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.shown ? HAnimation.dockOpenCurve : HAnimation.dockCloseCurve
+            easing.bezierCurve: root.revealTarget ? HAnimation.dockOpenCurve : HAnimation.dockCloseCurve
             onRunningChanged: {
                 if (running) lifetime.beginAnimationLease()
                 else lifetime.endAnimationLease()
@@ -43,7 +46,7 @@ PanelWindow {
     property real barH: Theme.topBarHeight
     property real tipAreaH: 220
     readonly property real triggerHeight: 4
-    readonly property real barOffsetY: root.always ? 0 : -root.barH * (1 - root.revealProgress)
+    readonly property real barOffsetY: -root.barH * (1 - root.revealProgress)
     // Bound the drawing plane to bar + tooltip/OSD headroom while keeping screen-origin (0, 0).
     anchors { top: true; left: true; right: true }
     implicitHeight: Math.ceil(root.barH + root.tipAreaH)
@@ -52,6 +55,17 @@ PanelWindow {
 
     function reveal() { if (autoHideActive) revealed = true }
     function close() { revealed = false }
+    function syncReadyState() {
+        var name = modelData ? modelData.name : ""
+        if (readyOutput && readyOutput !== name) ScreenGeometry.setStatusBarReady(readyOutput, false)
+        readyOutput = name
+        ScreenGeometry.setStatusBarReady(name, barReady)
+    }
+
+    Component.onCompleted: syncReadyState()
+    Component.onDestruction: ScreenGeometry.setStatusBarReady(readyOutput, false)
+    onModelDataChanged: syncReadyState()
+    onBarReadyChanged: syncReadyState()
 
     onShownChanged: {
         if (shown && autoHideActive) Qt.callLater(function() {
@@ -107,7 +121,7 @@ PanelWindow {
             width: root.autoHideActive ? Math.max(0, root.width - rightStart) : 0
             height: root.autoHideActive ? root.triggerHeight : 0
         }
-        Region { item: root.statusActive && (root.always || root.revealProgress > 0.001) ? barBg : null }
+        Region { item: root.statusActive && root.revealProgress > 0.001 ? barBg : null }
     }
 
     HoverHandler {
@@ -130,7 +144,7 @@ PanelWindow {
     // Primary background chassis and container of the top status bar.
     Rectangle {
         id: barBg
-        visible: root.statusActive && (root.always || root.revealProgress > 0.001)
+        visible: root.statusActive && root.revealProgress > 0.001
         y: root.barOffsetY
         width: parent.width
         height: root.barH

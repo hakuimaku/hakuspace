@@ -34,28 +34,33 @@ Item {
         // Draw only the small corner masks and rails instead of repainting an output-sized image.
         Item {
             id: frame
+            readonly property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
             readonly property bool transitionDriven: BarTransitionState.hostActive && BarTransitionState.armed
             readonly property string activeEdge: BarTransitionState.phase === "hiding" ? BarTransitionState.fromEdge
                 : BarTransitionState.active ? BarTransitionState.toEdge
                 : BarTransitionState.settledEdge
-            function edgeX(edge) { return (edge === "left" && !ChromeLayout.statusBarAutoHide) ? ScreenGeometry.leftBarWidth : 0 }
-            function edgeY(edge) { return (edge === "top" && !ChromeLayout.statusBarAutoHide) ? Math.round(Theme.topBarHeight) : 0 }
-            function edgeBottomReserve(edge) { return (edge === "bottom" && !ChromeLayout.statusBarAutoHide) ? ScreenGeometry.taskbarHeight : 0 }
-            function edgeLeftRail(edge) { return (edge === "left" && !ChromeLayout.statusBarAutoHide) ? 0 : t }
-            function edgeTopInset(edge) { return (edge === "top" && !ChromeLayout.statusBarAutoHide) ? 0 : t }
-            function edgeBottomInset(edge) { return (edge === "bottom" && !ChromeLayout.statusBarAutoHide) ? 0 : t }
+            readonly property string edge: transitionDriven ? activeEdge : ChromeLayout.statusEdge
+            readonly property bool reservingBar: !ChromeLayout.statusBarAutoHide
+            property real reserveProgress: reservingBar ? 1.0 : 0.0
+            Behavior on reserveProgress {
+                NumberAnimation {
+                    duration: frame.reducedMotion ? 0
+                        : (frame.reservingBar ? HAnimation.dockOpenDuration : HAnimation.dockCloseDuration)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: frame.reservingBar ? HAnimation.dockOpenCurve : HAnimation.dockCloseCurve
+                }
+            }
+            readonly property real bottomReserve: edge === "bottom" ? Math.round(ScreenGeometry.taskbarHeight * reserveProgress) : 0
 
             opacity: transitionDriven ? BarTransitionState.modulesOpacity : 1
-            x: transitionDriven ? edgeX(activeEdge) : ScreenGeometry.leftChromeWidth
+            x: edge === "left" ? ScreenGeometry.leftBarWidth * reserveProgress : 0
             width: parent.width - x
-            y: transitionDriven ? edgeY(activeEdge) : (ChromeLayout.topBarReserved ? Math.round(Theme.topBarHeight) : 0)
-            height: transitionDriven
-                ? Math.max(0, parent.height - y - edgeBottomReserve(activeEdge))
-                : Math.max(0, parent.height - y - rootItem.taskbarInset)
+            y: edge === "top" ? Math.round(Theme.topBarHeight * reserveProgress) : 0
+            height: Math.max(0, parent.height - y - bottomReserve)
             readonly property real t: rootItem.sideInset
-            readonly property real leftRail: transitionDriven ? edgeLeftRail(activeEdge) : (ChromeLayout.leftBarReserved ? 0 : t)
-            readonly property real topInset: transitionDriven ? edgeTopInset(activeEdge) : ScreenGeometry.topBorderThickness
-            readonly property real bottomInset: transitionDriven ? edgeBottomInset(activeEdge) : ScreenGeometry.bottomInset
+            readonly property real leftRail: edge === "left" ? t * (1 - reserveProgress) : t
+            readonly property real topInset: edge === "top" ? t * (1 - reserveProgress) : t
+            readonly property real bottomInset: edge === "bottom" ? t * (1 - reserveProgress) : t
             readonly property real r: ScreenGeometry.maskRadius(width, height)
             Repeater {
                 model: 4

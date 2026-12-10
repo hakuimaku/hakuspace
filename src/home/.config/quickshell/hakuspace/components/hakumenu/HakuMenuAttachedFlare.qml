@@ -27,6 +27,10 @@ Item {
         && UiState.hakuMenuStyle === presentation
         && UiState.hakuMenuMode !== "closed"
         && UiState.hakuMenuScreenName === modelData.name
+    // Wait for an auto-hiding attached bar (TopBar or Taskbar) to finish sliding in before unfolding HakuMenu.
+    readonly property bool hostBarReady: !ChromeLayout.statusBarAutoHide || UiState.hakuMenuSource === "dockbar"
+        || ChromeLayout.leftBarMode
+        || (!!modelData && !!ScreenGeometry.readyStatusBars[modelData.name])
     // Retain the real App Menu rect while the closing morph finishes.
     property var capturedAnchor: null
     // Keep the outgoing profile until its visual close completes.
@@ -147,6 +151,7 @@ Item {
             })
         } else {
             menu.clearPrimaryFocus()
+            if (morph.mHeight <= 0.01 && !morph.shown) visuallyClosed = true
         }
     }
 
@@ -285,7 +290,7 @@ Item {
             // Center the menu physically; the captured App Menu rect owns interaction only.
             anchorRect: ({x: root.screenWidth / 2, y: root.menuTop, width: 0, height: 0})
             hostRect: ({x: 0, y: 0, width: root.screenWidth, height: root.screenHeight})
-            shown: root.panelOpen && root.contentReady
+            shown: root.panelOpen && root.contentReady && root.hostBarReady
             contentW: root.targetMenuWidth
             contentH: root.surfaceHeight
             minW: 0

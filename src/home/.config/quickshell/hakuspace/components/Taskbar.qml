@@ -32,19 +32,21 @@ Item {
     )
     property bool revealed: false
     readonly property bool shown: active && (always || revealed || externalHold)
-    property real revealProgress: shown ? 1.0 : 0.0
+    readonly property bool revealTarget: always || (visualActive && (revealed || externalHold))
+    readonly property bool barReady: visualActive && revealProgress >= 0.99
+    property real revealProgress: revealTarget ? 1.0 : 0.0
     Behavior on revealProgress {
         NumberAnimation {
-            duration: (root.always || root.reducedMotion) ? 0 : (root.shown ? HAnimation.dockOpenDuration : HAnimation.dockCloseDuration)
+            duration: root.reducedMotion ? 0 : (root.revealTarget ? HAnimation.dockOpenDuration : HAnimation.dockCloseDuration)
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.shown ? HAnimation.dockOpenCurve : HAnimation.dockCloseCurve
+            easing.bezierCurve: root.revealTarget ? HAnimation.dockOpenCurve : HAnimation.dockCloseCurve
             onRunningChanged: {
                 if (running) lifetime.beginAnimationLease()
                 else lifetime.endAnimationLease()
             }
         }
     }
-    readonly property real slideOffsetY: root.always ? 0 : root.targetHeight * (1 - root.revealProgress)
+    readonly property real slideOffsetY: root.targetHeight * (1 - root.revealProgress)
     readonly property real targetHeight: ScreenGeometry.taskbarHeight
     readonly property var safeRect: Safe.rect((taskbarWindow.width - appContent.viewportWidth) / 2 - Theme.hugRadius,
         taskbarWindow.height - targetHeight - appContent.headroom, appContent.viewportWidth + Theme.hugRadius * 2,
@@ -55,13 +57,24 @@ Item {
         (root.modelData ? root.modelData.height : taskbarWindow.height) - targetHeight,
         Math.min(taskbarWindow.width, statusModules.centerViewportWidth), targetHeight) : null
     property string registeredOutput: ""
+    property string readyOutput: ""
     onCenterRectChanged: syncGeometry()
-    onModelDataChanged: syncGeometry()
-    Component.onCompleted: syncGeometry()
-    Component.onDestruction: ScreenGeometry.setTaskbarCenterRect(registeredOutput, null)
+    onModelDataChanged: { syncGeometry(); syncReadyState() }
+    Component.onCompleted: { syncGeometry(); syncReadyState() }
+    Component.onDestruction: {
+        ScreenGeometry.setTaskbarCenterRect(registeredOutput, null)
+        ScreenGeometry.setStatusBarReady(readyOutput, false)
+    }
 
     function reveal() { if (autoHideActive && !menuOwned) revealed = true }
     function close() { appContent.cancelTermination(); revealed = false }
+    function syncReadyState() {
+        var name = modelData ? modelData.name : ""
+        if (readyOutput && readyOutput !== name) ScreenGeometry.setStatusBarReady(readyOutput, false)
+        readyOutput = name
+        ScreenGeometry.setStatusBarReady(name, barReady)
+    }
+    onBarReadyChanged: syncReadyState()
     onShownChanged: {
         if (shown && autoHideActive) Qt.callLater(function() {
             if (!root || !root.modelData || !root.shown || !root.autoHideActive || !lifetime || !hover) return
@@ -143,8 +156,8 @@ Item {
             Region {
                 x: 0
                 y: taskbarWindow.height - root.targetHeight + root.slideOffsetY
-                width: root.visualActive && (root.always || root.revealProgress > 0.001) ? taskbarWindow.width : 0
-                height: root.visualActive && (root.always || root.revealProgress > 0.001) ? Math.max(0, root.targetHeight - root.slideOffsetY) : 0
+                width: root.visualActive && root.revealProgress > 0.001 ? taskbarWindow.width : 0
+                height: root.visualActive && root.revealProgress > 0.001 ? Math.max(0, root.targetHeight - root.slideOffsetY) : 0
             }
             Region {
                 x: root.safeRect.x; y: root.safeRect.y
@@ -179,7 +192,7 @@ Item {
             width: parent.width
             height: parent.height
             y: root.slideOffsetY
-            visible: root.visualActive && (root.always || root.revealProgress > 0.001)
+            visible: root.visualActive && root.revealProgress > 0.001
             Rectangle {
                 objectName: "taskbar-surface"
                 y: taskbarWindow.height - root.targetHeight
