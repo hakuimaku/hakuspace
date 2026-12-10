@@ -39,6 +39,7 @@ wallpaper_select.sh
 shutdown.sh
 exit.sh
 record.sh
+display_share.sh
 clipboard_menu.sh
 emoji_menu.sh
 shell_switcher.sh

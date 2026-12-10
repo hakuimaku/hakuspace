@@ -127,6 +127,34 @@ var actionMenuRecordModes = [
     }
 ]
 
+// Wired display projection modes resolved by display_share_ctl.py.
+var actionMenuDisplayShareModes = [
+    {
+        id: "pc-only",
+        icon: "󰌢",
+        label: "PC Screen Only",
+        secondary: "Primary display only"
+    },
+    {
+        id: "duplicate",
+        icon: "󰍺",
+        label: "Duplicate",
+        secondary: "Mirror primary display"
+    },
+    {
+        id: "extend",
+        icon: "󰍹",
+        label: "Extend",
+        secondary: "Extend across displays"
+    },
+    {
+        id: "second-only",
+        icon: "󰹑",
+        label: "Second Screen Only",
+        secondary: "External display only"
+    }
+]
+
 // Shell backends in their display order.
 var actionMenuShellBackends = [
     {

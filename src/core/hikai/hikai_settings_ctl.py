@@ -11,7 +11,7 @@ from pathlib import Path
 
 # Keep runtime state outside this versioned preference schema.
 DEFAULTS = {
-    "version": 14,
+    "version": 15,
     "chrome": {
         "statusEdge": "top",
         "barVisibilityMode": "always",
@@ -19,6 +19,7 @@ DEFAULTS = {
         "actionLayerAnimation": "scale",
         "hakuMenuHoverScale": "1.05",
         "hakuMenuTabStyle": "underline",
+        "hakuMenuAnimation": "expand",
         "navigationOpenTrigger": "hover",
         "hakuMenuOpenTrigger": "hover",
     },
@@ -56,6 +57,7 @@ CHROME_ALLOWED = {
     "actionLayerAnimation": ("scale", "fade", "unfold", "blur", "slide"),
     "hakuMenuHoverScale": ("1.00", "1.05", "1.10"),
     "hakuMenuTabStyle": ("underline", "pill"),
+    "hakuMenuAnimation": ("expand", "slide"),
     "navigationOpenTrigger": ("hover", "click"),
     "hakuMenuOpenTrigger": ("hover", "click"),
 }
@@ -67,7 +69,7 @@ def validate(values, partial=False):
         raise ValueError("expected a shell settings object with known fields")
     if not partial and set(values) != set(DEFAULTS):
         raise ValueError("missing shell settings fields")
-    if "version" in values and (type(values["version"]) is not int or values["version"] != 14):
+    if "version" in values and (type(values["version"]) is not int or values["version"] != 15):
         raise ValueError("unsupported schema version")
     for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"):
         if section not in values:
@@ -250,9 +252,20 @@ def migrate(values):
         return migrate(values)[0], True
     if type(original_version) is int and original_version == 13:
         values = copy.deepcopy(values)
-        values["version"] = 14
         if type(values.get("chrome")) is dict:
-            values["chrome"].setdefault("barVisibilityMode", DEFAULTS["chrome"]["barVisibilityMode"])
+            current = values["chrome"].get("hakuMenuAnimation")
+            if "hakuMenuAnimation" not in values["chrome"] or type(current) is not str or current not in CHROME_ALLOWED["hakuMenuAnimation"]:
+                values["chrome"]["hakuMenuAnimation"] = DEFAULTS["chrome"]["hakuMenuAnimation"]
+        values["version"] = 14
+        return migrate(values)[0], True
+    if type(original_version) is int and original_version == 14:
+        values = copy.deepcopy(values)
+        if type(values.get("chrome")) is dict:
+            for key in ("barVisibilityMode", "hakuMenuAnimation"):
+                current = values["chrome"].get(key)
+                if key not in values["chrome"] or type(current) is not str or current not in CHROME_ALLOWED[key]:
+                    values["chrome"][key] = DEFAULTS["chrome"][key]
+        values["version"] = 15
         return validate(values), True
     return validate(values), False
 

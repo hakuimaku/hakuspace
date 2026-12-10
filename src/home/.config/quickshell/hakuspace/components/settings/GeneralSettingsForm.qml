@@ -47,7 +47,9 @@ Column {
             readonly property var state: SettingsCoordinator.state(descriptor.id)
             readonly property var value: SettingsCoordinator.read(descriptor.id)
             readonly property string settingsNavSection: descriptor.group
-            readonly property bool hasSidePreview: descriptor.id === "shell.chrome.actionLayerAnimation"
+            readonly property bool hasActionLayerPreview: descriptor.id === "shell.chrome.actionLayerAnimation"
+            readonly property bool hasHakuMenuPreview: descriptor.id === "shell.chrome.hakuMenuAnimation"
+            readonly property bool hasSidePreview: hasActionLayerPreview || hasHakuMenuPreview
             property alias control: control
             expanded: state.visible
             width: root.width
@@ -87,12 +89,22 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(240, Math.max(176, Math.round(parent.width * 0.36)))
                 height: 124
-                sourceComponent: Component {
-                    ActionLayerAnimationPreview {
-                        style: row.control.item && row.control.item.previewValue
-                            ? row.control.item.previewValue
-                            : String(row.value || "scale")
-                    }
+                sourceComponent: row.hasHakuMenuPreview ? hakuMenuPreviewComponent : actionLayerPreviewComponent
+            }
+            Component {
+                id: actionLayerPreviewComponent
+                ActionLayerAnimationPreview {
+                    style: row.control.item && row.control.item.previewValue
+                        ? row.control.item.previewValue
+                        : String(row.value || "scale")
+                }
+            }
+            Component {
+                id: hakuMenuPreviewComponent
+                HakuMenuAnimationPreview {
+                    style: row.control.item && row.control.item.previewValue
+                        ? row.control.item.previewValue
+                        : String(row.value || "expand")
                 }
             }
             Component { id: toggle; SettingsSwitch { checked: row.value === true; shortcutTarget: root.shortcutTarget; Accessible.name: row.descriptor.label; onToggled: value => row.set(value, false) } }

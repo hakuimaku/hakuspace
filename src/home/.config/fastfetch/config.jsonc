@@ -55,8 +55,8 @@
         },
         {
             "type": "disk",
-            "key": "  {#90}│ └{#}   disk   ",
-            "folders": "/"
+            "key": "  {#90}│ ├{#}   disk   ",
+            "format": "{size-used} / {size-total} ({size-percentage}) - {filesystem} [{mountpoint}]"
         },
         {
             "type": "colors",

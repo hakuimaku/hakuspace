@@ -19,6 +19,7 @@ Item {
     property real padX: 24
     property real padY: 16
     property real snap: 48
+    property string openStyle: "slide"
     property int openDuration: HAnimation.normal
     property int closeDuration: HAnimation.normal
     property var openWidthCurve: HAnimation.spatialCurve
@@ -96,10 +97,26 @@ Item {
         // such as General <-> Drun/Theme resizing.
         if (mHeight <= 0.01 && eH > 0
                 && !animStart.running && !animEnd.running && !animHeight.running) {
-            mStart = eL;
-            mEnd = eR;
-            mHeight = 0;
-            _lastExpected = {start: eL, end: eR, height: eH};
+            if (openStyle === "expand") {
+                mStart = anchor.start;
+                mEnd = anchor.end;
+                mHeight = 0;
+                _lastExpected = {start: eL, end: eR, height: eH};
+
+                _activeWidthCurve = openWidthCurve;
+                animStart.duration = openDuration;
+                animStart.to = eL;
+                animStart.restart();
+
+                animEnd.duration = openDuration;
+                animEnd.to = eR;
+                animEnd.restart();
+            } else {
+                mStart = eL;
+                mEnd = eR;
+                mHeight = 0;
+                _lastExpected = {start: eL, end: eR, height: eH};
+            }
 
             animHeight.to = eH;
             _activeHeightCurve = openHeightCurve;
@@ -152,11 +169,27 @@ Item {
         } else {
             throttleTimer.stop();
             // Opening resolves the horizontal span first and then reveals the
-            // surface vertically. Closing is the exact visual reverse: keep
-            // the current span stable while the surface slides back up. Once
-            // height reaches zero, the span can snap to the anchor invisibly.
-            animStart.stop();
-            animEnd.stop();
+            // surface vertically (or expands from the anchor in "expand" mode).
+            // Closing is the visual reverse.
+            if (openStyle === "expand") {
+                var closeAnchor = anchorSpan();
+                if (closeAnchor) {
+                    _activeWidthCurve = closeWidthCurve;
+                    animStart.duration = closeDuration;
+                    animStart.to = closeAnchor.start;
+                    animStart.restart();
+
+                    animEnd.duration = closeDuration;
+                    animEnd.to = closeAnchor.end;
+                    animEnd.restart();
+                } else {
+                    animStart.stop();
+                    animEnd.stop();
+                }
+            } else {
+                animStart.stop();
+                animEnd.stop();
+            }
             animHeight.to = 0;
             _activeHeightCurve = closeHeightCurve;
             animHeight.duration = closeDuration;

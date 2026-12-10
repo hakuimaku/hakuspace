@@ -169,6 +169,8 @@ Item {
         switch (flowId) {
         case "record":
         case "recordSelect": return "pages/RecordPage.qml";
+        case "displayShare":
+        case "display_share": return "pages/DisplaySharePage.qml";
         case "power": return "pages/PowerPage.qml";
         case "exit": return "pages/ExitPage.qml";
         case "theme": return "pages/ThemePage.qml";
@@ -193,6 +195,8 @@ Item {
         case "theme": return "option";
         case "record":
         case "recordSelect": return "option";
+        case "displayShare":
+        case "display_share": return "option";
         case "clipboard": return "option";
         case "niriAnimation":
         case "niri_animation": return "option";

@@ -41,6 +41,13 @@ Screen recording keeps the long-standing `record.sh` keybind command, but select
 
 Recordings still default to `~/Videos`, and invoking the public facade again while recording still sends the normal interrupt/cleanup path.
 
+### Screen sharing
+Wired display projection separates display inspection and compositor changes from shell UI behind `display_share.sh`:
+
+- **`display_share.sh` (compatibility facade):** opens Classic Rofi (`display_share_rofi.sh`) or Hikai's native `ActionMenu` (`displayShare` flow), and exposes `--status`, `--apply`, `--rollback` (TTY-safe recovery back to PC Screen Only), and `--stop-mirror` for headless callers.
+- **`display_share_ctl.py` (headless backend):** inspects connected outputs across Hyprland (`hyprctl`), Niri (`niri msg`), and wlroots compositors such as MangoWM and LabWC (`wlr-randr`), exposes the four projection modes (`pc-only`, `duplicate`, `extend`, `second-only`), uses native Hyprland mirroring for `duplicate`, and manages a detached `wl-mirror` process on compositors without native output mirroring.
+- **`display_share_rofi.sh` (Classic frontend):** displays the active WM and connected display summary alongside the four projection modes in Rofi, delegating selection back to `display_share_ctl.py`.
+
 ## Quality of Life Toggles
 
 ### Clipboard history

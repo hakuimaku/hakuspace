@@ -333,9 +333,12 @@
         </keybind>
 
         <keybind key="W-k">
+        <action name="Execute" command="~/.local/bin/display_share.sh" />
+        </keybind>
+        <keybind key="W-o">
         <action name="Execute" command="~/.local/bin/record.sh" />
         </keybind>
-        <keybind key="W-S-k">
+        <keybind key="W-S-o">
         <action name="Execute" command="~/.local/bin/record.sh --select" />
         </keybind>
         <keybind key="W-t">

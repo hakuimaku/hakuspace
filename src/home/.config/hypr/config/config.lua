@@ -98,14 +98,30 @@ hl.config({
 
         blur = {
             enabled   = true,
+            variant   = "haze",
             size      = 24,
-            brightness = 0.5,
+            brightness = 0.4,
             passes    = 3,
-            vibrancy  = 0.6,
+            vibrancy  = 0.7,
             contrast  = 1.4,
             noise     = 0.05,
             special   = false,
             input_methods = true,
+        },
+
+        motion_blur = {
+            enabled = true,
+        },
+
+        wobble = {
+            enabled = true,
+            mesh = 16,
+            stiffness = 500,
+            damping = 38,
+            mass = 1,
+            intensity = 0.18,
+            value_epsilon = 0.05,
+            velocity_epsilon = 0.5,
         },
     },
 
