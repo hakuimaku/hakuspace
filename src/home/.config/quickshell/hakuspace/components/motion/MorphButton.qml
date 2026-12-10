@@ -21,6 +21,7 @@ Rectangle {
     property color selectedColor: Theme.accent
     property color focusColor: hoverColor
     property color disabledColor: idleColor
+    property color disabledSelectedColor: selectedColor
 
     property color foregroundColor: Theme.fg
     property color hoverForegroundColor: Theme.onAccentColor
@@ -28,6 +29,7 @@ Rectangle {
     property color selectedForegroundColor: Theme.onAccentColor
     property color focusForegroundColor: foregroundColor
     property color disabledForegroundColor: Theme.fgMuted
+    property color disabledSelectedForegroundColor: selectedForegroundColor
 
     property real hoverScaleDelta: 0.008
     property real pressScaleDelta: 0.030
@@ -47,14 +49,14 @@ Rectangle {
     readonly property bool hovered: interactive ? hitArea.containsMouse : externalHovered
     readonly property bool pressed: interactive ? hitArea.pressed : externalPressed
     readonly property bool selectedWins: selected && selectedOverridesHover
-    readonly property color targetBackground: !enabled ? disabledColor
+    readonly property color targetBackground: !enabled ? (selected ? disabledSelectedColor : disabledColor)
         : pressed ? pressedColor
         : selectedWins ? selectedColor
         : hovered ? hoverColor
         : focused ? focusColor
         : selected ? selectedColor
         : idleColor
-    readonly property color targetForeground: !enabled ? disabledForegroundColor
+    readonly property color targetForeground: !enabled ? (selected ? disabledSelectedForegroundColor : disabledForegroundColor)
         : pressed ? pressedForegroundColor
         : selectedWins ? selectedForegroundColor
         : hovered ? hoverForegroundColor

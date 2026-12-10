@@ -63,6 +63,8 @@ Item {
                 focused: root.activeFocus && selected
                 selected: root.checked === (index === 1)
                 selectedOverridesHover: true
+                // Root toggle already applies disabled opacity to both pill and labels.
+                disabledOpacity: 1
                 idleColor: "transparent"
                 hoverColor: "transparent"
                 pressedColor: "transparent"

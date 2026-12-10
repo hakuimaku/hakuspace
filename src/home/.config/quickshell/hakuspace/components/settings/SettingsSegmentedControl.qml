@@ -45,6 +45,8 @@ Rectangle {
                     pressedColor: "transparent"
                     focusColor: "transparent"
                     selectedOverridesHover: true
+                    // Parent container already dims disabled controls; avoid double-fading labels over the accent pill.
+                    disabledOpacity: 1
                     selectedForegroundColor: Theme.onAccentColor
                     hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
                     pressedForegroundColor: hoverForegroundColor
