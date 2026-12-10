@@ -26,7 +26,17 @@ PanelWindow {
     readonly property real spanWidth: Math.min(Theme.levelOsdWidth,
                                                 Math.max(0, screenBounds.end - screenBounds.start - 2 * (Theme.largeRadius + 8)))
     readonly property real spanStart: (width - spanWidth) / 2
-    readonly property real attachmentY: ScreenGeometry.topChromeHeight
+    readonly property bool topBarShownOnOutput: ChromeLayout.topBarMode
+        && (!ChromeLayout.statusBarAutoHide || (!!modelData && ScreenGeometry.isStatusBarRevealed("top", modelData.name)))
+    property real attachmentY: topBarShownOnOutput ? Theme.topBarHeight : ScreenGeometry.topBorderThickness
+    Behavior on attachmentY {
+        NumberAnimation {
+            duration: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1" ? 0
+                : (root.topBarShownOnOutput ? HAnimation.dockOpenDuration : HAnimation.dockCloseDuration)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.topBarShownOnOutput ? HAnimation.dockOpenCurve : HAnimation.dockCloseCurve
+        }
+    }
 
     // Attach the Taskbar OSD bridge to the rounded frame’s inner top edge.
     PanelWindow {

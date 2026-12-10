@@ -57,17 +57,31 @@ PanelWindow {
     function close() { revealed = false }
     function syncReadyState() {
         var name = modelData ? modelData.name : ""
-        if (readyOutput && readyOutput !== name) ScreenGeometry.setStatusBarReady(readyOutput, false)
+        if (readyOutput && readyOutput !== name) {
+            ScreenGeometry.setStatusBarReady("top", readyOutput, false)
+            ScreenGeometry.setStatusBarRevealed("top", readyOutput, false)
+        }
         readyOutput = name
-        ScreenGeometry.setStatusBarReady(name, barReady)
+        ScreenGeometry.setStatusBarReady("top", name, barReady)
+        ScreenGeometry.setStatusBarRevealed("top", name, shown)
+    }
+
+    function syncExternalLease() {
+        if (!lifetime.active) return
+        if (externalHold) lifetime.acquireExternalLease("external")
+        else lifetime.releaseExternalLease("external", false)
     }
 
     Component.onCompleted: syncReadyState()
-    Component.onDestruction: ScreenGeometry.setStatusBarReady(readyOutput, false)
+    Component.onDestruction: {
+        ScreenGeometry.setStatusBarReady("top", readyOutput, false)
+        ScreenGeometry.setStatusBarRevealed("top", readyOutput, false)
+    }
     onModelDataChanged: syncReadyState()
     onBarReadyChanged: syncReadyState()
 
     onShownChanged: {
+        syncReadyState()
         if (shown && autoHideActive) Qt.callLater(function() {
             if (!root || !root.modelData || !root.shown || !root.autoHideActive) return
             lifetime.forcePointerMode()
@@ -79,16 +93,14 @@ PanelWindow {
     onHakuMenuHoldChanged: {
         if (!hakuMenuHold && !hover.hovered) revealed = false
     }
-    onExternalHoldChanged: {
-        if (externalHold) lifetime.acquireExternalLease("external")
-        else lifetime.releaseExternalLease("external", false)
-    }
+    onExternalHoldChanged: syncExternalLease()
 
     SafeZoneController {
         id: lifetime
         active: root.autoHideActive && root.shown
         closeOnPointerExit: true
         containsPoint: function(x, y) { return y >= 0 && y < root.barH && x >= 0 && x < root.width }
+        onActiveChanged: root.syncExternalLease()
         onCloseRequested: root.close()
     }
 
@@ -110,18 +122,22 @@ PanelWindow {
     color: "transparent"
     visible: BarTransitionState.topWindowMapped
 
-    // Preserve center 20% top-edge strip for HakuMenuTrigger while exposing outer 80% in autohide.
+    // Keep the input mask static across slide frames; reserve center 20% top-edge strip when hidden.
     mask: Region {
         x: 0; y: 0
-        width: root.autoHideActive ? Math.floor(root.width * 0.40) : 0
-        height: root.autoHideActive ? root.triggerHeight : 0
+        width: root.autoHideActive && !root.shown ? Math.floor(root.width * 0.40) : 0
+        height: root.autoHideActive && !root.shown ? root.triggerHeight : 0
         Region {
             readonly property real rightStart: Math.ceil(root.width * 0.60)
             x: rightStart; y: 0
-            width: root.autoHideActive ? Math.max(0, root.width - rightStart) : 0
-            height: root.autoHideActive ? root.triggerHeight : 0
+            width: root.autoHideActive && !root.shown ? Math.max(0, root.width - rightStart) : 0
+            height: root.autoHideActive && !root.shown ? root.triggerHeight : 0
         }
-        Region { item: root.statusActive && root.revealProgress > 0.001 ? barBg : null }
+        Region {
+            x: 0; y: 0
+            width: root.statusActive && (root.always || root.shown) ? root.width : 0
+            height: root.statusActive && (root.always || root.shown) ? root.barH : 0
+        }
     }
 
     HoverHandler {
