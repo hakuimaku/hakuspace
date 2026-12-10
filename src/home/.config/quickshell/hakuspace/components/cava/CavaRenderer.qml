@@ -43,7 +43,7 @@ ShellRoot {
             || !Array.isArray(state.audioCommand) || !state.audioCommand.length
             || !state.audioCommand.every(word => typeof word === "string")) throw new Error("invalid renderer configuration")
         var booleans = ["enabled", "available", "top", "needsSurface"]
-        var numbers = ["leftInset", "rightInset", "edgeInset", "height", "barCount", "sensitivity", "smoothing", "amplitude", "motionStrength"]
+        var numbers = ["leftInset", "rightInset", "edgeInset", "barInset", "height", "barCount", "sensitivity", "smoothing", "amplitude", "motionStrength"]
         for (var key of booleans) if (typeof state[key] !== "boolean") throw new Error("invalid " + key)
         for (var key of numbers) if (typeof state[key] !== "number" || !Number.isFinite(state[key]) || state[key] < 0) throw new Error("invalid " + key)
         if (state.barCount < 2 || state.barCount > 512 || state.height > 300
@@ -56,6 +56,8 @@ ShellRoot {
         }
         if (typeof state.dynamicPosition === "boolean") CavaService.dynamicPosition = state.dynamicPosition
         if (typeof state.barHidden === "boolean") CavaService.barHidden = state.barHidden
+        if (Array.isArray(state.barRevealedScreens) && state.barRevealedScreens.every(name => typeof name === "string"))
+            CavaService.barRevealedScreens = state.barRevealedScreens
         screens = state.screens
         configured = true
         closeReported = false

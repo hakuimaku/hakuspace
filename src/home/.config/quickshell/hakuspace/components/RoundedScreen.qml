@@ -12,8 +12,6 @@ Item {
     readonly property real sideInset: ScreenGeometry.borderThickness
     readonly property real cornerRadius: ScreenGeometry.roundedRadius
     readonly property color frameColor: Theme.surface
-    // Place the lower corners above each output's visible full bar.
-    readonly property real taskbarInset: ScreenGeometry.taskbarReservation()
     readonly property Item frameItem: frame
     property alias horizontalReservationWindow: horizontalReservation
     property alias leftReservationWindow: leftReservation
@@ -40,14 +38,16 @@ Item {
                 : BarTransitionState.active ? BarTransitionState.toEdge
                 : BarTransitionState.settledEdge
             readonly property string edge: transitionDriven ? activeEdge : ChromeLayout.statusEdge
-            readonly property bool reservingBar: !ChromeLayout.statusBarAutoHide
-            property real reserveProgress: reservingBar ? 1.0 : 0.0
+            readonly property string outputName: rootItem.modelData ? rootItem.modelData.name : ""
+            readonly property bool barOpenOnOutput: !ChromeLayout.statusBarAutoHide
+                || ScreenGeometry.isStatusBarRevealed(edge, outputName)
+            property real reserveProgress: barOpenOnOutput ? 1.0 : 0.0
             Behavior on reserveProgress {
                 NumberAnimation {
                     duration: frame.reducedMotion ? 0
-                        : (frame.reservingBar ? HAnimation.dockOpenDuration : HAnimation.dockCloseDuration)
+                        : (frame.barOpenOnOutput ? HAnimation.dockOpenDuration : HAnimation.dockCloseDuration)
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: frame.reservingBar ? HAnimation.dockOpenCurve : HAnimation.dockCloseCurve
+                    easing.bezierCurve: frame.barOpenOnOutput ? HAnimation.dockOpenCurve : HAnimation.dockCloseCurve
                 }
             }
             readonly property real bottomReserve: edge === "bottom" ? Math.round(ScreenGeometry.taskbarHeight * reserveProgress) : 0

@@ -65,10 +65,14 @@ QtObject {
         target: ChromeLayout
         function onStatusEdgeChanged() {
             var nextEdge = ChromeLayout.statusEdge
-            if (!root.armed) {
+            if (!root.armed || ChromeLayout.statusBarAutoHide) {
+                transitionSeq.stop()
+                resumeMove.stop()
+                resumeShow.stop()
+                root.modulesOpacity = 1
+                root.moveProgress = 0
                 root.settledEdge = nextEdge
-                root.fromEdge = nextEdge
-                root.toEdge = nextEdge
+                root.finishTransition()
                 return
             }
             root.startTransition(nextEdge)

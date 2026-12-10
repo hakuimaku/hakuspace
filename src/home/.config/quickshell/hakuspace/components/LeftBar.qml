@@ -57,17 +57,31 @@ PanelWindow {
     function close() { revealed = false }
     function syncReadyState() {
         var name = modelData ? modelData.name : ""
-        if (readyOutput && readyOutput !== name) ScreenGeometry.setStatusBarReady(readyOutput, false)
+        if (readyOutput && readyOutput !== name) {
+            ScreenGeometry.setStatusBarReady("left", readyOutput, false)
+            ScreenGeometry.setStatusBarRevealed("left", readyOutput, false)
+        }
         readyOutput = name
-        ScreenGeometry.setStatusBarReady(name, barReady)
+        ScreenGeometry.setStatusBarReady("left", name, barReady)
+        ScreenGeometry.setStatusBarRevealed("left", name, shown)
+    }
+
+    function syncExternalLease() {
+        if (!lifetime.active) return
+        if (externalHold) lifetime.acquireExternalLease("external")
+        else lifetime.releaseExternalLease("external", false)
     }
 
     Component.onCompleted: syncReadyState()
-    Component.onDestruction: ScreenGeometry.setStatusBarReady(readyOutput, false)
+    Component.onDestruction: {
+        ScreenGeometry.setStatusBarReady("left", readyOutput, false)
+        ScreenGeometry.setStatusBarRevealed("left", readyOutput, false)
+    }
     onModelDataChanged: syncReadyState()
     onBarReadyChanged: syncReadyState()
 
     onShownChanged: {
+        syncReadyState()
         if (shown && autoHideActive) Qt.callLater(function() {
             if (!root || !root.modelData || !root.shown || !root.autoHideActive) return
             lifetime.forcePointerMode()
@@ -79,24 +93,26 @@ PanelWindow {
     onHakuMenuHoldChanged: {
         if (!hakuMenuHold && !hover.hovered) revealed = false
     }
-    onExternalHoldChanged: {
-        if (externalHold) lifetime.acquireExternalLease("external")
-        else lifetime.releaseExternalLease("external", false)
-    }
+    onExternalHoldChanged: syncExternalLease()
 
     SafeZoneController {
         id: lifetime
         active: root.autoHideActive && root.shown
         closeOnPointerExit: true
         containsPoint: function(x, y) { return x >= 0 && x < ScreenGeometry.leftBarWidth && y >= 0 && y < root.height }
+        onActiveChanged: root.syncExternalLease()
         onCloseRequested: root.close()
     }
 
     mask: Region {
         x: 0; y: 0
-        width: root.autoHideActive ? root.triggerWidth : 0
-        height: root.autoHideActive ? root.height : 0
-        Region { item: root.statusActive && root.revealProgress > 0.001 ? bar : null }
+        width: root.autoHideActive && !root.shown ? root.triggerWidth : 0
+        height: root.autoHideActive && !root.shown ? root.height : 0
+        Region {
+            x: 0; y: 0
+            width: root.statusActive && (root.always || root.shown) ? ScreenGeometry.leftBarWidth : 0
+            height: root.statusActive && (root.always || root.shown) ? root.height : 0
+        }
     }
 
     HoverHandler {

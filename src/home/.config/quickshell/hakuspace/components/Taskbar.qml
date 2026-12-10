@@ -63,19 +63,34 @@ Item {
     Component.onCompleted: { syncGeometry(); syncReadyState() }
     Component.onDestruction: {
         ScreenGeometry.setTaskbarCenterRect(registeredOutput, null)
-        ScreenGeometry.setStatusBarReady(readyOutput, false)
+        ScreenGeometry.setStatusBarReady("bottom", readyOutput, false)
+        ScreenGeometry.setStatusBarRevealed("bottom", readyOutput, false)
     }
 
     function reveal() { if (autoHideActive && !menuOwned) revealed = true }
     function close() { appContent.cancelTermination(); revealed = false }
     function syncReadyState() {
         var name = modelData ? modelData.name : ""
-        if (readyOutput && readyOutput !== name) ScreenGeometry.setStatusBarReady(readyOutput, false)
+        if (readyOutput && readyOutput !== name) {
+            ScreenGeometry.setStatusBarReady("bottom", readyOutput, false)
+            ScreenGeometry.setStatusBarRevealed("bottom", readyOutput, false)
+        }
         readyOutput = name
-        ScreenGeometry.setStatusBarReady(name, barReady)
+        ScreenGeometry.setStatusBarReady("bottom", name, barReady)
+        ScreenGeometry.setStatusBarRevealed("bottom", name, visualActive && (always || revealed || externalHold))
+    }
+    function syncExternalLease() {
+        if (!lifetime.active) return
+        if (externalHold) lifetime.acquireExternalLease("external")
+        else lifetime.releaseExternalLease("external", false)
     }
     onBarReadyChanged: syncReadyState()
+    onVisualActiveChanged: {
+        if (!visualActive) revealed = false
+        syncReadyState()
+    }
     onShownChanged: {
+        syncReadyState()
         if (shown && autoHideActive) Qt.callLater(function() {
             if (!root || !root.modelData || !root.shown || !root.autoHideActive || !lifetime || !hover) return
             lifetime.forcePointerMode()
@@ -86,14 +101,10 @@ Item {
         appContent.cancelTermination()
         revealed = !always && hover.hovered
     }
-    onVisualActiveChanged: if (!visualActive) revealed = false
     onHakuMenuHoldChanged: {
         if (!hakuMenuHold && !hover.hovered) revealed = false
     }
-    onExternalHoldChanged: {
-        if (externalHold) lifetime.acquireExternalLease("external")
-        else lifetime.releaseExternalLease("external", false)
-    }
+    onExternalHoldChanged: syncExternalLease()
 
     // Revoke the previous output before publishing resized or restored geometry.
     function syncGeometry() {
@@ -133,6 +144,7 @@ Item {
             return Safe.contains(root.safeRect, x, y)
                 || (root.autoHideActive && y >= taskbarWindow.height - root.targetHeight && y <= taskbarWindow.height && x >= 0 && x < taskbarWindow.width)
         }
+        onActiveChanged: root.syncExternalLease()
         onCloseRequested: root.close()
     }
     PanelWindow {
@@ -151,13 +163,13 @@ Item {
         color: "transparent"
         mask: Region {
             x: 0; y: taskbarWindow.height - root.triggerHeight
-            width: root.autoHideActive && !root.menuOwned ? taskbarWindow.width : 0
-            height: root.autoHideActive && !root.menuOwned ? root.triggerHeight : 0
+            width: root.autoHideActive && !root.menuOwned && !root.shown ? taskbarWindow.width : 0
+            height: root.autoHideActive && !root.menuOwned && !root.shown ? root.triggerHeight : 0
             Region {
                 x: 0
-                y: taskbarWindow.height - root.targetHeight + root.slideOffsetY
-                width: root.visualActive && root.revealProgress > 0.001 ? taskbarWindow.width : 0
-                height: root.visualActive && root.revealProgress > 0.001 ? Math.max(0, root.targetHeight - root.slideOffsetY) : 0
+                y: taskbarWindow.height - root.targetHeight
+                width: root.visualActive && (root.always || root.shown) ? taskbarWindow.width : 0
+                height: root.visualActive && (root.always || root.shown) ? root.targetHeight : 0
             }
             Region {
                 x: root.safeRect.x; y: root.safeRect.y

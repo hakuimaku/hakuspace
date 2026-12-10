@@ -53,6 +53,26 @@ QtObject {
         : position === "left" ? (effectiveLeftBar && !ChromeLayout.statusBarAutoHide ? Math.round(ScreenGeometry.leftBarWidth) : ScreenGeometry.leftInset)
         : 0
     )
+    readonly property bool activeBarOnEdge: !rendererProcess && (
+        (position === "top" && !effectiveLeftBar && !effectiveTaskbar)
+        || (position === "bottom" && effectiveTaskbar)
+        || (position === "left" && effectiveLeftBar)
+    )
+    readonly property int barEdgeThickness: rendererProcess ? 0 : (
+        position === "top" ? Math.round(Theme.topBarHeight)
+        : position === "bottom" ? ScreenGeometry.taskbarHeight
+        : position === "left" ? Math.round(ScreenGeometry.leftBarWidth)
+        : 0
+    )
+    property int barInset: rendererProcess ? 0 : (activeBarOnEdge && ChromeLayout.statusBarAutoHide ? barEdgeThickness : edgeInset)
+    property var barRevealedScreens: rendererProcess ? [] : (
+        activeBarOnEdge && ChromeLayout.statusBarAutoHide
+            ? Quickshell.screens.map(s => s.name).filter(name => ScreenGeometry.isStatusBarRevealed(position, name))
+            : []
+    )
+    function isBarRevealedOn(screenName) {
+        return !!screenName && barRevealedScreens.indexOf(screenName) >= 0
+    }
     property int barCount: 64
     property real sensitivity: 1.0
     property real smoothing: 0.55

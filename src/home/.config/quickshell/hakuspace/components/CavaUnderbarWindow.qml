@@ -12,6 +12,7 @@ Item {
 
     property string activePosition: "top"
     property int activeEdgeInset: 0
+    property int activeBarInset: 0
     property bool activeNeedsSurface: false
     property bool switchingPosition: false
     readonly property bool dynamicBarSync: CavaService.dynamicPosition
@@ -33,6 +34,7 @@ Item {
             if (!shouldBeVisible || (reveal === 0 && !slideAnimation.running)) {
                 activePosition = CavaService.position
                 activeEdgeInset = CavaService.edgeInset
+                activeBarInset = CavaService.barInset
                 activeNeedsSurface = CavaService.needsSurface
                 switchingPosition = false
             } else {
@@ -42,6 +44,7 @@ Item {
             return
         }
         activeEdgeInset = CavaService.edgeInset
+        activeBarInset = CavaService.barInset
         activeNeedsSurface = CavaService.needsSurface
         if (switchingPosition) {
             switchingPosition = false
@@ -68,6 +71,7 @@ Item {
         if (switchingPosition && reveal === 0) {
             activePosition = CavaService.position
             activeEdgeInset = CavaService.edgeInset
+            activeBarInset = CavaService.barInset
             activeNeedsSurface = CavaService.needsSurface
             switchingPosition = false
             if (shouldBeVisible) Qt.callLater(syncReveal)
@@ -78,6 +82,7 @@ Item {
         target: CavaService
         function onPositionChanged() { Qt.callLater(rootItem.syncTargetEdge) }
         function onEdgeInsetChanged() { Qt.callLater(rootItem.syncTargetEdge) }
+        function onBarInsetChanged() { Qt.callLater(rootItem.syncTargetEdge) }
         function onNeedsSurfaceChanged() { Qt.callLater(rootItem.syncTargetEdge) }
         function onBarHiddenChanged() {
             Qt.callLater(rootItem.syncTargetEdge)
@@ -104,14 +109,28 @@ Item {
         }
     }
 
-    // Preserve the wave's distance from the selected physical screen edge.
-    readonly property int edgeInset: activeEdgeInset
+    // Animate inner offset locally inside the Cava renderer to avoid per-frame IPC or PanelWindow margin churn.
+    readonly property bool barAutoHideFollow: activeBarInset > activeEdgeInset
+    readonly property bool barRevealedForOutput: barAutoHideFollow && !!modelData && CavaService.isBarRevealedOn(modelData.name)
+    property real barFollowProgress: barRevealedForOutput ? 1.0 : 0.0
+    Behavior on barFollowProgress {
+        NumberAnimation {
+            duration: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1" ? 0
+                : (rootItem.barRevealedForOutput ? HAnimation.dockOpenDuration : HAnimation.dockCloseDuration)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: rootItem.barRevealedForOutput ? HAnimation.dockOpenCurve : HAnimation.dockCloseCurve
+        }
+    }
+    readonly property int maxEdgeInset: Math.max(activeEdgeInset, activeBarInset)
+    readonly property real edgeInset: activeEdgeInset + (maxEdgeInset - activeEdgeInset) * barFollowProgress
     // Niri transforms Bottom layers with workspaces, separately from the visible status bar.
     readonly property bool needsSurface: activeNeedsSurface
     // Carry the reserved chassis area in the same surface as the wave.
     readonly property real surfaceThickness: needsSurface ? edgeInset : 0
     readonly property real surfaceHeight: isVertical ? 0 : surfaceThickness
     readonly property real surfaceWidth: isVertical ? surfaceThickness : 0
+    readonly property real staticSurfaceMax: (needsSurface || barAutoHideFollow) ? maxEdgeInset : 0
+    readonly property real waveOffset: (needsSurface || barAutoHideFollow) ? edgeInset : 0
 
     PanelWindow {
         id: visualWindow
@@ -123,13 +142,13 @@ Item {
             right: !rootItem.isLeft
         }
         margins {
-            left: rootItem.isLeft ? rootItem.edgeInset - rootItem.surfaceWidth : 0
-            right: rootItem.isRight ? rootItem.edgeInset - rootItem.surfaceWidth : 0
-            bottom: rootItem.isBottom ? rootItem.edgeInset - rootItem.surfaceHeight : 0
-            top: rootItem.isTop ? rootItem.edgeInset - rootItem.surfaceHeight : 0
+            left: rootItem.isLeft && !rootItem.needsSurface && !rootItem.barAutoHideFollow ? rootItem.activeEdgeInset : 0
+            right: rootItem.isRight && !rootItem.needsSurface && !rootItem.barAutoHideFollow ? rootItem.activeEdgeInset : 0
+            bottom: rootItem.isBottom && !rootItem.needsSurface && !rootItem.barAutoHideFollow ? rootItem.activeEdgeInset : 0
+            top: rootItem.isTop && !rootItem.needsSurface && !rootItem.barAutoHideFollow ? rootItem.activeEdgeInset : 0
         }
-        implicitHeight: rootItem.isVertical ? (visualWindow.screen ? visualWindow.screen.height : 0) : (CavaService.height + CavaService.ceilingHeadroom + rootItem.surfaceHeight)
-        implicitWidth: rootItem.isVertical ? (CavaService.height + CavaService.ceilingHeadroom + rootItem.surfaceWidth) : (visualWindow.screen ? visualWindow.screen.width : 0)
+        implicitHeight: rootItem.isVertical ? (visualWindow.screen ? visualWindow.screen.height : 0) : (CavaService.height + CavaService.ceilingHeadroom + rootItem.staticSurfaceMax)
+        implicitWidth: rootItem.isVertical ? (CavaService.height + CavaService.ceilingHeadroom + rootItem.staticSurfaceMax) : (visualWindow.screen ? visualWindow.screen.width : 0)
         color: "transparent"
         visible: !rootItem.releaseReady
 
@@ -164,10 +183,10 @@ Item {
 
                 CavaUnderbar {
                     anchors.fill: parent
-                    anchors.leftMargin: rootItem.isLeft ? rootItem.surfaceWidth : 0
-                    anchors.rightMargin: rootItem.isRight ? rootItem.surfaceWidth : 0
-                    anchors.topMargin: rootItem.isTop ? rootItem.surfaceHeight : 0
-                    anchors.bottomMargin: rootItem.isBottom ? rootItem.surfaceHeight : 0
+                    anchors.leftMargin: rootItem.isLeft ? rootItem.waveOffset : 0
+                    anchors.rightMargin: rootItem.isRight ? rootItem.waveOffset : 0
+                    anchors.topMargin: rootItem.isTop ? rootItem.waveOffset : 0
+                    anchors.bottomMargin: rootItem.isBottom ? rootItem.waveOffset : 0
                     position: rootItem.position
                     bloom: rootItem.dynamicBarSync ? 1.0 : rootItem.reveal
                     screen: rootItem.modelData

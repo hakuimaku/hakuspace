@@ -60,12 +60,30 @@ QtObject {
         taskbarCenterRects = next
     }
     property var readyStatusBars: ({})
-    function setStatusBarReady(name, ready) {
-        if (!name || !!readyStatusBars[name] === ready) return
+    function setStatusBarReady(edge, name, ready) {
+        if (!edge || !name) return
+        var key = edge + ":" + name
+        if (!!readyStatusBars[key] === ready) return
         var next = Object.assign({}, readyStatusBars)
-        if (ready) next[name] = true
-        else delete next[name]
+        if (ready) next[key] = true
+        else delete next[key]
         readyStatusBars = next
+    }
+    function isStatusBarReady(edge, name) {
+        return !!(edge && name && readyStatusBars[edge + ":" + name])
+    }
+    property var revealedStatusBars: ({})
+    function setStatusBarRevealed(edge, name, revealed) {
+        if (!edge || !name) return
+        var key = edge + ":" + name
+        if (!!revealedStatusBars[key] === revealed) return
+        var next = Object.assign({}, revealedStatusBars)
+        if (revealed) next[key] = true
+        else delete next[key]
+        revealedStatusBars = next
+    }
+    function isStatusBarRevealed(edge, name) {
+        return !!(edge && name && revealedStatusBars[edge + ":" + name])
     }
     property var hakuMenuVisuals: ({})
     function setHakuMenuVisual(name, active) {

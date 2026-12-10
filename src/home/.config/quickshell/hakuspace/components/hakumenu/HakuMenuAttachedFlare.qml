@@ -30,7 +30,7 @@ Item {
     // Wait for an auto-hiding attached bar (TopBar or Taskbar) to finish sliding in before unfolding HakuMenu.
     readonly property bool hostBarReady: !ChromeLayout.statusBarAutoHide || UiState.hakuMenuSource === "dockbar"
         || ChromeLayout.leftBarMode
-        || (!!modelData && !!ScreenGeometry.readyStatusBars[modelData.name])
+        || (!!modelData && ScreenGeometry.isStatusBarReady(ChromeLayout.statusEdge, modelData.name))
     // Retain the real App Menu rect while the closing morph finishes.
     property var capturedAnchor: null
     // Keep the outgoing profile until its visual close completes.
