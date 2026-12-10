@@ -53,8 +53,10 @@ ui_print() {
 
 ui_printf() {
     if [[ -t 2 && -w /dev/tty ]]; then
+        # shellcheck disable=SC2059  # formatted-passthrough by contract
         printf "$@" >/dev/tty
     else
+        # shellcheck disable=SC2059  # formatted-passthrough by contract
         printf "$@" >&2
     fi
 }
@@ -63,6 +65,13 @@ ui_prompt() {
     local prompt="${1:-}"
     local out_var="${2:-REPLY}"
     local input=""
+
+    # Unattended mode: never read; callers fall back to their documented defaults.
+    if [[ "${HAKUSPACE_ASSUME_YES:-0}" == 1 ]]; then
+        ui_printf "%b%s\n" "$prompt" "(auto: default)"
+        printf -v "$out_var" '%s' ""
+        return 0
+    fi
 
     ui_printf "%b" "$prompt"
     if [[ -t 0 && -r /dev/tty ]]; then
@@ -90,9 +99,7 @@ log_skip()   { echo -e "${C_WHITE}[SKIP]${C_RESET}   $(shorten_path "${1:-}")"; 
 log_symlink(){ echo -e "${C_CYAN}[SYMLINK]${C_RESET} $(shorten_path "${1:-}")"; }
 
 # UI Helpers
-UI_WIDTH=60
 UI_LINE="────────────────────────────────────────────────────────────" # 60 chars
-UI_LINE_THICK="━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" # 60 chars
 
 print_divider() {
     echo -e "${C_DIM}${UI_LINE}${C_RESET}"
@@ -137,6 +144,11 @@ ask_yes_no() {
     local hint="(y/n)"
     if [[ "$default" == "y" || "$default" == "Y" ]]; then
         hint="(Y/n)"
+    fi
+    # Unattended mode: accept every prompt without touching the terminal.
+    if [[ "${HAKUSPACE_ASSUME_YES:-0}" == 1 ]]; then
+        ui_print "${prompt} ${hint}: yes (auto)"
+        return 0
     fi
     local answer=""
     ui_prompt "${prompt} ${hint}: " answer

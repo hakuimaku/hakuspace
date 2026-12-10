@@ -26,9 +26,8 @@ build/
 /AGENTS.md
 /GEMINI.md
 
-# Agent-local test/tooling (kept outside the repo)
+# Agent-local tooling stays out of the repo; the test suite ships with the PR.
 /tools/
-/tests/
 
 # Ignore local release summaries and reports
 /reports/
