@@ -179,6 +179,12 @@ QtObject {
     readonly property int actionLayerPowerSpacing: Design.actionLayerPowerSpacing
     readonly property int actionLayerPowerTileSpacing: Design.actionLayerPowerTileSpacing
     readonly property real actionLayerPowerIconFactor: Design.actionLayerPowerIconFactor
+    readonly property real agentTriggerWidthRatio: Design.agentTriggerWidthRatio
+    readonly property int agentTriggerHeight: Design.agentTriggerHeight
+    readonly property real agentPanelWidthRatio: Design.agentPanelWidthRatio
+    readonly property real agentPanelHeightRatio: Design.agentPanelHeightRatio
+    readonly property real agentPanelMinWidth: Design.agentPanelMinWidth
+    readonly property real agentPanelMinHeight: Design.agentPanelMinHeight
     
     // Convert rgba() to Qt-compatible #AARRGGBB before applying theme data.
     function parseColor(c) {

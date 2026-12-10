@@ -25,15 +25,20 @@ Item {
     readonly property real targetWidth: modelData
         ? Math.min(Math.max(0, ScreenGeometry.dockWidthLimit(modelData.width)),
             appContent.contentWidth + horizontalPadding * 2) : 0
-    // Only the owning output hides its Dock while the bottom menu is open.
+    // Only the owning output hides its Dock while the bottom menu or Agent layer is open.
     readonly property bool menuOwned: enabledDock && UiState.activePanel === "hakumenu"
         && UiState.hakuMenuSource === "dockbar" && UiState.hakuMenuScreenName === modelData.name
+    readonly property bool agentOwned: enabledDock && UiState.activePanel === "agent"
+        && UiState.agentScreenName === modelData.name
+    readonly property bool overlayOwned: menuOwned || agentOwned
     readonly property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
     // Install restored geometry before revealing the stable Dock window's content.
     property bool menuGeometrySuspended: false
     readonly property bool appMenuDockLease: !!modelData && UiState.activePanel === "appMenu"
         && UiState.appMenu && UiState.appMenu.screenName === modelData.name
-    readonly property bool shown: enabledDock && !menuOwned && (always || revealed || appMenuDockLease)
+    readonly property bool agentTriggerHold: enabledDock && !overlayOwned && !suppressRevealAfterAgent && !!modelData
+        && UiState.agentTriggerScreenName === modelData.name
+    readonly property bool shown: enabledDock && !overlayOwned && (always || revealed || appMenuDockLease || agentTriggerHold)
     property bool revealed: false
     property string registeredOutput: ""
     readonly property var triggerRect: Geometry.trigger(dockWindow.width, dockWindow.height)
@@ -54,6 +59,7 @@ Item {
         if (!shown) { appContent.cancelTermination(); appContent.cancelReorder(); appContent.clearPinFeedback(); UiState.closeAppMenuIfScreen(modelData ? modelData.name : "") }
         else Qt.callLater(function() {
             if (!root || !root.modelData || !root.shown || !lifetime || !hover) return
+            if (root.agentTriggerHold) lifetime.acquireExternalLease("agentTrigger")
             lifetime.forcePointerMode()
             if (hover.hovered) lifetime.pointerEntered(hover.point.position.x, hover.point.position.y)
         })
@@ -64,9 +70,9 @@ Item {
     }
 
     // Revealing persistent chrome does not change UiState's transient panel ownership.
-    function reveal() { if (enabledDock && !always) revealed = true }
+    function reveal() { if (enabledDock && !always && !overlayOwned && !suppressRevealAfterAgent) revealed = true }
     function close() { appContent.cancelTermination(); revealed = false }
-    // Snap hidden Dock geometry and cancel transient input during menu ownership.
+    // Snap hidden Dock geometry and cancel transient input during HakuMenu ownership.
     onMenuOwnedChanged: {
         if (!menuOwned) {
             Qt.callLater(function() {
@@ -82,10 +88,40 @@ Item {
         appContent.clearPinFeedback()
         appContent.pendingPin = null
     }
+    property bool suppressRevealAfterAgent: false
+    Timer {
+        id: agentCloseGuardTimer
+        interval: 350
+        repeat: false
+        onTriggered: root.suppressRevealAfterAgent = false
+    }
+    // Close DockBar smoothly like autohide when Agent opens, and do not auto-reopen on close.
+    onAgentOwnedChanged: {
+        if (agentOwned) {
+            suppressRevealAfterAgent = false
+            agentCloseGuardTimer.stop()
+            revealed = false
+            lifetime.releaseExternalLease("agentTrigger", false)
+            TooltipManager.dismiss()
+            appContent.cancelTermination()
+            appContent.cancelReorder()
+            appContent.clearPinFeedback()
+            appContent.pendingPin = null
+        } else if (!always) {
+            revealed = false
+            suppressRevealAfterAgent = true
+            agentCloseGuardTimer.restart()
+        }
+    }
     Connections {
         target: UiState
         function onHakuMenuReturnRequested(screenName) {
             if (root.menuOwned && root.modelData && root.modelData.name === screenName) root.revealed = true
+        }
+        function onDockRevealRequested(screenName) {
+            if (root.enabledDock && !root.overlayOwned && !root.always && !root.suppressRevealAfterAgent
+                    && root.modelData && root.modelData.name === screenName)
+                root.reveal()
         }
     }
     // Remove stale output entries before publishing the current visible state.
@@ -94,6 +130,14 @@ Item {
         if (registeredOutput && registeredOutput !== name) ScreenGeometry.setDockbarShown(registeredOutput, false)
         registeredOutput = name
         ScreenGeometry.setDockbarShown(name, shown)
+    }
+    onAgentTriggerHoldChanged: {
+        if (agentTriggerHold) {
+            if (!always) revealed = true
+            if (lifetime.active) lifetime.acquireExternalLease("agentTrigger")
+        } else {
+            lifetime.releaseExternalLease("agentTrigger", false)
+        }
     }
     Base.SafeZoneController {
         id: lifetime
@@ -153,13 +197,13 @@ Item {
         }
         mask: Region {
             x: root.triggerRect.x; y: root.triggerRect.y
-            width: root.enabledDock && !root.menuOwned ? root.triggerRect.width : 0
-            height: root.enabledDock && !root.menuOwned ? root.triggerRect.height : 0
+            width: root.enabledDock && !root.overlayOwned ? root.triggerRect.width : 0
+            height: root.enabledDock && !root.overlayOwned ? root.triggerRect.height : 0
             Region {
                 x: root.shown ? root.safeRect.x : (dockWindow.width - morph.width) / 2
                 y: root.shown ? root.safeRect.y : dockWindow.height - root.bottomInset - morph.height
-                width: !root.enabledDock || root.menuOwned ? 0 : root.shown ? root.safeRect.width : morph.width
-                height: !root.enabledDock || root.menuOwned ? 0 : root.shown ? root.safeRect.height : morph.height
+                width: !root.enabledDock || root.overlayOwned ? 0 : root.shown ? root.safeRect.width : morph.width
+                height: !root.enabledDock || root.overlayOwned ? 0 : root.shown ? root.safeRect.height : morph.height
             }
 
         }
@@ -194,8 +238,8 @@ Item {
             activationSource: "dockbar"
             active: root.enabledDock
             shown: root.shown
-            suppressTooltips: root.menuOwned || root.appMenuDockLease
-            enabled: !root.menuOwned
+            suppressTooltips: root.overlayOwned || root.appMenuDockLease
+            enabled: !root.overlayOwned
             opacity: root.menuOwned ? 0 : 1
             bottomInset: root.bottomInset
             sideInset: root.sideInset

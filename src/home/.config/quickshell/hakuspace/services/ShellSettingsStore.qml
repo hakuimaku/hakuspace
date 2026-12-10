@@ -33,6 +33,7 @@ QtObject {
     readonly property string hakuMenuAnimation: (values.chrome && values.chrome.hakuMenuAnimation === "slide") ? "slide" : "expand"
     readonly property string navigationOpenTrigger: (values.chrome && values.chrome.navigationOpenTrigger === "click") ? "click" : "hover"
     readonly property string hakuMenuOpenTrigger: (values.chrome && values.chrome.hakuMenuOpenTrigger === "click") ? "click" : "hover"
+    readonly property string agentOpenTrigger: (values.chrome && values.chrome.agentOpenTrigger === "click") ? "click" : "hover"
     readonly property int baseRadius: values.appearance.baseRadius
     // Hikai mode previews with the appearance draft.
     readonly property string colorMode: values.appearance.colorMode
@@ -93,7 +94,7 @@ QtObject {
                         : key === "hakuMenuHoverScale" ? ["1.00", "1.05", "1.10"]
                         : key === "hakuMenuTabStyle" ? ["underline", "pill"]
                         : key === "hakuMenuAnimation" ? ["expand", "slide"]
-                        : (key === "navigationOpenTrigger" || key === "hakuMenuOpenTrigger") ? ["hover", "click"]
+                        : (key === "navigationOpenTrigger" || key === "hakuMenuOpenTrigger" || key === "agentOpenTrigger") ? ["hover", "click"]
                         : ["scale", "fade", "unfold", "blur", "slide"]
                     if (chromeAllowed.indexOf(value) < 0) return false
                 }

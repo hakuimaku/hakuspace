@@ -74,7 +74,7 @@ Column {
                     enabled: row.state.enabled
                     opacity: enabled ? 1 : 0.45
                     sourceComponent: row.descriptor.control === "switch" ? toggle : row.descriptor.control === "choice" ? (row.descriptor.provider !== "theme" && (row.descriptor.options || []).length <= 4 ? segmented : choice)
-                        : row.descriptor.control === "number" ? number : row.descriptor.control === "duration" ? duration
+                        : row.descriptor.control === "number" ? number : row.descriptor.control === "integer" ? integerInput : row.descriptor.control === "duration" ? duration
                         : row.descriptor.control === "path" ? path : row.descriptor.control === "list" ? list : input
                 }
                 Text { visible: !!text; width: parent.width; text: row.state.reason; color: Theme.fgDescription; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 2; wrapMode: Text.Wrap }
@@ -129,6 +129,47 @@ Column {
                 }
             }
             Component { id: number; SettingsValueSlider { descriptor: row.descriptor; value: Number(row.value) || 0; shortcutTarget: root.shortcutTarget; onEdited: value => row.set(value, true); onEditingFinished: SettingsCoordinator.flush() } }
+            Component {
+                id: integerInput
+                Row {
+                    spacing: Theme.spaceSm
+                    TextField {
+                        id: intField
+                        ContextMenu.menu: null
+                        property bool settingsNavItem: true
+                        property string settingsNavRole: "input"
+                        verticalAlignment: TextInput.AlignVCenter
+                        leftPadding: Theme.spaceLg; rightPadding: Theme.spaceLg
+                        topPadding: Theme.spaceSm; bottomPadding: Theme.spaceSm
+                        width: Math.min(200, Math.max(120, parent.width - (intUnit.visible ? intUnit.implicitWidth + parent.spacing : 0)))
+                        height: Theme.comfortableControlHeight
+                        text: row.value !== undefined && row.value !== null ? String(row.value) : String(row.descriptor.defaultValue || "")
+                        selectByMouse: true
+                        inputMethodHints: Qt.ImhDigitsOnly
+                        validator: IntValidator { bottom: row.descriptor.min; top: row.descriptor.max }
+                        color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 1
+                        Accessible.name: row.descriptor.label
+                        Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
+                        background: Rectangle { radius: Theme.radius; color: Theme.hoverMuted; border.width: intField.activeFocus ? 1 : 0; border.color: Theme.accent }
+                        onEditingFinished: {
+                            var parsed = parseInt(text.trim(), 10)
+                            if (Number.isInteger(parsed) && parsed >= row.descriptor.min && parsed <= row.descriptor.max) {
+                                row.set(parsed, false)
+                            } else {
+                                text = String(row.value !== undefined && row.value !== null ? row.value : (row.descriptor.defaultValue || ""))
+                            }
+                        }
+                    }
+                    Text {
+                        id: intUnit
+                        visible: !!(row.descriptor.unit)
+                        height: intField.height
+                        verticalAlignment: Text.AlignVCenter
+                        text: row.descriptor.unit || ""
+                        color: Theme.fgDim; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 2
+                    }
+                }
+            }
             Component { id: duration; SettingsDurationField { descriptor: row.descriptor; value: Number(row.value) || 0; shortcutTarget: root.shortcutTarget; onEdited: value => row.set(value, false) } }
             Component { id: path; SettingsPathField { value: String(row.value || ""); label: row.descriptor.label; shortcutTarget: root.shortcutTarget; onEdited: value => row.set(value, false) } }
             Component { id: list; SettingsChipList { value: row.value || []; label: row.descriptor.entryLabel || row.descriptor.label; shortcutTarget: root.shortcutTarget; onEdited: value => row.set(value, false) } }

@@ -52,9 +52,9 @@ PanelWindow {
     property bool applyingClose: false
     property string confirmationError: ""
     readonly property bool settingsBusy: SettingsStore.loading || SettingsStore.saving
-        || ShellSettingsStore.loading || ShellSettingsStore.saving || WallpaperSettingsStore.loading || WallpaperSettingsStore.saving || ConfigEditorStore.busy
+        || ShellSettingsStore.loading || ShellSettingsStore.saving || WallpaperSettingsStore.loading || WallpaperSettingsStore.saving || AgentSettingsStore.anyBusy || ConfigEditorStore.busy
     readonly property var dirtyDomains: [SettingsStore.dirty ? "General" : "",
-        ShellSettingsStore.dirty ? "Shell" : "", WallpaperSettingsStore.dirty ? "Wallpaper" : "", ConfigEditorStore.dirty ? "Config" : "",
+        ShellSettingsStore.dirty ? "Shell" : "", WallpaperSettingsStore.dirty ? "Wallpaper" : "", AgentSettingsStore.dirty ? "Agent" : "", ConfigEditorStore.dirty ? "Config" : "",
         Object.keys(SettingsCoordinator.runtimePending).length ? "Runtime preferences" : ""].filter(Boolean)
     readonly property string closeSaveProblem: SettingsStore.dirty && (!SettingsStore.ready || !SettingsStore.valid)
         ? "General has invalid values. Keep editing to correct them."
@@ -62,6 +62,8 @@ PanelWindow {
         ? "Shell settings are not ready to apply. Keep editing to review them."
         : WallpaperSettingsStore.dirty && (!WallpaperSettingsStore.ready || !WallpaperSettingsStore.valid)
         ? "Wallpaper settings are not ready to apply."
+        : AgentSettingsStore.dirty && (!AgentSettingsStore.ready || !AgentSettingsStore.valid)
+        ? "Agent settings are not ready to apply."
         : ConfigEditorStore.dirty && !ConfigEditorStore.canSave && !ConfigEditorStore.busy
         ? "Config cannot be saved. Keep editing to resolve the file conflict or invalid text." : ""
     readonly property bool canApplyAndClose: !settingsBusy && !applyingClose && !closeSaveProblem
@@ -308,6 +310,7 @@ PanelWindow {
         SettingsStore.discard()
         ShellSettingsStore.discard()
         WallpaperSettingsStore.discard()
+        AgentSettingsStore.discard()
         SettingsCoordinator.pendingIds = ({})
         SettingsCoordinator.runtimePending = ({})
         SettingsCoordinator.runtimeError = ""
@@ -325,6 +328,7 @@ PanelWindow {
         if (SettingsStore.dirty) SettingsStore.apply()
         if (ShellSettingsStore.dirty) ShellSettingsStore.apply()
         if (WallpaperSettingsStore.dirty) WallpaperSettingsStore.apply()
+        if (AgentSettingsStore.dirty) AgentSettingsStore.apply()
         if (ConfigEditorStore.dirty) ConfigEditorStore.save(ConfigEditorStore.reloadSupported ? "save-reload" : "write")
         Qt.callLater(root.finishApplyAndClose)
     }
@@ -336,6 +340,7 @@ PanelWindow {
             confirmationError = (SettingsStore.dirty ? SettingsStore.error : "")
                 || (ShellSettingsStore.dirty ? ShellSettingsStore.error : "")
                 || (WallpaperSettingsStore.dirty ? WallpaperSettingsStore.error : "")
+                || (AgentSettingsStore.dirty ? AgentSettingsStore.error : "")
                 || (ConfigEditorStore.dirty ? ConfigEditorStore.error : "")
                 || "Some changes are still unsaved. Keep editing to review them."
             return
@@ -346,6 +351,7 @@ PanelWindow {
     }
     onSelectedCategoryChanged: {
         if (!panelOpen) return
+        if (selectedCategory === "Agent" && !AgentSettingsStore.anyBusy) AgentSettingsStore.reload()
         if (selectedCategory === "Advanced" && !ConfigEditorStore.ready) ConfigEditorStore.loadFiles()
         if (selectedCategory === "About") InfoStore.load()
     }
@@ -612,7 +618,7 @@ PanelWindow {
             height: Math.max(0, root.targetBodyHeight - y)
             clip: true
             // Keep page objects alive so navigation never resets a draft or confirmation.
-            readonly property var currentPage: (["Look", "Power & Session", "Capture"].includes(root.selectedCategory) ? generalPage
+            readonly property var currentPage: (["Look", "Agent", "Power & Session", "Capture"].includes(root.selectedCategory) ? generalPage
                 : root.selectedCategory === "Shell" ? shellPage : root.selectedCategory === "Wallpaper" ? wallpaperPage
                 : root.selectedCategory === "Advanced" ? configPage : infoPage) || emptyPage
             readonly property bool compact: width < 760
@@ -673,8 +679,17 @@ PanelWindow {
                     Loader {
                         id: generalLoader
                         anchors.fill: parent
-                        active: ["Look", "Power & Session", "Capture"].includes(root.selectedCategory)
-                        sourceComponent: root.selectedCategory === "Power & Session" ? sessionPageComponent : root.selectedCategory === "Capture" ? capturePageComponent : generalPageComponent
+                        active: ["Look", "Agent", "Power & Session", "Capture"].includes(root.selectedCategory)
+                        sourceComponent: root.selectedCategory === "Agent" ? agentPageComponent
+                            : root.selectedCategory === "Power & Session" ? sessionPageComponent
+                            : root.selectedCategory === "Capture" ? capturePageComponent : generalPageComponent
+                    }
+                    Component {
+                        id: agentPageComponent
+                        SettingsPages.AgentSettingsPage {
+                            highlightedId: root.highlightedId
+                            shortcutTarget: shortcutKeys
+                        }
                     }
                     Component {
                         id: sessionPageComponent

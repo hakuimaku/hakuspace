@@ -24,8 +24,14 @@ Item {
         (UiState.activePanel === "hakumenu" && UiState.hakuMenuMode !== "closed" && UiState.hakuMenuScreenName === modelData.name)
         || !!ScreenGeometry.hakuMenuVisuals[modelData.name]
     )
+    readonly property bool agentHold: autoHideActive && !!modelData
+        && UiState.activePanel === "agent" && UiState.agentScreenName === modelData.name
+    readonly property bool agentTriggerHold: autoHideActive && !!modelData
+        && UiState.agentTriggerScreenName === modelData.name
     readonly property bool externalHold: autoHideActive && !!modelData && (
         hakuMenuHold
+        || agentHold
+        || agentTriggerHold
         || (TooltipManager.activeBar === taskbarWindow && (TooltipManager.shown || TooltipManager.warm))
         || (UiState.trayMenu && UiState.trayMenu.screenName === modelData.name)
         || (UiState.activePanel === "appMenu" && UiState.appMenu && UiState.appMenu.screenName === modelData.name)
@@ -102,7 +108,17 @@ Item {
         revealed = !always && hover.hovered
     }
     onHakuMenuHoldChanged: {
-        if (!hakuMenuHold && !hover.hovered) revealed = false
+        if (!hakuMenuHold && !agentHold && !hover.hovered) revealed = false
+    }
+    onAgentHoldChanged: {
+        if (!agentHold && !hakuMenuHold && !hover.hovered) revealed = false
+    }
+    Connections {
+        target: UiState
+        function onTaskbarRevealRequested(screenName) {
+            if (root.autoHideActive && !root.menuOwned && root.modelData && root.modelData.name === screenName)
+                root.reveal()
+        }
     }
     onExternalHoldChanged: syncExternalLease()
 

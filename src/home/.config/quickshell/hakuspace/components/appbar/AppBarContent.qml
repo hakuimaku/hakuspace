@@ -25,9 +25,13 @@ Item {
     readonly property int iconSize: ShellSettingsStore.dockIconSize
     readonly property real hoverPadding: iconSize * ShellSettingsStore.dockHoverScale / 200
     readonly property real headroom: ShellSettingsStore.dockHoverLift + hoverPadding * 2 + 4
-    readonly property real hoverX: shown && !reorderKey
-        && pointerY >= height - bottomInset - targetHeight - headroom && pointerY <= height - bottomInset
-        ? pointerX - viewport.x + viewport.contentX - items.x : NaN
+    readonly property bool triggerHoverActive: shown && !reorderKey && !!modelData
+        && UiState.agentTriggerScreenName === modelData.name && isFinite(UiState.agentTriggerPointerX)
+    readonly property real hoverX: triggerHoverActive
+        ? (UiState.agentTriggerPointerX - sideInset - viewport.x + viewport.contentX - items.x)
+        : (shown && !reorderKey
+            && pointerY >= height - bottomInset - targetHeight - headroom && pointerY <= height - bottomInset
+            ? pointerX - viewport.x + viewport.contentX - items.x : NaN)
     readonly property real contentWidth: items.implicitWidth
     readonly property real viewportWidth: viewport.width
     readonly property real tooltipHeight: tooltipLayer.surfaceHeight

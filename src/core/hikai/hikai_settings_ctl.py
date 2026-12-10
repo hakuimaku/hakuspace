@@ -11,7 +11,7 @@ from pathlib import Path
 
 # Keep runtime state outside this versioned preference schema.
 DEFAULTS = {
-    "version": 15,
+    "version": 16,
     "chrome": {
         "statusEdge": "top",
         "barVisibilityMode": "always",
@@ -22,6 +22,7 @@ DEFAULTS = {
         "hakuMenuAnimation": "expand",
         "navigationOpenTrigger": "hover",
         "hakuMenuOpenTrigger": "hover",
+        "agentOpenTrigger": "hover",
     },
     "appearance": {"baseRadius": 12, "surfaceTone": "dark", "colorMode": "dark"},
     "sound": {"enabled": True, "volume": 70, "system": True, "panels": True, "controls": True, "hover": True},
@@ -60,6 +61,7 @@ CHROME_ALLOWED = {
     "hakuMenuAnimation": ("expand", "slide"),
     "navigationOpenTrigger": ("hover", "click"),
     "hakuMenuOpenTrigger": ("hover", "click"),
+    "agentOpenTrigger": ("hover", "click"),
 }
 
 
@@ -69,7 +71,7 @@ def validate(values, partial=False):
         raise ValueError("expected a shell settings object with known fields")
     if not partial and set(values) != set(DEFAULTS):
         raise ValueError("missing shell settings fields")
-    if "version" in values and (type(values["version"]) is not int or values["version"] != 15):
+    if "version" in values and (type(values["version"]) is not int or values["version"] != 16):
         raise ValueError("unsupported schema version")
     for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"):
         if section not in values:
@@ -266,6 +268,14 @@ def migrate(values):
                 if key not in values["chrome"] or type(current) is not str or current not in CHROME_ALLOWED[key]:
                     values["chrome"][key] = DEFAULTS["chrome"][key]
         values["version"] = 15
+        return migrate(values)[0], True
+    if type(original_version) is int and original_version == 15:
+        values = copy.deepcopy(values)
+        if type(values.get("chrome")) is dict:
+            current = values["chrome"].get("agentOpenTrigger")
+            if "agentOpenTrigger" not in values["chrome"] or type(current) is not str or current not in CHROME_ALLOWED["agentOpenTrigger"]:
+                values["chrome"]["agentOpenTrigger"] = DEFAULTS["chrome"]["agentOpenTrigger"]
+        values["version"] = 16
         return validate(values), True
     return validate(values), False
 

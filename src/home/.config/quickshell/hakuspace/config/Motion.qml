@@ -174,4 +174,7 @@ QtObject {
     readonly property int taskConfirmationMorphDuration: 400
     readonly property list<real> taskConfirmationMorphCurve: [0.22, 1.0, 0.36, 1.0, 1, 1]
     readonly property int taskBarFillDuration: 180
+
+    // Bottom-edge hover dwell delay (ms) before opening the Agent layer.
+    readonly property int agentTriggerDelayMs: 2000
 }

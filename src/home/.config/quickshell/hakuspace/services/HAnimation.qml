@@ -122,4 +122,5 @@ QtObject {
     property int taskConfirmationMorphDuration: Motion.taskConfirmationMorphDuration
     property list<real> taskConfirmationMorphCurve: Motion.taskConfirmationMorphCurve
     property int taskBarFillDuration: Motion.taskBarFillDuration
+    property int agentTriggerDelayMs: Motion.agentTriggerDelayMs
 }

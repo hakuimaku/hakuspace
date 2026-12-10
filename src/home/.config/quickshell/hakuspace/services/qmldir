@@ -55,3 +55,5 @@ singleton TaskManagerOverlayState 1.0 TaskManagerOverlayState.qml
 singleton GeneralMenuService 1.0 GeneralMenuService.qml
 singleton DrunHistory 1.0 DrunHistory.qml
 singleton SoundEffects 1.0 SoundEffects.qml
+singleton AgentSettingsStore 1.0 AgentSettingsStore.qml
+singleton AgentService 1.0 AgentService.qml

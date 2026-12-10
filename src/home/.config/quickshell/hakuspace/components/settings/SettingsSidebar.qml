@@ -52,7 +52,7 @@ Rectangle {
                         anchors { left: parent.left; leftMargin: Theme.spaceLg; verticalCenter: parent.verticalCenter }
                         width: 24
                         horizontalAlignment: Text.AlignHCenter
-                        text: ({Look: "󰏘", Shell: "󰆍", Wallpaper: "󰸉", "Power & Session": "󰐥", Capture: "󰄀", Advanced: "󰒓", About: "󰋽"})[categoryButton.modelData]
+                        text: ({Look: "󰏘", Shell: "󰆍", Agent: "󱁷", Wallpaper: "󰸉", "Power & Session": "󰐥", Capture: "󰄀", Advanced: "󰒓", About: "󰋽"})[categoryButton.modelData]
                         color: categoryButton.foreground
                         font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize + 8
                     }

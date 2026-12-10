@@ -114,7 +114,7 @@ Item {
     }
     DockIndicator {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: root.iconSize + 9
+        y: root.iconSize + 9 - root.iconLift * 0.45
         count: root.runningCount
     }
     MouseArea {

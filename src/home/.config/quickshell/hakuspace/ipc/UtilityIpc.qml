@@ -78,4 +78,32 @@ Scope {
         function clearAll() { NotificationStore.clearAll() }
         function count(): string { return String(NotificationStore.count) }
     }
+
+    IpcHandler {
+        target: "agent"
+        function open(screenName: string) {
+            if (AppState.shellBackend !== "hikai") return
+            for (var screen of Quickshell.screens) if (screen.name === screenName) {
+                UiState.openAgent(screenName)
+                return
+            }
+        }
+        function openDefault() {
+            if (AppState.shellBackend === "hikai" && Quickshell.screens.length > 0)
+                UiState.openAgent(Quickshell.screens[0].name)
+        }
+        function toggle() {
+            if (AppState.shellBackend !== "hikai") return
+            if (UiState.activePanel === "agent") UiState.closeAgent()
+            else openDefault()
+        }
+        function close() { UiState.closeAgent() }
+        function verify() { AgentService.verify() }
+        function status(): string {
+            return JSON.stringify(Object.assign(AgentService.status(), {
+                open: UiState.activePanel === "agent",
+                screen: UiState.agentScreenName
+            }))
+        }
+    }
 }

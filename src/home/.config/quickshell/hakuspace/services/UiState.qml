@@ -634,6 +634,67 @@ QtObject {
         if (settingsScreenName === screenName) closeSettings()
     }
 
+    // Bottom-center Hikai Agent panel lifecycle.
+    property string agentScreenName: ""
+    property bool agentCloseRequested: false
+    property string agentTriggerScreenName: ""
+    property real agentTriggerPointerX: NaN
+    signal dockRevealRequested(string screenName)
+    signal taskbarRevealRequested(string screenName)
+
+    function setAgentTriggerHover(screenName, active, pointerX) {
+        if (active && screenName) {
+            agentTriggerScreenName = screenName
+            agentTriggerPointerX = isFinite(pointerX) ? pointerX : NaN
+        } else if (!screenName || agentTriggerScreenName === screenName) {
+            agentTriggerScreenName = ""
+            agentTriggerPointerX = NaN
+        }
+    }
+
+    function openAgent(screenName) {
+        if (!screenName) return
+        agentCloseRequested = false
+        agentScreenName = screenName
+        claimInteraction("agent", screenName)
+        activePanel = "agent"
+    }
+
+    function toggleAgent(screenName) {
+        if (activePanel === "agent" && (!screenName || agentScreenName === screenName)) {
+            if (agentCloseRequested) {
+                agentCloseRequested = false
+                return
+            }
+            closeAgent()
+            return
+        }
+        openAgent(screenName)
+    }
+
+    function closeAgent() {
+        if (activePanel === "agent") agentCloseRequested = true
+    }
+
+    function finishCloseAgent(screenName) {
+        if (activePanel !== "agent" || agentScreenName !== screenName) return
+        agentCloseRequested = false
+        activePanel = ""
+        agentScreenName = ""
+    }
+
+    function forceCloseAgentIfScreen(screenName) {
+        if (agentScreenName !== screenName) return
+        agentCloseRequested = false
+        if (activePanel === "agent") activePanel = ""
+        agentScreenName = ""
+    }
+
+    function closeAgentIfScreen(screenName) {
+        if (agentScreenName === screenName) closeAgent()
+        if (agentTriggerScreenName === screenName) setAgentTriggerHover(screenName, false, NaN)
+    }
+
     // Opens action menu panel with specified flow page on a screen.
     function openActionMenu(screenName, flow) {
         actionMenuCloseRequested = false
@@ -691,6 +752,7 @@ QtObject {
         var output = activePanel === "navigation" ? navigationScreenName
             : activePanel === "imageEditor" ? imageEditorScreenName
             : activePanel === "settings" ? settingsScreenName
+            : activePanel === "agent" ? agentScreenName
             : activePanel === "wallpaper" ? wallpaperScreenName
             : activePanel === "actionMenu" ? actionMenuScreenName
             : activePanel === "hakumenu" ? hakuMenuScreenName
@@ -732,6 +794,10 @@ QtObject {
         }
         if (activePanel !== "settings") {
             settingsScreenName = ""
+        }
+        if (activePanel !== "agent") {
+            agentScreenName = ""
+            agentCloseRequested = false
         }
     }
 

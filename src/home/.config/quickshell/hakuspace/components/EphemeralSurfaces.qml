@@ -1,5 +1,6 @@
 import QtQuick
 import "../services"
+import "agent" as Agent
 import "base" as Base
 import "imageeditor" as ImageEditing
 import "taskmanager" as TaskManager
@@ -16,7 +17,7 @@ Item {
         property real customHeight: 0
     }
     // Expose resource counts without retaining destroyed surface objects.
-    readonly property var loaders: [navigation, settings, note, taskManager, taskMetricOverlay, tray, appMenu, center, wallpaper, wallpaperWorkspace, action, popup, osd, navigator, imageEditor, avatarEditor, wallpaperEditor]
+    readonly property var loaders: [navigation, settings, agent, note, taskManager, taskMetricOverlay, tray, appMenu, center, wallpaper, wallpaperWorkspace, action, popup, osd, navigator, imageEditor, avatarEditor, wallpaperEditor]
     readonly property int loadedCount: loaders.filter(function(loader) { return loader.active }).length + menu.loadedCount
     readonly property var navigationItem: navigation.active ? navigation.item : null
     readonly property var avatarPickerItem: avatarPicker.active ? avatarPicker.item : null
@@ -61,6 +62,12 @@ Item {
             Component.onCompleted: selectCategory(root.settingsCategory)
             onSelectedCategoryChanged: root.settingsCategory = selectedCategory
         }
+    }
+    Agent.AgentTrigger { modelData: root.modelData }
+    Base.LifecycleLoader {
+        id: agent
+        requested: UiState.activePanel === "agent" && UiState.agentScreenName === root.modelData.name
+        AgentPanel { modelData: root.modelData }
     }
     Base.LifecycleLoader {
         id: note
