@@ -13,6 +13,8 @@ Item {
         && UiState.activePanel === "agent"
         && UiState.agentScreenName === modelData.name
     readonly property bool panelClosing: panelOpen && UiState.agentCloseRequested
+    readonly property bool choosingPath: UiState.nativeDialogOwner === "agent"
+        && UiState.nativeDialogScreenName === modelData?.name
     readonly property bool releaseReady: !panelOpen && reveal <= 0.001 && !revealAnim.running
     readonly property bool hasFullscreen: ToplevelManager.toplevels.values.some(w =>
         w.fullscreen && (w.activated || ToplevelManager.activeToplevel === w)
@@ -94,7 +96,7 @@ Item {
         id: visualLayer
         screen: root.modelData
         anchors { top: true; bottom: true; left: true; right: true }
-        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.layer: root.choosingPath ? WlrLayer.Bottom : WlrLayer.Top
         WlrLayershell.namespace: "hakuspace-agent-flare"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
@@ -127,7 +129,7 @@ Item {
         id: contentLayer
         screen: root.modelData
         anchors { top: true; bottom: true; left: true; right: true }
-        WlrLayershell.layer: ShellTransitionState.chromeOverlayLayer
+        WlrLayershell.layer: root.choosingPath ? WlrLayer.Bottom : ShellTransitionState.chromeOverlayLayer
         WlrLayershell.namespace: "hakuspace-agent"
         WlrLayershell.keyboardFocus: root.panelOpen && !root.panelClosing && UiState.ownsInteraction("agent", root.modelData.name)
             ? WlrKeyboardFocus.Exclusive
@@ -137,13 +139,13 @@ Item {
         color: "transparent"
         visible: !!root.modelData && (root.panelOpen || root.reveal > 0.001)
         mask: Region {
-            width: root.panelOpen && !root.panelClosing ? root.screenWidth : 0
-            height: root.panelOpen && !root.panelClosing ? root.screenHeight : 0
+            width: root.panelOpen && !root.panelClosing && !root.choosingPath ? root.screenWidth : 0
+            height: root.panelOpen && !root.panelClosing && !root.choosingPath ? root.screenHeight : 0
         }
 
         MouseArea {
             anchors.fill: parent
-            enabled: root.panelOpen && !root.panelClosing
+            enabled: root.panelOpen && !root.panelClosing && !root.choosingPath
             onClicked: UiState.closeAgent()
         }
 

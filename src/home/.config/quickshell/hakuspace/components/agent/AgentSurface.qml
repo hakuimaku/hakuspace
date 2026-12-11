@@ -1,6 +1,11 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Dialogs
 import "../../services"
+import "ChatText.js" as ChatText
 import "../motion" as Motion
+import "../settings" as Settings
 
 Item {
     id: root
@@ -20,7 +25,7 @@ Item {
     ]
 
     function focusInput() {
-        if (promptInput.visible && promptInput.enabled) {
+        if (promptInput.visible && promptInput.enabled && !UiState.nativeDialogOpen) {
             promptInput.forceActiveFocus()
         }
     }
@@ -30,6 +35,199 @@ Item {
         if (!txt) return
         if (AgentService.sendPrompt(txt)) {
             promptInput.text = ""
+        }
+    }
+
+    function openPathDialog(dialog) {
+        dialog.lease = UiState.beginNativeDialog("agent")
+        if (dialog.lease) dialog.open()
+    }
+
+    function finishPathDialog(lease, urls) {
+        if (!lease || UiState.nativeDialogOwner !== "agent" || UiState.nativeDialogSerial !== lease) return
+        if (UiState.activePanel === "agent" && !UiState.agentCloseRequested) {
+            const paths = Array.from(urls, ChatText.pathReference).filter(path => path.length > 0)
+            if (paths.length) {
+                const draft = promptInput.text
+                promptInput.text = draft + (draft && !/\s$/.test(draft) ? " " : "") + paths.join(" ")
+                promptInput.cursorPosition = promptInput.length
+            }
+            Qt.callLater(root.focusInput)
+        }
+        UiState.endNativeDialog(lease)
+    }
+
+    Keys.onEscapePressed: event => {
+        root.requestClose()
+        event.accepted = true
+    }
+    onVisibleChanged: if (!visible) pathMenu.close()
+
+    TextEdit {
+        id: clipboard
+        visible: false
+        textFormat: TextEdit.PlainText
+    }
+
+    FileDialog {
+        id: fileDialog
+        property int lease: 0
+        title: "Select files to reference"
+        fileMode: FileDialog.OpenFiles
+        onAccepted: root.finishPathDialog(lease, selectedFiles)
+        onRejected: root.finishPathDialog(lease, [])
+        Component.onDestruction: UiState.endNativeDialog(lease)
+    }
+
+    FolderDialog {
+        id: folderDialog
+        property int lease: 0
+        title: "Select a folder to reference"
+        onAccepted: root.finishPathDialog(lease, [selectedFolder])
+        onRejected: root.finishPathDialog(lease, [])
+        Component.onDestruction: UiState.endNativeDialog(lease)
+    }
+
+    component ChatAction: Motion.MorphButton {
+        height: Theme.controlHeight
+        radius: Theme.radius
+        idleColor: root.subtleFill
+        hoverColor: Theme.hoverMuted
+        pressedColor: Theme.hoverMuted
+        foregroundColor: root.primaryText
+        hoverForegroundColor: foregroundColor
+        activeFocusOnTab: true
+        focused: activeFocus
+        Accessible.role: Accessible.Button
+        Accessible.name: text
+        Accessible.onPressAction: if (enabled) clicked()
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
+        Keys.onSpacePressed: clicked()
+    }
+
+    component CopyAction: ChatAction {
+        id: copyAction
+        required property string payload
+        required property string description
+        width: height
+        enabled: payload.length > 0
+        Accessible.name: feedback.running ? "Copied" : description
+        onClicked: {
+            clipboard.text = payload
+            clipboard.selectAll()
+            clipboard.copy()
+            clipboard.clear()
+            feedback.restart()
+        }
+
+        Text {
+            anchors.centerIn: parent
+            text: feedback.running ? "󰄬" : "󰆏"
+            font.family: Theme.iconFontFamily
+            font.pixelSize: Theme.fontSize
+            color: feedback.running ? Theme.success : copyAction.foreground
+        }
+
+        Settings.SettingsTooltip {
+            target: copyAction
+            active: copyAction.hovered || feedback.running
+            immediate: feedback.running
+            text: copyAction.Accessible.name
+        }
+
+        Timer { id: feedback; interval: 1500 }
+    }
+
+    component MessageContent: Column {
+        id: messageContent
+        required property string message
+        readonly property var parts: ChatText.splitFences(message)
+        readonly property bool hasCode: parts.some(part => part.code)
+        spacing: Theme.spaceSm
+
+        Repeater {
+            model: messageContent.parts
+            delegate: Loader {
+                id: part
+                required property var modelData
+                width: messageContent.width
+                sourceComponent: modelData.code ? codeBlock : prose
+
+                Component {
+                    id: prose
+                    TextEdit {
+                        text: part.modelData.text
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.Wrap
+                        readOnly: true
+                        selectByMouse: true
+                        activeFocusOnTab: true
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                        color: root.primaryText
+                        selectionColor: Theme.accent
+                        selectedTextColor: Theme.onAccentColor
+                    }
+                }
+
+                Component {
+                    id: codeBlock
+                    Rectangle {
+                        implicitHeight: codeColumn.implicitHeight + Theme.spaceSm * 2
+                        color: root.composerFill
+                        radius: Theme.radius
+
+                        Column {
+                            id: codeColumn
+                            width: parent.width - Theme.spaceSm * 2
+                            x: Theme.spaceSm
+                            y: Theme.spaceSm
+                            spacing: Theme.spaceXs
+
+                            Item {
+                                width: parent.width
+                                height: copyCode.height
+
+                                Text {
+                                    anchors.left: parent.left
+                                    anchors.right: copyCode.left
+                                    anchors.rightMargin: Theme.spaceSm
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: part.modelData.label || "Code"
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    color: root.secondaryText
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSize - 2
+                                }
+
+                                CopyAction {
+                                    id: copyCode
+                                    anchors.right: parent.right
+                                    payload: part.modelData.text
+                                    description: "Copy code block"
+                                }
+                            }
+
+                            TextEdit {
+                                width: parent.width
+                                text: part.modelData.text.replace(/\r?\n$/, "")
+                                textFormat: TextEdit.PlainText
+                                wrapMode: TextEdit.Wrap
+                                readOnly: true
+                                selectByMouse: true
+                                activeFocusOnTab: true
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize
+                                color: root.primaryText
+                                selectionColor: Theme.accent
+                                selectedTextColor: Theme.onAccentColor
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -536,42 +734,50 @@ Item {
                     onCountChanged: Qt.callLater(positionViewAtEnd)
 
                     delegate: Item {
+                        id: messageDelegate
                         required property var modelData
                         width: messageList.width
-                        height: modelData.role === "user" ? userBubble.height
+                        readonly property real bodyHeight: modelData.role === "user" ? userBubble.height
                             : modelData.role === "error" ? errorBubble.height
                             : assistantRow.implicitHeight
+                        height: bodyHeight + (copyMessage.visible ? Theme.spaceXs + copyMessage.height : 0)
 
                         // User prompt bubble (right-aligned, familiar chat style)
                         Rectangle {
                             id: userBubble
-                            visible: modelData.role === "user"
+                            visible: messageDelegate.modelData.role === "user"
                             anchors.right: parent.right
-                            width: Math.min(parent.width * 0.80, userText.implicitWidth + Theme.cardPadding * 2)
-                            height: userText.implicitHeight + Theme.spaceMd * 2
+                            width: Math.min(parent.width * 0.80,
+                                userContent.hasCode ? Math.max(Theme.controlHeight * 3,
+                                    userTextMeasure.implicitWidth + Theme.cardPadding * 2)
+                                    : userTextMeasure.implicitWidth + Theme.cardPadding * 2)
+                            height: userContent.implicitHeight + Theme.spaceMd * 2
                             radius: Theme.largeRadius
                             color: root.composerFill
                             border.width: 0
 
                             Text {
-                                id: userText
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.leftMargin: Theme.cardPadding
-                                anchors.rightMargin: Theme.cardPadding
-                                wrapMode: Text.WordWrap
+                                id: userTextMeasure
+                                visible: false
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize
-                                color: root.primaryText
-                                text: modelData.text
+                                text: messageDelegate.modelData.text
+                                textFormat: Text.PlainText
+                            }
+
+                            MessageContent {
+                                id: userContent
+                                x: Theme.cardPadding
+                                y: Theme.spaceMd
+                                width: userBubble.width - Theme.cardPadding * 2
+                                message: messageDelegate.modelData.role === "user" ? messageDelegate.modelData.text : ""
                             }
                         }
 
                         // Assistant response (clean left-aligned with avatar icon + tool metadata)
                         Row {
                             id: assistantRow
-                            visible: modelData.role === "assistant"
+                            visible: messageDelegate.modelData.role === "assistant"
                             anchors.left: parent.left
                             anchors.right: parent.right
                             spacing: Theme.spaceMd
@@ -592,17 +798,13 @@ Item {
                             }
 
                             Column {
+                                id: assistantBody
                                 width: Math.max(40, assistantRow.width - 28 - Theme.spaceMd)
                                 spacing: Theme.spaceSm
 
-                                Text {
+                                MessageContent {
                                     width: parent.width
-                                    wrapMode: Text.WordWrap
-                                    lineHeight: 1.35
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSize
-                                    color: root.primaryText
-                                    text: modelData.text
+                                    message: messageDelegate.modelData.role === "assistant" ? messageDelegate.modelData.text : ""
                                 }
 
                                 Flow {
@@ -615,13 +817,13 @@ Item {
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Math.max(10, Theme.fontSize - 3)
                                         color: root.mutedText
-                                        text: modelData.model + " · " + modelData.level
-                                            + (modelData.meta && modelData.meta.total_time_s !== undefined
-                                                ? " · " + modelData.meta.total_time_s + "s" : "")
+                                        text: messageDelegate.modelData.model + " · " + messageDelegate.modelData.level
+                                            + (messageDelegate.modelData.meta?.total_time_s !== undefined
+                                                ? " · " + messageDelegate.modelData.meta.total_time_s + "s" : "")
                                     }
 
                                     Repeater {
-                                        model: modelData.toolCalls || []
+                                        model: messageDelegate.modelData.toolCalls || []
                                         delegate: Rectangle {
                                             required property var modelData
                                             height: 22
@@ -646,7 +848,7 @@ Item {
                         // Error banner
                         Rectangle {
                             id: errorBubble
-                            visible: modelData.role === "error"
+                            visible: messageDelegate.modelData.role === "error"
                             anchors.left: parent.left
                             anchors.right: parent.right
                             height: errCol.implicitHeight + Theme.spaceMd * 2
@@ -667,18 +869,34 @@ Item {
                                     font.pixelSize: Math.max(10, Theme.fontSize - 2)
                                     font.weight: Font.DemiBold
                                     color: Theme.danger
-                                    text: "Error" + (modelData.errorCode ? " [" + modelData.errorCode + "]" : "")
+                                    text: "Error" + (messageDelegate.modelData.errorCode ? " [" + messageDelegate.modelData.errorCode + "]" : "")
                                 }
 
-                                Text {
+                                TextEdit {
                                     width: parent.width
-                                    wrapMode: Text.WordWrap
+                                    wrapMode: TextEdit.WordWrap
+                                    textFormat: TextEdit.PlainText
+                                    readOnly: true
+                                    selectByMouse: true
+                                    activeFocusOnTab: true
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontSize - 1
                                     color: root.primaryText
-                                    text: modelData.text
+                                    selectionColor: Theme.accent
+                                    selectedTextColor: Theme.onAccentColor
+                                    text: messageDelegate.modelData.text
                                 }
                             }
+                        }
+
+                        CopyAction {
+                            id: copyMessage
+                            visible: payload.length > 0
+                            x: messageDelegate.modelData.role === "user" ? messageDelegate.width - width
+                                : messageDelegate.modelData.role === "assistant" ? assistantBody.x : 0
+                            y: messageDelegate.bodyHeight + Theme.spaceXs
+                            payload: messageDelegate.modelData.text
+                            description: "Copy message"
                         }
                     }
                 }
@@ -736,13 +954,77 @@ Item {
                 Item {
                     width: parent.width
                     height: Theme.controlHeight
-                    clip: true
+
+                    ChatAction {
+                        id: addPathButton
+                        width: height
+                        anchors.left: parent.left
+                        enabled: promptInput.enabled && !UiState.nativeDialogOpen
+                        Accessible.name: "Add file or folder path"
+                        onClicked: pathMenu.open()
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "󰐕"
+                            font.family: Theme.iconFontFamily
+                            font.pixelSize: Theme.fontSize
+                            color: addPathButton.foreground
+                        }
+
+                        Settings.SettingsTooltip {
+                            target: addPathButton
+                            active: addPathButton.hovered && !pathMenu.visible
+                            text: addPathButton.Accessible.name
+                        }
+                    }
+
+                    Controls.Popup {
+                        id: pathMenu
+                        parent: addPathButton
+                        y: -height - Theme.spaceXs
+                        width: Theme.controlHeight * 5
+                        padding: Theme.spaceXs
+                        focus: true
+                        onOpened: selectFiles.forceActiveFocus()
+                        onClosed: if (!UiState.nativeDialogOpen && !UiState.agentCloseRequested) root.focusInput()
+                        background: Rectangle {
+                            radius: Theme.radius
+                            color: Theme.surface
+                            border.color: Theme.hoverMuted
+                            border.width: 1
+                        }
+
+                        contentItem: Column {
+                            spacing: Theme.spaceXs
+
+                            ChatAction {
+                                id: selectFiles
+                                width: parent.width
+                                text: "Choose files…"
+                                KeyNavigation.down: selectFolder
+                                onClicked: {
+                                    root.openPathDialog(fileDialog)
+                                    pathMenu.close()
+                                }
+                            }
+
+                            ChatAction {
+                                id: selectFolder
+                                width: parent.width
+                                text: "Choose folder…"
+                                onClicked: {
+                                    root.openPathDialog(folderDialog)
+                                    pathMenu.close()
+                                }
+                            }
+                        }
+                    }
 
                     Text {
-                        anchors.left: parent.left
+                        anchors.left: addPathButton.right
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: Theme.spaceXs
+                        anchors.leftMargin: Theme.spaceSm
                         visible: promptInput.text.length === 0
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
@@ -755,10 +1037,10 @@ Item {
 
                     TextInput {
                         id: promptInput
-                        anchors.left: parent.left
+                        anchors.left: addPathButton.right
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: Theme.spaceXs
+                        anchors.leftMargin: Theme.spaceSm
                         anchors.rightMargin: Theme.spaceXs
                         enabled: AgentService.phase === "ready" && AgentService.selectedModelInstalled
                         font.family: Theme.fontFamily
@@ -768,10 +1050,6 @@ Item {
                         selectedTextColor: Theme.onAccentColor
                         Keys.onReturnPressed: root._submitPrompt()
                         Keys.onEnterPressed: root._submitPrompt()
-                        Keys.onEscapePressed: event => {
-                            root.requestClose()
-                            event.accepted = true
-                        }
                     }
                 }
 
