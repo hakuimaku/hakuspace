@@ -247,6 +247,7 @@ def test_rollback_preview_refreshes_on_resume(deck):
             app.pop_screen()
             await pilot.pause()
 
+            assert app.focused is not None and app.focused.id == "left-pane"
             right = str(cockpit.query_one("#right-pane").content)
             assert "1 in ~/.backup" in right
             cockpit.cursor = 4  # Rollback row
@@ -262,3 +263,191 @@ def test_persist_shell_preference_rejects_unknown_values(deck):
     assert hakudeck.persist_shell_preference("classic") == 0
     state = deck["home"] / ".local/state/hakuspace/state/[shell].backend"
     assert state.read_text().strip() == "classic"
+
+
+def row_key(cockpit) -> str:
+    return hakudeck.CockpitScreen.MENU_ROWS[cockpit.cursor][0]
+
+
+def test_cockpit_focuses_and_traverses_with_keyboard_only(deck):
+    async def scenario():
+        app = hakudeck.HakuSpaceDeck()
+        async with app.run_test(size=(150, 48)) as pilot:
+            cockpit = app.screen
+            assert app.focused is not None and app.focused.id == "left-pane"
+            assert row_key(cockpit) == "install"
+
+            footer = str(cockpit.query_one("#footer-bar").content)
+            assert "↑↓ / jk" in footer and "Enter / Space" in footer
+
+            seen = [row_key(cockpit)]
+            for _ in range(8):  # nine selectable rows; Switch is disabled
+                await pilot.press("down")
+                seen.append(row_key(cockpit))
+            assert seen == [
+                "install", "update", "repair", "rollback",
+                "unlink", "wm", "mode", "shell", "exit",
+            ]
+
+            await pilot.press("down")  # wraps to the top
+            assert row_key(cockpit) == "install"
+            await pilot.press("up")  # wraps to the bottom
+            assert row_key(cockpit) == "exit"
+
+            await pilot.press("k")
+            assert row_key(cockpit) == "shell"
+            await pilot.press("j")
+            assert row_key(cockpit) == "exit"
+
+            await pilot.press("tab")
+            assert row_key(cockpit) == "install"
+            await pilot.press("shift+tab")
+            assert row_key(cockpit) == "exit"
+
+    asyncio.run(scenario())
+
+
+def test_navigation_skips_switch_until_backend_is_installed(deck):
+    async def scenario():
+        app = hakudeck.HakuSpaceDeck()
+        async with app.run_test(size=(150, 48)) as pilot:
+            cockpit = app.screen
+            cockpit.cursor = 2  # Repair
+            cockpit.render_panes()
+            assert "Install HakuSpace first" in str(cockpit.query_one("#left-pane").content)
+
+            await pilot.press("down")
+            assert row_key(cockpit) == "rollback"
+
+            bindir = deck["home"] / ".local" / "bin"
+            bindir.mkdir(parents=True)
+            (bindir / "haku_backend_lib.sh").write_text("#!/bin/sh\n")
+            (bindir / "haku_backend.sh").write_text("#!/bin/sh\n")
+
+            cockpit.cursor = 2
+            cockpit.render_panes()
+            await pilot.press("down")
+            assert row_key(cockpit) == "switch"
+
+    asyncio.run(scenario())
+
+
+def test_parameter_rows_cycle_and_refresh_preview(deck):
+    async def scenario():
+        app = hakudeck.HakuSpaceDeck()
+        async with app.run_test(size=(150, 48)) as pilot:
+            cockpit = app.screen
+            for _ in range(5):  # install -> update -> repair -> rollback -> unlink -> wm
+                await pilot.press("j")
+            assert row_key(cockpit) == "wm"
+            assert "Compositor : [bold]hyprland[/]" in str(cockpit.query_one("#right-pane").content)
+
+            await pilot.press("right")
+            assert hakudeck.CockpitScreen.WMS[cockpit.wm_idx] == "niri"
+            assert "Compositor : [bold]niri[/]" in str(cockpit.query_one("#right-pane").content)
+
+            await pilot.press("l")
+            assert hakudeck.CockpitScreen.WMS[cockpit.wm_idx] == "mango"
+            assert "Compositor : [bold]mango[/]" in str(cockpit.query_one("#right-pane").content)
+
+            await pilot.press("h")
+            assert hakudeck.CockpitScreen.WMS[cockpit.wm_idx] == "niri"
+
+            await pilot.press("enter")
+            assert hakudeck.CockpitScreen.WMS[cockpit.wm_idx] == "mango"
+
+            await pilot.press("space")
+            assert hakudeck.CockpitScreen.WMS[cockpit.wm_idx] == "labwc"
+
+            await pilot.press("down")  # Mode
+            assert row_key(cockpit) == "mode"
+            await pilot.press("l")
+            assert hakudeck.CockpitScreen.MODES[cockpit.mode_idx] == "copy"
+            assert "Deploy Mode: [bold]copy[/]" in str(cockpit.query_one("#right-pane").content)
+
+            await pilot.press("down")  # Shell UI
+            await pilot.press("space")
+            assert hakudeck.CockpitScreen.SHELLS[cockpit.shell_idx] == "classic"
+            assert "Shell UI   : [bold]classic[/]" in str(cockpit.query_one("#right-pane").content)
+
+    asyncio.run(scenario())
+
+
+def test_unlink_modal_keyboard_navigation_and_cancel(deck):
+    async def scenario():
+        app = hakudeck.HakuSpaceDeck()
+        async with app.run_test(size=(150, 48)) as pilot:
+            cockpit = app.screen
+            cockpit.cursor = 5  # Unlink
+            cockpit.render_panes()
+
+            await pilot.press("enter")
+            await pilot.pause()
+            modal = app.screen
+            assert isinstance(modal, hakudeck.ConfirmModal)
+            assert app.focused is not None and app.focused.id == "cancel"
+
+            await pilot.press("right")
+            assert app.focused.id == "deny"
+            await pilot.press("l")
+            assert app.focused.id == "ok"
+            await pilot.press("right")  # wraps
+            assert app.focused.id == "cancel"
+            await pilot.press("left")  # wraps back
+            assert app.focused.id == "ok"
+            await pilot.press("down")
+            assert app.focused.id == "cancel"
+            await pilot.press("tab")
+            assert app.focused.id == "deny"
+            await pilot.press("shift+tab")
+            assert app.focused.id == "cancel"
+
+            await pilot.press("escape")
+            await pilot.pause()
+            assert app.screen is cockpit
+            assert app.focused is not None and app.focused.id == "left-pane"
+
+            await pilot.press("enter")
+            await pilot.pause()
+            await pilot.press("right")
+            await pilot.press("right")
+            assert app.focused.id == "ok"
+            await pilot.press("enter")
+            await pilot.pause()
+            screen = app.screen
+            assert isinstance(screen, hakudeck.ExecutionScreen)
+            assert screen.steps[0][1] == ["./unlink.sh", "--all"]
+            await wait()(screen)
+
+    asyncio.run(scenario())
+
+
+def test_wallpaper_modal_keyboard_navigation(deck):
+    async def scenario():
+        app = hakudeck.HakuSpaceDeck()
+        async with app.run_test(size=(150, 48)) as pilot:
+            await pilot.press("enter")
+            await pilot.pause()
+            modal = app.screen
+            assert isinstance(modal, hakudeck.ConfirmModal)
+            assert app.focused is not None and app.focused.id == "cancel"
+
+            await pilot.press("right")
+            assert app.focused.id == "deny"
+            await pilot.press("down")
+            assert app.focused.id == "ok"
+            await pilot.press("l")  # wraps
+            assert app.focused.id == "cancel"
+            await pilot.press("left")  # wraps back
+            assert app.focused.id == "ok"
+            await pilot.press("h")
+            assert app.focused.id == "deny"
+
+            await pilot.press("space")  # "Without Wallpapers"
+            await pilot.pause()
+            screen = app.screen
+            assert isinstance(screen, hakudeck.ExecutionScreen)
+            assert "--no-wallpapers" in screen.steps[0][1]
+            await wait()(screen)
+
+    asyncio.run(scenario())

@@ -109,6 +109,12 @@ def get_host_summary() -> dict[str, object]:
 Step = tuple[str, list[str] | Callable[[], int], str]
 
 
+class FocusableStatic(Static):
+    """Pane that can take focus, so keyboard bindings work without a mouse."""
+
+    can_focus = True
+
+
 class ConfirmModal(ModalScreen[bool | None]):
     """Gate for actions that change the machine: y = yes, n = no, Esc = cancel."""
 
@@ -116,6 +122,15 @@ class ConfirmModal(ModalScreen[bool | None]):
         ("y", "confirm", "Yes"),
         ("n", "deny", "No"),
         ("escape", "cancel", "Cancel"),
+        ("left", "app.focus_previous", ""),
+        ("h", "app.focus_previous", ""),
+        ("up", "app.focus_previous", ""),
+        ("right", "app.focus_next", ""),
+        ("l", "app.focus_next", ""),
+        ("down", "app.focus_next", ""),
+        ("tab", "app.focus_next", ""),
+        ("shift+tab", "app.focus_previous", ""),
+        ("space", "press_focused", "Press"),
     ]
 
     def __init__(self, title: str, body: str, confirm_label: str = "Confirm", deny_label: str = "No"):
@@ -134,8 +149,16 @@ class ConfirmModal(ModalScreen[bool | None]):
                 yield Button(self._deny_label, id="deny")
                 yield Button(self._confirm_label, id="ok", variant="error")
 
+    def on_mount(self) -> None:
+        # Cancel is the safe default: Enter on open never changes the machine.
+        self.query_one("#cancel", Button).focus()
+
     def on_button_pressed(self, event: Button.Pressed) -> None:
         self.dismiss({"ok": True, "deny": False}.get(event.button.id or "", None))
+
+    def action_press_focused(self) -> None:
+        if isinstance(self.focused, Button):
+            self.focused.press()
 
     def action_confirm(self) -> None:
         self.dismiss(True)
@@ -293,10 +316,17 @@ class CockpitScreen(Screen):
 
     BINDINGS = [
         ("up", "move_up", "Up"),
+        ("k", "move_up", "Up"),
         ("down", "move_down", "Down"),
+        ("j", "move_down", "Down"),
         ("left", "opt_prev", "Prev"),
+        ("h", "opt_prev", "Prev"),
         ("right", "opt_next", "Next"),
+        ("l", "opt_next", "Next"),
         ("enter", "trigger", "Execute"),
+        ("space", "trigger", "Execute"),
+        ("tab", "row_next", "Next row"),
+        ("shift+tab", "row_prev", "Previous row"),
         ("q", "quit_app", "Quit"),
         ("ctrl+c", "quit_app", "Quit"),
     ]
@@ -329,21 +359,36 @@ class CockpitScreen(Screen):
     def compose(self) -> ComposeResult:
         yield Static(BANNER_ART, id="banner")
         with Horizontal(id="split-body"):
-            yield Static(id="left-pane")
+            yield FocusableStatic(id="left-pane")
             yield Static(id="right-pane")
         yield Static(
-            "  [b]↑↓[/b] Navigate    [b]←→[/b] Switch Option    [b]Enter[/b] Execute    [b]q[/b] Quit",
+            "  [b]↑↓ / jk[/b] Navigate    [b]←→ / hl[/b] Switch Option"
+            "    [b]Enter / Space[/b] Execute    [b]q[/b] Quit",
             id="footer-bar",
         )
 
+    def selectable_rows(self) -> list[int]:
+        """Rows reachable by keyboard; Switch is inert until the backend lands."""
+        ready = installed_backend() is not None
+        return [i for i, (key, _, _) in enumerate(self.MENU_ROWS) if ready or key != "switch"]
+
+    def _focus_pane(self) -> None:
+        if self.is_mounted:
+            self.query_one("#left-pane", FocusableStatic).focus()
+
     def on_mount(self) -> None:
+        self.cursor = self.selectable_rows()[0]
         self.render_panes()
+        self._focus_pane()
 
     def on_screen_resume(self) -> None:
         # A finished install, unlink or a new rollback snapshot changes context.
         self.host = get_host_summary()
+        if self.cursor not in self.selectable_rows():
+            self.cursor = self.selectable_rows()[0]
         if self.is_mounted:
             self.render_panes()
+            self._focus_pane()
 
     def render_panes(self) -> None:
         wm = self.WMS[self.wm_idx]
@@ -359,18 +404,19 @@ class CockpitScreen(Screen):
                 left_lines.append("  [dim]── Target Parameters ──────────────────[/]")
 
             if key == "wm":
-                val = f"[bold #a6e3a1]◀ {wm:<8} ▶[/]" if idx == self.cursor else f"◀ {wm:<8} ▶"
+                val = f"[bold reverse]◀ {wm:<8} ▶[/]" if idx == self.cursor else f"◀ {wm:<8} ▶"
                 left_lines.append(f" {pointer} {title} : {val}")
             elif key == "mode":
-                val = f"[bold #a6e3a1]◀ {mode:<8} ▶[/]" if idx == self.cursor else f"◀ {mode:<8} ▶"
+                val = f"[bold reverse]◀ {mode:<8} ▶[/]" if idx == self.cursor else f"◀ {mode:<8} ▶"
                 left_lines.append(f" {pointer} {title} : {val}")
             elif key == "shell":
-                val = f"[bold #a6e3a1]◀ {shell:<8} ▶[/]" if idx == self.cursor else f"◀ {shell:<8} ▶"
+                val = f"[bold reverse]◀ {shell:<8} ▶[/]" if idx == self.cursor else f"◀ {shell:<8} ▶"
                 left_lines.append(f" {pointer} {title} : {val}\n")
             elif key == "switch" and not backend_ready:
                 left_lines.append(f" {pointer} [dim]\\[ {title} ][/]  [dim]Install HakuSpace first[/]")
             else:
-                tag = f"[bold #11111b on #cba6f7] {title} [/]" if idx == self.cursor else f"[bold #89b4fa]\\[ {title} ][/]"
+                # Reverse video stays legible on a 16-colour TTY (TERM=linux).
+                tag = f"[bold reverse] {title} [/]" if idx == self.cursor else f"[bold #89b4fa]\\[ {title} ][/]"
                 left_lines.append(f" {pointer} {tag}  [dim]{desc}[/]")
 
         self.query_one("#left-pane", Static).update("\n".join(left_lines))
@@ -443,7 +489,7 @@ class CockpitScreen(Screen):
             f"  • Compositor : [bold]{wm}[/]\n"
             f"  • Deploy Mode: [bold]{mode}[/]\n"
             f"  • Shell UI   : [bold]{shell}[/]\n"
-            "  • Hint       : Use ← / → arrow keys to cycle values",
+            "  • Hint       : Use ← / → (or h / l) to cycle values",
         )
 
         host_info = (
@@ -462,11 +508,21 @@ class CockpitScreen(Screen):
         self.app.exit()
 
     def action_move_up(self) -> None:
-        self.cursor = (self.cursor - 1) % len(self.MENU_ROWS)
-        self.render_panes()
+        self._move(-1)
 
     def action_move_down(self) -> None:
-        self.cursor = (self.cursor + 1) % len(self.MENU_ROWS)
+        self._move(1)
+
+    def action_row_next(self) -> None:
+        self._move(1)
+
+    def action_row_prev(self) -> None:
+        self._move(-1)
+
+    def _move(self, step: int) -> None:
+        rows = self.selectable_rows()
+        pos = rows.index(self.cursor) if self.cursor in rows else 0
+        self.cursor = rows[(pos + step) % len(rows)]
         self.render_panes()
 
     def _cycle(self, step: int) -> None:
@@ -631,6 +687,7 @@ class HakuSpaceDeck(App):
     #modal-buttons { height: auto; margin-top: 1; align-horizontal: right; }
     #modal-buttons Button { margin-left: 2; min-width: 14; }
     ConfirmModal { align: center middle; background: #11111b 85%; }
+    #modal-buttons Button:focus { text-style: bold reverse; }
     """
 
     def on_mount(self) -> None:
