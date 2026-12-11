@@ -17,7 +17,7 @@ Rectangle {
     readonly property real targetWidth: Math.round(width * 0.58)
     readonly property real targetHeight: Math.round(height * 0.62)
     readonly property real seedWidth: Math.min(18, targetWidth)
-    readonly property string styleLabel: style === "slide" ? "Slide" : "Expand"
+    readonly property string styleLabel: style === "slide" ? "Slide" : style === "reveal" ? "Reveal" : "Expand"
 
     radius: Theme.radius
     color: Qt.tint(Theme.surface, Qt.alpha(Theme.overlayInk, 0.04))
@@ -116,6 +116,9 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             width: root.targetWidth
             height: root.targetHeight
+            opacity: root.style === "reveal" && root.targetHeight > 0
+                ? Math.max(0, Math.min(1, (root.currentHeight / root.targetHeight - 0.35) / 0.65))
+                : 1
 
             Column {
                 anchors.fill: parent
@@ -245,7 +248,7 @@ Rectangle {
                 property: "currentWidth"
                 from: root.style === "expand" ? root.seedWidth : root.targetWidth
                 to: root.targetWidth
-                duration: root.style === "expand" ? HAnimation.hakuMenuExpandOpenDuration : HAnimation.hakuMenuOpenDuration
+                duration: root.style === "expand" ? HAnimation.hakuMenuExpandOpenDuration : root.style === "reveal" ? HAnimation.slow : HAnimation.hakuMenuOpenDuration
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: HAnimation.dockOpenCurve
             }
@@ -254,9 +257,9 @@ Rectangle {
                 property: "currentHeight"
                 from: 0
                 to: root.targetHeight
-                duration: root.style === "expand" ? HAnimation.hakuMenuExpandOpenDuration : HAnimation.hakuMenuOpenDuration
+                duration: root.style === "expand" ? HAnimation.hakuMenuExpandOpenDuration : root.style === "reveal" ? HAnimation.slow : HAnimation.hakuMenuOpenDuration
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: HAnimation.hakuMenuOpenCurve
+                easing.bezierCurve: root.style === "reveal" ? HAnimation.shellCurve : HAnimation.hakuMenuOpenCurve
             }
         }
 
@@ -268,7 +271,7 @@ Rectangle {
                 property: "currentWidth"
                 from: root.targetWidth
                 to: root.style === "expand" ? root.seedWidth : root.targetWidth
-                duration: root.style === "expand" ? HAnimation.hakuMenuExpandCloseDuration : HAnimation.hakuMenuCloseDuration
+                duration: root.style === "expand" ? HAnimation.hakuMenuExpandCloseDuration : root.style === "reveal" ? HAnimation.slow : HAnimation.hakuMenuCloseDuration
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: HAnimation.dockCloseCurve
             }
@@ -277,9 +280,9 @@ Rectangle {
                 property: "currentHeight"
                 from: root.targetHeight
                 to: 0
-                duration: root.style === "expand" ? HAnimation.hakuMenuExpandCloseDuration : HAnimation.hakuMenuCloseDuration
+                duration: root.style === "expand" ? HAnimation.hakuMenuExpandCloseDuration : root.style === "reveal" ? HAnimation.slow : HAnimation.hakuMenuCloseDuration
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: HAnimation.hakuMenuCloseCurve
+                easing.bezierCurve: root.style === "reveal" ? HAnimation.shellCurve : HAnimation.hakuMenuCloseCurve
             }
         }
 

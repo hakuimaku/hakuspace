@@ -301,16 +301,16 @@ Item {
             snap: 0
             openStyle: ShellSettingsStore.hakuMenuAnimation
             bounds: ({ start: root.effectiveLeftInset, end: Math.max(root.effectiveLeftInset, root.screenWidth - ScreenGeometry.rightInset) })
-            openDuration: root.reducedMotion ? 0 : (openStyle === "expand" ? HAnimation.hakuMenuExpandOpenDuration : HAnimation.hakuMenuOpenDuration)
-            closeDuration: root.reducedMotion ? 0 : (openStyle === "expand" ? HAnimation.hakuMenuExpandCloseDuration : HAnimation.hakuMenuCloseDuration)
+            openDuration: root.reducedMotion ? 0 : (openStyle === "expand" ? HAnimation.hakuMenuExpandOpenDuration : openStyle === "reveal" ? HAnimation.slow : HAnimation.hakuMenuOpenDuration)
+            closeDuration: root.reducedMotion ? 0 : (openStyle === "expand" ? HAnimation.hakuMenuExpandCloseDuration : openStyle === "reveal" ? HAnimation.slow : HAnimation.hakuMenuCloseDuration)
             retargetDuration: root.reducedMotion ? 0 : HAnimation.hakuMenuResizeDuration
             retargetHeightDuration: root.reducedMotion ? 0 : HAnimation.hakuMenuResizeDuration
             retargetHeightCurve: HAnimation.hakuMenuResizeCurve
             retargetWidthCurve: HAnimation.hakuMenuResizeCurve
             openWidthCurve: HAnimation.dockOpenCurve
             closeWidthCurve: HAnimation.dockCloseCurve
-            openHeightCurve: HAnimation.hakuMenuOpenCurve
-            closeHeightCurve: HAnimation.hakuMenuCloseCurve
+            openHeightCurve: openStyle === "reveal" ? HAnimation.shellCurve : HAnimation.hakuMenuOpenCurve
+            closeHeightCurve: openStyle === "reveal" ? HAnimation.shellCurve : HAnimation.hakuMenuCloseCurve
         }
 
         Rectangle {
@@ -348,6 +348,9 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: root.targetMenuWidth
                 height: root.menuHeight
+                opacity: ShellSettingsStore.hakuMenuAnimation === "reveal" && root.surfaceHeight > 0
+                    ? Math.max(0, Math.min(1, (morph.mHeight / root.surfaceHeight - 0.35) / 0.65))
+                    : 1
                 panelOpen: root.panelOpen
                 bottomAttached: root.bottomAttached
                 tab: root.renderTab

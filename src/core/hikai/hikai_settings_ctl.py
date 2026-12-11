@@ -58,7 +58,7 @@ CHROME_ALLOWED = {
     "actionLayerAnimation": ("scale", "fade", "unfold", "blur", "slide"),
     "hakuMenuHoverScale": ("1.00", "1.05", "1.10"),
     "hakuMenuTabStyle": ("underline", "pill"),
-    "hakuMenuAnimation": ("expand", "slide"),
+    "hakuMenuAnimation": ("expand", "slide", "reveal"),
     "navigationOpenTrigger": ("hover", "click"),
     "hakuMenuOpenTrigger": ("hover", "click"),
     "agentOpenTrigger": ("hover", "click"),
