@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -38,6 +39,7 @@ QtObject {
     readonly property bool selectedModelInstalled: !!(activeModelInfo && activeModelInfo.installed)
     readonly property bool serverHealthy: !!(doctorData && doctorData.server && doctorData.server.healthy)
     readonly property var hardwareInfo: doctorData && doctorData.hardware ? doctorData.hardware : null
+    property var liveMetrics: null
     readonly property var issues: doctorData && doctorData.issues ? doctorData.issues : []
 
     property int _serial: 0
@@ -468,6 +470,27 @@ QtObject {
         }
         function onRepoChanged(operation, details) {
             if (!root.busy) root.verify()
+        }
+    }
+
+    property Loader metricsLoader: Loader {
+        active: !!root.repoPath && !AgentSettingsStore.repoBusy
+            && UiState.activePanel === "agent" && !UiState.agentCloseRequested
+        onActiveChanged: if (!active) root.liveMetrics = null
+        sourceComponent: Process {
+            command: ["python3", "-B", Env.binDir + "/hikai_agent_ctl.py", "metrics"]
+            environment: root._tenseyEnv()
+            running: true
+            stdout: SplitParser {
+                onRead: line => {
+                    try {
+                        root.liveMetrics = JSON.parse(line)
+                    } catch (e) {
+                        root.liveMetrics = null
+                    }
+                }
+            }
+            onExited: root.liveMetrics = null
         }
     }
 

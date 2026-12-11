@@ -13,6 +13,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from hikai_settings_ctl import open_parent, replace_file
@@ -996,8 +997,78 @@ def action_update_repo() -> dict:
             })
 
 
+def llama_memory(pid_file: Path, server_bin: Path) -> tuple[bool | None, int | None]:
+    try:
+        pid = int(pid_file.read_text(encoding="utf-8").strip())
+        if pid <= 0:
+            return None, None
+        proc_fd = os.open(f"/proc/{pid}", os.O_RDONLY | os.O_DIRECTORY)
+    except FileNotFoundError:
+        return False, None
+    except (OSError, ValueError):
+        return None, None
+
+    # Use the same proc directory for identity and memory even if the PID is reused.
+    try:
+        try:
+            executable = os.stat("exe", dir_fd=proc_fd)
+        except FileNotFoundError:
+            return False, None
+        if not os.path.samestat(executable, server_bin.stat()):
+            return None, None
+        try:
+            with os.fdopen(os.open("smaps_rollup", os.O_RDONLY, dir_fd=proc_fd), encoding="utf-8") as rollup:
+                for line in rollup:
+                    field, _, value = line.partition(":")
+                    if field == "Pss":
+                        return True, int(value.split()[0])
+        except (OSError, ValueError, IndexError):
+            pass
+        return True, None
+    except OSError:
+        return None, None
+    finally:
+        os.close(proc_fd)
+
+
+def stream_metrics() -> None:
+    from tensey.config import get_default_env_file, load_config
+    from tensey.hardware import check_hardware
+
+    env_file = get_default_env_file()
+    config = None
+    last_mtime = None
+    while True:
+        try:
+            mtime = env_file.stat().st_mtime_ns
+        except FileNotFoundError:
+            mtime = None
+        if config is None or mtime != last_mtime:
+            config = load_config(env_file=env_file)
+            last_mtime = mtime
+
+        hw = check_hardware(config.max_temp_c, config.min_avail_ram_mb)
+        temp_source = hw.temp_source or ""
+        cpu_sensor = temp_source in ("x86_pkg_temp", "TCPU") or temp_source.startswith(
+            ("hwmon:coretemp", "hwmon:k10temp", "hwmon:zenpower", "hwmon:cpu_thermal")
+        )
+        running, pss_kib = llama_memory(config.pid_file, config.server_bin)
+        print(json.dumps({
+            "cpu_temp_c": hw.cpu_temp_c if cpu_sensor else None,
+            "temp_source": temp_source if cpu_sensor else None,
+            "avail_ram_mb": hw.avail_ram_mb if hw.total_ram_mb else None,
+            "can_run_local": hw.can_run_local,
+            "llm_running": running,
+            "llm_pss_kib": pss_kib,
+        }), flush=True)
+        time.sleep(2.0)
+
+
 def main(argv: list[str]) -> int:
     action = argv[1] if len(argv) == 2 else ""
+    if action == "metrics":
+        stream_metrics()
+        return 0
     if action == "clone-stream":
         try:
             action_clone(stream=True)
@@ -1014,7 +1085,7 @@ def main(argv: list[str]) -> int:
         "update-repo": action_update_repo,
     }
     if action not in actions:
-        raise ValueError("usage: hikai_agent_ctl.py read|write|clone|clone-stream|move-repo|update-repo")
+        raise ValueError("usage: hikai_agent_ctl.py read|write|clone|clone-stream|move-repo|update-repo|metrics")
     print(json.dumps(actions[action]()))
     return 0
 

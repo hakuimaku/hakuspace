@@ -36,11 +36,16 @@ Item {
     readonly property int modelIndex: Math.max(0, AgentService.models.findIndex(m => m.id === AgentService.selectedModel))
     readonly property int levelIndex: Math.max(0, AgentService.levels.indexOf(AgentService.selectedLevel))
     readonly property string hwSummary: {
-        var hw = AgentService.hardwareInfo
-        if (!hw) return ""
-        var temp = hw.cpu_temp_c !== null && hw.cpu_temp_c !== undefined ? (hw.cpu_temp_c.toFixed(0) + "°C") : "?°C"
-        var ram = hw.avail_ram_mb !== undefined ? ((hw.avail_ram_mb / 1024).toFixed(1) + "G") : ""
-        return ram ? (temp + " · " + ram) : temp
+        var metrics = AgentService.liveMetrics
+        var temp = metrics && Number.isFinite(metrics.cpu_temp_c)
+            ? metrics.cpu_temp_c.toFixed(0) + "°C" : "—"
+        var memory = "—"
+        if (metrics && metrics.llm_running === false) memory = "off"
+        else if (metrics && Number.isFinite(metrics.llm_pss_kib)) {
+            const mib = metrics.llm_pss_kib / 1024
+            memory = mib < 1024 ? mib.toFixed(0) + " MiB" : (mib / 1024).toFixed(1) + " GiB"
+        }
+        return "CPU " + temp + " · LLM " + memory
     }
 
     Column {
@@ -112,10 +117,10 @@ Item {
                         }
 
                         Text {
-                            text: root.hwSummary.length > 0 ? root.hwSummary : "Verify"
+                            text: AgentService.cliInstalled ? root.hwSummary : "Verify"
                             font.family: Theme.fontFamily
                             font.pixelSize: Math.max(10, Theme.fontSize - 2)
-                            color: AgentService.hardwareInfo && !AgentService.hardwareInfo.can_run_local
+                            color: (AgentService.liveMetrics || AgentService.hardwareInfo)?.can_run_local === false
                                 ? Theme.danger : root.secondaryText
                             anchors.verticalCenter: parent.verticalCenter
                         }
