@@ -34,7 +34,7 @@ Rectangle {
                     required property var modelData
                     settingsNavGroup: root
                     width: Math.max(0, (segments.width - segments.spacing * (root.options.length - 1)) / root.options.length)
-                    height: Theme.comfortableControlHeight
+                    height: segments.height
                     text: modelData.label
                     selected: root.value === modelData.value
                     radius: 8

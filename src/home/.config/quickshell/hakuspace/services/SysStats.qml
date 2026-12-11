@@ -8,6 +8,7 @@ QtObject {
 
     // Public properties (Basic)
     property int cpu: 0
+    property bool hasCpu: false
     property int ram: 0
     property int temp: 0
     property bool hasTemp: true
@@ -89,6 +90,7 @@ QtObject {
             root._prevTotal = 0;
             root._prevIdle = 0;
             root._currentTotal = 0;
+            root.hasCpu = false;
             root.mounts = [];
             root.hasMounts = false;
             root.hasGpuMemory = false;
@@ -141,18 +143,16 @@ QtObject {
                         root._currentTotal = total_time;
                         break;
                     case "CPU_IDLE":
-                        var idle_time = parseInt(val) || 0;
-                        if (root._prevTotal > 0 && root._currentTotal > 0) {
-                            var total_d = root._currentTotal - root._prevTotal;
-                            var idle_d = idle_time - root._prevIdle;
-                            if (total_d > 0) {
-                                root.cpu = Math.max(0, Math.min(100, Math.round(((total_d - idle_d) / total_d) * 100)));
-                            }
+                        const idleTime = parseInt(val);
+                        const validSample = root._currentTotal > 0 && Number.isFinite(idleTime);
+                        const totalDelta = root._currentTotal - root._prevTotal;
+                        const idleDelta = idleTime - root._prevIdle;
+                        root.hasCpu = validSample && root._prevTotal > 0 && totalDelta > 0;
+                        if (root.hasCpu) {
+                            root.cpu = Math.max(0, Math.min(100, Math.round(((totalDelta - idleDelta) / totalDelta) * 100)));
                         }
-                        if (root._currentTotal > 0) {
-                            root._prevTotal = root._currentTotal;
-                            root._prevIdle = idle_time;
-                        }
+                        root._prevTotal = validSample ? root._currentTotal : 0;
+                        root._prevIdle = validSample ? idleTime : 0;
                         break;
                     case "CPU_FREQ_GHZ":
                         root.cpuUsedStr = (val !== "NA" && val !== "") ? val : "";

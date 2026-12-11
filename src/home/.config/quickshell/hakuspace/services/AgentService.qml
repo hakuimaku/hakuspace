@@ -25,11 +25,15 @@ QtObject {
     property var setupLogs: []
     property string errorCode: ""
     property string errorMessage: ""
-    property var messages: []
+    property string mode: "agent"
+    property var _chatMessages: []
+    property var _agentMessages: []
+    readonly property var messages: mode === "chat" ? _chatMessages : _agentMessages
 
     readonly property bool busy: phase === "checking" || phase === "installing_cli"
         || phase === "setting_up" || phase === "running"
     readonly property bool ready: phase === "ready" || phase === "running"
+    readonly property bool canSwitchMode: !busy && !askProc.running && !_cancelledAsk
     readonly property var activeModelInfo: {
         for (var i = 0; i < models.length; ++i) {
             if (models[i].id === selectedModel) return models[i]
@@ -87,7 +91,11 @@ QtObject {
             routedTools: [],
             errorCode: ""
         }, extra || {})
-        messages = messages.concat([entry])
+        if (mode === "chat") {
+            _chatMessages = _chatMessages.concat([entry])
+        } else {
+            _agentMessages = _agentMessages.concat([entry])
+        }
     }
 
     function _applyDoctor(data) {
@@ -210,9 +218,13 @@ QtObject {
         if (phase === "ready") statusMessage = "Ready (" + selectedModel + "/" + selectedLevel + ")"
     }
 
+    function selectMode(next) {
+        if (canSwitchMode && (next === "chat" || next === "agent")) mode = next
+    }
+
     function sendPrompt(text) {
         var trimmed = String(text || "").trim()
-        if (!trimmed || busy || AgentSettingsStore.repoBusy || !repoPath || !ready || !selectedModelInstalled) return false
+        if (!trimmed || !canSwitchMode || AgentSettingsStore.repoBusy || !repoPath || !ready || !selectedModelInstalled) return false
         _activeAskSerial = ++_serial
         _askGotTerminal = false
         _cancelledAsk = false
@@ -222,13 +234,15 @@ QtObject {
         statusMessage = "Starting " + selectedModel + "/" + selectedLevel + "..."
         _appendMessage("user", trimmed)
         askProc.environment = _tenseyEnv()
-        askProc.command = _tenseyCommand([
+        var args = [
             "--model", selectedModel,
             "--level", selectedLevel,
             "ask",
-            "--stream", "jsonl",
-            trimmed
-        ])
+            "--stream", "jsonl"
+        ]
+        if (mode === "chat") args.push("--chat")
+        args.push("--", trimmed)
+        askProc.command = _tenseyCommand(args)
         askProc.running = true
         return true
     }
@@ -262,7 +276,11 @@ QtObject {
     }
 
     function clearMessages() {
-        messages = []
+        if (mode === "chat") {
+            _chatMessages = []
+        } else {
+            _agentMessages = []
+        }
     }
 
     function stopServer() {
@@ -393,6 +411,7 @@ QtObject {
     }
 
     function _handleAskEvent(line) {
+        if (_cancelledAsk || _activeAskSerial !== _serial) return
         var raw = String(line || "").trim()
         if (!raw) return
         var obj
@@ -432,7 +451,7 @@ QtObject {
             _askGotTerminal = true
             var err = obj.error || {}
             errorCode = err.code || "INTERNAL_ERROR"
-            errorMessage = err.message || "Agent execution failed"
+            errorMessage = err.message || "Tensey request failed"
             _appendMessage("error", errorMessage, { errorCode: errorCode })
             statusMessage = errorMessage
             phase = errorCode === "MISSING_MODEL" ? "needs_setup" : "ready"
@@ -478,6 +497,8 @@ QtObject {
             && UiState.activePanel === "agent" && !UiState.agentCloseRequested
         onActiveChanged: if (!active) root.liveMetrics = null
         sourceComponent: Process {
+            Component.onCompleted: SysStats.acquire()
+            Component.onDestruction: SysStats.release()
             command: ["python3", "-B", Env.binDir + "/hikai_agent_ctl.py", "metrics"]
             environment: root._tenseyEnv()
             running: true

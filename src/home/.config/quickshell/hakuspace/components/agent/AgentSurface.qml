@@ -18,7 +18,12 @@ Item {
     readonly property color composerFill: Qt.tint(Theme.surface, Qt.alpha(Theme.overlayInk, 0.08))
     readonly property color errorFill: Qt.tint(Theme.surface, Qt.alpha(Theme.danger, 0.16))
 
-    readonly property var quickPrompts: [
+    readonly property bool chatMode: AgentService.mode === "chat"
+    readonly property var quickPrompts: chatMode ? [
+        "Explain how Wayland works",
+        "Help me brainstorm a project",
+        "Give me an example of how to use rsync"
+    ] : [
         "Check CPU temp and available RAM",
         "Is rm -rf ./build safe?",
         "What is rsync?"
@@ -235,6 +240,7 @@ Item {
     readonly property int levelIndex: Math.max(0, AgentService.levels.indexOf(AgentService.selectedLevel))
     readonly property string hwSummary: {
         var metrics = AgentService.liveMetrics
+        const cpu = SysStats.hasCpu ? SysStats.cpu + "%" : "—"
         var temp = metrics && Number.isFinite(metrics.cpu_temp_c)
             ? metrics.cpu_temp_c.toFixed(0) + "°C" : "—"
         var memory = "—"
@@ -243,7 +249,7 @@ Item {
             const mib = metrics.llm_pss_kib / 1024
             memory = mib < 1024 ? mib.toFixed(0) + " MiB" : (mib / 1024).toFixed(1) + " GiB"
         }
-        return "CPU " + temp + " · LLM " + memory
+        return "CPU " + cpu + " · " + temp + " · LLM " + memory
     }
 
     Column {
@@ -255,12 +261,19 @@ Item {
         // 1. Minimal header bar (brand + clickable status pill on left, compact actions on right)
         Item {
             id: headerBar
+            readonly property real modeGap: headerActions.x - headerIdentity.width - Theme.spaceSm * 2
+            readonly property bool inlineModeTabs: modeGap >= Theme.controlHeight * 3
+            readonly property real toolbarHeight: inlineModeTabs
+                ? Math.max(Theme.controlHeight, modeTabs.height)
+                : Theme.controlHeight
+
             width: parent.width
-            height: Theme.controlHeight
+            height: toolbarHeight + (inlineModeTabs ? 0 : Theme.spaceSm + modeTabs.height)
 
             Row {
+                id: headerIdentity
                 anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
+                y: (headerBar.toolbarHeight - height) / 2
                 spacing: Theme.spaceMd
 
                 Text {
@@ -327,8 +340,9 @@ Item {
             }
 
             Row {
+                id: headerActions
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                y: (headerBar.toolbarHeight - height) / 2
                 spacing: Theme.spaceSm
 
                 Motion.MorphButton {
@@ -397,6 +411,20 @@ Item {
                         color: root.secondaryText
                     }
                 }
+            }
+
+            Settings.SettingsSegmentedControl {
+                id: modeTabs
+                width: Math.min(headerBar.inlineModeTabs ? headerBar.modeGap : headerBar.width, Theme.controlHeight * 8)
+                height: implicitHeight * 0.8
+                x: headerBar.inlineModeTabs
+                    ? (headerIdentity.width + headerActions.x - width) / 2
+                    : (headerBar.width - width) / 2
+                y: headerBar.inlineModeTabs ? (headerBar.toolbarHeight - height) / 2 : headerBar.toolbarHeight + Theme.spaceSm
+                enabled: AgentService.canSwitchMode && !UiState.nativeDialogOpen
+                value: AgentService.mode
+                options: [{ value: "chat", label: "Chat" }, { value: "agent", label: "Agent" }]
+                onChosen: value => AgentService.selectMode(value)
             }
         }
 
@@ -683,7 +711,8 @@ Item {
                             font.pixelSize: Theme.fontSize - 1
                             color: root.mutedText
                             text: AgentService.selectedModelInstalled
-                                ? "Local read-only Linux advisor · " + AgentService.selectedModel + " / " + AgentService.selectedLevel
+                                ? (root.chatMode ? "Local chatbot" : "Local read-only Linux advisor")
+                                    + " · " + AgentService.selectedModel + " / " + AgentService.selectedLevel
                                 : "Model " + AgentService.selectedModel + " is not downloaded yet. Click Download below or pick another model."
                         }
                     }
@@ -732,6 +761,7 @@ Item {
                     spacing: Theme.spaceLg
                     model: AgentService.messages
                     onCountChanged: Qt.callLater(positionViewAtEnd)
+                    onModelChanged: Qt.callLater(positionViewAtEnd)
 
                     delegate: Item {
                         id: messageDelegate
@@ -959,6 +989,7 @@ Item {
                         id: addPathButton
                         width: height
                         anchors.left: parent.left
+                        visible: !root.chatMode
                         enabled: promptInput.enabled && !UiState.nativeDialogOpen
                         Accessible.name: "Add file or folder path"
                         onClicked: pathMenu.open()
@@ -1021,7 +1052,7 @@ Item {
                     }
 
                     Text {
-                        anchors.left: addPathButton.right
+                        anchors.left: root.chatMode ? parent.left : addPathButton.right
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: Theme.spaceSm
@@ -1037,7 +1068,7 @@ Item {
 
                     TextInput {
                         id: promptInput
-                        anchors.left: addPathButton.right
+                        anchors.left: root.chatMode ? parent.left : addPathButton.right
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: Theme.spaceSm
