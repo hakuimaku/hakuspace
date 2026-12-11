@@ -14,13 +14,12 @@ PanelWindow {
     readonly property bool always: ShellSettingsStore.barVisibilityMode === "always"
     readonly property bool autoHideActive: statusActive && !always
     readonly property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
-    // Reveal TopBar throughout HakuMenu's open and closing morph on this screen.
-    readonly property bool hakuMenuHold: autoHideActive && !!modelData && (
-        (UiState.activePanel === "hakumenu" && UiState.hakuMenuMode !== "closed" && UiState.hakuMenuScreenName === modelData.name)
-        || !!ScreenGeometry.hakuMenuVisuals[modelData.name]
+    readonly property bool navigationHold: autoHideActive && !!modelData && (
+        (UiState.activePanel === "navigation" && UiState.navigationMode !== "closed" && UiState.navigationScreenName === modelData.name)
+        || UiState.navigationVisualScreenName === modelData.name
     )
     readonly property bool externalHold: autoHideActive && !!modelData && (
-        hakuMenuHold
+        navigationHold
         || (TooltipManager.activeBar === root && (TooltipManager.shown || TooltipManager.warm))
         || (UiState.trayMenu && UiState.trayMenu.screenName === modelData.name)
     )
@@ -90,8 +89,8 @@ PanelWindow {
     }
     onAlwaysChanged: revealed = !always && hover.hovered
     onStatusActiveChanged: if (!statusActive) revealed = false
-    onHakuMenuHoldChanged: {
-        if (!hakuMenuHold && !hover.hovered) revealed = false
+    onNavigationHoldChanged: {
+        if (!navigationHold && !hover.hovered) revealed = false
     }
     onExternalHoldChanged: syncExternalLease()
 

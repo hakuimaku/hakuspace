@@ -20,16 +20,16 @@ Item {
     readonly property bool menuOwned: active && UiState.activePanel === "hakumenu"
         && UiState.hakuMenuStyle === "bottomFlare" && UiState.hakuMenuMode !== "closed"
         && UiState.hakuMenuScreenName === modelData.name
-    readonly property bool hakuMenuHold: autoHideActive && !!modelData && (
-        (UiState.activePanel === "hakumenu" && UiState.hakuMenuMode !== "closed" && UiState.hakuMenuScreenName === modelData.name)
-        || !!ScreenGeometry.hakuMenuVisuals[modelData.name]
+    readonly property bool navigationHold: autoHideActive && !!modelData && (
+        (UiState.activePanel === "navigation" && UiState.navigationMode !== "closed" && UiState.navigationScreenName === modelData.name)
+        || UiState.navigationVisualScreenName === modelData.name
     )
     readonly property bool agentHold: autoHideActive && !!modelData
         && UiState.activePanel === "agent" && UiState.agentScreenName === modelData.name
     readonly property bool agentTriggerHold: autoHideActive && !!modelData
         && UiState.agentTriggerScreenName === modelData.name
     readonly property bool externalHold: autoHideActive && !!modelData && (
-        hakuMenuHold
+        navigationHold
         || agentHold
         || agentTriggerHold
         || (TooltipManager.activeBar === taskbarWindow && (TooltipManager.shown || TooltipManager.warm))
@@ -107,11 +107,11 @@ Item {
         appContent.cancelTermination()
         revealed = !always && hover.hovered
     }
-    onHakuMenuHoldChanged: {
-        if (!hakuMenuHold && !agentHold && !hover.hovered) revealed = false
+    onNavigationHoldChanged: {
+        if (!navigationHold && !agentHold && !hover.hovered) revealed = false
     }
     onAgentHoldChanged: {
-        if (!agentHold && !hakuMenuHold && !hover.hovered) revealed = false
+        if (!agentHold && !navigationHold && !hover.hovered) revealed = false
     }
     Connections {
         target: UiState

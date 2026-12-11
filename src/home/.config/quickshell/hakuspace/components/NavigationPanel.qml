@@ -191,12 +191,24 @@ Item {
     // the backing contour aligns to the shared RoundedScreen frame geometry.
     readonly property real sideInset: ScreenGeometry.leftInset
     readonly property bool leftAttached: ChromeLayout.leftBarMode
-    readonly property real leftSeam: ScreenGeometry.leftChromeWidth
-    readonly property real attachmentY: ScreenGeometry.chromeAttachmentY(modelData.height)
+    readonly property bool topBarRevealed: ChromeLayout.topBarMode
+        && (!ChromeLayout.statusBarAutoHide || (!!modelData && ScreenGeometry.isStatusBarRevealed("top", modelData.name)))
+    readonly property bool taskbarRevealed: ChromeLayout.taskbarMode
+        && (!ChromeLayout.statusBarAutoHide || (!!modelData && ScreenGeometry.isStatusBarRevealed("bottom", modelData.name)))
+    readonly property bool leftBarRevealed: leftAttached
+        && (!ChromeLayout.statusBarAutoHide || (!!modelData && ScreenGeometry.isStatusBarRevealed("left", modelData.name)))
+    readonly property real leftSeam: leftAttached
+        ? (leftBarRevealed ? ScreenGeometry.leftBarWidth : ScreenGeometry.leftInset) : 0
+    readonly property real attachmentY: ScreenGeometry.bottomAttached
+        ? (taskbarRevealed ? modelData.height - ScreenGeometry.taskbarHeight : modelData.height - ScreenGeometry.bottomInset)
+        : (topBarRevealed ? Theme.topBarHeight : ScreenGeometry.topBorderThickness)
     // Map corner-relative Navigation coordinates around the active chrome seam.
-    readonly property real logicalAttachmentY: ScreenGeometry.chromeBarHeight
+    readonly property real logicalAttachmentY: ScreenGeometry.bottomAttached
+        ? (taskbarRevealed ? ScreenGeometry.taskbarHeight : ScreenGeometry.bottomInset)
+        : (topBarRevealed ? Theme.topBarHeight : ScreenGeometry.topBorderThickness)
     function mapY(logicalY, objectHeight) {
-        return ScreenGeometry.attachedBodyY(modelData.height, objectHeight, logicalY - logicalAttachmentY)
+        var distance = logicalY - logicalAttachmentY
+        return ScreenGeometry.bottomAttached ? attachmentY - distance - objectHeight : attachmentY + distance
     }
     function mappedRect(rect) {
         return {x: rect.x, y: mapY(rect.y, rect.height), width: rect.width, height: rect.height}
@@ -216,6 +228,9 @@ Item {
     readonly property real surfaceEnd: leftAttached ? Math.min(modelData.height - ScreenGeometry.bottomReservation(modelData.name), surfaceHeight)
         : Math.min(horizontalBounds.end, circularShellDiameter + flareExtraBottom)
     readonly property real flareTargetHeight: leftAttached ? Math.max(0, surfaceHeight - leftSeam) : Math.max(1, surfaceHeight - logicalAttachmentY)
+    onFlareTargetHeightChanged: {
+        if (panelOpen && !closing && !openMorph.running) flareHeight = flareTargetHeight
+    }
     readonly property real flareReach: ScreenGeometry.edgeHugRadius
     readonly property real hoverOverflow: Math.ceil(circleDiameter * 0.12)
     readonly property real controllerX: shellX + shellPadding

@@ -27,10 +27,6 @@ Item {
         && UiState.hakuMenuStyle === presentation
         && UiState.hakuMenuMode !== "closed"
         && UiState.hakuMenuScreenName === modelData.name
-    // Wait for an auto-hiding attached bar (TopBar or Taskbar) to finish sliding in before unfolding HakuMenu.
-    readonly property bool hostBarReady: !ChromeLayout.statusBarAutoHide || UiState.hakuMenuSource === "dockbar"
-        || ChromeLayout.leftBarMode
-        || (!!modelData && ScreenGeometry.isStatusBarReady(ChromeLayout.statusEdge, modelData.name))
     // Retain the real App Menu rect while the closing morph finishes.
     property var capturedAnchor: null
     // Keep the outgoing profile until its visual close completes.
@@ -42,11 +38,16 @@ Item {
     readonly property var taskbarReturnRect: panelOpen && bottomAttached && ChromeLayout.taskbarMode
         ? ScreenGeometry.taskbarCenterRects[modelData.name] || SafeZoneGeometry.rect(0, 0, 0, 0)
         : SafeZoneGeometry.rect(0, 0, 0, 0)
-    // HakuMenu reveals the active bar while open, so align attachment with the bar's live footprint.
-    readonly property real effectiveTopChrome: ChromeLayout.topBarMode ? Theme.topBarHeight : ScreenGeometry.topChromeHeight
-    readonly property real effectiveBottomHostReservation: ChromeLayout.taskbarMode
+    readonly property bool topBarRevealed: ChromeLayout.topBarMode
+        && (!ChromeLayout.statusBarAutoHide || (!!modelData && ScreenGeometry.isStatusBarRevealed("top", modelData.name)))
+    readonly property bool taskbarRevealed: ChromeLayout.taskbarMode
+        && (!ChromeLayout.statusBarAutoHide || (!!modelData && ScreenGeometry.isStatusBarRevealed("bottom", modelData.name)))
+    readonly property bool leftBarRevealed: ChromeLayout.leftBarMode
+        && (!ChromeLayout.statusBarAutoHide || (!!modelData && ScreenGeometry.isStatusBarRevealed("left", modelData.name)))
+    readonly property real effectiveTopChrome: topBarRevealed ? Theme.topBarHeight : ScreenGeometry.topChromeHeight
+    readonly property real effectiveBottomHostReservation: taskbarRevealed
         ? ScreenGeometry.taskbarHeight : ScreenGeometry.bottomHostReservation()
-    readonly property real effectiveLeftInset: ChromeLayout.leftBarMode ? ScreenGeometry.leftBarWidth : ScreenGeometry.leftInset
+    readonly property real effectiveLeftInset: leftBarRevealed ? ScreenGeometry.leftBarWidth : ScreenGeometry.leftInset
     readonly property var taskSize: Geometry.attachedTaskSize(screenWidth, screenHeight,
         effectiveLeftInset, ScreenGeometry.rightInset,
         bottomAttached ? effectiveBottomHostReservation + controlHeight : effectiveTopChrome,
@@ -291,7 +292,7 @@ Item {
             readonly property real expandSeedWidth: Math.min(200, root.targetMenuWidth)
             anchorRect: ({x: root.screenWidth / 2 - expandSeedWidth / 2, y: root.menuTop, width: expandSeedWidth, height: 0})
             hostRect: ({x: 0, y: 0, width: root.screenWidth, height: root.screenHeight})
-            shown: root.panelOpen && root.contentReady && root.hostBarReady
+            shown: root.panelOpen && root.contentReady
             contentW: root.targetMenuWidth
             contentH: root.surfaceHeight
             minW: 0
