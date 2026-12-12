@@ -286,8 +286,8 @@ QtObject {
     // Agent layer bottom-edge trigger and panel layout geometry.
     readonly property real agentTriggerWidthRatio: 0.20
     readonly property int agentTriggerHeight: 4
-    readonly property real agentPanelWidthRatio: 0.48
-    readonly property real agentPanelHeightRatio: 0.50
+    readonly property real agentPanelWidthRatio: 0.504
+    readonly property real agentPanelHeightRatio: 0.55
     readonly property real agentPanelMinWidth: 540
     readonly property real agentPanelMinHeight: 380
 }

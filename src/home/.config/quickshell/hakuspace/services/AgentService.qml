@@ -25,13 +25,33 @@ QtObject {
     property var setupLogs: []
     property string errorCode: ""
     property string errorMessage: ""
-    property string mode: "agent"
+    property string mode: "chat"
     property var _chatMessages: []
     property var _agentMessages: []
+    readonly property var chatMessages: _chatMessages
+    readonly property var agentMessages: _agentMessages
     readonly property var messages: mode === "chat" ? _chatMessages : _agentMessages
+    property string streamText: ""
+    readonly property bool _hasChatHistory: doctorData?.capabilities?.chat_conversations === true
+    property string _conversationId: ""
+    property int _conversationRevision: 0
+    readonly property string conversationId: _conversationId
+    readonly property bool chatHistoryAvailable: _hasChatHistory && !!repoPath
+    readonly property bool chatTitlesAvailable: doctorData?.capabilities?.conversation_titles === true
+    readonly property bool chatHistoryLoading: historyProc.running
+    property var chatHistory: []
+    property string chatHistoryError: ""
+    property bool chatHistoryNeedsRefresh: true
+    property int _historyVersion: 0
+    property int _historyRequestVersion: 0
+    property bool _openingConversation: false
+    property bool _chatSelectionLoaded: false
+    property string _conversationAction: ""
+    property bool _conversationTimedOut: false
+    property bool _historyTimedOut: false
 
     readonly property bool busy: phase === "checking" || phase === "installing_cli"
-        || phase === "setting_up" || phase === "running"
+        || phase === "setting_up" || phase === "running" || conversationProc.running || _openingConversation
     readonly property bool ready: phase === "ready" || phase === "running"
     readonly property bool canSwitchMode: !busy && !askProc.running && !_cancelledAsk
     readonly property var activeModelInfo: {
@@ -48,6 +68,7 @@ QtObject {
 
     property int _serial: 0
     property int _messageSeq: 0
+    property int _animatedPromptId: 0
     property int _activeProbeSerial: 0
     property int _activeDoctorSerial: 0
     property int _activeBootstrapSerial: 0
@@ -79,9 +100,9 @@ QtObject {
     }
 
     function _appendMessage(role, text, extra) {
-        ++_messageSeq
+        const pending = mode === "chat" && _chatMessages[_chatMessages.length - 1]?.streaming
         var entry = Object.assign({
-            id: _messageSeq,
+            id: pending ? _chatMessages[_chatMessages.length - 1].id : ++_messageSeq,
             role: role,
             text: String(text || ""),
             model: selectedModel,
@@ -89,13 +110,22 @@ QtObject {
             meta: null,
             toolCalls: [],
             routedTools: [],
+            streaming: false,
             errorCode: ""
         }, extra || {})
+        if (role === "user") _animatedPromptId = entry.id
         if (mode === "chat") {
-            _chatMessages = _chatMessages.concat([entry])
+            _chatMessages = pending ? _chatMessages.slice(0, -1).concat([entry]) : _chatMessages.concat([entry])
+            if (pending) streamText = ""
         } else {
             _agentMessages = _agentMessages.concat([entry])
         }
+    }
+
+    function takePromptAnimation(messageId) {
+        if (messageId !== _animatedPromptId) return false
+        _animatedPromptId = 0
+        return true
     }
 
     function _applyDoctor(data) {
@@ -120,6 +150,7 @@ QtObject {
             errorCode = ""
             errorMessage = ""
             statusMessage = "Ready (" + selectedModel + "/" + selectedLevel + ")"
+            if (mode === "chat") _runConversation("show")
         } else {
             phase = "needs_setup"
             statusMessage = "Setup required"
@@ -136,6 +167,8 @@ QtObject {
 
     function verify() {
         if (busy || AgentSettingsStore.repoBusy) return false
+        chatHistoryNeedsRefresh = true
+        _chatSelectionLoaded = false
         _activeProbeSerial = ++_serial
         errorCode = ""
         errorMessage = ""
@@ -145,6 +178,11 @@ QtObject {
         cliProbeProc.command = ["python3", Env.binDir + "/hikai_agent_ctl.py", "read"]
         cliProbeProc.running = true
         return true
+    }
+
+    function openPanel() {
+        if (canSwitchMode) mode = "chat"
+        verify()
     }
 
     function _runDoctorInternal() {
@@ -219,7 +257,99 @@ QtObject {
     }
 
     function selectMode(next) {
-        if (canSwitchMode && (next === "chat" || next === "agent")) mode = next
+        if (!canSwitchMode || next === mode || (next !== "chat" && next !== "agent")) return
+        mode = next
+        if (mode === "chat" && !_chatSelectionLoaded) _runConversation("show")
+    }
+
+    function loadChatHistory() {
+        if (mode !== "chat" || !ready || !chatHistoryAvailable || !chatHistoryNeedsRefresh
+                || AgentSettingsStore.repoBusy || historyProc.running) return false
+        chatHistoryError = ""
+        chatHistoryNeedsRefresh = false
+        _historyRequestVersion = _historyVersion
+        _historyTimedOut = false
+        historyProc.environment = _tenseyEnv()
+        historyProc.command = _tenseyCommand(["conversation", "list"])
+        historyProc.running = true
+        return true
+    }
+
+    function openConversation(conversationId) {
+        if (mode !== "chat" || !canSwitchMode || !conversationId) return false
+        chatHistoryError = ""
+        return _runConversation("use", conversationId)
+    }
+
+    function renameConversation(conversationId, title) {
+        if (mode !== "chat" || !canSwitchMode || !chatTitlesAvailable || !conversationId || !title.trim()) return false
+        chatHistoryError = ""
+        return _runConversation("rename", conversationId, title.trim())
+    }
+
+    function deleteConversation(conversationId) {
+        if (mode !== "chat" || !canSwitchMode || !conversationId) return false
+        chatHistoryError = ""
+        return _runConversation("delete", conversationId)
+    }
+
+    function _showConversationAfterMutation(conversationId) {
+        _openingConversation = true
+        Qt.callLater(() => {
+            if (!root._runConversation("show", conversationId)) {
+                root._openingConversation = false
+                root.chatHistoryError = "Failed to load the current chat"
+            }
+        })
+    }
+
+    function _applyConversationTitle(conversationId, title) {
+        ++_historyVersion
+        chatHistoryNeedsRefresh = true
+        const row = chatHistory.findIndex(entry => entry.conversation_id === conversationId)
+        if (row >= 0) {
+            const records = chatHistory.slice()
+            records[row] = Object.assign({}, records[row], { title: title })
+            chatHistory = records
+        } else {
+            chatHistory = [{ conversation_id: conversationId, title: title, turn_count: 0,
+                first_prompt: "", updated_at: Date.now() / 1000 }].concat(chatHistory)
+        }
+    }
+
+    function _runConversation(action, conversationId, title) {
+        if (!chatHistoryAvailable || AgentSettingsStore.repoBusy || conversationProc.running) return false
+        let args = ["conversation", action]
+        if (conversationId) args.push(conversationId)
+        if (action === "rename") args.push("--", title)
+        const useWithTranscript = action === "use" && doctorData?.capabilities?.conversation_use_with_transcript === true
+        if (action === "show" || useWithTranscript) args.push("--limit", "100")
+        if (action === "use") _openingConversation = true
+        _conversationTimedOut = false
+        _conversationAction = action
+        conversationProc.environment = _tenseyEnv()
+        conversationProc.command = _tenseyCommand(args)
+        conversationProc.running = true
+        return true
+    }
+
+    function _restoreConversation(data) {
+        _chatSelectionLoaded = true
+        const conversationId = data.conversation_id || ""
+        if (_conversationId === conversationId && _conversationRevision === data.revision) return
+        const records = []
+        for (const turn of data.turns) {
+            const meta = turn.meta || {}
+            records.push({ id: ++_messageSeq, role: "user", text: turn.prompt })
+            records.push({
+                id: ++_messageSeq, role: "assistant", text: turn.answer,
+                model: meta.model, level: meta.level, meta: meta,
+                toolCalls: [], routedTools: []
+            })
+        }
+        _conversationId = conversationId
+        _conversationRevision = data.revision
+        _chatMessages = records
     }
 
     function sendPrompt(text) {
@@ -240,7 +370,10 @@ QtObject {
             "ask",
             "--stream", "jsonl"
         ]
-        if (mode === "chat") args.push("--chat")
+        if (mode === "chat") {
+            args.push("--chat")
+            if (_hasChatHistory) args.push("--conversation", _conversationId || "current")
+        }
         args.push("--", trimmed)
         askProc.command = _tenseyCommand(args)
         askProc.running = true
@@ -276,8 +409,10 @@ QtObject {
     }
 
     function clearMessages() {
+        if (!canSwitchMode) return
         if (mode === "chat") {
-            _chatMessages = []
+            if (_hasChatHistory) _runConversation("new")
+            else _chatMessages = []
         } else {
             _agentMessages = []
         }
@@ -411,7 +546,7 @@ QtObject {
     }
 
     function _handleAskEvent(line) {
-        if (_cancelledAsk || _activeAskSerial !== _serial) return
+        if (_cancelledAsk || _askGotTerminal || _activeAskSerial !== _serial) return
         var raw = String(line || "").trim()
         if (!raw) return
         var obj
@@ -434,6 +569,15 @@ QtObject {
             statusMessage = "llama-server ready"
         } else if (ev === "thinking") {
             statusMessage = "Thinking (step " + (obj.step || 1) + "/" + (obj.max_steps || 1) + ")..."
+        } else if (ev === "conversation_title" && mode === "chat" && obj.conversation_id && obj.title) {
+            if (!_conversationId) _conversationId = obj.conversation_id
+            _applyConversationTitle(obj.conversation_id, obj.title)
+        } else if (ev === "answer_delta" && mode === "chat" && typeof obj.text === "string" && obj.text.length) {
+            if (!streamText.length) {
+                _appendMessage("assistant", "", { streaming: true })
+                statusMessage = "Generating…"
+            }
+            streamText += obj.text
         } else if (ev === "result") {
             _askGotTerminal = true
             var meta = obj.meta || {}
@@ -446,6 +590,16 @@ QtObject {
             })
             phase = "ready"
             statusMessage = "Done (" + (meta.total_time_s || 0) + "s)"
+            if (mode === "chat" && obj.conversation_id) {
+                chatHistoryNeedsRefresh = true
+                if ((_conversationId && _conversationId !== obj.conversation_id)
+                        || _conversationRevision + 1 !== obj.conversation_revision) {
+                    _runConversation("show", obj.conversation_id)
+                } else {
+                    _conversationId = obj.conversation_id
+                    _conversationRevision = obj.conversation_revision
+                }
+            }
             _refreshDoctorQuietly()
         } else if (ev === "error") {
             _askGotTerminal = true
@@ -661,6 +815,90 @@ QtObject {
                 root.statusMessage = root.errorMessage
                 root.phase = "ready"
             }
+        }
+    }
+
+    property Process conversationProc: Process {
+        stdout: StdioCollector { id: conversationStdout }
+        stderr: StdioCollector { id: conversationStderr }
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0 && !root._conversationTimedOut) {
+                try {
+                    const data = JSON.parse(conversationStdout.text)
+                    if (data.ok) {
+                        if (Array.isArray(data.turns) && Number.isInteger(data.revision)) {
+                            root._restoreConversation(data)
+                            root._openingConversation = false
+                            if (root._conversationAction === "new") root.chatHistoryNeedsRefresh = true
+                            return
+                        }
+                        if (root._conversationAction === "use" && data.conversation_id) {
+                            root._showConversationAfterMutation(data.conversation_id)
+                            return
+                        }
+                        if (root._conversationAction === "rename" && data.conversation_id && data.title) {
+                            root._applyConversationTitle(data.conversation_id, data.title)
+                            return
+                        }
+                        if (root._conversationAction === "delete" && data.conversation_id) {
+                            ++root._historyVersion
+                            root.chatHistory = root.chatHistory.filter(entry => entry.conversation_id !== data.conversation_id)
+                            if (root.conversationId === data.conversation_id) {
+                                root._restoreConversation({ conversation_id: null, revision: 0, turns: [] })
+                                root._showConversationAfterMutation()
+                            }
+                            root.chatHistoryNeedsRefresh = true
+                            return
+                        }
+                    }
+                } catch (e) {}
+            }
+            const message = root._conversationTimedOut ? "Chat operation timed out"
+                : conversationStderr.text.trim() || "Failed to load chat history"
+            if (root._openingConversation || root._conversationAction === "rename" || root._conversationAction === "delete") {
+                root._openingConversation = false
+                root.chatHistoryError = message
+                return
+            }
+            root.statusMessage = message
+            root._appendMessage("error", message, { errorCode: "CHAT_HISTORY_ERROR" })
+        }
+    }
+
+    property Process historyProc: Process {
+        stdout: StdioCollector { id: historyStdout }
+        stderr: StdioCollector { id: historyStderr }
+        onExited: (exitCode, exitStatus) => {
+            if (root._historyRequestVersion !== root._historyVersion) return
+            if (exitCode === 0 && !root._historyTimedOut) {
+                try {
+                    const data = JSON.parse(historyStdout.text)
+                    if (data.ok && Array.isArray(data.conversations)) {
+                        root.chatHistory = data.conversations.map(entry => Object.assign({ title: "", first_prompt: "" }, entry))
+                        return
+                    }
+                } catch (e) {}
+            }
+            root.chatHistoryError = root._historyTimedOut ? "Loading saved chats timed out"
+                : historyStderr.text.trim() || "Failed to load saved chats"
+        }
+    }
+
+    property Timer conversationTimeout: Timer {
+        interval: 8000
+        running: conversationProc.running
+        onTriggered: {
+            root._conversationTimedOut = true
+            root.conversationProc.running = false
+        }
+    }
+
+    property Timer historyTimeout: Timer {
+        interval: 8000
+        running: historyProc.running
+        onTriggered: {
+            root._historyTimedOut = true
+            root.historyProc.running = false
         }
     }
 

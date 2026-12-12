@@ -12,6 +12,9 @@ RowLayout {
     property bool richLayout: false
     property string titleObjectName: ""
     property int titleWeight: Font.Normal
+    property color iconColor: titleColor
+    property int iconPixelSize: Theme.fontSize + 2
+    property int titlePixelSize: richLayout ? Theme.fontSize : Theme.fontSize - 1
     spacing: Theme.spaceMd
 
     Text {
@@ -21,9 +24,9 @@ RowLayout {
         Layout.alignment: Qt.AlignVCenter
         horizontalAlignment: Text.AlignHCenter
         text: rowContent.iconText
-        color: rowContent.titleColor
+        color: rowContent.iconColor
         font.family: Theme.iconFontFamily
-        font.pixelSize: Theme.fontSize + 2
+        font.pixelSize: rowContent.iconPixelSize
     }
 
     Text {
@@ -35,7 +38,7 @@ RowLayout {
         text: rowContent.titleText
         color: rowContent.titleColor
         font.family: Theme.fontFamily
-        font.pixelSize: rowContent.richLayout ? Theme.fontSize : Theme.fontSize - 1
+        font.pixelSize: rowContent.titlePixelSize
         font.weight: rowContent.titleWeight
         elide: rowContent.richLayout ? Text.ElideRight : Text.ElideMiddle
     }

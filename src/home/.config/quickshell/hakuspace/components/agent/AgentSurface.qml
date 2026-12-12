@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Dialogs
+import QtQuick.Shapes
 import "../../services"
 import "ChatText.js" as ChatText
 import "../motion" as Motion
@@ -19,6 +20,7 @@ Item {
     readonly property color errorFill: Qt.tint(Theme.surface, Qt.alpha(Theme.danger, 0.16))
 
     readonly property bool chatMode: AgentService.mode === "chat"
+    property bool conversationDrawerOpen: false
     readonly property var quickPrompts: chatMode ? [
         "Explain how Wayland works",
         "Help me brainstorm a project",
@@ -261,42 +263,52 @@ Item {
         // 1. Minimal header bar (brand + clickable status pill on left, compact actions on right)
         Item {
             id: headerBar
-            readonly property real modeGap: headerActions.x - headerIdentity.width - Theme.spaceSm * 2
-            readonly property bool inlineModeTabs: modeGap >= Theme.controlHeight * 3
-            readonly property real toolbarHeight: inlineModeTabs
-                ? Math.max(Theme.controlHeight, modeTabs.height)
-                : Theme.controlHeight
-
             width: parent.width
-            height: toolbarHeight + (inlineModeTabs ? 0 : Theme.spaceSm + modeTabs.height)
+            height: Theme.controlHeight
 
             Row {
                 id: headerIdentity
                 anchors.left: parent.left
-                y: (headerBar.toolbarHeight - height) / 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0, headerActions.x - Theme.spaceSm)
                 spacing: Theme.spaceMd
 
-                Text {
-                    text: "󱁷"
-                    font.family: Theme.iconFontFamily
-                    font.pixelSize: Theme.fontSize + 4
-                    color: Theme.accent
+                Settings.SettingsChoiceRow {
+                    id: modeChoice
+                    objectName: "agent-mode-choice"
+                    width: Math.min(headerIdentity.width, Math.ceil(modeTitleMetrics.advanceWidth) + Theme.controlHeight * 3)
+                    height: Theme.controlHeight
                     anchors.verticalCenter: parent.verticalCenter
+                    idleColor: Theme.surface
+                    foregroundColor: root.primaryText
+                    hoverForegroundColor: foregroundColor
+                    disabledForegroundColor: foregroundColor
+                    triggerIconColor: Theme.accent
+                    triggerIconPixelSize: Theme.fontSize + 4
+                    triggerTitlePixelSize: Theme.fontSize + 2
+                    enabled: AgentService.canSwitchMode && !UiState.nativeDialogOpen
+                    value: AgentService.mode
+                    options: [
+                        { value: "chat", label: "Tensey - Chatbot", icon: "󱁷" },
+                        { value: "agent", label: "Tensey - Agent", icon: "󱁷" }
+                    ]
+                    onChosen: value => AgentService.selectMode(value)
                 }
 
-                Text {
-                    text: "Tensey"
+                TextMetrics {
+                    id: modeTitleMetrics
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize + 2
-                    font.weight: Font.DemiBold
-                    color: root.primaryText
-                    anchors.verticalCenter: parent.verticalCenter
+                    font.pixelSize: modeChoice.triggerTitlePixelSize
+                    text: "Tensey - Chatbot"
                 }
 
                 // Clickable hardware/health status pill (triggers verify)
                 Motion.MorphButton {
+                    id: statusButton
                     height: Theme.controlHeight - Theme.spaceSm
-                    width: statusRow.implicitWidth + Theme.spaceLg
+                    width: Math.min(statusText.implicitWidth + statusIndicator.width + statusRow.spacing + Theme.spaceLg,
+                        Math.max(0, headerIdentity.width - modeChoice.width - headerIdentity.spacing))
+                    visible: width >= Theme.controlHeight * 2
                     radius: Theme.radius
                     border.width: 0
                     enabled: !AgentService.busy
@@ -316,6 +328,7 @@ Item {
                         spacing: Theme.spaceSm
 
                         Rectangle {
+                            id: statusIndicator
                             width: 7
                             height: 7
                             radius: 4
@@ -328,7 +341,10 @@ Item {
                         }
 
                         Text {
+                            id: statusText
+                            width: Math.max(0, statusButton.width - statusIndicator.width - statusRow.spacing - Theme.spaceLg)
                             text: AgentService.cliInstalled ? root.hwSummary : "Verify"
+                            elide: Text.ElideRight
                             font.family: Theme.fontFamily
                             font.pixelSize: Math.max(10, Theme.fontSize - 2)
                             color: (AgentService.liveMetrics || AgentService.hardwareInfo)?.can_run_local === false
@@ -342,11 +358,12 @@ Item {
             Row {
                 id: headerActions
                 anchors.right: parent.right
-                y: (headerBar.toolbarHeight - height) / 2
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.spaceSm
 
                 Motion.MorphButton {
-                    visible: AgentService.messages.length > 0 && !AgentService.busy
+                    visible: (!root.chatMode || !AgentService.chatHistoryAvailable)
+                        && AgentService.messages.length > 0 && !AgentService.busy
                     height: Theme.controlHeight
                     width: newChatLabel.implicitWidth + Theme.spaceLg * 1.5
                     radius: Theme.radius
@@ -413,25 +430,13 @@ Item {
                 }
             }
 
-            Settings.SettingsSegmentedControl {
-                id: modeTabs
-                width: Math.min(headerBar.inlineModeTabs ? headerBar.modeGap : headerBar.width, Theme.controlHeight * 8)
-                height: implicitHeight * 0.8
-                x: headerBar.inlineModeTabs
-                    ? (headerIdentity.width + headerActions.x - width) / 2
-                    : (headerBar.width - width) / 2
-                y: headerBar.inlineModeTabs ? (headerBar.toolbarHeight - height) / 2 : headerBar.toolbarHeight + Theme.spaceSm
-                enabled: AgentService.canSwitchMode && !UiState.nativeDialogOpen
-                value: AgentService.mode
-                options: [{ value: "chat", label: "Chat" }, { value: "agent", label: "Agent" }]
-                onChosen: value => AgentService.selectMode(value)
-            }
         }
 
         // 2. Main conversation / setup area
         Item {
             id: bodyArea
             width: parent.width
+            clip: true
             height: Math.max(Theme.comfortableControlHeight * 2, mainLayout.height
                 - headerBar.height
                 - (composerBox.visible ? composerBox.height + Theme.spaceLg : 0)
@@ -676,9 +681,524 @@ Item {
                 }
             }
 
+            ChatAction {
+                id: drawerToggle
+                objectName: "agent-conversation-drawer-toggle"
+                z: 3
+                visible: root.chatMode && AgentService.chatHistoryAvailable && AgentService.ready
+                width: height
+                radius: width / 2
+                idleColor: Theme.surface
+                selectedColor: Theme.surface
+                selectedForegroundColor: Theme.accent
+                selected: root.conversationDrawerOpen
+                hoverScaleDelta: 0.05
+                Accessible.name: selected ? "Hide conversations" : "Show conversations"
+                onClicked: {
+                    root.conversationDrawerOpen = !root.conversationDrawerOpen
+                    if (root.conversationDrawerOpen && AgentService.chatHistoryError) {
+                        AgentService.chatHistoryNeedsRefresh = true
+                    }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰍜"
+                    font.family: Theme.iconFontFamily
+                    font.pixelSize: Theme.fontSize + Theme.spaceXs
+                    color: drawerToggle.foreground
+                }
+
+                Settings.SettingsTooltip {
+                    target: drawerToggle
+                    active: drawerToggle.hovered || drawerToggle.activeFocus
+                    text: drawerToggle.Accessible.name
+                }
+            }
+
+            Loader {
+                id: conversationSidebar
+                z: 2
+                readonly property bool requested: root.conversationDrawerOpen && drawerToggle.visible
+                property real reveal: requested ? 1 : 0
+                active: false
+                visible: drawerToggle.visible && (requested || reveal > 0.001)
+                enabled: requested
+                opacity: reveal
+                onRequestedChanged: if (requested) active = true
+                Component.onCompleted: if (requested) active = true
+                width: Math.min(bodyArea.width / 3, Theme.controlHeight * 6)
+                anchors.top: drawerToggle.bottom
+                anchors.topMargin: Theme.spaceSm
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                transform: Translate { x: -conversationSidebar.width * (1 - conversationSidebar.reveal) }
+
+                Behavior on reveal {
+                    NumberAnimation {
+                        duration: conversationSidebar.requested ? HAnimation.sidebarToolOpenDuration : HAnimation.sidebarToolCloseDuration
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: conversationSidebar.requested ? HAnimation.sidebarToolOpenCurve : HAnimation.sidebarToolCloseCurve
+                    }
+                }
+
+                sourceComponent: Rectangle {
+                    id: historySidebar
+                    objectName: "agent-conversation-sidebar"
+                    radius: Theme.largeRadius
+                    color: Theme.surface
+                    border.color: Theme.accent
+                    border.width: 2
+                    readonly property int innerPadding: Theme.spaceMd
+                    property Item actionRow: null
+                    property string actionChatId: ""
+                    property string actionCaption: ""
+                    property Item actionAnchor: null
+
+                    function showRowActions(row, anchor, chatId, caption) {
+                        actionDismiss.stop()
+                        actionRow = row
+                        actionAnchor = anchor
+                        actionChatId = chatId
+                        actionCaption = caption
+                    }
+
+                    MouseArea { anchors.fill: parent }
+
+                    Item {
+                        parent: root
+                        anchors.fill: parent
+                        z: 1
+                        visible: conversationSidebar.requested && !chatActionPopup.visible
+                        containmentMask: QtObject {
+                            function contains(position: point): bool {
+                                if (drawerToggle.contains(drawerToggle.mapFromItem(root, position))) return false
+                                if (historySidebar.contains(historySidebar.mapFromItem(root, position))) return false
+                                return !(actionFlare.enabled && actionFlare.visible
+                                    && actionFlare.contains(actionFlare.mapFromItem(root, position)))
+                            }
+                        }
+
+                        TapHandler {
+                            gesturePolicy: TapHandler.DragThreshold
+                            onTapped: root.conversationDrawerOpen = false
+                        }
+                    }
+
+                    function refresh() {
+                        if (conversationSidebar.requested && AgentService.canSwitchMode) AgentService.loadChatHistory()
+                    }
+
+                    Component.onCompleted: Qt.callLater(refresh)
+                    onVisibleChanged: {
+                        if (visible) Qt.callLater(refresh)
+                        else {
+                            actionRow = null
+                            chatActionPopup.close()
+                        }
+                    }
+
+                    Connections {
+                        target: AgentService
+                        function onCanSwitchModeChanged() {
+                            if (AgentService.canSwitchMode) Qt.callLater(historySidebar.refresh)
+                        }
+                        function onChatHistoryNeedsRefreshChanged() {
+                            if (AgentService.chatHistoryNeedsRefresh) Qt.callLater(historySidebar.refresh)
+                        }
+                        function onChatHistoryLoadingChanged() {
+                            if (!AgentService.chatHistoryLoading) Qt.callLater(historySidebar.refresh)
+                        }
+                    }
+
+                    ChatAction {
+                        id: sidebarNewChat
+                        objectName: "agent-conversation-new"
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.margins: historySidebar.innerPadding
+                        text: "+"
+                        fontSize: Theme.fontSize + Theme.spaceSm
+                        idleColor: "transparent"
+                        hoverColor: idleColor
+                        pressedColor: idleColor
+                        foregroundColor: Theme.accent
+                        Accessible.name: "New chat"
+                        enabled: AgentService.canSwitchMode && (!AgentService.conversationId || AgentService.messages.length > 0
+                            || AgentService.chatHistory.some(row => row.conversation_id === AgentService.conversationId && row.title))
+                        onClicked: AgentService.clearMessages()
+
+                        Settings.SettingsTooltip {
+                            target: sidebarNewChat
+                            active: sidebarNewChat.hovered || sidebarNewChat.activeFocus
+                            text: sidebarNewChat.Accessible.name
+                        }
+                    }
+
+                    Text {
+                        id: historyStatus
+                        anchors.top: sidebarNewChat.bottom
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.margins: historySidebar.innerPadding
+                        visible: text.length > 0
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                        color: AgentService.chatHistoryError ? Theme.danger : root.mutedText
+                        text: AgentService.chatHistoryError || (AgentService.chatHistoryLoading && !AgentService.chatHistory.length
+                            ? "Loading chats…" : "")
+                    }
+
+                    ListView {
+                        id: historyList
+                        anchors.top: historyStatus.visible ? historyStatus.bottom : sidebarNewChat.bottom
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: historySidebar.innerPadding
+                        model: AgentService.chatHistory
+                        currentIndex: AgentService.chatHistory.findIndex(row => row.conversation_id === AgentService.conversationId)
+                        onCurrentIndexChanged: if (currentIndex < 0) historyPill.targetItem = null
+                        spacing: Theme.spaceXs
+                        clip: true
+                        Controls.ScrollBar.vertical: Motion.HScrollBar { id: historyScrollbar }
+
+                        Motion.SelectionPill {
+                            id: historyPill
+                            objectName: "agent-conversation-selection-pill"
+                            parent: historyList.contentItem
+                            coordinateSpace: historyList.contentItem
+                        }
+
+                        delegate: FocusScope {
+                            id: historyRow
+                            required property var modelData
+                            readonly property string chatId: modelData.conversation_id
+                            readonly property string preview: String(modelData.first_prompt || "").replace(/\s+/g, " ").trim()
+                            readonly property string caption: modelData.title || preview || (modelData.turn_count === 0 ? "Untitled"
+                                : Qt.formatDateTime(new Date(modelData.updated_at * 1000), "yyyy-MM-dd HH:mm")
+                                  + " · " + chatId.slice(0, 4))
+                            readonly property bool selected: chatId === AgentService.conversationId
+                            width: historyList.width
+                            height: Theme.controlHeight
+                            enabled: AgentService.canSwitchMode
+                            z: 1
+                            clip: true
+
+                            function showActions() {
+                                historySidebar.showRowActions(historyRow, historyEntry, chatId, caption)
+                            }
+
+                            onActiveFocusChanged: {
+                                if (activeFocus) showActions()
+                                else if (historySidebar.actionRow === historyRow) actionDismiss.restart()
+                            }
+
+                            HoverHandler {
+                                id: historyHover
+                                onHoveredChanged: {
+                                    if (hovered) historyRow.showActions()
+                                    else if (historySidebar.actionRow === historyRow) actionDismiss.restart()
+                                }
+                            }
+
+                            ChatAction {
+                                id: historyEntry
+                                readonly property string caption: historyRow.caption
+                                objectName: "agent-conversation-" + historyRow.chatId
+                                width: parent.width
+                                idleColor: "transparent"
+                                hoverColor: root.subtleFill
+                                selectedColor: "transparent"
+                                selected: historyRow.selected
+                                selectedOverridesHover: true
+                                Component.onCompleted: if (selected) historyPill.targetItem = historyEntry
+                                onSelectedChanged: if (selected) historyPill.targetItem = historyEntry
+                                Accessible.name: caption
+                                Accessible.selected: selected
+                                KeyNavigation.right: renameChatButton.visible ? renameChatButton : deleteChatButton
+                                onClicked: if (!selected) AgentService.openConversation(historyRow.chatId)
+
+                                Text {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Theme.spaceSm
+                                    anchors.rightMargin: Theme.spaceSm + historyScrollbar.width
+                                    verticalAlignment: Text.AlignVCenter
+                                    text: historyEntry.caption
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSize
+                                    color: historyEntry.foreground
+                                }
+                            }
+
+                        }
+                    }
+
+                    Timer {
+                        id: actionDismiss
+                        interval: HAnimation.buttonHoverDuration
+                        onTriggered: {
+                            if (!flareHover.hovered && !actionFlare.activeFocus && !historySidebar.actionRow?.activeFocus)
+                                historySidebar.actionRow = null
+                        }
+                    }
+
+                    FocusScope {
+                        id: actionFlare
+                        objectName: "agent-conversation-action-flare"
+                        z: 2
+                        readonly property real rowTop: historySidebar.actionRow
+                            ? historyList.y + historySidebar.actionRow.y - historyList.contentY : historyList.y
+                        readonly property bool rowInView: !!historySidebar.actionRow && rowTop < historyList.y + historyList.height
+                            && rowTop + Theme.controlHeight > historyList.y
+                        readonly property real rowInset: (height - Theme.controlHeight) / 2
+                        readonly property real flareY: Math.max(historyList.y - rowInset,
+                            Math.min(rowTop - rowInset, historyList.y + historyList.height - height + rowInset))
+                        property real reveal: rowInView && conversationSidebar.requested ? 1 : 0
+                        property real lastY: historyList.y
+                        onFlareYChanged: if (rowInView) lastY = flareY
+                        onRowInViewChanged: if (rowInView) lastY = flareY
+                        x: historySidebar.width - historySidebar.innerPadding
+                        y: lastY
+                        width: historySidebar.innerPadding + shapeWidth
+                        height: Theme.controlHeight + Theme.spaceSm * 4
+                        visible: reveal > 0.001 || rowInView
+                        enabled: rowInView && AgentService.canSwitchMode
+                        readonly property real shapeWidth: (actionButtons.implicitWidth + Theme.spaceMd * 2) * reveal
+
+                        Behavior on reveal {
+                            NumberAnimation {
+                                duration: HAnimation.spatial
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: HAnimation.spatialCurve
+                            }
+                        }
+
+                        HoverHandler {
+                            id: flareHover
+                            onHoveredChanged: {
+                                if (hovered) actionDismiss.stop()
+                                else actionDismiss.restart()
+                            }
+                        }
+
+                        onActiveFocusChanged: if (!activeFocus) actionDismiss.restart()
+
+                        Rectangle {
+                            x: historySidebar.innerPadding - historySidebar.border.width
+                            width: historySidebar.border.width * 2
+                            height: parent.height
+                            color: Theme.surface
+                            visible: actionFlare.reveal > 0.01
+                        }
+
+                        Shape {
+                            id: flareShape
+                            x: historySidebar.innerPadding - historySidebar.border.width / 2
+                            width: actionFlare.shapeWidth
+                            height: parent.height
+                            visible: width > 0
+                            preferredRendererType: Shape.CurveRenderer
+
+                            ShapePath {
+                                fillColor: Theme.surface
+                                strokeColor: historySidebar.border.color
+                                strokeWidth: historySidebar.border.width
+                                PathSvg {
+                                    path: {
+                                        const w = flareShape.width
+                                        const h = flareShape.height
+                                        const shoulder = Math.min(Theme.spaceMd, w / 3)
+                                        const inset = Theme.spaceSm
+                                        const r = Math.min(Theme.radius, w / 3)
+                                        return "M 0 0 Q 0 " + inset + " " + shoulder + " " + inset
+                                            + " H " + (w - r) + " Q " + w + " " + inset + " " + w + " " + (inset + r)
+                                            + " V " + (h - inset - r) + " Q " + w + " " + (h - inset) + " " + (w - r) + " " + (h - inset)
+                                            + " H " + shoulder + " Q 0 " + (h - inset) + " 0 " + h
+                                    }
+                                }
+                            }
+                        }
+
+                        Row {
+                            id: actionButtons
+                            x: historySidebar.innerPadding + Theme.spaceMd
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Theme.spaceXs
+                            opacity: Math.max(0, (actionFlare.reveal - 0.7) / 0.3)
+                            enabled: actionFlare.reveal > 0.7
+
+                            ChatAction {
+                                id: renameChatButton
+                                objectName: "agent-conversation-rename-" + historySidebar.actionChatId
+                                visible: AgentService.chatTitlesAvailable
+                                width: height
+                                idleColor: "transparent"
+                                hoverColor: idleColor
+                                pressedColor: idleColor
+                                hoverForegroundColor: Theme.accent
+                                focusForegroundColor: Theme.accent
+                                Accessible.name: "Rename conversation"
+                                KeyNavigation.left: historySidebar.actionAnchor
+                                KeyNavigation.right: deleteChatButton
+                                onClicked: chatActionPopup.edit(historySidebar.actionChatId, historySidebar.actionCaption, false)
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "󰏫"
+                                    font.family: Theme.iconFontFamily
+                                    font.pixelSize: Theme.fontSize
+                                    color: renameChatButton.foreground
+                                }
+                            }
+
+                            ChatAction {
+                                id: deleteChatButton
+                                objectName: "agent-conversation-delete-" + historySidebar.actionChatId
+                                width: height
+                                idleColor: "transparent"
+                                hoverColor: idleColor
+                                pressedColor: idleColor
+                                hoverForegroundColor: Theme.danger
+                                focusForegroundColor: Theme.danger
+                                Accessible.name: "Delete conversation"
+                                KeyNavigation.left: renameChatButton.visible ? renameChatButton : historySidebar.actionAnchor
+                                onClicked: chatActionPopup.edit(historySidebar.actionChatId, historySidebar.actionCaption, true)
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "󰆴"
+                                    font.family: Theme.iconFontFamily
+                                    font.pixelSize: Theme.fontSize
+                                    color: deleteChatButton.foreground
+                                }
+                            }
+                        }
+                    }
+
+                    Controls.Popup {
+                        id: chatActionPopup
+                        objectName: "agent-conversation-action-popup"
+                        parent: root
+                        x: (root.width - width) / 2
+                        y: mainLayout.y + bodyArea.y + conversationSidebar.y
+                        width: Math.min(root.width - Theme.panelPadding * 2, Theme.controlHeight * 10)
+                        padding: Theme.panelPadding
+                        modal: true
+                        focus: true
+                        transformOrigin: Item.Top
+                        property string chatId: ""
+                        property string caption: ""
+                        property bool deleting: false
+
+                        enter: Transition {
+                            ParallelAnimation {
+                                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: HAnimation.fast; easing.type: Easing.OutCubic }
+                                NumberAnimation { property: "scale"; from: 0.98; to: 1; duration: HAnimation.fast; easing.type: Easing.OutCubic }
+                            }
+                        }
+                        exit: Transition {
+                            ParallelAnimation {
+                                NumberAnimation { property: "opacity"; to: 0; duration: HAnimation.fast; easing.type: Easing.OutCubic }
+                                NumberAnimation { property: "scale"; to: 0.98; duration: HAnimation.fast; easing.type: Easing.OutCubic }
+                            }
+                        }
+
+                        function edit(id, title, removing) {
+                            chatId = id
+                            caption = title
+                            deleting = removing
+                            if (!removing) chatTitleInput.text = title.slice(0, chatTitleInput.maximumLength)
+                            open()
+                        }
+
+                        function submit() {
+                            if (deleting ? AgentService.deleteConversation(chatId)
+                                         : AgentService.renameConversation(chatId, chatTitleInput.text)) close()
+                        }
+
+                        onOpened: {
+                            if (deleting) cancelChatAction.forceActiveFocus()
+                            else {
+                                chatTitleInput.forceActiveFocus()
+                                chatTitleInput.selectAll()
+                            }
+                        }
+                        background: Rectangle {
+                            radius: Theme.largeRadius
+                            color: Theme.surface
+                            border.color: Theme.hoverMuted
+                        }
+                        contentItem: Column {
+                            spacing: Theme.spaceMd
+                            Text {
+                                width: parent.width
+                                text: chatActionPopup.deleting ? "Delete conversation?" : "Rename conversation"
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize
+                                font.weight: Font.DemiBold
+                                color: root.primaryText
+                            }
+                            Text {
+                                width: parent.width
+                                visible: chatActionPopup.deleting
+                                text: chatActionPopup.caption
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize
+                                color: root.secondaryText
+                            }
+                            Controls.TextField {
+                                id: chatTitleInput
+                                objectName: "agent-conversation-title-input"
+                                width: parent.width
+                                visible: !chatActionPopup.deleting
+                                maximumLength: 80
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize
+                                color: root.primaryText
+                                selectionColor: Theme.accent
+                                selectedTextColor: Theme.onAccentColor
+                                Accessible.name: "Conversation title"
+                                onAccepted: chatActionPopup.submit()
+                                background: Rectangle {
+                                    radius: Theme.radius
+                                    color: root.composerFill
+                                }
+                            }
+                            Row {
+                                spacing: Theme.spaceSm
+                                ChatAction {
+                                    id: cancelChatAction
+                                    width: Theme.controlHeight * 3
+                                    text: "Cancel"
+                                    onClicked: chatActionPopup.close()
+                                }
+                                ChatAction {
+                                    objectName: "agent-conversation-confirm-action"
+                                    width: Theme.controlHeight * 3
+                                    text: chatActionPopup.deleting ? "Delete" : "Save"
+                                    foregroundColor: chatActionPopup.deleting ? Theme.danger : root.primaryText
+                                    enabled: AgentService.canSwitchMode && (chatActionPopup.deleting || !!chatTitleInput.text.trim())
+                                    onClicked: chatActionPopup.submit()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // 2b. Ready / Running chat area (familiar Gemini / Claude / ChatGPT UX)
             Item {
-                anchors.fill: parent
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
                 visible: AgentService.ready
 
                 // Empty state with greeting + clickable prompt suggestions
@@ -752,25 +1272,56 @@ Item {
                 }
 
                 // Conversation ListView (User bubbles right-aligned, Assistant clean left-aligned)
-                ListView {
+                component TranscriptView: ListView {
                     id: messageList
-                    visible: AgentService.messages.length > 0
                     anchors.fill: parent
                     anchors.bottomMargin: statusLine.visible ? (statusLine.height + Theme.spaceSm) : 0
                     clip: true
                     spacing: Theme.spaceLg
-                    model: AgentService.messages
-                    onCountChanged: Qt.callLater(positionViewAtEnd)
-                    onModelChanged: Qt.callLater(positionViewAtEnd)
+                    Controls.ScrollBar.vertical: Motion.HScrollBar { id: transcriptScrollbar }
+                    property bool scrollPending: true
+                    function scrollToLatest() {
+                        if (!visible || !scrollPending) return
+                        scrollPending = false
+                        positionViewAtEnd()
+                    }
+
+                    onModelChanged: scheduleScroll()
+                    onVisibleChanged: if (visible) Qt.callLater(scrollToLatest)
+
+                    function scheduleScroll() {
+                        scrollPending = true
+                        if (visible) Qt.callLater(scrollToLatest)
+                    }
 
                     delegate: Item {
                         id: messageDelegate
                         required property var modelData
-                        width: messageList.width
+                        width: Math.max(0, messageList.width - transcriptScrollbar.width - Theme.spaceXs)
                         readonly property real bodyHeight: modelData.role === "user" ? userBubble.height
                             : modelData.role === "error" ? errorBubble.height
                             : assistantRow.implicitHeight
                         height: bodyHeight + (copyMessage.visible ? Theme.spaceXs + copyMessage.height : 0)
+                        property real promptReveal: 1
+                        opacity: promptReveal
+                        transform: Translate { y: Theme.spaceSm * (1 - messageDelegate.promptReveal) }
+
+                        Component.onCompleted: {
+                            if (modelData.role === "user" && AgentService.takePromptAnimation(modelData.id)) {
+                                promptReveal = 0
+                                promptEntrance.start()
+                            }
+                        }
+
+                        NumberAnimation {
+                            id: promptEntrance
+                            target: messageDelegate
+                            property: "promptReveal"
+                            to: 1
+                            duration: HAnimation.dashboardWidgetSwitchDuration
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: HAnimation.dashboardWidgetSwitchCurve
+                        }
 
                         // User prompt bubble (right-aligned, familiar chat style)
                         Rectangle {
@@ -832,9 +1383,29 @@ Item {
                                 width: Math.max(40, assistantRow.width - 28 - Theme.spaceMd)
                                 spacing: Theme.spaceSm
 
-                                MessageContent {
+                                Loader {
                                     width: parent.width
-                                    message: messageDelegate.modelData.role === "assistant" ? messageDelegate.modelData.text : ""
+                                    sourceComponent: messageDelegate.modelData.streaming ? streamingAnswer : completedAnswer
+                                }
+
+                                Component {
+                                    id: streamingAnswer
+                                    Text {
+                                        text: AgentService.streamText
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSize
+                                        color: root.primaryText
+                                        onHeightChanged: messageList.scheduleScroll()
+                                    }
+                                }
+
+                                Component {
+                                    id: completedAnswer
+                                    MessageContent {
+                                        message: messageDelegate.modelData.role === "assistant" ? messageDelegate.modelData.text : ""
+                                    }
                                 }
 
                                 Flow {
@@ -842,14 +1413,19 @@ Item {
                                     spacing: Theme.spaceSm
 
                                     Text {
-                                        height: 22
+                                        readonly property var meta: messageDelegate.modelData.meta
+                                        readonly property var decode: meta?.decode
+                                        width: Math.min(implicitWidth, parent.width)
+                                        height: Math.max(22, implicitHeight)
+                                        wrapMode: Text.Wrap
                                         verticalAlignment: Text.AlignVCenter
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Math.max(10, Theme.fontSize - 3)
                                         color: root.mutedText
                                         text: messageDelegate.modelData.model + " · " + messageDelegate.modelData.level
-                                            + (messageDelegate.modelData.meta?.total_time_s !== undefined
-                                                ? " · " + messageDelegate.modelData.meta.total_time_s + "s" : "")
+                                            + (meta?.total_time_s !== undefined ? " · Total " + meta.total_time_s + " s" : "")
+                                            + (decode ? " · Decode " + decode.tokens + " tokens · " + decode.time_s.toFixed(2) + " s"
+                                                + (Number.isFinite(decode.tokens_per_s) ? " · " + decode.tokens_per_s.toFixed(1) + " tok/s" : "") : "")
                                     }
 
                                     Repeater {
@@ -899,7 +1475,11 @@ Item {
                                     font.pixelSize: Math.max(10, Theme.fontSize - 2)
                                     font.weight: Font.DemiBold
                                     color: Theme.danger
-                                    text: "Error" + (messageDelegate.modelData.errorCode ? " [" + messageDelegate.modelData.errorCode + "]" : "")
+                                    text: {
+                                        if (messageDelegate.modelData.role !== "error") return ""
+                                        const code = messageDelegate.modelData.errorCode
+                                        return code ? "Error [" + code + "]" : "Error"
+                                    }
                                 }
 
                                 TextEdit {
@@ -929,6 +1509,19 @@ Item {
                             description: "Copy message"
                         }
                     }
+                }
+
+                TranscriptView {
+                    objectName: "chat-transcript"
+                    anchors.topMargin: drawerToggle.visible ? drawerToggle.height + Theme.spaceSm : 0
+                    model: AgentService.chatMessages
+                    visible: root.chatMode && count > 0
+                }
+
+                TranscriptView {
+                    objectName: "agent-transcript"
+                    model: AgentService.agentMessages
+                    visible: !root.chatMode && count > 0
                 }
 
                 // Live streaming progress line while Agent is running

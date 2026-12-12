@@ -345,12 +345,15 @@ set_backend() (
     if [[ "$target" == toggle ]]; then
         if [[ "$current" == classic ]]; then target="$QS_BACKEND_NAME"; else target=classic; fi
     fi
-    if [[ "$target" != classic && "$target" != "$QS_BACKEND_NAME" && "$target" != recover ]]; then
-        echo "Invalid backend: $target" >&2
-        return 1
+    if [[ "$target" == recover-if-hikai && "$current" != "$QS_BACKEND_NAME" ]]; then
+        return 0
     fi
+    case "$target" in
+        classic|"$QS_BACKEND_NAME"|recover|recover-if-hikai) ;;
+        *) echo "Invalid backend: $target" >&2; return 1 ;;
+    esac
     trap 'emergency_classic; exit 1' HUP INT TERM
-    if [[ "$target" == recover ]]; then
+    if [[ "$target" == recover || "$target" == recover-if-hikai ]]; then
         emergency_classic
         return $?
     fi
@@ -402,8 +405,9 @@ case "${1:-}" in
     -c|--check) haku_backend_get ;;
     --verify) verify_backend ;;
     --recover) set_backend recover ;;
+    --recover-if-hikai) set_backend recover-if-hikai ;;
     *)
-        echo "Usage: $0 {set <classic|hikai> | --toggle | --check | --verify | --recover}"
+        echo "Usage: $0 {set <classic|hikai> | --toggle | --check | --verify | --recover | --recover-if-hikai}"
         exit 1
         ;;
 esac

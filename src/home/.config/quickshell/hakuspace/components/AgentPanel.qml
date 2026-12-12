@@ -60,7 +60,7 @@ Item {
     onPanelOpenChanged: {
         _syncAnimation()
         if (panelOpen) {
-            AgentService.verify()
+            AgentService.openPanel()
             Qt.callLater(function() {
                 if (root && root.panelOpen && agentSurface) agentSurface.focusInput()
             })

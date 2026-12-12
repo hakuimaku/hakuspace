@@ -14,6 +14,9 @@ SettingsActionButton {
     property bool loading: false
     property string statusMessage: ""
     property string searchPlaceholder: "Search…"
+    property alias triggerIconColor: triggerContent.iconColor
+    property alias triggerIconPixelSize: triggerContent.iconPixelSize
+    property alias triggerTitlePixelSize: triggerContent.titlePixelSize
     readonly property var visibleOptions: searchable
         ? options.filter(option => {
             var q = search.text.trim().toLowerCase()
@@ -76,6 +79,7 @@ SettingsActionButton {
     Keys.onEnterPressed: root.clicked()
     Keys.onSpacePressed: root.clicked()
     SettingsChoiceOptionContent {
+        id: triggerContent
         anchors { left: parent.left; leftMargin: Theme.spaceLg; right: arrow.left; rightMargin: Theme.spaceMd; verticalCenter: parent.verticalCenter }
         iconText: root.currentIcon
         titleText: root.currentLabel
