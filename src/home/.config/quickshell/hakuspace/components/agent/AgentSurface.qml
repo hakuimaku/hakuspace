@@ -362,7 +362,7 @@ Item {
                 spacing: Theme.spaceSm
 
                 Motion.MorphButton {
-                    visible: (!root.chatMode || !AgentService.chatHistoryAvailable)
+                    visible: root.chatMode && !AgentService.chatHistoryAvailable
                         && AgentService.messages.length > 0 && !AgentService.busy
                     height: Theme.controlHeight
                     width: newChatLabel.implicitWidth + Theme.spaceLg * 1.5
@@ -405,6 +405,34 @@ Item {
                         font.family: Theme.fontFamily
                         font.pixelSize: Math.max(11, Theme.fontSize - 2)
                         color: root.secondaryText
+                    }
+                }
+
+                ChatAction {
+                    id: clearAgentChat
+                    objectName: "agent-clear-transcript"
+                    visible: !root.chatMode
+                    enabled: AgentService.canSwitchMode && AgentService.agentMessages.length > 0
+                    width: height
+                    hoverScaleDelta: 0.05
+                    Accessible.name: "Clear agent chat"
+                    onClicked: {
+                        AgentService.clearMessages()
+                        root.focusInput()
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰃢"
+                        font.family: Theme.iconFontFamily
+                        font.pixelSize: Theme.fontSize + Theme.spaceXs
+                        color: clearAgentChat.foreground
+                    }
+
+                    Settings.SettingsTooltip {
+                        target: clearAgentChat
+                        active: clearAgentChat.hovered || clearAgentChat.activeFocus
+                        text: clearAgentChat.Accessible.name
                     }
                 }
 
@@ -746,9 +774,8 @@ Item {
                     id: historySidebar
                     objectName: "agent-conversation-sidebar"
                     radius: Theme.largeRadius
-                    color: Theme.surface
-                    border.color: Theme.accent
-                    border.width: 2
+                    color: root.composerFill
+                    border.width: 0
                     readonly property int innerPadding: Theme.spaceMd
                     property Item actionRow: null
                     property string actionChatId: ""
@@ -990,26 +1017,17 @@ Item {
 
                         onActiveFocusChanged: if (!activeFocus) actionDismiss.restart()
 
-                        Rectangle {
-                            x: historySidebar.innerPadding - historySidebar.border.width
-                            width: historySidebar.border.width * 2
-                            height: parent.height
-                            color: Theme.surface
-                            visible: actionFlare.reveal > 0.01
-                        }
-
                         Shape {
                             id: flareShape
-                            x: historySidebar.innerPadding - historySidebar.border.width / 2
+                            x: historySidebar.innerPadding
                             width: actionFlare.shapeWidth
                             height: parent.height
                             visible: width > 0
                             preferredRendererType: Shape.CurveRenderer
 
                             ShapePath {
-                                fillColor: Theme.surface
-                                strokeColor: historySidebar.border.color
-                                strokeWidth: historySidebar.border.width
+                                fillColor: historySidebar.color
+                                strokeColor: "transparent"
                                 PathSvg {
                                     path: {
                                         const w = flareShape.width
@@ -1199,6 +1217,7 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
+                anchors.leftMargin: (conversationSidebar.width + Theme.spaceMd) * conversationSidebar.reveal
                 visible: AgentService.ready
 
                 // Empty state with greeting + clickable prompt suggestions
@@ -1274,6 +1293,7 @@ Item {
                 // Conversation ListView (User bubbles right-aligned, Assistant clean left-aligned)
                 component TranscriptView: ListView {
                     id: messageList
+                    property bool showMemoryNotice: false
                     anchors.fill: parent
                     anchors.bottomMargin: statusLine.visible ? (statusLine.height + Theme.spaceSm) : 0
                     clip: true
@@ -1301,7 +1321,9 @@ Item {
                         readonly property real bodyHeight: modelData.role === "user" ? userBubble.height
                             : modelData.role === "error" ? errorBubble.height
                             : assistantRow.implicitHeight
-                        height: bodyHeight + (copyMessage.visible ? Theme.spaceXs + copyMessage.height : 0)
+                        readonly property real contentHeight: bodyHeight
+                            + (copyMessage.visible ? Theme.spaceXs + copyMessage.height : 0)
+                        height: contentHeight + (memoryNotice.visible ? Theme.spaceSm + memoryNotice.height : 0)
                         property real promptReveal: 1
                         opacity: promptReveal
                         transform: Translate { y: Theme.spaceSm * (1 - messageDelegate.promptReveal) }
@@ -1508,6 +1530,19 @@ Item {
                             payload: messageDelegate.modelData.text
                             description: "Copy message"
                         }
+
+                        Text {
+                            id: memoryNotice
+                            objectName: "agent-memory-notice"
+                            visible: messageList.showMemoryNotice && messageDelegate.modelData.role !== "user"
+                            y: messageDelegate.contentHeight + Theme.spaceSm
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize - 2
+                            color: root.secondaryText
+                            text: "I have no brain to remember this for next time."
+                        }
                     }
                 }
 
@@ -1520,6 +1555,7 @@ Item {
 
                 TranscriptView {
                     objectName: "agent-transcript"
+                    showMemoryNotice: true
                     model: AgentService.agentMessages
                     visible: !root.chatMode && count > 0
                 }
