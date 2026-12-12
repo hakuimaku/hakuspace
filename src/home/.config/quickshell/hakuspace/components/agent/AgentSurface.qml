@@ -280,17 +280,23 @@ Item {
                     height: Theme.controlHeight
                     anchors.verticalCenter: parent.verticalCenter
                     idleColor: Theme.surface
+                    hoverScaleDelta: 0.05
                     foregroundColor: root.primaryText
                     hoverForegroundColor: foregroundColor
                     disabledForegroundColor: foregroundColor
+                    showFocusUnderline: false
+                    focusColor: idleColor
                     triggerIconColor: Theme.accent
-                    triggerIconPixelSize: Theme.fontSize + 4
+                    triggerIconPixelSize: Theme.fontSize + Theme.spaceMd
                     triggerTitlePixelSize: Theme.fontSize + 2
+                    triggerArrowColor: activeFocus && !hovered ? Theme.accent : root.secondaryText
+                    triggerArrowPixelSize: Theme.fontSize + Theme.spaceXs
+                    popupBackgroundColor: root.composerFill
                     enabled: AgentService.canSwitchMode && !UiState.nativeDialogOpen
                     value: AgentService.mode
                     options: [
                         { value: "chat", label: "Tensey - Chatbot", icon: "󱁷" },
-                        { value: "agent", label: "Tensey - Agent", icon: "󱁷" }
+                        { value: "agent", label: "Tensey - Agent", icon: "󰙃" }
                     ]
                     onChosen: value => AgentService.selectMode(value)
                 }

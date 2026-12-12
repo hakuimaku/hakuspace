@@ -17,6 +17,9 @@ SettingsActionButton {
     property alias triggerIconColor: triggerContent.iconColor
     property alias triggerIconPixelSize: triggerContent.iconPixelSize
     property alias triggerTitlePixelSize: triggerContent.titlePixelSize
+    property alias triggerArrowColor: arrow.color
+    property alias triggerArrowPixelSize: arrow.font.pixelSize
+    property alias popupBackgroundColor: menuBackground.color
     readonly property var visibleOptions: searchable
         ? options.filter(option => {
             var q = search.text.trim().toLowerCase()
@@ -143,7 +146,13 @@ SettingsActionButton {
             hoverReady = false
             if (root.visible) root.forceActiveFocus()
         }
-        background: Rectangle { color: Theme.surface; radius: Theme.largeRadius; border.width: 0; border.color: Theme.hoverMuted }
+        background: Rectangle {
+            id: menuBackground
+            color: Theme.surface
+            radius: Theme.largeRadius
+            border.width: 0
+            border.color: Theme.hoverMuted
+        }
         contentItem: Item {
             SettingsSearchField {
                 id: search

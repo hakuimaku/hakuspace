@@ -20,7 +20,7 @@ RowLayout {
     Text {
         id: iconItem
         visible: rowContent.iconText.length > 0
-        Layout.preferredWidth: visible ? Math.max(20, Math.round(Theme.fontSize * 1.4)) : 0
+        Layout.preferredWidth: visible ? Math.max(20, Math.round(Theme.fontSize * 1.4), implicitWidth) : 0
         Layout.alignment: Qt.AlignVCenter
         horizontalAlignment: Text.AlignHCenter
         text: rowContent.iconText

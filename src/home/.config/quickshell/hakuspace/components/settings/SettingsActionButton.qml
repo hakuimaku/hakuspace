@@ -8,6 +8,7 @@ Motion.MorphButton {
     property bool settingsNavItem: true
     property string settingsNavRole: "control"
     property Item settingsNavGroup: null
+    property bool showFocusUnderline: true
     // Moderate corners and quiet tonal fills keep small actions distinct from pills.
     radius: Math.min(10, height / 3)
     idleColor: Qt.tint(Theme.surface, Qt.alpha(Theme.overlayInk, 0.06))
@@ -29,7 +30,7 @@ Motion.MorphButton {
         width: Math.max(0, Math.min(parent.width - Theme.pad * 2, Theme.fontSize * 2))
         height: 1
         color: root.selected ? Theme.onAccentColor : Theme.accent
-        visible: root.activeFocus
+        visible: root.showFocusUnderline && root.activeFocus
     }
     Accessible.role: Accessible.Button
     Accessible.name: text
