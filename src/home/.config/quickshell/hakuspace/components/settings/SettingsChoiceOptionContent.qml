@@ -10,6 +10,8 @@ RowLayout {
     required property color titleColor
     required property color subtitleColor
     property bool richLayout: false
+    property real titleColumnWidth: 0
+    readonly property real fixedTitleWidth: Math.min(titleColumnWidth, width * 0.45)
     property string titleObjectName: ""
     property int titleWeight: Font.Normal
     property color iconColor: titleColor
@@ -33,8 +35,10 @@ RowLayout {
         objectName: rowContent.titleObjectName
         Layout.alignment: Qt.AlignVCenter
         Layout.fillWidth: !subtitleItem.visible
-        Layout.minimumWidth: 0
-        Layout.maximumWidth: subtitleItem.visible ? Math.max(0, rowContent.width * 0.65) : rowContent.width
+        Layout.minimumWidth: subtitleItem.visible ? rowContent.fixedTitleWidth : 0
+        Layout.maximumWidth: subtitleItem.visible
+            ? (rowContent.fixedTitleWidth || Math.max(0, rowContent.width * 0.65))
+            : rowContent.width
         text: rowContent.titleText
         color: rowContent.titleColor
         font.family: Theme.fontFamily

@@ -26,12 +26,17 @@ QtObject {
     property string errorCode: ""
     property string errorMessage: ""
     property string mode: "chat"
-    property var _chatMessages: []
+    readonly property ListModel chatMessages: ListModel { dynamicRoles: true }
     property var _agentMessages: []
-    readonly property var chatMessages: _chatMessages
     readonly property var agentMessages: _agentMessages
-    readonly property var messages: mode === "chat" ? _chatMessages : _agentMessages
+    readonly property int messageCount: mode === "chat" ? chatMessages.count : _agentMessages.length
     property string streamText: ""
+    property string _streamBuffer: ""
+
+    property Timer streamUpdate: Timer {
+        interval: 32
+        onTriggered: root.streamText = root._streamBuffer
+    }
     readonly property bool _hasChatHistory: doctorData?.capabilities?.chat_conversations === true
     property string _conversationId: ""
     property int _conversationRevision: 0
@@ -76,8 +81,9 @@ QtObject {
     property int _activeAskSerial: 0
     property bool _bootstrapGotTerminal: false
     property bool _setupGotTerminal: false
-    property bool _askGotTerminal: false
+    property var _askTerminal: null
     property bool _cancelledAsk: false
+    property string _modelEnvOverride: ""
     property int _lastProgressLogBucket: -1
     property string _lastBootstrapStderr: ""
     property string _lastSetupStderr: ""
@@ -100,9 +106,11 @@ QtObject {
     }
 
     function _appendMessage(role, text, extra) {
-        const pending = mode === "chat" && _chatMessages[_chatMessages.length - 1]?.streaming
+        const lastIndex = chatMessages.count - 1
+        const tail = mode === "chat" && lastIndex >= 0 ? chatMessages.get(lastIndex).modelData : null
+        const pending = tail?.streaming === true
         var entry = Object.assign({
-            id: pending ? _chatMessages[_chatMessages.length - 1].id : ++_messageSeq,
+            id: pending ? tail.id : ++_messageSeq,
             role: role,
             text: String(text || ""),
             model: selectedModel,
@@ -111,12 +119,25 @@ QtObject {
             toolCalls: [],
             routedTools: [],
             streaming: false,
-            errorCode: ""
+            errorCode: "",
+            errorDetails: null,
+            termination: null,
+            outcome: "",
+            outcomeLabel: "",
+            partial: false,
+            processExitCode: null,
+            processExitStatus: null
         }, extra || {})
         if (role === "user") _animatedPromptId = entry.id
         if (mode === "chat") {
-            _chatMessages = pending ? _chatMessages.slice(0, -1).concat([entry]) : _chatMessages.concat([entry])
-            if (pending) streamText = ""
+            if (pending) {
+                chatMessages.setProperty(lastIndex, "modelData", entry)
+                streamUpdate.stop()
+                _streamBuffer = ""
+                streamText = ""
+            } else {
+                chatMessages.append({ modelData: entry })
+            }
         } else {
             _agentMessages = _agentMessages.concat([entry])
         }
@@ -133,7 +154,7 @@ QtObject {
         doctorData = data
         models = Array.isArray(data.models) ? data.models : []
         levels = Array.isArray(data.levels) && data.levels.length ? data.levels : ["low", "medium", "high"]
-        if (!_defaultsApplied && data.defaults) {
+        if (data.defaults && (!_defaultsApplied || !activeModelInfo)) {
             if (data.defaults.model) selectedModel = String(data.defaults.model)
             if (data.defaults.level) selectedLevel = String(data.defaults.level)
             _defaultsApplied = true
@@ -162,7 +183,14 @@ QtObject {
     }
 
     function _tenseyEnv() {
-        return { PYTHONPATH: root.repoPath }
+        var env = { PYTHONPATH: root.repoPath }
+        if (_modelEnvOverride) env.TENSEY_MODEL = _modelEnvOverride
+        return env
+    }
+
+    function _applyModelRegistry(registry) {
+        _modelEnvOverride = registry?.status === "legacy" && registry.configuredSelector
+            && registry.effectiveSelector !== registry.configuredSelector ? registry.effectiveSelector || "" : ""
     }
 
     function verify() {
@@ -347,16 +375,17 @@ QtObject {
                 toolCalls: [], routedTools: []
             })
         }
-        _conversationId = conversationId
+        chatMessages.clear()
+        chatMessages.append(records.map(record => ({ modelData: record })))
         _conversationRevision = data.revision
-        _chatMessages = records
+        _conversationId = conversationId
     }
 
     function sendPrompt(text) {
         var trimmed = String(text || "").trim()
         if (!trimmed || !canSwitchMode || AgentSettingsStore.repoBusy || !repoPath || !ready || !selectedModelInstalled) return false
         _activeAskSerial = ++_serial
-        _askGotTerminal = false
+        _askTerminal = null
         _cancelledAsk = false
         errorCode = ""
         errorMessage = ""
@@ -382,11 +411,14 @@ QtObject {
 
     function cancel() {
         if (phase === "running" && askProc.running) {
+            if (_askTerminal) return false
             _cancelledAsk = true
             askProc.running = false
             phase = "ready"
             statusMessage = "Cancelled"
-            _appendMessage("error", "Request cancelled by user.", { errorCode: "CANCELLED" })
+            _appendMessage("error", "Request cancelled by user.", {
+                errorCode: "CANCELLED", outcome: "cancelled", outcomeLabel: "Cancelled"
+            })
             return true
         }
         if (phase === "installing_cli" && bootstrapProc.running) {
@@ -412,7 +444,7 @@ QtObject {
         if (!canSwitchMode) return
         if (mode === "chat") {
             if (_hasChatHistory) _runConversation("new")
-            else _chatMessages = []
+            else chatMessages.clear()
         } else {
             _agentMessages = []
         }
@@ -440,7 +472,7 @@ QtObject {
             busy: busy,
             errorCode: errorCode,
             errorMessage: errorMessage,
-            messageCount: messages.length
+            messageCount: messageCount
         }
     }
 
@@ -546,7 +578,7 @@ QtObject {
     }
 
     function _handleAskEvent(line) {
-        if (_cancelledAsk || _askGotTerminal || _activeAskSerial !== _serial) return
+        if (_cancelledAsk || _askTerminal || _activeAskSerial !== _serial) return
         var raw = String(line || "").trim()
         if (!raw) return
         var obj
@@ -555,6 +587,7 @@ QtObject {
         } catch (e) {
             return
         }
+        if (!obj || obj.api_version !== "1") return
         var ev = obj.event || ""
         if (ev === "start") {
             var tools = Array.isArray(obj.routed_tools) ? obj.routed_tools.join(", ") : ""
@@ -573,43 +606,86 @@ QtObject {
             if (!_conversationId) _conversationId = obj.conversation_id
             _applyConversationTitle(obj.conversation_id, obj.title)
         } else if (ev === "answer_delta" && mode === "chat" && typeof obj.text === "string" && obj.text.length) {
-            if (!streamText.length) {
+            if (!_streamBuffer.length) {
                 _appendMessage("assistant", "", { streaming: true })
                 statusMessage = "Generating…"
             }
-            streamText += obj.text
-        } else if (ev === "result") {
-            _askGotTerminal = true
-            var meta = obj.meta || {}
-            _appendMessage("assistant", obj.answer || "", {
+            _streamBuffer += obj.text
+            if (!streamUpdate.running) streamUpdate.start()
+        } else if (ev === "result" && obj.ok === true && typeof obj.answer === "string") {
+            _askTerminal = obj
+        } else if (ev === "error" && obj.ok === false && typeof obj.error?.code === "string"
+                   && obj.error.code.length && typeof obj.error.message === "string") {
+            _askTerminal = obj
+        }
+    }
+
+    function _finishAsk(exitCode, exitStatus, stderr) {
+        const terminal = _askTerminal
+        const normalExit = exitStatus === 0
+        if (terminal?.event === "result") {
+            const meta = terminal.meta || {}
+            const rawTermination = terminal.termination
+            const termination = rawTermination && typeof rawTermination === "object"
+                && !Array.isArray(rawTermination) ? rawTermination : null
+            const completed = normalExit && exitCode === 0 && rawTermination === undefined
+            const partial = !!termination && typeof termination.code === "string"
+                && termination.code.length > 0 && Number.isInteger(termination.exit_status) && termination.exit_status !== 0
+            const matched = normalExit && partial && termination.exit_status === exitCode
+            const cancelled = matched && exitCode === 130 && termination.code === "CANCELLED"
+            const outcome = completed ? "completed" : cancelled ? "cancelled" : matched ? "partial" : "interrupted"
+            const label = completed ? "" : cancelled ? "Cancelled · partial result"
+                : matched ? "Partial result" : partial ? "Interrupted · partial result" : "Interrupted"
+            _appendMessage("assistant", terminal.answer, {
                 model: meta.model || selectedModel,
                 level: meta.level || selectedLevel,
                 meta: meta,
-                toolCalls: Array.isArray(obj.tool_calls) ? obj.tool_calls : [],
-                routedTools: Array.isArray(obj.routed_tools) ? obj.routed_tools : []
+                toolCalls: Array.isArray(terminal.tool_calls) ? terminal.tool_calls : [],
+                routedTools: Array.isArray(terminal.routed_tools) ? terminal.routed_tools : [],
+                outcome: outcome,
+                outcomeLabel: label,
+                partial: partial,
+                termination: termination,
+                errorCode: termination?.code || "",
+                processExitCode: exitCode,
+                processExitStatus: exitStatus
             })
             phase = "ready"
-            statusMessage = "Done (" + (meta.total_time_s || 0) + "s)"
-            if (mode === "chat" && obj.conversation_id) {
+            statusMessage = completed ? "Done (" + (meta.total_time_s || 0) + "s)" : label
+            if (!completed) return
+            if (mode === "chat" && terminal.conversation_id) {
                 chatHistoryNeedsRefresh = true
-                if ((_conversationId && _conversationId !== obj.conversation_id)
-                        || _conversationRevision + 1 !== obj.conversation_revision) {
-                    _runConversation("show", obj.conversation_id)
+                if ((_conversationId && _conversationId !== terminal.conversation_id)
+                        || _conversationRevision + 1 !== terminal.conversation_revision) {
+                    _runConversation("show", terminal.conversation_id)
                 } else {
-                    _conversationId = obj.conversation_id
-                    _conversationRevision = obj.conversation_revision
+                    _conversationId = terminal.conversation_id
+                    _conversationRevision = terminal.conversation_revision
                 }
             }
             _refreshDoctorQuietly()
-        } else if (ev === "error") {
-            _askGotTerminal = true
-            var err = obj.error || {}
-            errorCode = err.code || "INTERNAL_ERROR"
-            errorMessage = err.message || "Tensey request failed"
-            _appendMessage("error", errorMessage, { errorCode: errorCode })
-            statusMessage = errorMessage
-            phase = errorCode === "MISSING_MODEL" ? "needs_setup" : "ready"
+            return
         }
+        const err = terminal?.error
+        const details = err?.details && typeof err.details === "object" && !Array.isArray(err.details)
+            ? err.details : null
+        const cancelled = normalExit && exitCode === 130 && err?.code === "CANCELLED"
+        const interrupted = cancelled || !normalExit || details?.client_transport_closed !== undefined
+        const outcome = cancelled ? "cancelled" : interrupted ? "interrupted" : "failed"
+        const label = cancelled ? "Cancelled" : interrupted ? "Interrupted" : "Error"
+        errorCode = err?.code || (exitCode === 2 ? "HARDWARE_GUARD" : "INTERNAL_ERROR")
+        errorMessage = err?.message || stderr || ("Tensey exited without a valid terminal event (code " + exitCode + ")")
+        _appendMessage("error", errorMessage, {
+            errorCode: errorCode,
+            errorDetails: details,
+            toolCalls: Array.isArray(details?.tool_calls) ? details.tool_calls : [],
+            outcome: outcome,
+            outcomeLabel: label,
+            processExitCode: exitCode,
+            processExitStatus: exitStatus
+        })
+        statusMessage = errorMessage
+        phase = errorCode === "MISSING_MODEL" ? "needs_setup" : "ready"
     }
 
     function _refreshDoctorQuietly() {
@@ -626,7 +702,9 @@ QtObject {
             if (!Array.isArray(changedKeys) || !changedKeys.length) return
             if (root.phase !== "running") {
                 if (changedKeys.includes("model") && AgentSettingsStore.savedValues.env.model) {
-                    root.selectedModel = AgentSettingsStore.savedValues.env.model
+                    root._applyModelRegistry(AgentSettingsStore.modelRegistry)
+                    root.selectedModel = AgentSettingsStore.modelRegistry?.effectiveSelector
+                        || AgentSettingsStore.savedValues.env.model
                 }
                 if (changedKeys.includes("level") && AgentSettingsStore.savedValues.env.level) {
                     root.selectedLevel = AgentSettingsStore.savedValues.env.level
@@ -691,8 +769,10 @@ QtObject {
                 var repo = parsed && parsed.status && parsed.status.repo ? parsed.status.repo : null
                 root.repoDisplayPath = repo && repo.displayPath ? repo.displayPath : "~/.local/share/hakuspace/tensey"
                 if (repo && repo.installed && repo.path) {
+                    if (root.repoPath !== repo.path) root._defaultsApplied = false
                     root.cliInstalled = true
                     root.repoPath = repo.path
+                    root._applyModelRegistry(parsed.status.modelRegistry)
                     root.cliBin = repo.wrapperPath || "python3 -m tensey"
                     root.statusMessage = "Verifying environment..."
                     root._runDoctorInternal()
@@ -808,13 +888,7 @@ QtObject {
                 return
             }
             if (root._activeAskSerial !== root._serial) return
-            if (!root._askGotTerminal && root.phase === "running") {
-                root.errorCode = exitCode === 2 ? "HARDWARE_GUARD" : "INTERNAL_ERROR"
-                root.errorMessage = askStderr.text.trim() || ("tensey exited unexpectedly (code " + exitCode + ")")
-                root._appendMessage("error", root.errorMessage, { errorCode: root.errorCode })
-                root.statusMessage = root.errorMessage
-                root.phase = "ready"
-            }
+            root._finishAsk(exitCode, exitStatus, askStderr.text.trim())
         }
     }
 

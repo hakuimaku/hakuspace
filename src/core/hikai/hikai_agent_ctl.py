@@ -22,14 +22,29 @@ DEFAULT_REPO_PATH = "~/.local/share/hakuspace/tensey"
 DEFAULT_REPO_URL = "https://github.com/hakuimaku/tensey.git"
 WRAPPER_MARKER = "# Managed by HakuSpace Agent (hikai_agent_ctl.py)"
 
-VALID_MODELS = ("1.5b", "3b", "7b")
+LEGACY_MODEL_SELECTORS = {"1.5b": "fast", "3b": "balanced", "7b": "power"}
 VALID_LEVELS = ("low", "medium", "high")
+MODEL_SELECTOR_RE = re.compile(r"[a-z0-9][a-z0-9.-]*")
 
-MODEL_FILES = {
-    "1.5b": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
-    "3b": "qwen2.5-3b-instruct-q4_k_m.gguf",
-    "7b": "qwen2.5-7b-instruct-q4_k_m.gguf",
-}
+MODEL_METADATA_PROBE = """
+import json
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path.cwd()))
+if Path("tensey/models.py").is_file():
+    from tensey.models import MODELS
+    print(json.dumps([
+        {"id": model_id, "filename": spec.filename, "aliases": list(spec.aliases)}
+        for model_id, spec in MODELS.items()
+    ]))
+else:
+    from tensey.config import MODEL_FILES
+    print(json.dumps([
+        {"id": model_id, "filename": filename, "aliases": []}
+        for model_id, filename in MODEL_FILES.items()
+    ]))
+"""
 
 ENV_DEFAULTS = {
     "storageDir": "",
@@ -247,9 +262,7 @@ def _parse_int(raw, default: int, low: int, high: int) -> int:
 
 def read_env_values() -> dict:
     raw = parse_env_file(tensey_env_path())
-    model = raw.get("TENSEY_MODEL", ENV_DEFAULTS["model"]).strip()
-    if model not in VALID_MODELS:
-        model = ENV_DEFAULTS["model"]
+    model = raw.get("TENSEY_MODEL", "").strip() or ENV_DEFAULTS["model"]
     level = raw.get("TENSEY_LEVEL", ENV_DEFAULTS["level"]).strip()
     if level not in VALID_LEVELS:
         level = ENV_DEFAULTS["level"]
@@ -265,7 +278,7 @@ def read_env_values() -> dict:
     }
 
 
-def validate_env_patch(patch: dict) -> dict:
+def validate_env_patch(patch: dict, model_registry: dict) -> dict:
     if type(patch) is not dict or set(patch) - set(ENV_DEFAULTS):
         raise ValueError("env: unknown fields or invalid object")
     clean = {}
@@ -279,9 +292,15 @@ def validate_env_patch(patch: dict) -> dict:
             # Tensey reads Path(env_val) without expanduser(), so persist absolute expanded paths.
             clean[key] = str(expand_user_path(trimmed)) if trimmed else ""
         elif key == "model":
-            if type(value) is not str or value not in VALID_MODELS:
+            if not isinstance(value, str):
                 raise ValueError("env.model: invalid model")
-            clean[key] = value
+            resolved = resolve_model_selector(value, model_registry)
+            if model_registry["models"]:
+                if not resolved:
+                    raise ValueError("env.model: model is not supported by the selected Tensey checkout")
+            elif value not in LEGACY_MODEL_SELECTORS and value not in LEGACY_MODEL_SELECTORS.values():
+                raise ValueError("env.model: invalid model while Tensey model metadata is unavailable")
+            clean[key] = resolved if model_registry["status"] == "legacy" else value
         elif key == "level":
             if type(value) is not str or value not in VALID_LEVELS:
                 raise ValueError("env.level: invalid level")
@@ -492,7 +511,47 @@ def inspect_repo_status(cfg: dict) -> dict:
     }
 
 
-def inspect_storage_status(env_values: dict) -> dict:
+def inspect_model_registry(repo_dir: Path) -> dict:
+    if not is_valid_tensey_repo(repo_dir):
+        return {"status": "not_installed", "models": [], "warning": "Tensey is not installed. Model discovery is unavailable."}
+
+    canonical = (repo_dir / "tensey" / "models.py").is_file()
+    try:
+        result = subprocess.run(
+            [sys.executable, "-I", "-B", "-c", MODEL_METADATA_PROBE],
+            cwd=repo_dir, capture_output=True, encoding="utf-8", check=True, timeout=5,
+        )
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return {"status": "unavailable", "models": [], "warning": "Could not read the selected Tensey checkout's model metadata."}
+
+    try:
+        models = json.loads(result.stdout)
+        if not isinstance(models, list) or not models:
+            raise ValueError("Empty model metadata")
+        selectors = set()
+        for model in models:
+            model_id, filename, aliases = model["id"], model["filename"], model["aliases"]
+            if (not isinstance(filename, str) or Path(filename).name != filename
+                    or any(ch in filename for ch in ("\\", "\r", "\n", "\0"))
+                    or not filename.lower().endswith(".gguf") or not isinstance(aliases, list)):
+                raise ValueError("Invalid model metadata")
+            if not canonical and model_id in LEGACY_MODEL_SELECTORS:
+                aliases.append(LEGACY_MODEL_SELECTORS[model_id])
+            for selector in [model_id, *aliases]:
+                if not isinstance(selector, str) or not MODEL_SELECTOR_RE.fullmatch(selector) or selector in selectors:
+                    raise ValueError("Invalid or duplicate model selector")
+                selectors.add(selector)
+    except (ValueError, KeyError, TypeError):
+        return {"status": "malformed", "models": [], "warning": "The selected Tensey checkout returned invalid model metadata."}
+    return {"status": "canonical" if canonical else "legacy", "models": models, "warning": ""}
+
+
+def resolve_model_selector(selector: str, registry: dict) -> str:
+    return next((model["id"] for model in registry["models"]
+                 if selector == model["id"] or selector in model["aliases"]), "")
+
+
+def inspect_storage_status(env_values: dict, registry: dict) -> dict:
     configured = env_values["storageDir"]
     using_default = not bool(configured)
     if using_default:
@@ -507,9 +566,9 @@ def inspect_storage_status(env_values: dict) -> dict:
     models_found = []
     if readable:
         models_dir = effective / "models"
-        for model_id, filename in MODEL_FILES.items():
-            if (models_dir / filename).is_file():
-                models_found.append(model_id)
+        for model in registry["models"]:
+            if (models_dir / model["filename"]).is_file():
+                models_found.append(model["id"])
 
     configured_server = env_values["llamaServer"]
     local_server = effective / "llama.cpp" / "build" / "bin" / "llama-server"
@@ -540,9 +599,12 @@ def inspect_storage_status(env_values: dict) -> dict:
     elif not is_dir or not readable:
         severity = "error"
         warning = f"LLM path is not a readable directory: {effective}"
-    elif not models_found:
+    elif registry["warning"]:
         severity = "warning"
-        warning = f"No Tensey GGUF models found in {effective / 'models'}."
+        warning = registry["warning"]
+    elif registry["effectiveSelector"] not in models_found:
+        severity = "warning"
+        warning = f"Checkpoint for {registry['effectiveSelector']} was not found in {effective / 'models'}."
     elif not server_exists:
         severity = "warning"
         warning = server_warning or f"llama-server binary not found in {local_server} or PATH."
@@ -566,7 +628,14 @@ def inspect_storage_status(env_values: dict) -> dict:
     }
 
 
-def build_response(cfg: dict, env_values: dict, extra: dict | None = None) -> dict:
+def build_response(cfg: dict, env_values: dict, extra: dict | None = None, *, model_registry: dict | None = None) -> dict:
+    repo = inspect_repo_status(cfg)
+    registry = dict(model_registry if model_registry is not None else inspect_model_registry(Path(repo["path"])))
+    configured = env_values["model"]
+    resolved = resolve_model_selector(configured, registry)
+    registry.update(configuredSelector=configured, effectiveSelector=resolved)
+    if registry["models"] and not resolved:
+        registry["warning"] = f"The configured model '{configured}' is unknown to the selected Tensey checkout."
     payload = {
         "ok": True,
         "values": {
@@ -575,8 +644,9 @@ def build_response(cfg: dict, env_values: dict, extra: dict | None = None) -> di
             "env": env_values,
         },
         "status": {
-            "repo": inspect_repo_status(cfg),
-            "storage": inspect_storage_status(env_values),
+            "repo": repo,
+            "storage": inspect_storage_status(env_values, registry),
+            "modelRegistry": registry,
         },
     }
     if extra:
@@ -653,13 +723,14 @@ def action_write() -> dict:
     patch = json.loads(raw)
     if type(patch) is not dict or set(patch) - {"env"}:
         raise ValueError("write accepts only an 'env' patch object; use move-repo for repoPath")
-    env_patch = validate_env_patch(patch.get("env", {}))
     with acquire_lock("hikai-agent-config.lock"):
+        cfg = read_agent_config()
+        registry = inspect_model_registry(expand_user_path(cfg["repoPath"]))
+        env_patch = validate_env_patch(patch.get("env", {}), registry)
         if env_patch:
             write_env_updates(env_patch)
-        cfg = read_agent_config()
         env_values = read_env_values()
-        return build_response(cfg, env_values)
+        return build_response(cfg, env_values, model_registry=registry)
 
 
 def _emit_stream(event: str, **fields) -> None:

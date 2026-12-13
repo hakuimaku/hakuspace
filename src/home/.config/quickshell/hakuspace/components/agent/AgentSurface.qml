@@ -3,14 +3,20 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Dialogs
 import QtQuick.Shapes
+import QtQuick.Window
 import "../../services"
 import "ChatText.js" as ChatText
 import "../motion" as Motion
 import "../settings" as Settings
 
-Item {
+FocusScope {
     id: root
+    required property bool panelActive
     signal requestClose()
+    focus: panelActive
+    readonly property bool windowActive: Window.active
+    property bool promptFocusPending: false
+    property string openingConversationId: ""
 
     readonly property color primaryText: Theme.overlayInk
     readonly property color secondaryText: Qt.alpha(Theme.overlayInk, 0.72)
@@ -32,16 +38,56 @@ Item {
     ]
 
     function focusInput() {
-        if (promptInput.visible && promptInput.enabled && !UiState.nativeDialogOpen) {
-            promptInput.forceActiveFocus()
+        if (!panelActive) return
+        promptFocusPending = true
+        Qt.callLater(applyPromptFocus)
+    }
+
+    function applyPromptFocus() {
+        if (!promptFocusPending || !panelActive || !windowActive
+                || !promptInput.visible || !promptInput.enabled) return
+        promptFocusPending = false
+        promptInput.forceActiveFocus()
+    }
+
+    function selectConversation(conversationId) {
+        if (AgentService.conversationId === conversationId) {
+            conversationDrawerOpen = false
+            focusInput()
+        } else if (AgentService.openConversation(conversationId)) {
+            openingConversationId = conversationId
+        }
+    }
+
+    onPanelActiveChanged: {
+        if (panelActive) focusInput()
+        else {
+            promptFocusPending = false
+            levelPopup.close()
+        }
+    }
+    onWindowActiveChanged: if (windowActive) applyPromptFocus()
+
+    Connections {
+        target: AgentService
+        function onConversationIdChanged() {
+            chatTranscriptView.scrollToLatest()
+            if (!root.openingConversationId || AgentService.conversationId !== root.openingConversationId) return
+            root.openingConversationId = ""
+            root.conversationDrawerOpen = false
+            root.focusInput()
+        }
+        function onChatHistoryErrorChanged() {
+            if (AgentService.chatHistoryError) root.openingConversationId = ""
         }
     }
 
     function _submitPrompt() {
-        var txt = promptInput.text.trim()
-        if (!txt) return
-        if (AgentService.sendPrompt(txt)) {
-            promptInput.text = ""
+        if (!actionBtn.canSend) return
+        if (AgentService.sendPrompt(promptInput.text.trim())) {
+            promptInput.clear()
+            if (chatMode) chatTranscriptView.scrollToLatest()
+            else agentTranscriptView.scrollToLatest()
         }
     }
 
@@ -96,6 +142,7 @@ Item {
     }
 
     component ChatAction: Motion.MorphButton {
+        hoverScaleOnly: true
         height: Theme.controlHeight
         radius: Theme.radius
         idleColor: root.subtleFill
@@ -238,8 +285,25 @@ Item {
         }
     }
 
-    readonly property int modelIndex: Math.max(0, AgentService.models.findIndex(m => m.id === AgentService.selectedModel))
-    readonly property int levelIndex: Math.max(0, AgentService.levels.indexOf(AgentService.selectedLevel))
+    readonly property var modelOptions: AgentService.models.map(model => {
+        const names = String(model.checkpoint || "").split("/")
+        const tip = {
+            fast: "Quick lookups",
+            balanced: "Everyday tasks",
+            power: "More involved tasks"
+        }[model.id]
+        return { value: model.id, label: model.id, icon: "󰍛", subtitle: [
+            names[names.length - 1], model.installed ? tip : "Download required"
+        ].filter(Boolean).join(" · ") }
+    })
+    readonly property var levelOptions: AgentService.levels.map(level => ({
+        value: level, subtitle: {
+            low: "Use when RAM is tight",
+            medium: "Start here for everyday tasks",
+            high: "Larger tasks with RAM to spare"
+        }[level] || ""
+    }))
+
     readonly property string hwSummary: {
         var metrics = AgentService.liveMetrics
         const cpu = SysStats.hasCpu ? SysStats.cpu + "%" : "—"
@@ -273,32 +337,39 @@ Item {
                 width: Math.max(0, headerActions.x - Theme.spaceSm)
                 spacing: Theme.spaceMd
 
-                Settings.SettingsChoiceRow {
-                    id: modeChoice
-                    objectName: "agent-mode-choice"
+                Item {
+                    id: modeSlot
                     width: Math.min(headerIdentity.width, Math.ceil(modeTitleMetrics.advanceWidth) + Theme.controlHeight * 3)
                     height: Theme.controlHeight
                     anchors.verticalCenter: parent.verticalCenter
-                    idleColor: Theme.surface
-                    hoverScaleDelta: 0.05
-                    foregroundColor: root.primaryText
-                    hoverForegroundColor: foregroundColor
-                    disabledForegroundColor: foregroundColor
-                    showFocusUnderline: false
-                    focusColor: idleColor
-                    triggerIconColor: Theme.accent
-                    triggerIconPixelSize: Theme.fontSize + Theme.spaceMd
-                    triggerTitlePixelSize: Theme.fontSize + 2
-                    triggerArrowColor: activeFocus && !hovered ? Theme.accent : root.secondaryText
-                    triggerArrowPixelSize: Theme.fontSize + Theme.spaceXs
-                    popupBackgroundColor: root.composerFill
-                    enabled: AgentService.canSwitchMode && !UiState.nativeDialogOpen
-                    value: AgentService.mode
-                    options: [
-                        { value: "chat", label: "Tensey - Chatbot", icon: "󱁷" },
-                        { value: "agent", label: "Tensey - Agent", icon: "󰙃" }
-                    ]
-                    onChosen: value => AgentService.selectMode(value)
+
+                    Settings.SettingsChoiceRow {
+                        hoverScaleOnly: true
+                        id: modeChoice
+                        objectName: "agent-mode-choice"
+                        anchors.fill: parent
+                        popupParent: modeSlot
+                        idleColor: Theme.surface
+                        hoverScaleDelta: 0.05
+                        foregroundColor: root.primaryText
+                        hoverForegroundColor: foregroundColor
+                        disabledForegroundColor: foregroundColor
+                        showFocusUnderline: false
+                        focusColor: idleColor
+                        triggerIconColor: Theme.accent
+                        triggerIconPixelSize: Theme.fontSize + Theme.spaceMd
+                        triggerTitlePixelSize: Theme.fontSize + 2
+                        triggerArrowColor: activeFocus ? Theme.accent : root.secondaryText
+                        triggerArrowPixelSize: Theme.fontSize + Theme.spaceXs
+                        popupBackgroundColor: root.composerFill
+                        enabled: AgentService.canSwitchMode && !UiState.nativeDialogOpen
+                        value: AgentService.mode
+                        options: [
+                            { value: "chat", label: "Tensey - Chatbot", icon: "󱁷" },
+                            { value: "agent", label: "Tensey - Agent", icon: "󰙃" }
+                        ]
+                        onChosen: value => AgentService.selectMode(value)
+                    }
                 }
 
                 TextMetrics {
@@ -310,6 +381,7 @@ Item {
 
                 // Clickable hardware/health status pill (triggers verify)
                 Motion.MorphButton {
+                    hoverScaleOnly: true
                     id: statusButton
                     height: Theme.controlHeight - Theme.spaceSm
                     width: Math.min(statusText.implicitWidth + statusIndicator.width + statusRow.spacing + Theme.spaceLg,
@@ -368,8 +440,13 @@ Item {
                 spacing: Theme.spaceSm
 
                 Motion.MorphButton {
-                    visible: root.chatMode && !AgentService.chatHistoryAvailable
-                        && AgentService.messages.length > 0 && !AgentService.busy
+                    id: headerNewChat
+                    objectName: "agent-new-chat"
+                    hoverScaleOnly: true
+                    visible: root.chatMode
+                    enabled: AgentService.canSwitchMode && (AgentService.messageCount > 0
+                        || (AgentService.chatHistoryAvailable && (!AgentService.conversationId
+                            || AgentService.chatHistory.some(row => row.conversation_id === AgentService.conversationId && row.title))))
                     height: Theme.controlHeight
                     width: newChatLabel.implicitWidth + Theme.spaceLg * 1.5
                     radius: Theme.radius
@@ -379,7 +456,11 @@ Item {
                     pressedColor: root.subtleFill
                     hoverScaleDelta: 0.05
                     hoverXScaleDelta: 0
-                    onClicked: AgentService.clearMessages()
+                    Accessible.name: "New chat"
+                    onClicked: {
+                        AgentService.clearMessages()
+                        root.focusInput()
+                    }
 
                     Text {
                         id: newChatLabel
@@ -392,6 +473,7 @@ Item {
                 }
 
                 Motion.MorphButton {
+                    hoverScaleOnly: true
                     visible: AgentService.serverHealthy
                     height: Theme.controlHeight
                     width: stopLlmLabel.implicitWidth + Theme.spaceLg * 1.5
@@ -443,6 +525,7 @@ Item {
                 }
 
                 Motion.MorphButton {
+                    hoverScaleOnly: true
                     height: Theme.controlHeight
                     width: Theme.controlHeight
                     radius: Theme.radius
@@ -581,7 +664,7 @@ Item {
                         width: parent.width
                         height: Math.min(176, Math.max(76, setupLogList.contentHeight + Theme.spaceSm * 2))
                         radius: Theme.radius
-                        color: root.composerFill
+                        color: root.composerFil
                         border.width: 1
                         border.color: Theme.hoverMuted
                         clip: true
@@ -618,6 +701,7 @@ Item {
                         spacing: Theme.spaceMd
 
                         Motion.MorphButton {
+                            hoverScaleOnly: true
                             visible: AgentService.phase === "missing_cli"
                             height: Theme.comfortableControlHeight
                             width: installBtnText.implicitWidth + Theme.panelPadding * 1.5
@@ -642,6 +726,7 @@ Item {
                         }
 
                         Motion.MorphButton {
+                            hoverScaleOnly: true
                             visible: (AgentService.phase === "needs_setup" || AgentService.phase === "error") && AgentService.cliInstalled
                             height: Theme.comfortableControlHeight
                             width: setupBtnText.implicitWidth + Theme.panelPadding * 1.5
@@ -666,6 +751,7 @@ Item {
                         }
 
                         Motion.MorphButton {
+                            hoverScaleOnly: true
                             visible: AgentService.phase === "error" && !AgentService.cliInstalled
                             height: Theme.comfortableControlHeight
                             width: retryBtnText.implicitWidth + Theme.panelPadding * 1.5
@@ -690,6 +776,7 @@ Item {
                         }
 
                         Motion.MorphButton {
+                            hoverScaleOnly: true
                             visible: AgentService.phase === "setting_up" || AgentService.phase === "installing_cli"
                             height: Theme.comfortableControlHeight
                             width: cancelSetupText.implicitWidth + Theme.panelPadding * 1.5
@@ -858,7 +945,7 @@ Item {
                         pressedColor: idleColor
                         foregroundColor: Theme.accent
                         Accessible.name: "New chat"
-                        enabled: AgentService.canSwitchMode && (!AgentService.conversationId || AgentService.messages.length > 0
+                        enabled: AgentService.canSwitchMode && (!AgentService.conversationId || AgentService.messageCount > 0
                             || AgentService.chatHistory.some(row => row.conversation_id === AgentService.conversationId && row.title))
                         onClicked: AgentService.clearMessages()
 
@@ -954,7 +1041,7 @@ Item {
                                 Accessible.name: caption
                                 Accessible.selected: selected
                                 KeyNavigation.right: renameChatButton.visible ? renameChatButton : deleteChatButton
-                                onClicked: if (!selected) AgentService.openConversation(historyRow.chatId)
+                                onClicked: root.selectConversation(historyRow.chatId)
 
                                 Text {
                                     anchors.fill: parent
@@ -1232,7 +1319,7 @@ Item {
                     anchors.centerIn: parent
                     width: Math.min(parent.width, 540)
                     spacing: Theme.spaceLg
-                    visible: AgentService.messages.length === 0
+                    visible: AgentService.messageCount === 0
 
                     Column {
                         width: parent.width
@@ -1270,6 +1357,7 @@ Item {
                         Repeater {
                             model: root.quickPrompts
                             delegate: Motion.MorphButton {
+                                hoverScaleOnly: true
                                 required property string modelData
                                 height: Theme.controlHeight
                                 width: Math.min(parent.width, chipText.implicitWidth + Theme.spaceLg * 1.5)
@@ -1305,19 +1393,26 @@ Item {
                     clip: true
                     spacing: Theme.spaceLg
                     Controls.ScrollBar.vertical: Motion.HScrollBar { id: transcriptScrollbar }
-                    property bool scrollPending: true
+                    property bool followLatest: true
+                    onCountChanged: scheduleScroll()
+                    onVisibleChanged: if (visible) scheduleScroll()
+                    onMovementEnded: followLatest = atYEnd
+
                     function scrollToLatest() {
-                        if (!visible || !scrollPending) return
-                        scrollPending = false
-                        positionViewAtEnd()
+                        followLatest = true
+                        scheduleScroll()
                     }
 
-                    onModelChanged: scheduleScroll()
-                    onVisibleChanged: if (visible) Qt.callLater(scrollToLatest)
-
                     function scheduleScroll() {
-                        scrollPending = true
-                        if (visible) Qt.callLater(scrollToLatest)
+                        if (visible && followLatest && !moving && !scrollUpdate.running)
+                            scrollUpdate.start()
+                    }
+
+                    Timer {
+                        id: scrollUpdate
+                        interval: 32
+                        onTriggered: if (messageList.visible && messageList.followLatest && !messageList.moving)
+                            messageList.positionViewAtEnd()
                     }
 
                     delegate: Item {
@@ -1334,12 +1429,17 @@ Item {
                         opacity: promptReveal
                         transform: Translate { y: Theme.spaceSm * (1 - messageDelegate.promptReveal) }
 
-                        Component.onCompleted: {
+                        function animateNewPrompt() {
+                            promptReveal = 1
                             if (modelData.role === "user" && AgentService.takePromptAnimation(modelData.id)) {
                                 promptReveal = 0
                                 promptEntrance.start()
                             }
                         }
+
+                        Component.onCompleted: animateNewPrompt()
+                        ListView.onPooled: promptEntrance.stop()
+                        ListView.onReused: animateNewPrompt()
 
                         NumberAnimation {
                             id: promptEntrance
@@ -1436,6 +1536,12 @@ Item {
                                     }
                                 }
 
+                                AgentOutcomeDetails {
+                                    width: parent.width
+                                    message: messageDelegate.modelData
+                                    ink: root.secondaryText
+                                }
+
                                 Flow {
                                     width: parent.width
                                     spacing: Theme.spaceSm
@@ -1506,7 +1612,8 @@ Item {
                                     text: {
                                         if (messageDelegate.modelData.role !== "error") return ""
                                         const code = messageDelegate.modelData.errorCode
-                                        return code ? "Error [" + code + "]" : "Error"
+                                        const label = messageDelegate.modelData.outcomeLabel || "Error"
+                                        return code ? label + " [" + code + "]" : label
                                     }
                                 }
 
@@ -1523,6 +1630,12 @@ Item {
                                     selectionColor: Theme.accent
                                     selectedTextColor: Theme.onAccentColor
                                     text: messageDelegate.modelData.text
+                                }
+
+                                AgentOutcomeDetails {
+                                    width: parent.width
+                                    message: messageDelegate.modelData
+                                    ink: root.primaryText
                                 }
                             }
                         }
@@ -1553,13 +1666,17 @@ Item {
                 }
 
                 TranscriptView {
+                    id: chatTranscriptView
                     objectName: "chat-transcript"
+                    // Keep long text delegates available when following streamed replies.
+                    reuseItems: true
                     anchors.topMargin: drawerToggle.visible ? drawerToggle.height + Theme.spaceSm : 0
                     model: AgentService.chatMessages
                     visible: root.chatMode && count > 0
                 }
 
                 TranscriptView {
+                    id: agentTranscriptView
                     objectName: "agent-transcript"
                     showMemoryNotice: true
                     model: AgentService.agentMessages
@@ -1601,8 +1718,7 @@ Item {
         Rectangle {
             id: composerBox
             width: parent.width
-            height: visible ? (composerCol.implicitHeight + Theme.spaceMd * 2) : 0
-            visible: AgentService.ready
+            height: composerCol.implicitHeight + Theme.spaceMd * 2
             radius: Theme.largeRadius
             border.width: 0
             color: root.composerFill
@@ -1696,26 +1812,37 @@ Item {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize
                         color: root.mutedText
-                        text: AgentService.selectedModelInstalled
-                            ? "Message Tensey…"
-                            : "Download " + AgentService.selectedModel + " to start chatting…"
+                        text: AgentService.models.length > 0 && !AgentService.selectedModelInstalled
+                            ? "Download " + AgentService.selectedModel + " to send messages…"
+                            : "Message Tensey…"
                     }
 
                     TextInput {
                         id: promptInput
+                        objectName: "agent-prompt"
                         anchors.left: root.chatMode ? parent.left : addPathButton.right
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: Theme.spaceSm
                         anchors.rightMargin: Theme.spaceXs
-                        enabled: AgentService.phase === "ready" && AgentService.selectedModelInstalled
+                        enabled: root.panelActive && !UiState.nativeDialogOpen
+                        activeFocusOnTab: true
+                        inputMethodHints: Qt.ImhNoAutoUppercase
+                        onVisibleChanged: if (visible) root.applyPromptFocus()
+                        onEnabledChanged: if (enabled) root.applyPromptFocus()
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize
                         color: root.primaryText
                         selectionColor: Theme.accent
                         selectedTextColor: Theme.onAccentColor
-                        Keys.onReturnPressed: root._submitPrompt()
-                        Keys.onEnterPressed: root._submitPrompt()
+                        Keys.onReturnPressed: event => {
+                            event.accepted = !inputMethodComposing
+                            if (event.accepted) root._submitPrompt()
+                        }
+                        Keys.onEnterPressed: event => {
+                            event.accepted = !inputMethodComposing
+                            if (event.accepted) root._submitPrompt()
+                        }
                     }
                 }
 
@@ -1727,123 +1854,169 @@ Item {
                     Row {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: Theme.spaceSm
+                        spacing: Theme.spaceMd
 
-                        // Model selector
-                        Rectangle {
-                            id: modelStrip
-                            visible: AgentService.models.length > 0
-                            width: Math.max(Theme.controlHeight * 4.5, modelRow.implicitWidth)
+                        Item {
+                            id: modelSlot
+                            width: Theme.controlHeight * 4 + Theme.spaceSm
                             height: Theme.controlHeight
-                            radius: Theme.radius
-                            color: root.subtleFill
+                            visible: AgentService.models.length > 0
 
-                            Motion.SelectionPill {
-                                slotCount: AgentService.models.length
-                                targetIndex: root.modelIndex
-                                slotSpacing: Theme.spaceXs
-                                duration: HAnimation.spatial
-                            }
-
-                            Row {
-                                id: modelRow
+                            Settings.SettingsChoiceRow {
+                                hoverScaleOnly: true
+                                objectName: "agent-model-choice"
                                 anchors.fill: parent
-                                spacing: Theme.spaceXs
-
-                                Repeater {
-                                    model: AgentService.models
-                                    delegate: Item {
-                                        required property var modelData
-                                        required property int index
-                                        readonly property bool isSelected: AgentService.selectedModel === modelData.id
-                                        width: Math.max(0, (modelStrip.width - Theme.spaceXs * Math.max(0, AgentService.models.length - 1)) / Math.max(1, AgentService.models.length))
-                                        height: modelStrip.height
-                                        scale: !AgentService.busy && modelHover.hovered ? 1.05 : 1.0
-                                        Behavior on scale {
-                                            NumberAnimation {
-                                                duration: HAnimation.buttonHoverDuration
-                                                easing.type: Easing.BezierSpline
-                                                easing.bezierCurve: HAnimation.buttonHoverCurve
-                                            }
-                                        }
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: modelData.installed ? modelData.id : (modelData.id + " ↓")
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Math.max(11, Theme.fontSize - 2)
-                                            font.weight: isSelected ? Font.DemiBold : Font.Normal
-                                            color: isSelected ? Theme.onAccentColor
-                                                : (modelData.installed ? root.secondaryText : root.mutedText)
-                                        }
-
-                                        HoverHandler { id: modelHover; enabled: !AgentService.busy }
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            enabled: !AgentService.busy
-                                            onClicked: AgentService.selectModel(modelData.id)
-                                        }
-                                    }
-                                }
+                                popupParent: modelSlot
+                                radius: Theme.radius
+                                enabled: AgentService.canSwitchMode && !UiState.nativeDialogOpen
+                                showTriggerSubtitle: false
+                                compactTrigger: true
+                                showFocusUnderline: false
+                                optionTitleWidth: Theme.controlHeight * 2.25
+                                triggerIconColor: Theme.accent
+                                triggerArrowText: ""
+                                triggerArrowFontFamily: Theme.iconFontFamily
+                                triggerArrowPixelSize: Theme.fontSize + Theme.spaceXs
+                                opensAbove: true
+                                popupFadeOnly: true
+                                popupWidth: Math.min(root.width, Theme.comfortableControlHeight * 9)
+                                idleColor: root.subtleFill
+                                hoverColor: Theme.hoverMuted
+                                foregroundColor: root.primaryText
+                                popupBackgroundColor: Theme.surface
+                                popupBorderWidth: 1
+                                options: root.modelOptions
+                                value: AgentService.selectedModel
+                                Accessible.name: "Model: " + currentLabel
+                                onChosen: value => AgentService.selectModel(value)
                             }
                         }
 
-                        // Reasoning level selector
-                        Rectangle {
-                            id: levelStrip
-                            visible: AgentService.levels.length > 0
-                            width: Math.max(Theme.controlHeight * 5.4, levelRow.implicitWidth)
+                        Item {
+                            id: levelSlot
+                            width: Theme.controlHeight * 3.6 + Theme.spaceSm
                             height: Theme.controlHeight
-                            radius: Theme.radius
-                            color: root.subtleFill
+                            visible: AgentService.models.length > 0
 
-                            Motion.SelectionPill {
-                                slotCount: AgentService.levels.length
-                                targetIndex: root.levelIndex
-                                slotSpacing: Theme.spaceXs
-                                duration: HAnimation.spatial
+                            ChatAction {
+                                id: levelChoice
+                                objectName: "agent-level-choice"
+                                anchors.fill: parent
+                                pressedColor: idleColor
+                                focusColor: idleColor
+                                enabled: AgentService.canSwitchMode && AgentService.levels.length > 0 && !UiState.nativeDialogOpen
+                                Accessible.name: "Level: " + AgentService.selectedLevel
+                                onClicked: levelPopup.visible ? levelPopup.close() : levelPopup.open()
+
+                                Row {
+                                    anchors.centerIn: parent
+                                    spacing: Theme.spaceSm
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        font.family: Theme.iconFontFamily
+                                        font.pixelSize: Theme.fontSize
+                                        color: Theme.accent
+                                        text: "󰓅"
+                                    }
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSize - 1
+                                        color: levelChoice.foreground
+                                        text: AgentService.selectedLevel
+                                    }
+                                }
                             }
 
-                            Row {
-                                id: levelRow
-                                anchors.fill: parent
-                                spacing: Theme.spaceXs
+                            Controls.Popup {
+                                id: levelPopup
+                                parent: levelSlot
+                                y: -height - Theme.spaceSm
+                                width: Math.min(root.width, Theme.comfortableControlHeight * 7)
+                                padding: Theme.spaceMd
+                                margins: Theme.spaceMd
+                                focus: true
+                                closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
+                                onOpened: levelSlider.forceActiveFocus()
+                                onClosed: if (root.panelActive && levelChoice.enabled) levelChoice.forceActiveFocus()
 
-                                Repeater {
-                                    model: AgentService.levels
-                                    delegate: Item {
-                                        required property var modelData
-                                        required property int index
-                                        readonly property bool isSelected: AgentService.selectedLevel === modelData
-                                        width: Math.max(0, (levelStrip.width - Theme.spaceXs * Math.max(0, AgentService.levels.length - 1)) / Math.max(1, AgentService.levels.length))
-                                        height: levelStrip.height
-                                        scale: !AgentService.busy && levelHover.hovered ? 1.05 : 1.0
-                                        Behavior on scale {
-                                            NumberAnimation {
-                                                duration: HAnimation.buttonHoverDuration
-                                                easing.type: Easing.BezierSpline
-                                                easing.bezierCurve: HAnimation.buttonHoverCurve
+                                enter: Transition {
+                                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: HAnimation.fast; easing.type: Easing.OutCubic }
+                                }
+                                exit: Transition {
+                                    NumberAnimation { property: "opacity"; to: 0; duration: HAnimation.fast; easing.type: Easing.OutCubic }
+                                }
+
+                                background: Rectangle {
+                                    radius: Theme.largeRadius
+                                    color: Theme.surface
+                                    border.color: Theme.hoverMuted
+                                    border.width: 1
+                                }
+
+                                contentItem: Column {
+                                    spacing: Theme.spaceXs
+
+                                    Text {
+                                        width: parent.width
+                                        height: Theme.fontSize + Theme.spaceXs
+                                        verticalAlignment: Text.AlignVCenter
+                                        horizontalAlignment: Text.AlignHCenter
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSize
+                                        color: root.primaryText
+                                        text: AgentService.selectedLevel
+                                    }
+
+                                    Text {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        height: Theme.controlHeight
+                                        verticalAlignment: Text.AlignVCenter
+                                        maximumLineCount: 2
+                                        elide: Text.ElideRight
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSize - 2
+                                        color: root.secondaryText
+                                        text: root.levelOptions.find(option => option.value === AgentService.selectedLevel)?.subtitle || ""
+                                    }
+
+                                    Settings.SettingsSlider {
+                                        id: levelSlider
+                                        objectName: "agent-level-slider"
+                                        animateStepsWhilePressed: true
+                                        trackHeight: 24
+                                        width: parent.width
+                                        from: 0
+                                        to: Math.max(0, AgentService.levels.length - 1)
+                                        value: Math.max(0, AgentService.levels.indexOf(AgentService.selectedLevel))
+                                        Accessible.name: "Reasoning level: " + AgentService.selectedLevel
+                                        onMoved: {
+                                            const level = AgentService.levels[Math.round(value)]
+                                            if (level) AgentService.selectLevel(level)
+                                        }
+                                    }
+
+                                    Item {
+                                        width: parent.width
+                                        height: Theme.fontSize + Theme.spaceXs
+
+                                        Repeater {
+                                            model: AgentService.levels
+                                            delegate: Text {
+                                                required property string modelData
+                                                required property int index
+                                                readonly property real travel: levelSlider.availableWidth - levelSlider.handle.width
+                                                x: levelSlider.leftPadding + levelSlider.handle.width / 2
+                                                    + travel * index / Math.max(1, AgentService.levels.length - 1) - width / 2
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.fontSize - 2
+                                                color: modelData === AgentService.selectedLevel ? Theme.accent : root.secondaryText
+                                                text: modelData
                                             }
-                                        }
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: modelData
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Math.max(11, Theme.fontSize - 2)
-                                            font.weight: isSelected ? Font.DemiBold : Font.Normal
-                                            color: isSelected ? Theme.onAccentColor : root.secondaryText
-                                        }
-
-                                        HoverHandler { id: levelHover; enabled: !AgentService.busy }
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            enabled: !AgentService.busy
-                                            onClicked: AgentService.selectLevel(modelData)
                                         }
                                     }
                                 }
@@ -1852,7 +2025,10 @@ Item {
 
                         // Download button if selected model is not installed
                         Motion.MorphButton {
-                            visible: !AgentService.selectedModelInstalled && !AgentService.busy
+                            hoverScaleOnly: true
+                            visible: AgentService.ready && AgentService.models.length > 0
+                                && !AgentService.selectedModelInstalled && !AgentService.busy
+                            Accessible.name: "Download " + AgentService.selectedModel
                             height: Theme.controlHeight
                             width: dlLabel.implicitWidth + Theme.spaceLg * 1.5
                             radius: Theme.radius
@@ -1867,7 +2043,7 @@ Item {
                             Text {
                                 id: dlLabel
                                 anchors.centerIn: parent
-                                text: "Download " + AgentService.selectedModel
+                                text: "Download"
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Math.max(11, Theme.fontSize - 2)
                                 font.weight: Font.DemiBold
@@ -1878,6 +2054,7 @@ Item {
 
                     // Send / Stop icon button (right-aligned)
                     Motion.MorphButton {
+                        hoverScaleOnly: true
                         id: actionBtn
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
@@ -1887,7 +2064,8 @@ Item {
                         border.width: 0
                         readonly property bool isRunning: AgentService.phase === "running"
                         readonly property bool canSend: AgentService.phase === "ready"
-                            && AgentService.selectedModelInstalled
+                            && AgentService.canSwitchMode && AgentService.selectedModelInstalled
+                            && promptInput.enabled && !promptInput.inputMethodComposing
                             && promptInput.text.trim().length > 0
                         enabled: isRunning || canSend
                         idleColor: isRunning ? Theme.dangerFill : Theme.accent
@@ -1903,10 +2081,13 @@ Item {
                         }
 
                         Text {
-                            anchors.centerIn: parent
-                            text: actionBtn.isRunning ? "■" : "↑"
+                            anchors.fill: parent
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            objectName: "agent-send-icon"
+                            text: actionBtn.isRunning ? "■" : "▲"
                             font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize + 2
+                            font.pixelSize: Theme.fontSize + 4
                             font.weight: Font.Bold
                             color: actionBtn.enabled ? Theme.onAccentColor : root.mutedText
                         }

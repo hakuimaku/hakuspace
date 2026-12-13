@@ -10,7 +10,14 @@ SettingsActionButton {
     required property var options
     required property var value
     property Item shortcutTarget: null
+    property Item popupParent: root
     property bool searchable: false
+    property bool opensAbove: false
+    property bool popupFadeOnly: false
+    property real popupWidth: width
+    property bool showTriggerSubtitle: true
+    property bool compactTrigger: false
+    property real optionTitleWidth: 0
     property bool loading: false
     property string statusMessage: ""
     property string searchPlaceholder: "Search…"
@@ -18,8 +25,11 @@ SettingsActionButton {
     property alias triggerIconPixelSize: triggerContent.iconPixelSize
     property alias triggerTitlePixelSize: triggerContent.titlePixelSize
     property alias triggerArrowColor: arrow.color
+    property alias triggerArrowText: arrow.text
+    property alias triggerArrowFontFamily: arrow.font.family
     property alias triggerArrowPixelSize: arrow.font.pixelSize
     property alias popupBackgroundColor: menuBackground.color
+    property alias popupBorderWidth: menuBackground.border.width
     readonly property var visibleOptions: searchable
         ? options.filter(option => {
             var q = search.text.trim().toLowerCase()
@@ -83,18 +93,31 @@ SettingsActionButton {
     Keys.onSpacePressed: root.clicked()
     SettingsChoiceOptionContent {
         id: triggerContent
-        anchors { left: parent.left; leftMargin: Theme.spaceLg; right: arrow.left; rightMargin: Theme.spaceMd; verticalCenter: parent.verticalCenter }
+        anchors {
+            left: parent.left
+            leftMargin: root.compactTrigger ? Theme.spaceSm : Theme.spaceLg
+            right: arrow.left
+            rightMargin: root.compactTrigger ? Theme.spaceSm : Theme.spaceMd
+            verticalCenter: parent.verticalCenter
+        }
+        spacing: root.compactTrigger ? Theme.spaceSm : Theme.spaceMd
         iconText: root.currentIcon
         titleText: root.currentLabel
-        subtitleText: root.currentSubtitle
+        subtitleText: root.showTriggerSubtitle ? root.currentSubtitle : ""
         titleColor: root.foreground
         subtitleColor: Theme.fgMuted
-        richLayout: root.hasSubtitleOptions
+        richLayout: root.showTriggerSubtitle && root.hasSubtitleOptions
         titleWeight: root.hasSubtitleOptions ? Font.Medium : Font.Normal
     }
     Text {
         id: arrow
-        anchors { right: parent.right; rightMargin: Theme.spaceLg; verticalCenter: parent.verticalCenter }
+        anchors {
+            right: parent.right
+            rightMargin: root.compactTrigger ? Theme.spaceSm : Theme.spaceLg
+            verticalCenter: parent.verticalCenter
+        }
+        height: root.compactTrigger ? root.height : implicitHeight
+        verticalAlignment: Text.AlignVCenter
         text: "⌄"
         color: Theme.fgDim
         font.family: Theme.fontFamily
@@ -103,24 +126,24 @@ SettingsActionButton {
     Popup {
         id: menu
         objectName: "settings-choice-popup"
-        parent: root
+        parent: root.popupParent || root
         x: 0
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-        transformOrigin: Item.TopLeft
+        transformOrigin: root.opensAbove ? Item.BottomLeft : Item.TopLeft
         enter: Transition {
             ParallelAnimation {
                 NumberAnimation { property: "opacity"; from: 0; to: 1; duration: HAnimation.fast; easing.type: Easing.OutCubic }
-                NumberAnimation { property: "scale"; from: 0.98; to: 1; duration: HAnimation.fast; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "scale"; from: root.popupFadeOnly ? 1 : 0.98; to: 1; duration: root.popupFadeOnly ? 0 : HAnimation.fast; easing.type: Easing.OutCubic }
             }
         }
         exit: Transition {
             ParallelAnimation {
-                NumberAnimation { property: "opacity"; to: 0; duration: 120; easing.type: Easing.OutCubic }
-                NumberAnimation { property: "scale"; to: 0.98; duration: 120; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "opacity"; to: 0; duration: root.popupFadeOnly ? HAnimation.fast : 120; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "scale"; to: root.popupFadeOnly ? 1 : 0.98; duration: root.popupFadeOnly ? 0 : 120; easing.type: Easing.OutCubic }
             }
         }
-        y: root.height + Theme.spaceSm
-        width: root.width
+        y: root.opensAbove ? -height - Theme.spaceSm : root.height + Theme.spaceSm
+        width: root.popupWidth
         height: Math.min(root.maxPopupHeight, Math.max(root.optionRowHeight, root.visibleOptions.length * (root.optionRowHeight + choices.spacing) - choices.spacing + root.groupHeadersHeight)
             + (root.searchable ? search.height + Theme.spaceSm : 0) + padding * 2)
         padding: Theme.spaceMd
@@ -277,12 +300,13 @@ SettingsActionButton {
                         pressedForegroundColor: hoverForegroundColor
                         focusForegroundColor: hoverForegroundColor
                         selectedOverridesHover: true
+                        hoverScaleOnly: root.hoverScaleOnly
                         hoverScaleDelta: 0
                         hoverXScaleDelta: 0
                         Accessible.name: optionSubtitle ? rowWrap.modelData.label + ", " + optionSubtitle : rowWrap.modelData.label
                         Accessible.role: Accessible.ListItem
                         Accessible.selected: selected
-                        onHoveredChanged: if (hovered && menu.hoverReady) choices.currentIndex = rowWrap.index
+                        onHoveredChanged: if (hovered && menu.hoverReady && !root.hoverScaleOnly) choices.currentIndex = rowWrap.index
                         onClicked: root.choose(rowWrap.index)
                         SettingsChoiceOptionContent {
                             anchors { fill: parent; leftMargin: Theme.spaceLg; rightMargin: Theme.spaceLg }
@@ -293,6 +317,7 @@ SettingsActionButton {
                             subtitleColor: option.selected ? Theme.onAccentMuted : Theme.fgMuted
                             richLayout: root.hasSubtitleOptions
                             titleObjectName: "settings-choice-option-label"
+                            titleColumnWidth: root.optionTitleWidth
                             titleWeight: root.hasSubtitleOptions ? (option.selected ? Font.DemiBold : Font.Medium) : Font.Normal
                         }
                     }

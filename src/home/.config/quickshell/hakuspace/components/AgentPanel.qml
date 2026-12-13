@@ -40,7 +40,6 @@ Item {
 
     property real reveal: 0
     readonly property real currentHeight: Math.max(0, panelHeight * reveal)
-    readonly property bool interactionReady: panelOpen && !panelClosing && reveal >= 0.98
 
     function _syncAnimation() {
         revealAnim.stop()
@@ -59,20 +58,11 @@ Item {
 
     onPanelOpenChanged: {
         _syncAnimation()
-        if (panelOpen) {
-            AgentService.openPanel()
-            Qt.callLater(function() {
-                if (root && root.panelOpen && agentSurface) agentSurface.focusInput()
-            })
-        }
+        if (panelOpen) AgentService.openPanel()
     }
 
     onPanelClosingChanged: {
         if (panelOpen) _syncAnimation()
-    }
-
-    onInteractionReadyChanged: {
-        if (interactionReady && agentSurface) agentSurface.focusInput()
     }
 
     Component.onDestruction: {
@@ -173,19 +163,11 @@ Item {
             }
 
             Agent.AgentSurface {
-                id: agentSurface
                 anchors.fill: parent
+                panelActive: root.panelOpen && !root.panelClosing && !!root.modelData
+                    && UiState.ownsInteraction("agent", root.modelData.name)
                 opacity: Math.max(0, Math.min(1, (root.reveal - 0.35) / 0.65))
                 onRequestClose: UiState.closeAgent()
-            }
-        }
-
-        Item {
-            id: keyBridge
-            focus: root.panelOpen && !root.panelClosing
-            Keys.onEscapePressed: event => {
-                UiState.closeAgent()
-                event.accepted = true
             }
         }
     }

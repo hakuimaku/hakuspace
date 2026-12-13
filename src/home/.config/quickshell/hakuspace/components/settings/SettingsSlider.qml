@@ -8,6 +8,7 @@ Slider {
     property bool settingsNavItem: true
     property string settingsNavRole: "control"
     property Item settingsNavGroup: null
+    property int trackHeight: 20
     stepSize: 1
     snapMode: Slider.SnapAlways
     live: true
@@ -18,6 +19,7 @@ Slider {
     // Enter separates spatial navigation from native slider adjustment.
     property Item shortcutTarget: null
     property bool keyboardEditing: false
+    property bool animateStepsWhilePressed: false
     readonly property bool settingsNavEditing: keyboardEditing
     Keys.forwardTo: shortcutTarget ? [shortcutTarget] : []
     Keys.onPressed: event => {
@@ -41,7 +43,7 @@ Slider {
         x: root.leftPadding
         y: root.topPadding + root.availableHeight / 2 - height / 2
         width: root.availableWidth
-        height: 20
+        height: root.trackHeight
         radius: height / 2
         color: Theme.hoverMuted
         Rectangle {
@@ -66,6 +68,13 @@ Slider {
             color: Theme.onAccentColor
             opacity: root.pressed || root.activeFocus ? 1 : 0.8
         }
-        Behavior on x { enabled: !root.pressed; NumberAnimation { duration: HAnimation.fast } }
+        Behavior on x {
+            enabled: !root.pressed || root.animateStepsWhilePressed
+            NumberAnimation {
+                duration: HAnimation.fast
+                easing.type: root.animateStepsWhilePressed ? Easing.BezierSpline : Easing.Linear
+                easing.bezierCurve: HAnimation.buttonHoverCurve
+            }
+        }
     }
 }

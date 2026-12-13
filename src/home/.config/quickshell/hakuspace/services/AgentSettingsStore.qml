@@ -11,6 +11,7 @@ QtObject {
     property var writingSnapshot: defaults()
     property var repoStatus: defaultRepoStatus()
     property var storageStatus: defaultStorageStatus()
+    property var modelRegistry: null
     property bool ready: false
     property bool loading: false
     property bool saving: false
@@ -82,7 +83,7 @@ QtObject {
         var env = draft.env
         if (typeof env.storageDir !== "string" || /[\r\n\0]/.test(env.storageDir)) return false
         if (typeof env.llamaServer !== "string" || /[\r\n\0]/.test(env.llamaServer)) return false
-        if (["1.5b", "3b", "7b"].indexOf(env.model) < 0) return false
+        if (typeof env.model !== "string" || /[\r\n\0]/.test(env.model)) return false
         if (["low", "medium", "high"].indexOf(env.level) < 0) return false
         if (!Number.isInteger(env.port) || env.port < 1024 || env.port > 65535) return false
         if (!Number.isInteger(env.maxTempC) || env.maxTempC < 50 || env.maxTempC > 100) return false
@@ -187,6 +188,7 @@ QtObject {
         if (data.status) {
             if (data.status.repo) repoStatus = data.status.repo
             if (data.status.storage) storageStatus = data.status.storage
+            modelRegistry = data.status.modelRegistry || null
         }
         var next = JSON.parse(JSON.stringify(data.values))
         if (preserveEnvDraft && pendingEnv && writingSnapshot && writingSnapshot.env) {
