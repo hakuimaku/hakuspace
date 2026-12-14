@@ -59,6 +59,17 @@ QtObject {
         || phase === "setting_up" || phase === "running" || conversationProc.running || _openingConversation
     readonly property bool ready: phase === "ready" || phase === "running"
     readonly property bool canSwitchMode: !busy && !askProc.running && !_cancelledAsk
+    readonly property bool settingsQualification: /^[0-9a-f]{32}$/.test(Quickshell.env("HAKUSPACE_SETTINGS_QUALIFICATION") || "")
+    property var settingsPreview: null
+    property int settingsSeconds: 0
+    property string _settingsPrompt: ""
+    property var _settingsResult: null
+    property var _settingsRecovery: null
+    property real _settingsExpires: 0
+    property bool _settingsDecided: false
+    property bool _settingsCancelled: false
+    property bool _settingsApproved: false
+    property bool _settingsRecovering: false
     readonly property var activeModelInfo: {
         for (var i = 0; i < models.length; ++i) {
             if (models[i].id === selectedModel) return models[i]
@@ -392,6 +403,22 @@ QtObject {
         phase = "running"
         statusMessage = "Starting " + selectedModel + "/" + selectedLevel + "..."
         _appendMessage("user", trimmed)
+        if (mode === "agent" && settingsQualification) {
+            _settingsPrompt = trimmed
+            _settingsResult = null
+            _settingsRecovery = null
+            _settingsDecided = false
+            _settingsCancelled = false
+            _settingsApproved = false
+            _settingsRecovering = false
+            _startSettingsProcess(["--", trimmed])
+        } else {
+            _startAsk(trimmed)
+        }
+        return true
+    }
+
+    function _startAsk(trimmed) {
         askProc.environment = _tenseyEnv()
         var args = [
             "--model", selectedModel,
@@ -406,10 +433,99 @@ QtObject {
         args.push("--", trimmed)
         askProc.command = _tenseyCommand(args)
         askProc.running = true
+    }
+
+    function _startSettingsProcess(args) {
+        settingsProc.environment = _tenseyEnv()
+        settingsProc.command = ["/usr/bin/python3", "-B", "-s", "-m", "tensey",
+                                "--model", selectedModel, "--level", selectedLevel, "settings-confirmation"].concat(args)
+        settingsProc.running = true
+        settingsWatchdog.restart()
+    }
+
+    function _handleSettingsFrame(line) {
+        if (_activeAskSerial !== _serial || _settingsResult || line.length > 4096) return
+        let frame
+        try { frame = JSON.parse(line) } catch (error) { return }
+        if (!frame || frame.confirmation_version !== 1) return
+        if (frame.event === "result" && typeof frame.answer === "string" && frame.answer.length <= 512) {
+            _settingsResult = frame
+        } else if (frame.event === "not_applicable" && !_settingsRecovery && !_settingsRecovering) {
+            _settingsResult = frame
+        } else if (frame.event === "preview" && !_settingsRecovery && !_settingsRecovering
+                   && /^[0-9a-f]{32}$/.test(frame.operation) && /^[0-9a-f]{32}$/.test(frame.client)
+                   && /^shell\.sound\.(volume|hover|controls)$/.test(frame.setting)
+                   && typeof frame.label === "string" && frame.label.length <= 80
+                   && typeof frame.dependency === "string" && frame.dependency.length <= 80
+                   && frame.eligible === true && frame.conflict === false
+                   && typeof frame.unrelated_draft === "boolean"
+                   && Number.isInteger(frame.expires_in_ms) && frame.expires_in_ms > 0 && frame.expires_in_ms <= 30000) {
+            const volume = frame.setting === "shell.sound.volume"
+            const valid = value => volume ? (Number.isInteger(value) && value >= 0 && value <= 100) : typeof value === "boolean"
+            if (!valid(frame.current) || !valid(frame.target) || frame.unit !== (volume ? "%" : "")) return
+            _settingsRecovery = {operation: frame.operation, client: frame.client}
+            _settingsExpires = Date.now() + frame.expires_in_ms
+            settingsSeconds = Math.ceil(frame.expires_in_ms / 1000)
+            const preview = Object.assign({}, frame)
+            delete preview.client
+            settingsPreview = preview
+            if (_settingsCancelled) respondToSettings(frame.operation, false)
+            else statusMessage = "Settings confirmation required"
+        }
+    }
+
+    function respondToSettings(operation, approve, expired) {
+        if (!_settingsRecovery || _settingsRecovery.operation !== operation || _settingsDecided || !settingsProc.running) return false
+        if (approve && (_settingsCancelled || Date.now() >= _settingsExpires)) return false
+        _settingsDecided = true
+        _settingsApproved = approve
+        settingsPreview = null
+        settingsProc.write(JSON.stringify({operation: operation, decision: approve ? "approve" : expired ? "expire" : "decline"}) + "\n")
+        statusMessage = approve ? "Checking settings result…" : "Cancelling settings preview…"
         return true
     }
 
+    function cancelSettings() {
+        if (!settingsProc.running || _settingsDecided || _settingsRecovering) return false
+        _settingsCancelled = true
+        if (settingsPreview) respondToSettings(settingsPreview.operation, false)
+        return true
+    }
+
+    function _finishSettings(exitCode, exitStatus) {
+        settingsWatchdog.stop()
+        settingsPreview = null
+        const response = exitCode === 0 && exitStatus === 0 ? _settingsResult : null
+        if (_settingsApproved && !response && !_settingsRecovering && _settingsRecovery) {
+            _settingsResult = null
+            _settingsRecovering = true
+            Qt.callLater(() => root._startSettingsProcess(["--recover"]))
+            return
+        }
+        const prompt = _settingsPrompt
+        const cancelled = _settingsCancelled
+        const approved = _settingsApproved
+        _settingsPrompt = ""
+        _settingsRecovery = null
+        _settingsResult = null
+        _settingsDecided = false
+        _settingsCancelled = false
+        _settingsApproved = false
+        _settingsRecovering = false
+        if (response?.event === "not_applicable" && !cancelled) {
+            _startAsk(prompt)
+            return
+        }
+        const answer = response?.event === "result" ? response.answer : approved
+            ? "The Hikai change has an unknown outcome." : cancelled
+            ? "The Hikai change was cancelled before publication." : "Hikai Settings confirmation is unavailable."
+        _appendMessage("assistant", answer)
+        phase = "ready"
+        statusMessage = answer
+    }
+
     function cancel() {
+        if (settingsProc.running || _settingsRecovering) return cancelSettings()
         if (phase === "running" && askProc.running) {
             if (_askTerminal) return false
             _cancelledAsk = true
@@ -889,6 +1005,23 @@ QtObject {
             }
             if (root._activeAskSerial !== root._serial) return
             root._finishAsk(exitCode, exitStatus, askStderr.text.trim())
+        }
+    }
+
+    property Process settingsProc: Process {
+        stdinEnabled: true
+        stdout: SplitParser { onRead: line => root._handleSettingsFrame(line) }
+        onStarted: if (root._settingsRecovering && root._settingsRecovery) write(JSON.stringify(root._settingsRecovery) + "\n")
+        onExited: (exitCode, exitStatus) => root._finishSettings(exitCode, exitStatus)
+    }
+    property Timer settingsWatchdog: Timer { interval: 45000; onTriggered: settingsProc.running = false }
+    property Timer settingsCountdown: Timer {
+        interval: 200
+        repeat: true
+        running: !!root.settingsPreview
+        onTriggered: {
+            root.settingsSeconds = Math.max(0, Math.ceil((root._settingsExpires - Date.now()) / 1000))
+            if (root.settingsSeconds === 0) root.respondToSettings(root.settingsPreview.operation, false, true)
         }
     }
 

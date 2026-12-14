@@ -56,6 +56,8 @@ FocusScope {
         else {
             promptFocusPending = false
             levelPopup.close()
+            AgentService.cancelSettings()
+            settingsConfirmation.close()
         }
     }
     onWindowActiveChanged: if (windowActive) applyPromptFocus()
@@ -63,6 +65,7 @@ FocusScope {
     Connections {
         target: AgentService
         function onConversationIdChanged() {
+            AgentService.cancelSettings()
             chatTranscriptView.scrollToLatest()
             if (!root.openingConversationId || AgentService.conversationId !== root.openingConversationId) return
             root.openingConversationId = ""
@@ -71,6 +74,10 @@ FocusScope {
         }
         function onChatHistoryErrorChanged() {
             if (AgentService.chatHistoryError) root.openingConversationId = ""
+        }
+        function onSettingsPreviewChanged() {
+            if (AgentService.settingsPreview && root.panelActive && !root.chatMode) settingsConfirmation.open()
+            else settingsConfirmation.close()
         }
     }
 
@@ -150,6 +157,101 @@ FocusScope {
         Keys.onReturnPressed: clicked()
         Keys.onEnterPressed: clicked()
         Keys.onSpacePressed: clicked()
+    }
+
+    Controls.Popup {
+        id: settingsConfirmation
+        objectName: "agent-settings-confirmation"
+        parent: root
+        anchors.centerIn: parent
+        width: Math.min(root.width - Theme.panelPadding * 2, Theme.controlHeight * 12)
+        padding: Theme.panelPadding
+        modal: true
+        focus: true
+        closePolicy: Controls.Popup.CloseOnEscape
+        readonly property var preview: AgentService.settingsPreview
+        onOpened: cancelSettingsButton.forceActiveFocus()
+        onClosed: {
+            if (preview) AgentService.respondToSettings(preview.operation, false)
+            root.focusInput()
+        }
+        background: Rectangle {
+            radius: Theme.largeRadius
+            color: Theme.surface
+            border.color: Theme.hoverMuted
+        }
+        contentItem: Column {
+            spacing: Theme.spaceMd
+            Text {
+                width: parent.width
+                text: settingsConfirmation.preview?.label || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize
+                font.weight: Font.DemiBold
+                color: root.primaryText
+            }
+            Text {
+                width: parent.width
+                text: settingsConfirmation.preview?.setting || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize
+                color: root.secondaryText
+            }
+            Text {
+                width: parent.width
+                text: {
+                    const preview = settingsConfirmation.preview
+                    if (!preview) return ""
+                    const value = data => preview.unit ? data + preview.unit : data ? "On" : "Off"
+                    return "Current " + value(preview.current) + " → Target " + value(preview.target)
+                }
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize
+                color: root.primaryText
+            }
+            Text {
+                width: parent.width
+                text: {
+                    const preview = settingsConfirmation.preview
+                    if (!preview) return ""
+                    return preview.dependency + "\nEligible · No conflict · " + AgentService.settingsSeconds + "s left"
+                        + (preview.unrelated_draft ? "\nOther Settings drafts will be kept." : "")
+                }
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize
+                color: root.secondaryText
+            }
+            Row {
+                spacing: Theme.spaceSm
+                ChatAction {
+                    id: cancelSettingsButton
+                    objectName: "agent-settings-cancel"
+                    width: Theme.controlHeight * 3
+                    text: "Cancel"
+                    KeyNavigation.right: applySettingsButton
+                    onClicked: if (settingsConfirmation.preview)
+                        AgentService.respondToSettings(settingsConfirmation.preview.operation, false)
+                }
+                ChatAction {
+                    id: applySettingsButton
+                    objectName: "agent-settings-apply"
+                    width: Theme.controlHeight * 3
+                    text: "Apply"
+                    KeyNavigation.left: cancelSettingsButton
+                    enabled: !!settingsConfirmation.preview && AgentService.settingsSeconds > 0
+                    onClicked: if (settingsConfirmation.preview)
+                        AgentService.respondToSettings(settingsConfirmation.preview.operation, true)
+                }
+            }
+        }
     }
 
     component CopyAction: ChatAction {
