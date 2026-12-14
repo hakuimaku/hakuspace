@@ -814,8 +814,14 @@ def classify_effective(row, observation, runtime):
 
 MUTATION_OPERATIONS = ("preview", "authorize", "commit", "cancel", "status")
 MUTATION_CHANNELS = ("isolated_tty", "isolated_test")
+OWNER_CHANNELS = ("qualified_tty", "qualified_native")
 MUTATION_TOKEN = re.compile(r"[a-f0-9]{32}", re.ASCII)
 MUTATION_DIR = ".local/state/hakuspace/settings-mutation-fixture"
+OWNER_JOURNAL = ".local/state/hakuspace/settings-mutation-qualification"
+OWNER_ENTRY = "settings-owner-worker"
+OWNER_RECEIPT = ".hakuspace-settings-owner.json"
+CONTROLLER_RELATIVE = "hikai/hikai_settings_ctl.py"
+OWNER_CODE_LIMIT = 131072
 MUTATION_LIFETIME_MS = 30_000
 MUTATION_COMMIT_MS = 1_200
 JOURNAL_ENTRIES = 64
@@ -902,6 +908,156 @@ def experimental_journal(permit=None):
         yield directory
     finally:
         os.close(directory)
+
+
+def owner_file(path, limit, *, executable=False):
+    parent = open_parent(path, False)
+    try:
+        fd = os.open(path.name, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=parent)
+        try:
+            before = os.fstat(fd)
+            if (not stat.S_ISREG(before.st_mode) or before.st_uid not in (0, os.getuid())
+                    or before.st_mode & 0o022 or (executable and not before.st_mode & 0o111)
+                    or not 0 < before.st_size <= limit):
+                raise MutationError("untrusted_owner_file")
+            with open(f"/proc/self/fd/{fd}", "rb") as stream:
+                data = stream.read(limit + 1)
+            current = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+            if (len(data) != before.st_size or file_identity(before) != file_identity(current)
+                    or before.st_ctime_ns != current.st_ctime_ns):
+                raise MutationError("owner_file_changed")
+            return data
+        finally:
+            os.close(fd)
+    finally:
+        os.close(parent)
+
+
+def read_owner_document(path, limit):
+    document = strict_json(owner_file(path, limit))
+    if type(document) is not dict:
+        raise MutationError("invalid_owner_attestation")
+    return document
+
+
+def attested_owner(root, mode, expected):
+    """Verify both roles, their registry membership and the exact worker destination."""
+    if not root.is_absolute() or root.resolve(strict=True) != root:
+        raise MutationError("untrusted_owner_path")
+    catalog = read_owner_document(root / ".hakuspace-core.json", 65536)
+    identity = {"owner": "hakuspace", "version": 1}
+    read_receipt = {**identity, "provider": SETTINGS_PROVIDER, "sha256": expected}
+    owner_receipt = {**read_receipt, "role": OWNER_ENTRY, "entrypoint": OWNER_ENTRY}
+    source = root
+    if mode == "source":
+        if (root.parts[-2:] != ("src", "core") or catalog.keys() != identity.keys() | {"paths"}
+                or not isinstance(catalog["paths"], list) or CONTROLLER_RELATIVE not in catalog["paths"]):
+            raise MutationError("owner_not_cataloged")
+        path = root / CONTROLLER_RELATIVE
+    else:
+        if (catalog.get("mode") != mode or type(catalog.get("entries")) is not dict
+                or CONTROLLER_RELATIVE not in catalog["entries"]):
+            raise MutationError("owner_not_cataloged")
+        revision = catalog.pop("revision", None)
+        digest = hashlib.sha256(json.dumps(catalog, sort_keys=True, separators=(",", ":")).encode("ascii")).hexdigest()
+        if revision != digest:
+            raise MutationError("owner_catalog_changed")
+        path = root / Path(CONTROLLER_RELATIVE).name
+        if mode == "symlink":
+            source = Path(catalog["source_root"])
+            target = source / CONTROLLER_RELATIVE
+            if os.readlink(path) != str(target):
+                raise MutationError("redirected_owner")
+            attested_owner(source, "source", expected)
+            path = target
+        read_receipt["revision"] = owner_receipt["revision"] = revision
+    if any(type(catalog.get(key)) is not type(value) or catalog[key] != value for key, value in identity.items()):
+        raise MutationError("invalid_owner_catalog")
+    if (read_owner_document(root / ".hakuspace-settings.json", JOURNAL_BYTES) != read_receipt
+            or read_owner_document(root / OWNER_RECEIPT, JOURNAL_BYTES) != owner_receipt):
+        raise MutationError("invalid_owner_attestation")
+    if hashlib.sha256(owner_file(path, OWNER_CODE_LIMIT, executable=True)).hexdigest() != expected:
+        raise MutationError("owner_digest_mismatch")
+    return path
+
+
+def check_owner_interpreter():
+    alias = Path("/usr/bin/python3")
+    executable = alias.resolve(strict=True)
+    if executable.parent != alias.parent:
+        raise MutationError("untrusted_owner_interpreter")
+    for path in (alias, executable, *alias.parents):
+        info = path.lstat()
+        if info.st_uid != 0 or (not stat.S_ISLNK(info.st_mode) and info.st_mode & 0o022):
+            raise MutationError("untrusted_owner_interpreter")
+    if not stat.S_ISREG(executable.stat().st_mode) or not os.path.samefile(executable, "/proc/self/exe"):
+        raise MutationError("untrusted_owner_interpreter")
+
+
+def check_sealed_owner(expected):
+    check_owner_interpreter()
+    if not re.fullmatch(r"/proc/self/fd/[0-9]+", __file__):
+        raise MutationError("unsealed_owner")
+    with open(__file__, "rb") as stream:
+        required = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL
+        if (fcntl.fcntl(stream, fcntl.F_GET_SEALS) & required != required
+                or hashlib.sha256(stream.read(OWNER_CODE_LIMIT + 1)).hexdigest() != expected):
+            raise MutationError("unsealed_owner")
+
+
+@contextmanager
+def qualification_journal(authority=None):
+    """Recognize only a private qualification environment with separate owner attestation."""
+    home = Path.home()
+    area = home.parent
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", ""))
+    directory = None
+    try:
+        def private(path):
+            info = path.lstat()
+            return stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700
+
+        if (home.name != "home" or runtime != area / "runtime" or home.resolve(strict=True) != home
+                or not all(private(path) for path in (area, home, runtime))
+                or os.environ.get("HAKUSPACE_HIKAI_SETTINGS_FILE")):
+            raise MutationError("qualification_disabled")
+        directory = open_parent(home / OWNER_JOURNAL / "activation.json", False)
+        info = os.fstat(directory)
+        if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+            raise MutationError("qualification_disabled")
+        activation = journal_read(directory, "activation.json")
+        if (activation.keys() != {"runtime", "boot_id", "authority_hash", "session", "owner_pid",
+                                  "owner_start", "root", "mode", "sha256"}
+                or activation["runtime"] != str(runtime)
+                or activation["boot_id"] != Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+                or not INSTANCE_ID.fullmatch(activation["session"])
+                or type(activation["owner_pid"]) is not int or activation["owner_pid"] <= 1
+                or not re.fullmatch(r"[0-9]+", activation["owner_start"])
+                or activation["mode"] not in ("source", "copy", "symlink")
+                or not re.fullmatch(r"[a-f0-9]{64}", activation["sha256"])
+                or not re.fullmatch(r"[a-f0-9]{64}", activation["authority_hash"])
+                or (authority is not None and not secrets.compare_digest(activation["authority_hash"], token_digest(authority)))):
+            raise MutationError("qualification_disabled")
+        check_sealed_owner(activation["sha256"])
+        attested_owner(Path(activation["root"]), activation["mode"], activation["sha256"])
+    except (OSError, TypeError, KeyError, RecursionError, ValueError) as error:
+        if directory is not None:
+            os.close(directory)
+        raise MutationError("qualification_disabled") from error
+    try:
+        yield directory, activation
+    finally:
+        os.close(directory)
+
+
+def check_qualification_session(activation):
+    try:
+        with trusted_quickshell() as (_, executable):
+            observed = process_identity(activation["owner_pid"], executable).decode("ascii")
+    except (OSError, RuntimeObservationError) as error:
+        raise MutationError("session_changed") from error
+    if observed != activation["owner_start"]:
+        raise MutationError("session_changed")
 
 
 def store_operation(directory, operation):
@@ -1002,12 +1158,14 @@ def operation_result(operation):
     return {"status": "ok", "operation": result}
 
 
-def preview_mutation(directory, request):
+def preview_mutation(directory, request, activation=None):
     setting_id, target = request["setting"], request["target"]
     validate_mutation_target(setting_id, target)
-    if request["channel"] not in MUTATION_CHANNELS:
+    if request["channel"] not in (MUTATION_CHANNELS if activation is None else OWNER_CHANNELS):
         raise MutationError("invalid_channel")
     previous, revision, runtime = qualified_mutation_snapshot(setting_id)
+    if activation is not None and runtime["instance"] != activation["session"]:
+        raise MutationError("session_changed")
     challenge = secrets.token_hex(16)
     now = monotonic_ms()
     operation = {"operation": secrets.token_hex(16), "phase": "previewed", "setting": setting_id, "previous": previous,
@@ -1075,7 +1233,8 @@ def guard_ipc(operation, method, arguments):
         if instance != operation["session"]:
             raise MutationError("session_changed")
         process_identity(pid, executable)
-        answer = quickshell_command(fd, ["ipc", "--id", instance, "call", "hikaiSettingsMutationFixture", method,
+        endpoint = "hikaiSettingsMutationOwner" if operation["channel"] in OWNER_CHANNELS else "hikaiSettingsMutationFixture"
+        answer = quickshell_command(fd, ["ipc", "--id", instance, "call", endpoint, method,
                                          *arguments], env, deadline, count, 256)
         if type(answer) is not bool:
             raise RuntimeObservationError("invalid_runtime_response")
@@ -1269,7 +1428,20 @@ def guarded_publication(journal, operation, spec, parent):
         timepoints["lock_held"] = (time.monotonic_ns() - lock_start) // 1000
 
 
-def run_mutation_worker():
+@contextmanager
+def open_worker_journal(qualified, spec, parent):
+    if qualified:
+        with qualification_journal() as (journal, activation):
+            if (spec["session"] != activation["session"] or parent != activation["owner_pid"]):
+                raise MutationError("invalid_guard")
+            check_qualification_session(activation)
+            yield journal
+    else:
+        with experimental_journal() as journal:
+            yield journal
+
+
+def run_mutation_worker(*, qualified=False):
     data = sys.stdin.buffer.readline(REQUEST_BYTES + 1)
     if len(data) > REQUEST_BYTES:
         raise MutationError("request_too_large")
@@ -1287,7 +1459,8 @@ def run_mutation_worker():
     worker_guard(spec, parent)
     with trusted_quickshell() as (_, executable):
         process_identity(parent, executable)
-    with experimental_journal() as journal, mutation_lock(journal, min(spec["dispatch_until_ms"], monotonic_ms() + 250), "journal_busy"):
+    with open_worker_journal(qualified, spec, parent) as journal, mutation_lock(
+            journal, min(spec["dispatch_until_ms"], monotonic_ms() + 250), "journal_busy"):
         operation = load_operation(journal, spec["operation"])
         if (operation["phase"] != "dispatching" or not secrets.compare_digest(operation["claim"], token_digest(spec["claim"]))
                 or any(operation[key] != spec[key] for key in ("session", "setting", "revision", "dispatch_until_ms"))):
@@ -1380,31 +1553,42 @@ def mutation_status(directory, request):
 
 def mutation_response(request):
     action = request["op"]
-    keys = {"version", "request_id", "op", "fixture", "client"}
+    credential = "qualification" if "qualification" in request else "fixture"
+    keys = {"version", "request_id", "op", credential, "client"}
     keys |= {"setting", "target", "channel"} if action == "preview" else {"operation"}
     if action == "authorize":
         keys |= {"challenge", "decision"}
     if request.keys() != keys:
         return {"status": "invalid_request_fields"}
-    tokens = keys & {"fixture", "client", "operation", "challenge"}
+    tokens = keys & {credential, "client", "operation", "challenge"}
     if any(not mutation_token(request[key]) for key in tokens) or (
             action == "authorize" and request["decision"] not in ("approve", "decline")):
         return {"status": "invalid_authorization"}
     try:
-        with experimental_journal(request["fixture"]) as directory:
-            if action == "preview":
-                return preview_mutation(directory, request)
-            if action == "authorize":
-                return mutate_operation_state(directory, request)
-            if action == "cancel":
-                return cancel_mutation(directory, request)
-            if action == "commit":
-                return commit_mutation(directory, request)
-            return mutation_status(directory, request)
+        if credential == "fixture":
+            with experimental_journal(request["fixture"]) as directory:
+                return dispatch_mutation(directory, request)
+        with qualification_journal(request["qualification"]) as (directory, activation):
+            if action in ("preview", "authorize", "commit"):
+                check_qualification_session(activation)
+            return dispatch_mutation(directory, request, activation)
     except MutationError as error:
         return {"status": str(error)}
     except (OSError, ValueError, RecursionError, KeyError, TypeError):
         return {"status": "experiment_unavailable"}
+
+
+def dispatch_mutation(directory, request, activation=None):
+    action = request["op"]
+    if action == "preview":
+        return preview_mutation(directory, request, activation)
+    if action == "authorize":
+        return mutate_operation_state(directory, request)
+    if action == "cancel":
+        return cancel_mutation(directory, request)
+    if action == "commit":
+        return commit_mutation(directory, request)
+    return mutation_status(directory, request)
 
 
 def settings_response(data):
@@ -1496,9 +1680,9 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["settings-protocol"]:
         serve_settings_protocol()
         sys.exit(0)
-    if sys.argv[1:] == ["settings-fixture-worker"]:
+    if len(sys.argv) == 2 and sys.argv[1] in ("settings-fixture-worker", OWNER_ENTRY):
         try:
-            run_mutation_worker()
+            run_mutation_worker(qualified=sys.argv[1] == OWNER_ENTRY)
         except (OSError, ValueError, RecursionError, KeyError, TypeError):
             sys.exit(1)
         sys.exit(0)

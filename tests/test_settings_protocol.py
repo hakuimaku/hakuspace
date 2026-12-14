@@ -191,6 +191,7 @@ class SettingsProtocolTests(unittest.TestCase):
         (core / "hikai").mkdir(parents=True)
         shutil.copy2(CONTROLLER, core / "hikai" / CONTROLLER.name)
         shutil.copy2(ROOT / "src/core/.hakuspace-settings.json", core)
+        shutil.copy2(ROOT / "src/core/.hakuspace-settings-owner.json", core)
         (core / ".hakuspace-core.json").write_text(json.dumps({
             "owner": "hakuspace", "version": 1, "paths": ["hikai/" + CONTROLLER.name],
         }))
@@ -210,9 +211,24 @@ class SettingsProtocolTests(unittest.TestCase):
                 deployed = run("core.sh", "--mode", mode)
                 self.assertEqual(deployed.returncode, 0, deployed.stderr)
                 receipt = bin_dir / ".hakuspace-settings.json"
+                owner_receipt = bin_dir / ".hakuspace-settings-owner.json"
                 manifest = json.loads((bin_dir / ".hakuspace-core.json").read_bytes())
                 self.assertEqual(json.loads(receipt.read_bytes())["revision"], manifest["revision"])
                 self.assertIn("Validated core metadata for 1 scripts", run("doctor.sh").stdout)
+                owner = json.loads(owner_receipt.read_bytes())
+                self.assertEqual(owner["revision"], manifest["revision"])
+                self.assertEqual(owner["entrypoint"], "settings-owner-worker")
+                saved = owner_receipt.read_bytes()
+                owner_receipt.unlink()
+                self.assertEqual(run("doctor.sh").returncode, 1)
+                alternate = self.home / "alternate-receipt.json"
+                alternate.write_bytes(saved)
+                owner_receipt.symlink_to(alternate)
+                self.assertEqual(run("doctor.sh").returncode, 1)
+                owner_receipt.unlink()
+                owner_receipt.write_text(json.dumps({**owner, "role": "untrusted"}))
+                self.assertEqual(run("doctor.sh").returncode, 1)
+                self.assertEqual(run("core.sh", "--mode", mode).returncode, 0)
                 if mode == "copy":
                     target = bin_dir / CONTROLLER.name
                     official = target.read_bytes()
@@ -226,6 +242,7 @@ class SettingsProtocolTests(unittest.TestCase):
                 removal = run("unlink.sh", "core")
                 self.assertEqual(removal.returncode, 0, removal.stderr)
                 self.assertEqual(receipt.exists(), mode == "copy")
+                self.assertEqual(owner_receipt.exists(), mode == "copy")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,8 @@
+{
+  "entrypoint": "settings-owner-worker",
+  "owner": "hakuspace",
+  "provider": "hakuspace.hikai.shell",
+  "role": "settings-owner-worker",
+  "sha256": "fd1b7a7846ccd4f272b1b767c38a7bb843bc126628ed649c661ef389f42d0f36",
+  "version": 1
+}
