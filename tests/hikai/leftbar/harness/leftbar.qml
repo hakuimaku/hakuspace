@@ -65,6 +65,20 @@ ShellRoot {
         Qt.exit(1)
         throw new Error(message)
     }
+    function checkDrawingSurface(output) {
+        var bar = output.bar
+        var rail = ScreenGeometry.leftBarWidth
+        var expectedWidth = Math.min(output.modelData.width, Math.ceil(rail + 500 + 2 * ScreenGeometry.borderThickness))
+        root.check(bar.visible && bar.width === expectedWidth && bar.height === output.modelData.height,
+            "drawing surface fits rail and tooltip headroom: " + bar.width + "x" + bar.height + " expected " + expectedWidth + "x" + output.modelData.height)
+        root.check(bar.anchors.left && bar.anchors.top && bar.anchors.bottom && !bar.anchors.right
+            && bar.exclusionMode === ExclusionMode.Ignore && bar.exclusiveZone === 0,
+            "drawing surface is left anchored with no additional workspace reservation")
+        var input = bar.mask.regions[0]
+        root.check(bar.mask.width === 0 && bar.mask.height === 0 && bar.mask.regions.length === 1
+            && input.x === 0 && input.y === 0 && input.width === rail && input.height === bar.height,
+            "shown Leftbar captures pointer input only over the rail")
+    }
     // Compare painted selection and label bounds in the same native coordinate space.
     function checkMediaIndicator(browser) {
         var indicator = named(browser, "wallpaper-type-indicator")
@@ -163,8 +177,7 @@ ShellRoot {
             for (var child of item.children || []) visit(child)
         }
         visit(output.bar.contentItem)
-        var clock = root.find(output.bar.contentItem, "ClockGroup")
-        root.check(root.named(clock, "leftbar-clock-time").font.pixelSize === Theme.fontSize - 4, "stacked clock is eight pixels smaller than its previous size")
+        root.checkClockFit(output)
         root.check(tray.spacing === Math.max(2, Math.ceil(Theme.fontSize / 7)), "vertical tray spacing stays compact")
         var title = root.find(output.bar.contentItem, "WindowTitle")
         root.check(title.visualItem.width <= rail - gutter * 2, "title chassis retains visual gutters")
@@ -213,6 +226,14 @@ ShellRoot {
             && root.named(title, "vertical-window-title-text").rotation === 90, "title keeps upright icon and rotated single line")
         console.info("Title ink " + JSON.stringify({font: Theme.fontSize, icon: icon, text: text, gap: gap, height: title.height, budget: title.maximumLength}))
     }
+    function checkClockFit(output) {
+        var clock = root.find(output.bar.contentItem, "ClockGroup")
+        var label = root.named(clock, "leftbar-clock-time")
+        root.check(!!label && label.font.pixelSize === Theme.fontSize && label.fontSizeMode === Text.HorizontalFit
+            && label.minimumPixelSize === Math.min(10, Theme.fontSize)
+            && label.width === clock.visualItem.width - 2 && label.paintedWidth <= label.width + 0.5
+            && /^\d{2}\n\d{2}$/.test(label.text), "stacked clock fits its hours and minutes inside the capsule at the theme size")
+    }
     // Record the physical main backing separately from the unchanged radial controller.
     function navigationGeometry(output) {
         var navigation = output.navigation
@@ -229,15 +250,27 @@ ShellRoot {
             closeProgress: navigation.closeProgress,
             logoBase: navigation.logoBaseWidth, anchor: navigation.capturedAnchorRect, safeZones: navigation.safeZones}
     }
-    function notificationGeometry(window, flare) {
+    function recordNotifications(label, output) {
+        var panel = root.find(output.notifications, "FlarePanelWindow")
+        root.check(!!panel, "notification side host exists")
+        for (var window of panel.data) {
+            var flare = root.find(window.contentItem, "FlareHost")
+            if (flare) {
+                recorder.start(label, window, () => root.notificationGeometry(panel, window, flare))
+                return
+            }
+        }
+        root.check(false, "notification content layer contains a FlareHost")
+    }
+    function notificationGeometry(panel, window, flare) {
         var content = find(flare, "FlareContent")
         var item = content && content.activeLoader ? content.activeLoader.item : null
         var point = item ? item.mapToItem(window.contentItem, 0, 0) : null
         return {windowWidth: window.width, windowHeight: window.height, contentHeight: flare.naturalContentHeight,
-            usableBottom: window.modelData.height - ScreenGeometry.bottomReservation(window.modelData.name),
-            anchor: window.localAnchorRect, openedAtLeft: window.openedAtLeft, attach: flare.attach, x: flare.x, y: flare.start,
+            usableBottom: panel.modelData.height - ScreenGeometry.bottomReservation(panel.modelData.name),
+            anchor: panel.localAnchorRect, openedAtLeft: panel.openedAtLeft, attach: flare.attach, x: flare.x, y: flare.start,
             span: flare.end - flare.start, depth: flare.currentHeight, targetDepth: flare.naturalDepth,
-            contentX: point ? point.x : null, contentY: point ? point.y : null, zones: window.safeZones}
+            contentX: point ? point.x : null, contentY: point ? point.y : null, zones: panel.safeZones}
     }
     function wallpaperGeometry(window) {
         var browser = window.browserItem
@@ -329,7 +362,11 @@ ShellRoot {
         onLoaded: if (count > 0) root.phase = 98
     }
     Process { command: ["python3", Quickshell.env("HAKUSPACE_LEFTBAR_TRAY")]; running: true }
-    Process { id: diskWriter }
+    Process {
+        id: diskWriter
+        stderr: StdioCollector { id: diskWriteError }
+        onExited: code => root.check(code === 0, "external layout writer failed: " + diskWriteError.text.trim())
+    }
     Process { id: screenshot }
     FloatingWindow {
         id: previewWindow
@@ -490,7 +527,7 @@ ShellRoot {
                 }
                 root.check(ChromeLayout.leftBarMode && ChromeLayout.dockbarActive === AppState.dockbarManualState, "left topology")
                 for (var output of root.outputs) {
-                    root.check(output.bar.visible && output.bar.width === output.modelData.width && output.bar.height === output.modelData.height, "stable drawing plane")
+                    root.checkDrawingSurface(output)
                     var title = root.find(output.bar.contentItem, "WindowTitle")
                     var rect = ScreenGeometry.itemRect(title)
                     var modules = root.find(output.bar.contentItem, "LeftStatusModules")
@@ -500,7 +537,9 @@ ShellRoot {
                     root.check(ScreenGeometry.reservedLeft === ScreenGeometry.leftBarWidth && ScreenGeometry.leftInset === 4, "single reservation and physical border")
                     var workspaces = root.find(output.bar.contentItem, "Workspaces")
                     workspaces.visible = true
-                    workspaces.items = [{name: "1", active: true, focused: true, urgent: false}, {name: "2", special: true, urgent: false}, {name: "3", urgent: true}]
+                    workspaces.items = [{name: "1", active: true, focused: true, urgent: false, output: output.modelData.name},
+                        {name: "2", special: true, urgent: false, output: output.modelData.name},
+                        {name: "3", urgent: true, output: output.modelData.name}]
                     root.check(workspaces.vertical && workspaces.implicitHeight > workspaces.implicitWidth, "vertical workspace footprint")
                 }
                 root.check(Math.abs(client.width - (first.modelData.width - ScreenGeometry.reservedLeft - ScreenGeometry.rightInset)) < 2, "compositor applied one left reservation")
@@ -581,7 +620,7 @@ ShellRoot {
             } else if (root.phase === 50) {
                 var tooltip = root.find(first.bar.contentItem, "TooltipLayer")
                 root.check(tooltip.leftAttached && tooltip.menuHeight > 0, "tooltip opens on left axis")
-                root.check(first.bar.width === first.modelData.width, "tooltip does not resize host")
+                root.checkDrawingSurface(first)
                 var flare = root.find(tooltip, "FlareHost")
                 root.check(flare.end <= first.modelData.height - ScreenGeometry.bottomReservation(first.modelData.name) + 1, "bell hover silhouette stays above Dock")
                 root.capture("bell-tooltip")
@@ -595,7 +634,8 @@ ShellRoot {
                 root.check(ChromeLayout.topEdgeHakuMenuEnabled && UiState.hakuMenuStyle === "topFlare", "HakuMenu keeps top attachment")
                 if (root.expectV3) {
                     var theme = root.find(first.menu, "ThemeList")
-                    root.check(!!theme && theme.visibleItems.some(item => item.statusEdgeSwitch), "Theme exposes the status-edge row in Hikai status mode")
+                    var layout = theme && theme.visibleItems.find(item => item.shellLayoutSwitch)
+                    root.check(!!layout && theme.available(layout), "Theme exposes the unified shell-layout control in Hikai status mode")
                     root.capture("hakumenu-theme-position")
                 }
                 root.phase = 61
@@ -1087,11 +1127,7 @@ ShellRoot {
                 NotificationStore.records = [{key: 1, id: 1, summary: "Leftbar notification", body: "History fixture",
                     appName: "fixture", actions: [], timestamp: Date.now(), screenName: first.modelData.name, popup: false}]
                 UiState.toggleNotifications(first.modelData.name, ScreenGeometry.itemRect(root.find(first.bar.contentItem, "NotificationGroup")))
-                Qt.callLater(function() {
-                    var window = root.find(first.notifications, "FlarePanelWindow")
-                    var flare = root.find(window.contentItem, "FlareHost")
-                    recorder.start("notifications-open", window, function() { return root.notificationGeometry(window, flare) })
-                })
+                Qt.callLater(() => root.recordNotifications("notifications-open", first))
             } else if (root.phase === 79) {
                 if (++root.referenceSettleTicks < 3) return
                 root.phase = 80
@@ -1134,9 +1170,7 @@ ShellRoot {
                 root.check(panel.safeZones[2].x >= ScreenGeometry.contentLeftEdge - Interaction.safeZoneMargin, "notification input follows its side surface")
                 root.capture("leftbar-notifications")
             } else if (root.phase === 10) {
-                var window = root.find(first.notifications, "FlarePanelWindow")
-                var flare = root.find(window.contentItem, "FlareHost")
-                recorder.start("notifications-close", window, function() { return root.notificationGeometry(window, flare) })
+                root.recordNotifications("notifications-close", first)
                 UiState.closeNotifications()
                 root.phase = 100
                 return
@@ -1144,6 +1178,13 @@ ShellRoot {
                 if (!recorder.ready) return
                 recorder.finish()
                 if (Quickshell.env("HAKUSPACE_LEFTBAR_FLARE_ONLY") === "1") { root.phase = 101; return }
+                ShellSettingsStore.apply(["chrome.statusEdge"])
+                root.phase = 102
+                return
+            } else if (root.phase === 102) {
+                if (ShellSettingsStore.saving || ShellSettingsStore.loading || ShellSettingsStore.reloadQueued) return
+                root.check(!ShellSettingsStore.error && ShellSettingsStore.savedValues.chrome.statusEdge === "left"
+                    && ChromeLayout.leftBarMode, "external layout test starts with a confirmed Leftbar preference")
                 ShellSettingsStore.setValue("topbar", "center", false)
                 diskWriter.command = ShellSettingsStore.command("write")
                 diskWriter.environment = {HAKUSPACE_HIKAI_SETTINGS_JSON: JSON.stringify({chrome: {statusEdge: "top"}})}
@@ -1230,7 +1271,7 @@ ShellRoot {
                     for (var type of ["PowerProfileGroup", "WallpaperGroup", "RecorderGroup"])
                         root.check(!root.find(output.bar.contentItem, type), "Leftbar omits " + type)
                     var workspace = root.find(output.bar.contentItem, "Workspaces")
-                    workspace.items = Array.from({length: 5}, (_, index) => ({key: String(index + 1), name: String(index + 1), active: index === 1, focused: index === 1, special: false, urgent: false, occupied: true}))
+                    workspace.items = Array.from({length: 5}, (_, index) => ({key: String(index + 1), name: String(index + 1), active: index === 1, focused: index === 1, special: false, urgent: false, occupied: true, output: output.modelData.name}))
                     workspace.visible = true
                 }
                 root.phase = 1795
@@ -1360,12 +1401,7 @@ ShellRoot {
             } else if (root.phase === 194) {
                 for (var output of root.outputs) {
                     var title = root.find(output.bar.contentItem, "WindowTitle")
-                    var clock = root.named(root.find(output.bar.contentItem, "ClockGroup"), "leftbar-clock-time")
-                    if (Quickshell.env("HAKUSPACE_LEFTBAR_TITLE_ONLY") !== "1") {
-                        root.check(clock.font.pixelSize === Theme.fontSize - 4 && clock.minimumPixelSize <= clock.font.pixelSize,
-                            "vertical clock preserves the requested eight-pixel reduction at every font size")
-                        root.check(/^\d{2}\n\d{2}$/.test(clock.text) && clock.contentWidth <= clock.width + 1, "smaller clock stays fitted")
-                    }
+                    if (Quickshell.env("HAKUSPACE_LEFTBAR_TITLE_ONLY") !== "1") root.checkClockFit(output)
                     root.check(title.maxTitleCharacters === 42 && Array.from(title.displayTitle).length <= 42,
                         "Leftbar title exposes the forty-two-character limit")
                     if (root.matrixIndex % 4 === 0)
@@ -1400,7 +1436,7 @@ ShellRoot {
                 for (var output of root.outputs) {
                     var workspaces = root.find(output.bar.contentItem, "Workspaces")
                     var count = [3, 5, 10][root.matrixIndex % 3]
-                    workspaces.items = Array.from({length: count}, (_, index) => ({key: String(index + 1), name: String(index + 1), active: index === 0, focused: index === 0, special: index === 1, urgent: index === count - 1}))
+                    workspaces.items = Array.from({length: count}, (_, index) => ({key: String(index + 1), name: String(index + 1), active: index === 0, focused: index === 0, special: index === 1, urgent: index === count - 1, output: output.modelData.name}))
                     workspaces.visible = root.matrixIndex !== 15
                     WM.activeWindowClass = root.matrixIndex % 4 === 1 ? "" : "kitty"
                     WM.activeWindowTitle = ["Code", "", "日本語 · Tiếng Việt 😀", "Very long Unicode 日本語 title with line\nbreak · ".repeat(8)][root.matrixIndex % 4]
