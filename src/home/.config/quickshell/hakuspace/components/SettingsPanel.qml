@@ -58,7 +58,7 @@ PanelWindow {
         Object.keys(SettingsCoordinator.runtimePending).length ? "Runtime preferences" : ""].filter(Boolean)
     readonly property string closeSaveProblem: SettingsStore.dirty && (!SettingsStore.ready || !SettingsStore.valid)
         ? "General has invalid values. Keep editing to correct them."
-        : ShellSettingsStore.dirty && (!ShellSettingsStore.ready || !ShellSettingsStore.valid)
+        : ShellSettingsStore.dirty && !ShellSettingsStore.canApply
         ? "Shell settings are not ready to apply. Keep editing to review them."
         : WallpaperSettingsStore.dirty && (!WallpaperSettingsStore.ready || !WallpaperSettingsStore.valid)
         ? "Wallpaper settings are not ready to apply."

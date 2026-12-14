@@ -55,7 +55,7 @@ Item {
     // Save only dirty domains and retain the existing validation guards.
     function canActivate(label) {
         if (SettingsStore.loading || SettingsStore.saving || ShellSettingsStore.loading || ShellSettingsStore.saving) return false
-        return label === "Reload" || (editable && SettingsStore.ready && footerDirty && SettingsStore.valid && ShellSettingsStore.valid)
+        return label === "Reload" || (editable && SettingsStore.ready && footerDirty && SettingsStore.valid && ShellSettingsStore.canApply)
     }
     // Delegate reload confirmation to the panel that owns both dirty domains.
     function activateAction(label) {

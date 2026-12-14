@@ -218,6 +218,7 @@ def main():
 
     worker = threading.Thread(target=playback_loop, daemon=True)
     worker.start()
+    print("ready", flush=True)
 
     try:
         for raw_line in sys.stdin:

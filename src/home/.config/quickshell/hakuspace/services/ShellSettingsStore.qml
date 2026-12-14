@@ -20,8 +20,17 @@ QtObject {
     property var savedValues: defaults()
     // Retain edits made while the submitted snapshot is being saved.
     property var writingSnapshot: defaults()
+    property var acceptedObservation: null
+    property var conflicts: ({})
+    property bool reloadQueued: false
+    property bool snapshotInvalid: false
+    property string writeFailure: ""
     readonly property bool dirty: JSON.stringify(values) !== JSON.stringify(savedValues)
     readonly property bool valid: validate(values)
+    readonly property string conflictMessage: Object.keys(conflicts).length
+        ? "Preferences changed on disk while you were editing: " + Object.keys(conflicts).join(", ") + ". Review or discard your draft before applying."
+        : ""
+    readonly property bool canApply: ready && valid && !loading && !saving && !reloadQueued && !snapshotInvalid && !conflictMessage
     // Status edge remains independent from the legacy Taskbar request.
     readonly property string statusEdge: values.chrome.statusEdge
     readonly property string barVisibilityMode: (values.chrome && values.chrome.barVisibilityMode === "autohide") ? "autohide" : "always"
@@ -133,37 +142,63 @@ QtObject {
         draft[section][key] = value
         if (!validate(draft)) { error = section === "idle" ? "Use increasing timeouts for enabled stages: dim, lock, display off, suspend (10–86400 seconds)." : "Invalid shell preference"; return }
         values = draft
-        error = ""
+        reviewConflicts()
         statusMessage = ""
     }
     // Restore the confirmed snapshot immediately without writing to disk.
     function discard() {
         if (saving || loading) return
         values = JSON.parse(JSON.stringify(savedValues))
-        error = ""
+        conflicts = ({})
+        writeFailure = ""
+        if (!snapshotInvalid) error = ""
         statusMessage = ""
     }
     // Reset is a preview; users still choose Apply or Discard.
     function reset() {
         if (!ready || saving || loading) return
         values = defaults()
-        error = ""
+        reviewConflicts()
         statusMessage = ""
     }
-    // Explicit reload replaces the draft only after a successful backend read.
+    function queueReload() {
+        reloadQueued = true
+        if (!loading && !saving) reloadTimer.restart()
+    }
     function reload() {
-        if (loading || saving) return
+        if (loading || saving) { reloadQueued = true; return }
+        reloadTimer.stop()
+        reloadQueued = false
         loading = true
-        error = ""
         readProc.command = command("read")
         readProc.running = true
     }
     function sameValue(a, b) {
         return a === b || JSON.stringify(a) === JSON.stringify(b)
     }
+    function reviewConflicts() {
+        var pending = Object.assign({}, conflicts)
+        for (var field in pending) {
+            var parts = field.split(".")
+            if (sameValue(values[parts[0]][parts[1]], savedValues[parts[0]][parts[1]])) delete pending[field]
+        }
+        conflicts = pending
+        writeFailure = ""
+        if (!snapshotInvalid) error = conflictMessage
+    }
+    function writeSettings(patch) {
+        var env = {"HAKUSPACE_HIKAI_SETTINGS_JSON": JSON.stringify(patch)}
+        if (acceptedObservation) env.HAKUSPACE_HIKAI_UI_BASE = acceptedObservation.revision || "missing"
+        saving = true
+        writeFailure = ""
+        error = ""
+        writeProc.command = command("write")
+        writeProc.environment = env
+        writeProc.running = true
+    }
     // Send changed fields so unrelated valid disk preferences survive Apply.
     function apply(keys) {
-        if (!ready || (!dirty && !migrationPending && !(keys && keys.length)) || !valid || loading || saving) return
+        if (!canApply || (!dirty && !migrationPending && !(keys && keys.length))) return
         var patch = {}
         for (var section of ["appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"]) {
             for (var key in values[section]) {
@@ -174,82 +209,55 @@ QtObject {
         }
         writingSnapshot = JSON.parse(JSON.stringify(savedValues))
         for (var submittedSection in patch) Object.assign(writingSnapshot[submittedSection], patch[submittedSection])
-        saving = true
-        error = ""
-        writeProc.modeOnly = false
-        writeProc.command = command("write")
-        writeProc.environment = {"HAKUSPACE_HIKAI_SETTINGS_JSON": JSON.stringify(patch)}
-        writeProc.running = true
+        writeSettings(patch)
     }
     // Save a quick mode change without applying unrelated Settings drafts.
     function applyColorMode(mode) {
-        if (!ready || loading || saving || ["dark", "light"].indexOf(mode) < 0) return
-        saving = true
-        error = ""
-        writingSnapshot = JSON.parse(JSON.stringify(values))
-        writeProc.modeOnly = true
-        writeProc.command = command("write")
-        writeProc.environment = {"HAKUSPACE_HIKAI_SETTINGS_JSON": JSON.stringify({appearance: {colorMode: mode}})}
-        writeProc.running = true
+        if (!canApply || ["dark", "light"].indexOf(mode) < 0) return
+        writingSnapshot = JSON.parse(JSON.stringify(savedValues))
+        writingSnapshot.appearance.colorMode = values.appearance.colorMode
+        writeSettings({appearance: {colorMode: mode}})
     }
-    // Accept a valid snapshot while retaining unrelated drafts after a quick mode change.
-    function accept(text, preserveDraft) {
+    // Only incoming changes that overlap a differing draft create a conflict.
+    function accept(text, base, external) {
         var data = JSON.parse(text)
         if (!data.ok || !validate(data.values)) throw new Error("Invalid shell settings response")
-        // Merge pending edits onto the confirmed disk snapshot.
+        var evidence = data.observation || null
+        if (evidence && (typeof evidence.canonical !== "boolean" ||
+                !["persisted", "migrated_in_memory", "default_derived"].includes(evidence.source) ||
+                (evidence.source === "default_derived" ? evidence.revision !== null :
+                    typeof evidence.revision !== "string" || !/^sha256:[a-f0-9]{64}$/.test(evidence.revision))))
+            throw new Error("Invalid preference revision")
         var draft = JSON.parse(JSON.stringify(data.values))
-        if (preserveDraft) {
-            for (var section of ["appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"]) {
-                for (var key in values[section]) {
-                    if (section === "appearance" && key === "colorMode") continue
-                    if (!sameValue(values[section][key], savedValues[section][key])) draft[section][key] = values[section][key]
-                }
+        var pending = {}
+        for (var section of ["appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"]) {
+            for (var key in values[section]) {
+                var edited = values[section][key], previous = base[section][key], incoming = data.values[section][key]
+                if (sameValue(edited, previous) || sameValue(edited, incoming)) continue
+                var field = section + "." + key
+                draft[section][key] = edited
+                if (conflicts[field] || (external && !sameValue(previous, incoming))) pending[field] = true
             }
         }
+        if (!validate(draft)) throw new Error("Could not merge shell preference draft")
         savedValues = data.values
         migrationPending = data.needsMigration === true
         values = draft
+        conflicts = pending
+        snapshotInvalid = false
+        acceptedObservation = evidence
+        error = conflictMessage || writeFailure
         ready = true
     }
-    // Merge newer draft fields onto the response instead of losing in-flight edits.
-    function acceptWrite(text, modeOnly) {
-        var pending = JSON.parse(JSON.stringify(values))
-        accept(text, modeOnly)
-        if (modeOnly) {
-            if (pending.appearance.colorMode !== writingSnapshot.appearance.colorMode) {
-                var modeDraft = JSON.parse(JSON.stringify(values)); modeDraft.appearance.colorMode = pending.appearance.colorMode; values = modeDraft
-            }
-            return
-        }
-        var next = JSON.parse(JSON.stringify(savedValues))
-        for (var section in pending) {
-            if (section === "version") continue
-            for (var key in pending[section]) {
-                if (!sameValue(pending[section][key], writingSnapshot[section][key])) next[section][key] = pending[section][key]
-            }
-        }
-        values = next
-        error = ""
-    }
-    // External layout commands update the edge without discarding unrelated drafts.
     property FileView preferenceWatch: FileView {
         path: Quickshell.env("HAKUSPACE_HIKAI_SETTINGS_FILE") || (Quickshell.env("HOME") + "/hakucfg/hikai/hikai-shell.json")
         watchChanges: true
         printErrors: false
-        onFileChanged: reload()
-        onTextChanged: {
-            if (root.loading || root.saving) return
-            try {
-                var document = JSON.parse(text())
-                if (!root.validate(document)) return
-                if (!root.dirty && !root.sameValue(document, root.savedValues)) {
-                    root.reload()
-                    return
-                }
-                root.confirmStatusEdge(document.chrome.statusEdge)
-            } catch (error) {}
-        }
+        onFileChanged: { root.queueReload(); reload() }
+        onTextChanged: root.queueReload()
+        onLoadFailed: if (root.acceptedObservation && root.acceptedObservation.revision && !root.snapshotInvalid) root.queueReload()
     }
+    property Timer reloadTimer: Timer { interval: 40; onTriggered: root.reload() }
     // A missing parent directory cannot be watched until the first preference write.
     property Timer firstPreferenceWatch: Timer {
         interval: 1000
@@ -257,37 +265,40 @@ QtObject {
         running: root.ready && !preferenceWatch.loaded
         onTriggered: preferenceWatch.reload()
     }
-    // Confirm only the topology preference after a successful controller transaction.
-    function confirmStatusEdge(edge) {
-        if (["top", "left"].indexOf(edge) < 0 || values.chrome.statusEdge === edge && savedValues.chrome.statusEdge === edge) return
-        var draft = JSON.parse(JSON.stringify(values)), saved = JSON.parse(JSON.stringify(savedValues))
-        draft.chrome.statusEdge = edge
-        saved.chrome.statusEdge = edge
-        savedValues = saved
-        values = draft
-    }
     Component.onCompleted: reload()
 
     property Process readProc: Process {
         stdout: StdioCollector { id: readOut }
         stderr: StdioCollector { id: readErr }
         onExited: (code, status) => {
+            try {
+                if (code !== 0) throw new Error(readErr.text.trim() || "Could not read shell settings")
+                root.accept(readOut.text, root.savedValues, true)
+            } catch (e) {
+                root.snapshotInvalid = true
+                root.error = e.message || "Invalid shell settings response"
+                root.statusMessage = ""
+            }
             root.loading = false
-            if (code !== 0) { root.error = readErr.text.trim() || "Could not read shell settings"; return }
-            try { root.accept(readOut.text); root.statusMessage = "" }
-            catch (e) { root.error = "Invalid shell settings response" }
+            if (root.reloadQueued) root.queueReload()
         }
     }
     property Process writeProc: Process {
-        // Mode-only writes leave other settings pending for Apply or Discard.
-        property bool modeOnly: false
         stdout: StdioCollector { id: writeOut }
         stderr: StdioCollector { id: writeErr }
         onExited: (code, status) => {
+            try {
+                if (code !== 0) throw new Error(writeErr.text.trim() || "Could not save shell settings")
+                root.accept(writeOut.text, root.writingSnapshot, false)
+                root.statusMessage = "Shell preferences saved."
+            } catch (e) {
+                root.writeFailure = e.message || "Invalid shell save response"
+                root.error = root.writeFailure
+                root.statusMessage = ""
+                root.reloadQueued = true
+            }
             root.saving = false
-            if (code !== 0) { root.error = writeErr.text.trim() || "Could not save shell settings"; return }
-            try { root.acceptWrite(writeOut.text, modeOnly); root.statusMessage = "Shell preferences saved."; preferenceWatch.reload() }
-            catch (e) { root.error = "Invalid shell save response" }
+            if (root.reloadQueued) root.queueReload()
         }
     }
 }

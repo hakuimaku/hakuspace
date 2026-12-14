@@ -57,6 +57,7 @@ ShellRoot {
 
     Ipc.MediaIpc {}
     Ipc.NavigationIpc {}
+    Ipc.SettingsObservationIpc {}
     Ipc.UtilityIpc {}
 
     PersistentProperties {

@@ -29,7 +29,7 @@ QtObject {
         function onSavedValuesChanged() { root.reconcile() }
         function onSavingChanged() { if (!WallpaperSettingsStore.saving && !WallpaperSettingsStore.error && Object.keys(root.pendingIds).length) root.debounce.restart() }
     }
-    property Connections shellState: Connections { target: ShellSettingsStore; function onSavedValuesChanged() { root.reconcile() } function onSavingChanged() { if (!ShellSettingsStore.saving && !ShellSettingsStore.error && Object.keys(root.pendingIds).length) root.debounce.restart() } }
+    property Connections shellState: Connections { target: ShellSettingsStore; function onSavedValuesChanged() { root.reconcile() } function onCanApplyChanged() { if (ShellSettingsStore.canApply && !ShellSettingsStore.error && Object.keys(root.pendingIds).length) root.debounce.restart() } }
     property Connections agentState: Connections { target: AgentSettingsStore; function onSavedValuesChanged() { root.reconcile() } function onSavingChanged() { if (!AgentSettingsStore.saving && !AgentSettingsStore.error && Object.keys(root.pendingIds).length) root.debounce.restart() } }
     property Connections generalState: Connections { target: SettingsStore; function onSavedValuesChanged() { root.reconcile() } function onSavedFontValuesChanged() { root.reconcile() } function onSavingChanged() { if (!SettingsStore.saving && !SettingsStore.error && Object.keys(root.pendingIds).length) root.debounce.restart() } }
     Component.onCompleted: if (WallpaperSettingsStore.ready) initialDecoder = WallpaperSettingsStore.savedValues.playback.hardwareDecode
@@ -144,7 +144,7 @@ QtObject {
     // Update shared state immediately after success while FileViews catch up.
     function acceptRuntime(id, value) {
         if (id === "layout") {
-            if (value !== "taskbar") ShellSettingsStore.confirmStatusEdge(value === "leftbar" ? "left" : "top")
+            if (value !== "taskbar") ShellSettingsStore.queueReload()
             AppState.taskbarManualState = value === "taskbar"
         }
         else if (id === "dockbar") AppState.dockbarManualState = value
@@ -158,7 +158,7 @@ QtObject {
     function reset(id) { var d = Catalog.descriptor(id); if (d && d.resettable) set(id, d.defaultValue, false) }
     function canActivate(label) { return !busy && (label !== "Restart Hikai" || (!ConfigEditorStore.dirty && !dirty && !LockState.locked)) }
     function activateAction(label) {
-        if (label === "Retry") { SettingsStore.error = ""; ShellSettingsStore.error = ""; WallpaperSettingsStore.error = ""; AgentSettingsStore.error = ""; runtimeError = ""; flush() }
+        if (label === "Retry") { SettingsStore.error = ""; if (ShellSettingsStore.snapshotInvalid) ShellSettingsStore.reload(); else ShellSettingsStore.error = ShellSettingsStore.conflictMessage; WallpaperSettingsStore.error = ""; AgentSettingsStore.error = ""; runtimeError = ""; flush() }
         else if (label === "Revert") { SettingsStore.discard(); ShellSettingsStore.discard(); WallpaperSettingsStore.discard(); AgentSettingsStore.discard(); pendingIds = ({}); runtimePending = ({}); runtimeError = "" }
         else if (label === "Restart Hikai") Quickshell.reload(false)
     }

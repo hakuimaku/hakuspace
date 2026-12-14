@@ -10,7 +10,10 @@ import io
 import json
 import os
 import re
+import secrets
+import selectors
 import stat
+import subprocess
 import sys
 import tempfile
 import time
@@ -75,7 +78,13 @@ CHROME_ALLOWED = {
 SOUND_VOLUME_MIN = 0
 SOUND_VOLUME_MAX = 100
 SETTINGS_PROTOCOL = 1
+RUNTIME_SETTINGS_PROTOCOL = 2
 SETTINGS_PROVIDER = "hakuspace.hikai.shell"
+RUNTIME_VERSION = 1
+RUNTIME_IDS = ("shell.sound.volume", "shell.sound.controls", "shell.sound.hover")
+RUNTIME_PROVIDER = "hakuspace.hikai.sound"
+REVISION = re.compile(r"sha256:[a-f0-9]{64}", re.ASCII)
+INSTANCE_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{5,63}", re.ASCII)
 REQUEST_BYTES = 2048
 RESPONSE_BYTES = 16384
 PREFERENCES_BYTES = 262144
@@ -361,10 +370,10 @@ def replace_file(parent_fd, name, values, mode):
     fd, temp_path = tempfile.mkstemp(prefix=".hikai-shell-", dir=f"/proc/self/fd/{parent_fd}")
     temp_name = Path(temp_path).name
     try:
-        with os.fdopen(fd, "w") as stream:
+        payload = (json.dumps(values, indent=2) + "\n").encode("ascii")
+        with os.fdopen(fd, "wb") as stream:
             os.fchmod(stream.fileno(), mode)
-            json.dump(values, stream, indent=2)
-            stream.write("\n")
+            stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
         # Recheck target ownership and type immediately before replacement.
@@ -376,6 +385,7 @@ def replace_file(parent_fd, name, values, mode):
             pass
         os.replace(temp_name, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
         os.fsync(parent_fd)
+        return document_revision(payload)
     finally:
         try:
             os.unlink(temp_name, dir_fd=parent_fd)
@@ -387,15 +397,28 @@ def run(action):
     """Persist shell edits and synchronize explicitly saved Dock icon sizes."""
     if action not in ("read", "write", "check", "reset"):
         raise ValueError("usage: hikai_settings_ctl.py read|write|check|reset")
-    path = Path(os.path.abspath(os.environ.get("HAKUSPACE_HIKAI_SETTINGS_FILE")
-                               or Path.home() / "hakucfg/hikai/hikai-shell.json"))
+    override = os.environ.get("HAKUSPACE_HIKAI_SETTINGS_FILE")
+    path = Path(os.path.abspath(override or canonical_preferences()))
+    if action == "read":
+        _, values, source, revision = preference_snapshot(path)
+        return {"ok": True, "path": str(path), "values": values,
+                "needsMigration": source == "migrated_in_memory",
+                "observation": store_observation(revision, source, override)}
+    ui_base = os.environ.get("HAKUSPACE_HIKAI_UI_BASE") if action == "write" else None
     try:
         parent_fd = open_parent(path, action in ("write", "reset"))
     except FileNotFoundError:
         return {"ok": True, "path": str(path), "values": copy.deepcopy(DEFAULTS), "needsMigration": False}
     try:
         fcntl.flock(parent_fd, fcntl.LOCK_EX)
-        values, mode, migrated = read_file(parent_fd, path.name)
+        if ui_base is None:
+            values, mode, migrated = read_file(parent_fd, path.name)
+        else:
+            contents, metadata = read_bounded_file(parent_fd, path.name)
+            if ui_base != (document_revision(contents) if contents is not None else "missing"):
+                raise SettingsProtocolError("Preferences changed on disk. Review the refreshed draft before applying.")
+            values, migrated = migrate(strict_json(contents)) if contents is not None else (copy.deepcopy(DEFAULTS), False)
+            mode = stat.S_IMODE(metadata.st_mode) & 0o640 if metadata else 0o600
         if action == "write":
             patch = validate(json.loads(os.environ.get("HAKUSPACE_HIKAI_SETTINGS_JSON", "")), partial=True)
             for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"):
@@ -409,7 +432,9 @@ def run(action):
                 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
                 from pinned_apps_ctl import run as update_pins
                 update_pins("size", [str(values["dock"]["iconSize"])])
-            replace_file(parent_fd, path.name, values, mode)
+            revision = replace_file(parent_fd, path.name, values, mode)
+            return {"ok": True, "path": str(path), "values": values, "needsMigration": False,
+                    "observation": store_observation(revision, "persisted", override)}
         return {"ok": True, "path": str(path), "values": values,
                 "needsMigration": migrated and action in ("read", "check")}
     finally:
@@ -470,13 +495,46 @@ def strict_json(data):
     return json.loads(data.decode("utf-8"), object_pairs_hook=unique_fields, parse_constant=reject_json_constant)
 
 
-def preference_snapshot():
-    # This protocol reads the canonical home location. UI/test overrides belong to the regular CLI.
-    path = Path.home() / "hakucfg/hikai/hikai-shell.json"
+def canonical_preferences():
+    return Path.home() / "hakucfg/hikai/hikai-shell.json"
+
+
+def document_revision(contents):
+    return "sha256:" + hashlib.sha256(contents).hexdigest()
+
+
+def store_observation(revision, source, override):
+    return {"revision": revision, "source": source, "canonical": not bool(override)}
+
+
+def read_bounded_file(parent, name):
+    try:
+        with open_preferences(parent, name) as (stream, before):
+            if before.st_size > PREFERENCES_BYTES:
+                raise SettingsProtocolError("preferences_too_large")
+            contents = stream.read(PREFERENCES_BYTES + 1)
+            after = os.fstat(stream.fileno())
+            try:
+                current = os.stat(name, dir_fd=parent, follow_symlinks=False)
+            except FileNotFoundError:
+                raise SettingsProtocolError("preferences_changed") from None
+            signatures = {(s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
+                          for s in (before, after, current)}
+            if len(signatures) != 1:
+                raise SettingsProtocolError("preferences_changed")
+            if len(contents) > PREFERENCES_BYTES:
+                raise SettingsProtocolError("preferences_too_large")
+            return contents, before
+    except FileNotFoundError:
+        return None, None
+
+
+def preference_snapshot(path=None):
+    path = canonical_preferences() if path is None else path
     try:
         parent = open_parent(path, False)
     except FileNotFoundError:
-        return None, DEFAULTS, "default_derived", None
+        return None, copy.deepcopy(DEFAULTS), "default_derived", None
     until = time.monotonic() + 0.25
     try:
         while True:
@@ -488,29 +546,14 @@ def preference_snapshot():
                 if remaining <= 0:
                     raise SettingsProtocolError("preferences_busy") from None
                 time.sleep(min(0.01, remaining))
-        try:
-            with open_preferences(parent, path.name) as (stream, before):
-                if before.st_size > PREFERENCES_BYTES:
-                    raise SettingsProtocolError("preferences_too_large")
-                contents = stream.read(PREFERENCES_BYTES + 1)
-                after = os.fstat(stream.fileno())
-                try:
-                    current = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
-                except FileNotFoundError:
-                    raise SettingsProtocolError("preferences_changed") from None
-                signatures = {(s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
-                              for s in (before, after, current)}
-                if len(signatures) != 1:
-                    raise SettingsProtocolError("preferences_changed")
-                if len(contents) > PREFERENCES_BYTES:
-                    raise SettingsProtocolError("preferences_too_large")
-        except FileNotFoundError:
-            return None, DEFAULTS, "default_derived", None
+        contents, _ = read_bounded_file(parent, path.name)
     finally:
         os.close(parent)
+    if contents is None:
+        return None, copy.deepcopy(DEFAULTS), "default_derived", None
     raw = strict_json(contents)
     values, migrated = migrate(raw)
-    return raw, values, "migrated_in_memory" if migrated else "persisted", "sha256:" + hashlib.sha256(contents).hexdigest()
+    return raw, values, "migrated_in_memory" if migrated else "persisted", document_revision(contents)
 
 
 def setting_value(setting_id, raw, values, source):
@@ -533,6 +576,232 @@ def setting_value(setting_id, raw, values, source):
             "effective": {"status": "unverified", "reason": "no_authoritative_runtime_observation"}}
 
 
+class RuntimeObservationError(ValueError):
+    pass
+
+
+def runtime_environment():
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", ""))
+    if not runtime.is_absolute():
+        raise RuntimeObservationError("runtime_directory_unavailable")
+    info = runtime.lstat()
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
+            or stat.S_IMODE(info.st_mode) != 0o700 or runtime.resolve(strict=True) != runtime):
+        raise RuntimeObservationError("runtime_directory_unavailable")
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    if not config.is_absolute():
+        raise RuntimeObservationError("runtime_configuration_unavailable")
+    env = {"HOME": str(Path.home()), "LANG": "C.UTF-8", "XDG_RUNTIME_DIR": str(runtime),
+           "XDG_CONFIG_HOME": str(config)}
+    display = os.environ.get("WAYLAND_DISPLAY")
+    if display:
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", display) or display in (".", ".."):
+            raise RuntimeObservationError("runtime_display_unavailable")
+        socket = (runtime / display).lstat()
+        if not stat.S_ISSOCK(socket.st_mode) or socket.st_uid != os.getuid():
+            raise RuntimeObservationError("runtime_display_unavailable")
+        env["WAYLAND_DISPLAY"] = display
+    return env, (config / "quickshell/hakuspace/shell.qml").resolve(strict=True)
+
+
+@contextmanager
+def trusted_quickshell():
+    path = Path("/usr/bin/quickshell")
+    for directory in path.parents:
+        info = directory.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise RuntimeObservationError("untrusted_runtime_client")
+    fd = os.open(path, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022 or not info.st_mode & 0o111:
+            raise RuntimeObservationError("untrusted_runtime_client")
+        yield fd, info
+    finally:
+        os.close(fd)
+
+
+def quickshell_command(fd, args, env, deadline, count, limit):
+    if time.monotonic() >= deadline:
+        raise RuntimeObservationError("runtime_timeout")
+    with subprocess.Popen([f"/proc/self/fd/{fd}", *args], stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, pass_fds=(fd,),
+                          cwd="/", env=env) as child, selectors.DefaultSelector() as selector:
+        count[0] += 1
+        try:
+            selector.register(child.stdout, selectors.EVENT_READ)
+            output = bytearray()
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not selector.select(remaining):
+                    raise RuntimeObservationError("runtime_timeout")
+                data = os.read(child.stdout.fileno(), min(4096, limit + 1 - len(output)))
+                if not data:
+                    break
+                output.extend(data)
+                if len(output) > limit:
+                    raise RuntimeObservationError("runtime_output_too_large")
+            if child.wait(timeout=max(0.0, deadline - time.monotonic())) != 0:
+                raise RuntimeObservationError("runtime_ipc_unavailable")
+        except subprocess.TimeoutExpired:
+            raise RuntimeObservationError("runtime_timeout") from None
+        finally:
+            if child.returncode is None:
+                child.kill()
+                child.wait()
+    try:
+        if args[0] == "list" and output.strip() == b"No running instances.":
+            return []
+        return strict_json(output)
+    except (ValueError, RecursionError):
+        raise RuntimeObservationError("invalid_runtime_response") from None
+
+
+def runtime_session(rows, config):
+    if not isinstance(rows, list) or len(rows) > 32:
+        raise RuntimeObservationError("invalid_runtime_response")
+    matches = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("config_path"), str):
+            raise RuntimeObservationError("invalid_runtime_response")
+        if Path(row["config_path"]).resolve() != config:
+            continue
+        instance, shell_id, pid = (row.get(key) for key in ("id", "shell_id", "pid"))
+        if (not isinstance(instance, str) or not INSTANCE_ID.fullmatch(instance)
+                or not isinstance(shell_id, str) or not INSTANCE_ID.fullmatch(shell_id)
+                or type(pid) is not int or not 1 <= pid <= 2**31 - 1):
+            raise RuntimeObservationError("invalid_runtime_response")
+        matches.append((instance, shell_id, pid))
+    if len(matches) != 1:
+        raise RuntimeObservationError("ambiguous_runtime" if matches else "runtime_absent")
+    return matches[0]
+
+
+def process_identity(pid, executable):
+    proc = Path("/proc") / str(pid)
+    if proc.stat().st_uid != os.getuid() or not os.path.samestat((proc / "exe").stat(), executable):
+        raise RuntimeObservationError("untrusted_runtime_instance")
+    with (proc / "stat").open("rb") as stream:
+        tail = stream.read(4096).rsplit(b")", 1)[-1].split()
+    if len(tail) < 20 or tail[0] in (b"Z", b"X") or not tail[19].isdigit():
+        raise RuntimeObservationError("runtime_session_changed")
+    return tail[19]
+
+
+RUNTIME_STORE_FLAGS = ("wayland", "compositor_ready", "ready", "loading", "saving", "pending", "dirty", "conflicted", "invalid")
+RUNTIME_SOURCES = ("default_derived", "persisted", "migrated_in_memory")
+
+
+def validate_runtime_sample(sample, session, nonce, ids, started_ms):
+    flags = set(RUNTIME_STORE_FLAGS)
+    if (type(sample) is not dict or sample.keys() != flags | set(
+            "version provider nonce instance shell_id pid shell compositor canonical revision source sound settings sampled_ms".split())
+            or type(sample["version"]) is not int or sample["version"] != RUNTIME_VERSION
+            or sample["provider"] != RUNTIME_PROVIDER or sample["nonce"] != nonce
+            or type(sample["pid"]) is not int or (sample["instance"], sample["shell_id"], sample["pid"]) != session
+            or sample["shell"] not in ("hikai", "classic") or sample["compositor"] not in ("hyprland", "niri", "mango", "ext", "none")
+            or any(type(sample[key]) is not bool for key in flags)
+            or (sample["canonical"] is not None and type(sample["canonical"]) is not bool)
+            or sample["source"] not in (None, *RUNTIME_SOURCES)):
+        raise RuntimeObservationError("invalid_runtime_response")
+    revision = sample["revision"]
+    if (sample["source"] in (None, "default_derived") and revision is not None or
+            sample["source"] in ("persisted", "migrated_in_memory") and
+            (not isinstance(revision, str) or not REVISION.fullmatch(revision))):
+        raise RuntimeObservationError("invalid_runtime_response")
+    now_ms = time.time_ns() // 1_000_000
+    sampled = sample["sampled_ms"]
+    if type(sampled) is not int or not started_ms <= sampled <= now_ms or now_ms - sampled > 1000:
+        raise RuntimeObservationError("stale_runtime_sample")
+    sound = sample["sound"]
+    if (type(sound) is not dict or sound.keys() != {"master", "enabled", "available", "master_draft", "daemon", "mute"}
+            or any(type(sound[key]) is not bool for key in ("master", "enabled", "available", "master_draft"))
+            or sound["daemon"] not in ("ready", "starting", "stopped", "failed")
+            or sound["mute"] not in ("reported_muted", "reported_unmuted", "unknown")):
+        raise RuntimeObservationError("invalid_runtime_response")
+    rows = sample["settings"]
+    if not isinstance(rows, list) or len(rows) != len(ids):
+        raise RuntimeObservationError("invalid_runtime_response")
+    for row, setting_id in zip(rows, ids):
+        if (type(row) is not dict or row.keys() != {"id", "value", "draft", "conflict"} or row["id"] != setting_id
+                or type(row["draft"]) is not bool or type(row["conflict"]) is not bool
+                or (type(row["value"]) is not int or not SOUND_VOLUME_MIN <= row["value"] <= SOUND_VOLUME_MAX
+                    if setting_id == RUNTIME_IDS[0] else type(row["value"]) is not bool)):
+            raise RuntimeObservationError("invalid_runtime_response")
+
+
+def runtime_observation(ids, source, revision):
+    count = [0]
+    try:
+        env, config = runtime_environment()
+        deadline = time.monotonic() + 0.7
+        with trusted_quickshell() as (fd, executable):
+            def selected_session():
+                rows = quickshell_command(fd, ["list", "--all", "--json"], env, deadline, count, 16384)
+                return runtime_session(rows, config)
+
+            session = selected_session()
+            identity = process_identity(session[2], executable)
+            nonce = secrets.token_hex(16)
+            started_ms = time.time_ns() // 1_000_000
+            sample = quickshell_command(fd, ["ipc", "--id", session[0], "call", "hikaiSettingsObservation",
+                                             "observeV1", nonce, ",".join(ids)], env, deadline, count, 4096)
+            if selected_session() != session or process_identity(session[2], executable) != identity:
+                raise RuntimeObservationError("runtime_session_changed")
+        validate_runtime_sample(sample, session, nonce, ids, started_ms)
+        if sample["canonical"] is False:
+            raise RuntimeObservationError("preference_override")
+        try:
+            current = preference_snapshot()[2:]
+        except (OSError, ValueError, RecursionError):
+            current = None
+        correlation = "matched"
+        if current != (source, revision):
+            correlation = "preference_changed"
+        elif revision is None or sample["canonical"] is not True:
+            correlation = "revision_unavailable"
+        elif (sample["source"], sample["revision"]) != (source, revision):
+            correlation = "revision_mismatch"
+        age = time.time_ns() // 1_000_000 - sample["sampled_ms"]
+        if not 0 <= age <= 1000:
+            raise RuntimeObservationError("stale_runtime_sample")
+        runtime = {key: sample[key] for key in (*RUNTIME_STORE_FLAGS, "version", "provider", "instance", "shell",
+                                               "compositor", "revision", "source", "sound")}
+        runtime.update(status="observed", correlation=correlation, age_ms=age, ipc_calls=count[0],
+                       wayland=sample["wayland"] and "WAYLAND_DISPLAY" in env)
+        return runtime, {row["id"]: row for row in sample["settings"]}
+    except RuntimeObservationError as error:
+        reason = str(error)
+    except (OSError, ValueError, RecursionError):
+        reason = "runtime_unavailable"
+    return {"status": "unavailable", "reason": reason, "ipc_calls": count[0]}, {}
+
+
+def classify_effective(row, observation, runtime):
+    if not observation:
+        return {"status": "unverified", "reason": runtime["reason"]}
+    sound = runtime["sound"]
+    checks = (
+        (runtime["shell"] != "hikai", "inactive", "classic_shell"),
+        (not runtime["wayland"] or runtime["compositor"] not in ("hyprland", "niri", "mango"), "unavailable", "unsupported_compositor"),
+        (not runtime["compositor_ready"], "unavailable", "compositor_unconfirmed"),
+        (observation["conflict"], "conflict", "target_conflict"),
+        (runtime["conflicted"], "conflict", "store_conflict"),
+        (not runtime["ready"] or runtime["invalid"], "unverified", "store_unavailable"),
+        (runtime["loading"] or runtime["saving"] or runtime["pending"], "unverified", "store_busy"),
+        (observation["draft"] or sound["master_draft"], "unverified", "draft_active"),
+        (runtime["correlation"] != "matched", "unverified", runtime["correlation"]),
+        (observation["value"] != row["preference"]["value"] or sound["master"] != (row["dependency"]["status"] == "satisfied"),
+         "unverified", "consumer_mismatch"),
+        (not sound["master"] or not sound["enabled"], "inactive", "sound_disabled"),
+        (not sound["available"] or sound["daemon"] != "ready", "unavailable", "sound_backend_unavailable"),
+    )
+    for applies, status, reason in checks:
+        if applies:
+            return {"status": status, "reason": reason}
+    return {"status": "verified", "reason": "configured_consumer", "value": observation["value"]}
+
+
 def settings_response(data):
     response = {"version": SETTINGS_PROTOCOL, "preference_schema": DEFAULTS["version"],
                 "provider": SETTINGS_PROVIDER, "request_id": None, "op": None}
@@ -550,15 +819,20 @@ def settings_response(data):
         if op not in ("capabilities", "describe", "get"):
             raise SettingsProtocolError("unsupported_operation")
         response["op"] = op
-        if type(request.get("version")) is not int or request["version"] != SETTINGS_PROTOCOL:
+        version = request.get("version")
+        if type(version) is not int or version not in (SETTINGS_PROTOCOL, RUNTIME_SETTINGS_PROTOCOL):
             raise SettingsProtocolError("unsupported_protocol")
+        response["version"] = version
         expected = {"version", "request_id", "op"}
         if op != "capabilities":
             expected.add("ids")
         if request.keys() != expected:
             raise SettingsProtocolError("invalid_request_fields")
         if op == "capabilities":
-            return {**response, "status": "ok", "ids": list(PILOT_LABELS), "write": False}
+            capabilities = {**response, "status": "ok", "ids": list(PILOT_LABELS), "write": False}
+            if version == RUNTIME_SETTINGS_PROTOCOL:
+                capabilities["runtime_ids"] = list(RUNTIME_IDS)
+            return capabilities
         ids = request["ids"]
         if (type(ids) is not list or not 1 <= len(ids) <= MAX_SETTING_IDS or any(
                 not isinstance(i, str) or len(i) > 96 or not SETTING_ID.fullmatch(i) for i in ids
@@ -567,7 +841,11 @@ def settings_response(data):
         if any(i not in PILOT_LABELS for i in ids):
             raise SettingsProtocolError("unsupported_setting")
         if op == "describe":
-            return {**response, "status": "ok", "settings": [setting_definition(i) for i in ids]}
+            definitions = [setting_definition(i) for i in ids]
+            if version == RUNTIME_SETTINGS_PROTOCOL:
+                for definition in definitions:
+                    definition["access"]["verify_runtime"] = definition["id"] in RUNTIME_IDS
+            return {**response, "status": "ok", "settings": definitions}
     except SettingsProtocolError as error:
         return {**response, "status": str(error)}
     except (ValueError, RecursionError):
@@ -580,15 +858,27 @@ def settings_response(data):
         return {**response, "status": "preferences_unavailable"}
     except (ValueError, RecursionError):
         return {**response, "status": "preferences_invalid"}
-    return {**response, "status": "ok", "document_source": source, "revision": revision,
-            "settings": [setting_value(i, raw, values, source) for i in ids]}
+    output = {**response, "status": "ok", "document_source": source, "revision": revision,
+              "settings": [setting_value(i, raw, values, source) for i in ids]}
+    if version == RUNTIME_SETTINGS_PROTOCOL:
+        requested = [i for i in ids if i in RUNTIME_IDS]
+        output["runtime"] = None
+        if requested:
+            runtime, observed = runtime_observation(requested, source, revision)
+            output["runtime"] = runtime
+            for row in output["settings"]:
+                if row["id"] in requested:
+                    observation = observed.get(row["id"])
+                    row["observed"] = {key: observation[key] for key in ("value", "draft", "conflict")} if observation else None
+                    row["effective"] = classify_effective(row, observation, runtime)
+    return output
 
 
 def serve_settings_protocol():
     response = settings_response(sys.stdin.buffer.read(REQUEST_BYTES + 1))
     payload = json.dumps(response, ensure_ascii=True, separators=(",", ":")).encode("ascii")
     if len(payload) + 1 > RESPONSE_BYTES:
-        payload = json.dumps({"version": SETTINGS_PROTOCOL, "preference_schema": DEFAULTS["version"],
+        payload = json.dumps({"version": response["version"], "preference_schema": DEFAULTS["version"],
                               "provider": SETTINGS_PROVIDER, "request_id": response["request_id"],
                               "op": response["op"], "status": "response_too_large"}).encode("ascii")
     sys.stdout.buffer.write(payload + b"\n")

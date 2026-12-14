@@ -12,6 +12,10 @@ QtObject {
         && AppState.shellBackend === "hikai"
     readonly property real volume: Math.max(0.0, Math.min(1.0, ShellSettingsStore.soundVolume / 100.0))
     property bool available: true
+    property bool workerReady: false
+    readonly property string daemonState: !available ? "failed"
+        : daemon.processId > 0 && workerReady ? "ready"
+        : daemon.running ? "starting" : "stopped"
     property int _restartAttempts: 0
     property var _lastPlayedMs: ({})
 
@@ -67,6 +71,7 @@ QtObject {
     }
 
     function _stopDaemon() {
+        workerReady = false
         if (daemon.running) {
             daemon.write("quit\n")
             daemon.running = false
@@ -96,10 +101,16 @@ QtObject {
         running: false
         stdinEnabled: true
         command: ["python3", "-B", root._scriptPath, root._soundsDir]
+        stdout: SplitParser {
+            onRead: data => {
+                if (data.trim() === "ready") root.workerReady = true
+            }
+        }
         stderr: SplitParser {
             onRead: data => console.warn("SoundEffects:", data.trim())
         }
         onExited: (code, status) => {
+            root.workerReady = false
             if (!root.enabled) return
             root._restartAttempts += 1
             if (root._restartAttempts >= 3) {
