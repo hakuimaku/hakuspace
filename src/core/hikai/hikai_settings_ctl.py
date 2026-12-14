@@ -631,13 +631,18 @@ def trusted_quickshell():
         os.close(fd)
 
 
+_quickshell_subprocesses = 0
+
+
 def quickshell_command(fd, args, env, deadline, count, limit):
+    global _quickshell_subprocesses
     if time.monotonic() >= deadline:
         raise RuntimeObservationError("runtime_timeout")
     with subprocess.Popen([f"/proc/self/fd/{fd}", *args], stdin=subprocess.DEVNULL,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, pass_fds=(fd,),
                           cwd="/", env=env) as child, selectors.DefaultSelector() as selector:
         count[0] += 1
+        _quickshell_subprocesses += 1
         try:
             selector.register(child.stdout, selectors.EVENT_READ)
             output = bytearray()
@@ -973,9 +978,10 @@ def attested_owner(root, mode, expected):
         read_receipt["revision"] = owner_receipt["revision"] = revision
     if any(type(catalog.get(key)) is not type(value) or catalog[key] != value for key, value in identity.items()):
         raise MutationError("invalid_owner_catalog")
-    if (read_owner_document(root / ".hakuspace-settings.json", JOURNAL_BYTES) != read_receipt
-            or read_owner_document(root / OWNER_RECEIPT, JOURNAL_BYTES) != owner_receipt):
-        raise MutationError("invalid_owner_attestation")
+    for name, receipt in ((".hakuspace-settings.json", read_receipt), (OWNER_RECEIPT, owner_receipt)):
+        actual = read_owner_document(root / name, JOURNAL_BYTES)
+        if type(actual.get("version")) is not int or actual != receipt:
+            raise MutationError("invalid_owner_attestation")
     if hashlib.sha256(owner_file(path, OWNER_CODE_LIMIT, executable=True)).hexdigest() != expected:
         raise MutationError("owner_digest_mismatch")
     return path
@@ -1571,7 +1577,11 @@ def mutation_response(request):
         with qualification_journal(request["qualification"]) as (directory, activation):
             if action in ("preview", "authorize", "commit"):
                 check_qualification_session(activation)
-            return dispatch_mutation(directory, request, activation)
+            before = _quickshell_subprocesses
+            answer = dispatch_mutation(directory, request, activation)
+            if "operation" in answer:
+                answer["operation"]["ipc_calls"] = _quickshell_subprocesses - before
+            return answer
     except MutationError as error:
         return {"status": str(error)}
     except (OSError, ValueError, RecursionError, KeyError, TypeError):

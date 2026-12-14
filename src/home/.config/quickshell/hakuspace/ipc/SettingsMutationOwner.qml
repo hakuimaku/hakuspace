@@ -19,7 +19,7 @@ Scope {
     property bool awaitingGrant: false
     property bool cancelRequested: false
     property bool answered: false
-    readonly property int workerPid: worker.processId
+    readonly property int workerPid: worker.processId || 0
 
     // The worker executes only the sealed controller snapshot pinned by this owner.
     readonly property string bootstrap: `
