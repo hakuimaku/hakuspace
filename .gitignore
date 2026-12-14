@@ -33,6 +33,8 @@ build/
 !/tests/test_settings_protocol.py
 !/tests/test_settings_runtime.py
 !/tests/settings_runtime_fixture.qml
+!/tests/SettingsMutationFixture.qml
+!/tests/test_settings_mutation.py
 
 # Ignore local release summaries and reports
 /reports/

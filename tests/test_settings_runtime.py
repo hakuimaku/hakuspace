@@ -76,6 +76,7 @@ class RuntimeFixture:
         for folder in ("services", "config", "components", "ipc", "assets/sounds"):
             shutil.copytree(source / folder, self.shell / folder)
         shutil.copy2(self.root / "tests/settings_runtime_fixture.qml", self.shell / "shell.qml")
+        shutil.copy2(self.root / "tests/SettingsMutationFixture.qml", self.shell / "SettingsMutationFixture.qml")
         bin_dir = self.home / ".local/bin"
         bin_dir.mkdir()
         (bin_dir / "hikai_settings_ctl.py").symlink_to(self.root / "src/core/hikai/hikai_settings_ctl.py")

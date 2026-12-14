@@ -4,6 +4,7 @@
 # HAKU-TAGS: preferences, shell, validation
 """Validate and atomically persist native Hikai shell preferences."""
 import copy
+import ctypes
 import fcntl
 import hashlib
 import io
@@ -12,6 +13,7 @@ import os
 import re
 import secrets
 import selectors
+import signal
 import stat
 import subprocess
 import sys
@@ -79,6 +81,7 @@ SOUND_VOLUME_MIN = 0
 SOUND_VOLUME_MAX = 100
 SETTINGS_PROTOCOL = 1
 RUNTIME_SETTINGS_PROTOCOL = 2
+MUTATION_SETTINGS_PROTOCOL = 3
 SETTINGS_PROVIDER = "hakuspace.hikai.shell"
 RUNTIME_VERSION = 1
 RUNTIME_IDS = ("shell.sound.volume", "shell.sound.controls", "shell.sound.hover")
@@ -364,18 +367,23 @@ def read_file(parent_fd, name):
         return copy.deepcopy(DEFAULTS), 0o600, False
 
 
-def replace_file(parent_fd, name, values, mode):
+def encoded_preferences(values):
+    return (json.dumps(values, indent=2) + "\n").encode("ascii")
+
+
+def replace_file(parent_fd, name, values, mode, *, before_replace=None):
     """Flush a sibling temporary file before replacing the canonical directory entry."""
     # Use the open directory fd so parent renames cannot redirect this write.
     fd, temp_path = tempfile.mkstemp(prefix=".hikai-shell-", dir=f"/proc/self/fd/{parent_fd}")
     temp_name = Path(temp_path).name
     try:
-        payload = (json.dumps(values, indent=2) + "\n").encode("ascii")
+        payload = encoded_preferences(values)
         with os.fdopen(fd, "wb") as stream:
             os.fchmod(stream.fileno(), mode)
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
+            prepared = os.fstat(stream.fileno())
         # Recheck target ownership and type immediately before replacement.
         try:
             metadata = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
@@ -383,6 +391,8 @@ def replace_file(parent_fd, name, values, mode):
                 raise ValueError("unsafe settings target")
         except FileNotFoundError:
             pass
+        if before_replace is not None:
+            before_replace(prepared, temp_name)
         os.replace(temp_name, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
         os.fsync(parent_fd)
         return document_revision(payload)
@@ -802,6 +812,601 @@ def classify_effective(row, observation, runtime):
     return {"status": "verified", "reason": "configured_consumer", "value": observation["value"]}
 
 
+MUTATION_OPERATIONS = ("preview", "authorize", "commit", "cancel", "status")
+MUTATION_CHANNELS = ("isolated_tty", "isolated_test")
+MUTATION_TOKEN = re.compile(r"[a-f0-9]{32}", re.ASCII)
+MUTATION_DIR = ".local/state/hakuspace/settings-mutation-fixture"
+MUTATION_LIFETIME_MS = 30_000
+MUTATION_COMMIT_MS = 1_200
+JOURNAL_ENTRIES = 64
+JOURNAL_BYTES = 4096
+JOURNAL_RETENTION_MS = 3_600_000
+
+
+class MutationError(ValueError):
+    pass
+
+
+def monotonic_ms():
+    return time.monotonic_ns() // 1_000_000
+
+
+def mutation_token(value):
+    return isinstance(value, str) and MUTATION_TOKEN.fullmatch(value) is not None
+
+
+def token_digest(value):
+    return hashlib.sha256(value.encode("ascii")).hexdigest()
+
+
+@contextmanager
+def mutation_lock(fd, deadline, reason):
+    while True:
+        if monotonic_ms() >= deadline:
+            raise MutationError(reason)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            time.sleep(0.005)
+    try:
+        yield
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
+
+def journal_read(directory, name):
+    with open_preferences(directory, name) as (stream, info):
+        if stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > JOURNAL_BYTES:
+            raise MutationError("journal_invalid")
+        data = stream.read(JOURNAL_BYTES + 1)
+        after = os.fstat(stream.fileno())
+        if len(data) != info.st_size or after.st_ctime_ns != info.st_ctime_ns:
+            raise MutationError("journal_invalid")
+        record = strict_json(data)
+        if type(record) is not dict:
+            raise MutationError("journal_invalid")
+        return record
+
+
+@contextmanager
+def experimental_journal(permit=None):
+    # Only the disposable fixture creates this private activation record and enables the IPC component.
+    home = Path.home()
+    area = home.parent
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", ""))
+    try:
+        info = area.lstat()
+        if (home.name != "home" or home.resolve(strict=True) != home or area == Path("/tmp")
+                or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700
+                or not runtime.is_absolute() or runtime.parent != area or runtime.resolve(strict=True) != runtime
+                or os.environ.get("HAKUSPACE_HIKAI_SETTINGS_FILE")):
+            raise MutationError("experiment_disabled")
+        directory = open_parent(home / MUTATION_DIR / "activation.json", False)
+    except OSError:
+        raise MutationError("experiment_disabled") from None
+    try:
+        info = os.fstat(directory)
+        if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+            raise MutationError("experiment_disabled")
+        try:
+            activation = journal_read(directory, "activation.json")
+        except (OSError, ValueError, RecursionError):
+            raise MutationError("experiment_disabled") from None
+        if (activation.keys() != {"runtime", "permit_hash", "boot_id"}
+                or activation["runtime"] != str(runtime)
+                or activation["boot_id"] != Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+                or not isinstance(activation["permit_hash"], str) or not re.fullmatch(r"[a-f0-9]{64}", activation["permit_hash"])
+                or (permit is not None and not secrets.compare_digest(activation["permit_hash"], token_digest(permit)))):
+            raise MutationError("experiment_disabled")
+        yield directory
+    finally:
+        os.close(directory)
+
+
+def store_operation(directory, operation):
+    before = time.monotonic_ns()
+    payload = json.dumps(operation, separators=(",", ":")).encode("ascii")
+    if len(payload) > JOURNAL_BYTES:
+        raise MutationError("journal_invalid")
+    fd, temp_path = tempfile.mkstemp(prefix=".operation-", dir=f"/proc/self/fd/{directory}")
+    temp_name = Path(temp_path).name
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp_name, operation["operation"] + ".json", src_dir_fd=directory, dst_dir_fd=directory)
+        os.fsync(directory)
+    finally:
+        try:
+            os.unlink(temp_name, dir_fd=directory)
+        except FileNotFoundError:
+            pass
+    return (time.monotonic_ns() - before) // 1000
+
+
+def load_operation(directory, operation, client=None):
+    try:
+        row = journal_read(directory, operation + ".json")
+    except FileNotFoundError:
+        raise MutationError("unknown_operation") from None
+    if row.get("operation") != operation:
+        raise MutationError("journal_invalid")
+    if client is not None and not secrets.compare_digest(row["client"], token_digest(client)):
+        raise MutationError("unknown_operation")
+    return row
+
+
+def finish_operation(operation, outcome, reason):
+    operation.update(phase="terminal", outcome=outcome, reason=reason)
+
+
+def reserve_journal_slot(directory, client):
+    count = 0
+    now = monotonic_ms()
+    with os.scandir(directory) as entries:
+        for index, entry in enumerate(entries):
+            if index >= 2 * JOURNAL_ENTRIES + 4:
+                raise MutationError("journal_capacity")
+            name = entry.name
+            if not name.endswith(".json") or not mutation_token(name[:-5]):
+                continue
+            row = journal_read(directory, name)
+            if now - row["created_ms"] > JOURNAL_RETENTION_MS:
+                os.unlink(name, dir_fd=directory)
+                continue
+            count += 1
+            if row["phase"] in ("previewed", "authorized") and row["client"] == client:
+                finish_operation(row, "cancelled", "superseded_preview")
+                row.pop("challenge", None)
+                store_operation(directory, row)
+    if count >= JOURNAL_ENTRIES:
+        raise MutationError("journal_capacity")
+
+
+def qualified_mutation_snapshot(setting_id):
+    try:
+        raw, values, source, revision = preference_snapshot()
+    except (OSError, ValueError, RecursionError):
+        raise MutationError("preferences_unavailable") from None
+    if source != "persisted" or revision is None:
+        raise MutationError("canonical_document_required")
+    runtime, observations = runtime_observation((setting_id,), source, revision)
+    row = setting_value(setting_id, raw, values, source)
+    state = classify_effective(row, observations.get(setting_id), runtime)
+    if state["status"] != "verified" or runtime.get("compositor") != "niri":
+        raise MutationError("runtime_ineligible")
+    return state["value"], revision, runtime
+
+
+def validate_mutation_target(setting_id, value):
+    if setting_id not in RUNTIME_IDS:
+        raise MutationError("unsupported_setting")
+    key = setting_id.rsplit(".", 1)[-1]
+    try:
+        validate({"sound": {key: value}}, partial=True)
+    except ValueError:
+        raise MutationError("invalid_target") from None
+    return key
+
+
+def operation_result(operation):
+    result = {key: operation.get(key) for key in ("operation", "phase", "setting", "previous", "target", "revision",
+                                                 "session", "channel", "outcome", "reason", "result_revision")}
+    result["expires_in_ms"] = max(0, operation["expires_ms"] - monotonic_ms())
+    result["timings_us"] = operation.get("timings_us", {})
+    result["ipc_calls"] = operation.get("ipc_calls", 0)
+    if result["outcome"] in ("rejected", "cancelled"):
+        result["result_revision"] = None
+    return {"status": "ok", "operation": result}
+
+
+def preview_mutation(directory, request):
+    setting_id, target = request["setting"], request["target"]
+    validate_mutation_target(setting_id, target)
+    if request["channel"] not in MUTATION_CHANNELS:
+        raise MutationError("invalid_channel")
+    previous, revision, runtime = qualified_mutation_snapshot(setting_id)
+    challenge = secrets.token_hex(16)
+    now = monotonic_ms()
+    operation = {"operation": secrets.token_hex(16), "phase": "previewed", "setting": setting_id, "previous": previous,
+                 "target": target, "revision": revision, "session": runtime["instance"], "channel": request["channel"],
+                 "client": token_digest(request["client"]), "challenge": token_digest(challenge), "created_ms": now,
+                 "expires_ms": now + MUTATION_LIFETIME_MS, "ipc_calls": runtime["ipc_calls"]}
+    with mutation_lock(directory, monotonic_ms() + 250, "journal_busy"):
+        reserve_journal_slot(directory, operation["client"])
+        store_operation(directory, operation)
+    return {**operation_result(operation), "preview": {"challenge": challenge, "no_op": previous == target,
+            "constraints": setting_definition(setting_id)["constraints"], "effect": "configured_sound_consumer",
+            "dependency": "sound_enabled", "target_draft": False, "unrelated_draft": runtime["dirty"],
+            "conflict": False, "eligible": True}}
+
+
+def mutate_operation_state(directory, request):
+    action = request["op"]
+    authorization_error = None
+    if action == "authorize" and request["decision"] == "approve":
+        with mutation_lock(directory, monotonic_ms() + 250, "journal_busy"):
+            candidate = load_operation(directory, request["operation"], request["client"])
+        if candidate["phase"] == "previewed" and monotonic_ms() < candidate["expires_ms"]:
+            if not secrets.compare_digest(candidate["challenge"], token_digest(request["challenge"])):
+                raise MutationError("confirmation_mismatch")
+            try:
+                _, revision, runtime = qualified_mutation_snapshot(candidate["setting"])
+                if runtime["instance"] != candidate["session"]:
+                    authorization_error = "session_changed"
+                elif revision != candidate["revision"]:
+                    authorization_error = "stale_revision"
+            except MutationError as error:
+                authorization_error = str(error)
+    with mutation_lock(directory, monotonic_ms() + 250, "journal_busy"):
+        operation = load_operation(directory, request["operation"], request["client"])
+        if operation["phase"] == "terminal":
+            return operation_result(operation)
+        if operation["phase"] not in ("previewed", "authorized"):
+            raise MutationError("operation_in_progress")
+        if monotonic_ms() >= operation["expires_ms"]:
+            finish_operation(operation, "rejected", "preview_expired")
+        elif action == "cancel":
+            finish_operation(operation, "cancelled", "cancelled_by_client")
+        elif operation["phase"] != "previewed":
+            raise MutationError("approval_consumed")
+        elif not secrets.compare_digest(operation["challenge"], token_digest(request["challenge"])):
+            raise MutationError("confirmation_mismatch")
+        elif request["decision"] == "decline":
+            finish_operation(operation, "cancelled", "confirmation_declined")
+        elif authorization_error:
+            finish_operation(operation, "rejected", authorization_error)
+        else:
+            operation["phase"] = "authorized"
+        operation.pop("challenge", None)
+        store_operation(directory, operation)
+    return operation_result(operation)
+
+
+def guard_ipc(operation, method, arguments):
+    deadline = time.monotonic() + 0.5
+    count = [0]
+    env, config = runtime_environment()
+    with trusted_quickshell() as (fd, executable):
+        session = runtime_session(quickshell_command(fd, ["list", "--all", "--json"], env, deadline, count, 16384), config)
+        instance, _, pid = session
+        if instance != operation["session"]:
+            raise MutationError("session_changed")
+        process_identity(pid, executable)
+        answer = quickshell_command(fd, ["ipc", "--id", instance, "call", "hikaiSettingsMutationFixture", method,
+                                         *arguments], env, deadline, count, 256)
+        if type(answer) is not bool:
+            raise RuntimeObservationError("invalid_runtime_response")
+    return answer, count[0]
+
+
+def cancel_mutation(directory, request):
+    # The atomic journal record binds the client even while the worker holds the journal lock.
+    operation = load_operation(directory, request["operation"], request["client"])
+    if operation["phase"] not in ("dispatching", "publishing"):
+        return mutate_operation_state(directory, request)
+    try:
+        accepted, _ = guard_ipc(operation, "cancelV1", [operation["operation"], operation["session"]])
+    except (OSError, ValueError):
+        accepted = False
+    if not accepted:
+        raise MutationError("operation_in_progress")
+    return operation_result(operation)
+
+
+def commit_mutation(directory, request):
+    with mutation_lock(directory, monotonic_ms() + 250, "journal_busy"):
+        operation = load_operation(directory, request["operation"], request["client"])
+        if operation["phase"] in ("terminal", "dispatching", "publishing"):
+            return operation_result(operation)
+        if operation["phase"] != "authorized":
+            raise MutationError("confirmation_required")
+        if monotonic_ms() >= operation["expires_ms"]:
+            finish_operation(operation, "rejected", "preview_expired")
+            store_operation(directory, operation)
+            return operation_result(operation)
+    reason = None
+    try:
+        _, revision, runtime = qualified_mutation_snapshot(operation["setting"])
+        if runtime["instance"] != operation["session"]:
+            reason = "session_changed"
+        elif revision != operation["revision"]:
+            reason = "stale_revision"
+    except MutationError as error:
+        reason = str(error)
+    claim = secrets.token_hex(16)
+    started = time.monotonic_ns()
+    with mutation_lock(directory, monotonic_ms() + 250, "journal_busy"):
+        operation = load_operation(directory, request["operation"], request["client"])
+        if operation["phase"] != "authorized":
+            return operation_result(operation)
+        if monotonic_ms() >= operation["expires_ms"]:
+            reason = "preview_expired"
+        if reason:
+            finish_operation(operation, "rejected", reason)
+        else:
+            operation.update(phase="dispatching", claim=token_digest(claim),
+                             dispatch_until_ms=min(monotonic_ms() + MUTATION_COMMIT_MS, operation["expires_ms"]))
+        store_operation(directory, operation)
+    if reason:
+        return operation_result(operation)
+    spec = {key: operation[key] for key in ("operation", "setting", "revision", "session", "dispatch_until_ms")}
+    spec["claim"] = claim
+    try:
+        accepted, ipc_calls = guard_ipc(operation, "beginV1", [json.dumps(spec, separators=(",", ":"))])
+    except (RuntimeObservationError, OSError, ValueError):
+        return operation_result(operation)
+    operation["timings_us"] = {"guard": (time.monotonic_ns() - started) // 1000}
+    operation["ipc_calls"] = runtime["ipc_calls"] + ipc_calls
+    if not accepted:
+        with mutation_lock(directory, monotonic_ms() + 250, "journal_busy"):
+            latest = load_operation(directory, operation["operation"])
+            if latest["phase"] == "dispatching":
+                finish_operation(latest, "rejected", "guard_rejected")
+                latest["timings_us"] = operation["timings_us"]
+                store_operation(directory, latest)
+            return operation_result(latest)
+    return operation_result(operation)
+
+
+def file_identity(info):
+    return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns]
+
+
+def worker_guard(spec, parent):
+    if os.getppid() != parent:
+        raise MutationError("session_changed")
+    if monotonic_ms() >= spec["dispatch_until_ms"]:
+        raise MutationError("guard_expired")
+
+
+def worker_grant(spec, parent):
+    worker_guard(spec, parent)
+    print("prepared", flush=True)
+    with selectors.DefaultSelector() as selector:
+        selector.register(sys.stdin, selectors.EVENT_READ)
+        remaining = max(0, (spec["dispatch_until_ms"] - monotonic_ms()) / 1000)
+        if not selector.select(remaining):
+            raise MutationError("guard_expired")
+        decision = sys.stdin.buffer.readline(9)
+        if decision == b"cancel\n":
+            raise MutationError("cancelled_by_client")
+        if decision != b"publish\n":
+            raise MutationError("guard_rejected")
+    worker_guard(spec, parent)
+
+
+@contextmanager
+def open_worker_preferences(deadline):
+    path = canonical_preferences()
+    parent = open_parent(path, False)
+    try:
+        with mutation_lock(parent, min(deadline, monotonic_ms() + 250), "preferences_busy"):
+            yield parent, path
+    finally:
+        os.close(parent)
+
+
+def read_persisted_document(directory, path):
+    contents, info = read_bounded_file(directory, path.name)
+    if contents is None:
+        raise MutationError("canonical_document_required")
+    try:
+        document = validate(strict_json(contents))
+    except (ValueError, RecursionError):
+        raise MutationError("canonical_document_required") from None
+    return document, document_revision(contents), info
+
+
+def guarded_publication(journal, operation, spec, parent):
+    timepoints = operation.setdefault("timings_us", {})
+    locked_at = time.monotonic_ns()
+    with open_worker_preferences(spec["dispatch_until_ms"]) as (directory, path):
+        lock_start = time.monotonic_ns()
+        timepoints["lock_wait"] = (lock_start - locked_at) // 1000
+        document, revision, original = read_persisted_document(directory, path)
+        key = validate_mutation_target(operation["setting"], operation["target"])
+        if revision != operation["revision"] or document["sound"][key] != operation["previous"]:
+            raise MutationError("stale_revision")
+        if document["sound"]["enabled"] is not True:
+            raise MutationError("dependency_inactive")
+        expected = copy.deepcopy(document)
+        expected["sound"][key] = operation["target"]
+        validate(expected)
+
+        def final_guard():
+            started = time.monotonic_ns()
+            worker_grant(spec, parent)
+            timepoints["guard_grant"] = (time.monotonic_ns() - started) // 1000
+
+        def verify_base():
+            fresh_parent = open_parent(path, False)
+            try:
+                if not os.path.samestat(os.fstat(directory), os.fstat(fresh_parent)):
+                    raise MutationError("stale_revision")
+                _, fresh_revision, fresh = read_persisted_document(fresh_parent, path)
+                if fresh_revision != revision or file_identity(fresh) != file_identity(original):
+                    raise MutationError("stale_revision")
+            finally:
+                os.close(fresh_parent)
+            worker_guard(spec, parent)
+
+        if expected == document:
+            final_guard()
+            verify_base()
+            operation["result_revision"] = revision
+            finish_operation(operation, "authorized_noop", "already_current")
+        else:
+            def before_replace(prepared, temporary_name):
+                operation.update(phase="publishing", result_revision=document_revision(encoded_preferences(expected)),
+                                 prepared_identity=file_identity(prepared), prepared_name=temporary_name)
+                timepoints["journal"] = store_operation(journal, operation)
+                try:
+                    final_guard()
+                    verify_base()
+                except MutationError as error:
+                    finish_operation(operation, "cancelled" if str(error) == "cancelled_by_client" else "rejected", str(error))
+                    raise
+
+            persist_started = time.monotonic_ns()
+            replace_file(directory, path.name, expected, stat.S_IMODE(original.st_mode) & 0o640,
+                         before_replace=before_replace)
+            timepoints["persistence"] = (time.monotonic_ns() - persist_started) // 1000
+            readback_started = time.monotonic_ns()
+            readback_parent = open_parent(path, False)
+            try:
+                actual, actual_revision, actual_stat = read_persisted_document(readback_parent, path)
+            finally:
+                os.close(readback_parent)
+            timepoints["read_back"] = (time.monotonic_ns() - readback_started) // 1000
+            if (actual_revision == operation["result_revision"] and actual == expected
+                    and file_identity(actual_stat) == operation["prepared_identity"]):
+                finish_operation(operation, "persisted_verified", "independent_readback")
+            else:
+                finish_operation(operation, "published_superseded", "readback_diverged")
+        timepoints["lock_held"] = (time.monotonic_ns() - lock_start) // 1000
+
+
+def run_mutation_worker():
+    data = sys.stdin.buffer.readline(REQUEST_BYTES + 1)
+    if len(data) > REQUEST_BYTES:
+        raise MutationError("request_too_large")
+    spec = strict_json(data)
+    if (type(spec) is not dict or spec.keys() != {"operation", "claim", "session", "setting", "revision",
+                                                  "dispatch_until_ms", "owner_pid"}
+            or any(not mutation_token(spec[key]) for key in ("operation", "claim"))
+            or type(spec["owner_pid"]) is not int or type(spec["dispatch_until_ms"]) is not int
+            or not isinstance(spec["revision"], str) or not REVISION.fullmatch(spec["revision"]) or spec["setting"] not in RUNTIME_IDS):
+        raise MutationError("invalid_guard")
+    parent = spec["owner_pid"]
+    # Keep the worker subordinate to the runtime throughout the publication window.
+    if ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGKILL, 0, 0, 0) != 0:
+        raise MutationError("invalid_guard")
+    worker_guard(spec, parent)
+    with trusted_quickshell() as (_, executable):
+        process_identity(parent, executable)
+    with experimental_journal() as journal, mutation_lock(journal, min(spec["dispatch_until_ms"], monotonic_ms() + 250), "journal_busy"):
+        operation = load_operation(journal, spec["operation"])
+        if (operation["phase"] != "dispatching" or not secrets.compare_digest(operation["claim"], token_digest(spec["claim"]))
+                or any(operation[key] != spec[key] for key in ("session", "setting", "revision", "dispatch_until_ms"))):
+            raise MutationError("invalid_guard")
+        try:
+            guarded_publication(journal, operation, spec, parent)
+        except MutationError as error:
+            if operation["phase"] not in ("publishing", "terminal"):
+                finish_operation(operation, "cancelled" if str(error) == "cancelled_by_client" else "rejected", str(error))
+        except (OSError, ValueError, RecursionError):
+            if operation["phase"] != "publishing":
+                finish_operation(operation, "rejected", "publication_unavailable")
+        operation.pop("claim", None)
+        store_operation(journal, operation)
+
+
+def recover_publication(operation):
+    try:
+        with open_worker_preferences(monotonic_ms() + 250) as (parent, path):
+            document, revision, info = read_persisted_document(parent, path)
+            key = operation["setting"].rsplit(".", 1)[-1]
+            if (revision == operation["result_revision"] and document["sound"][key] == operation["target"]
+                    and file_identity(info) == operation["prepared_identity"]):
+                os.fsync(parent)
+                finish_operation(operation, "persisted_verified", "recovered_readback")
+                return
+            name = operation["prepared_name"]
+            if re.fullmatch(r"\.hikai-shell-[a-z0-9_]{8}", name):
+                candidate = os.stat(name, dir_fd=parent, follow_symlinks=False)
+                if stat.S_ISREG(candidate.st_mode) and candidate.st_uid == os.getuid() and file_identity(candidate) == operation["prepared_identity"]:
+                    os.unlink(name, dir_fd=parent)
+                    os.fsync(parent)
+    except (OSError, ValueError, RecursionError):
+        pass
+    finish_operation(operation, "publication_uncertain", "publication_unproven")
+
+
+def mutation_status(directory, request):
+    with mutation_lock(directory, monotonic_ms() + 250, "journal_busy"):
+        operation = load_operation(directory, request["operation"], request["client"])
+        if operation["phase"] in ("previewed", "authorized") and monotonic_ms() >= operation["expires_ms"]:
+            finish_operation(operation, "rejected", "preview_expired")
+            operation.pop("challenge", None)
+            store_operation(directory, operation)
+        elif operation["phase"] == "dispatching" and monotonic_ms() >= operation["dispatch_until_ms"]:
+            finish_operation(operation, "rejected", "dispatch_expired")
+            operation.pop("claim", None)
+            store_operation(directory, operation)
+        elif operation["phase"] == "publishing":
+            recover_publication(operation)
+            operation.pop("claim", None)
+            store_operation(directory, operation)
+    current_revision = None
+    runtime_state = "unverified"
+    runtime_reason = "not_eligible"
+    ipc_calls = 0
+    runtime_us = 0
+    try:
+        raw, values, source, current_revision = preference_snapshot()
+        if operation.get("outcome") in ("persisted_verified", "authorized_noop"):
+            if current_revision is None or current_revision != operation["result_revision"]:
+                runtime_reason = "revision_superseded" if current_revision else "preferences_unavailable"
+            else:
+                started = time.monotonic_ns()
+                setting_id = operation["setting"]
+                runtime, observed = runtime_observation((setting_id,), source, current_revision)
+                runtime_us = (time.monotonic_ns() - started) // 1000
+                ipc_calls = runtime["ipc_calls"]
+                effective = classify_effective(setting_value(setting_id, raw, values, source), observed.get(setting_id), runtime)
+                if runtime.get("instance") != operation["session"]:
+                    runtime_reason = "session_changed" if runtime.get("instance") else effective["reason"]
+                elif (runtime["compositor"] == "niri" and effective["status"] == "verified"
+                      and effective["value"] == operation["target"]):
+                    runtime_state, runtime_reason = "verified", "configured_consumer"
+                else:
+                    runtime_reason = effective["reason"] if effective["status"] != "verified" else "runtime_ineligible"
+    except (OSError, ValueError, RecursionError):
+        runtime_reason = "preferences_unavailable"
+    if operation.get("outcome") in ("persisted_verified", "authorized_noop"):
+        with mutation_lock(directory, monotonic_ms() + 250, "journal_busy"):
+            latest = load_operation(directory, operation["operation"])
+            evidence = latest.get("runtime_verification")
+            if evidence is None or (evidence["status"] != "verified" and runtime_state == "verified"):
+                latest["runtime_verification"] = {"status": runtime_state, "reason": runtime_reason,
+                                                   "revision": current_revision, "observed_ms": monotonic_ms()}
+                store_operation(directory, latest)
+    return {**operation_result(operation), "observation": {"current_revision": current_revision,
+            "runtime": runtime_state, "reason": runtime_reason, "ipc_calls": ipc_calls, "runtime_us": runtime_us}}
+
+
+def mutation_response(request):
+    action = request["op"]
+    keys = {"version", "request_id", "op", "fixture", "client"}
+    keys |= {"setting", "target", "channel"} if action == "preview" else {"operation"}
+    if action == "authorize":
+        keys |= {"challenge", "decision"}
+    if request.keys() != keys:
+        return {"status": "invalid_request_fields"}
+    tokens = keys & {"fixture", "client", "operation", "challenge"}
+    if any(not mutation_token(request[key]) for key in tokens) or (
+            action == "authorize" and request["decision"] not in ("approve", "decline")):
+        return {"status": "invalid_authorization"}
+    try:
+        with experimental_journal(request["fixture"]) as directory:
+            if action == "preview":
+                return preview_mutation(directory, request)
+            if action == "authorize":
+                return mutate_operation_state(directory, request)
+            if action == "cancel":
+                return cancel_mutation(directory, request)
+            if action == "commit":
+                return commit_mutation(directory, request)
+            return mutation_status(directory, request)
+    except MutationError as error:
+        return {"status": str(error)}
+    except (OSError, ValueError, RecursionError, KeyError, TypeError):
+        return {"status": "experiment_unavailable"}
+
+
 def settings_response(data):
     response = {"version": SETTINGS_PROTOCOL, "preference_schema": DEFAULTS["version"],
                 "provider": SETTINGS_PROVIDER, "request_id": None, "op": None}
@@ -816,11 +1421,14 @@ def settings_response(data):
             raise SettingsProtocolError("invalid_request_id")
         response["request_id"] = request_id
         op = request.get("op")
+        version = request.get("version")
+        if type(version) is int and version == MUTATION_SETTINGS_PROTOCOL and op in MUTATION_OPERATIONS:
+            response.update(version=version, op=op)
+            return {**response, **mutation_response(request)}
         if op not in ("capabilities", "describe", "get"):
             raise SettingsProtocolError("unsupported_operation")
         response["op"] = op
-        version = request.get("version")
-        if type(version) is not int or version not in (SETTINGS_PROTOCOL, RUNTIME_SETTINGS_PROTOCOL):
+        if type(version) is not int or version not in (SETTINGS_PROTOCOL, RUNTIME_SETTINGS_PROTOCOL, MUTATION_SETTINGS_PROTOCOL):
             raise SettingsProtocolError("unsupported_protocol")
         response["version"] = version
         expected = {"version", "request_id", "op"}
@@ -830,7 +1438,7 @@ def settings_response(data):
             raise SettingsProtocolError("invalid_request_fields")
         if op == "capabilities":
             capabilities = {**response, "status": "ok", "ids": list(PILOT_LABELS), "write": False}
-            if version == RUNTIME_SETTINGS_PROTOCOL:
+            if version >= RUNTIME_SETTINGS_PROTOCOL:
                 capabilities["runtime_ids"] = list(RUNTIME_IDS)
             return capabilities
         ids = request["ids"]
@@ -842,7 +1450,7 @@ def settings_response(data):
             raise SettingsProtocolError("unsupported_setting")
         if op == "describe":
             definitions = [setting_definition(i) for i in ids]
-            if version == RUNTIME_SETTINGS_PROTOCOL:
+            if version >= RUNTIME_SETTINGS_PROTOCOL:
                 for definition in definitions:
                     definition["access"]["verify_runtime"] = definition["id"] in RUNTIME_IDS
             return {**response, "status": "ok", "settings": definitions}
@@ -860,7 +1468,7 @@ def settings_response(data):
         return {**response, "status": "preferences_invalid"}
     output = {**response, "status": "ok", "document_source": source, "revision": revision,
               "settings": [setting_value(i, raw, values, source) for i in ids]}
-    if version == RUNTIME_SETTINGS_PROTOCOL:
+    if version >= RUNTIME_SETTINGS_PROTOCOL:
         requested = [i for i in ids if i in RUNTIME_IDS]
         output["runtime"] = None
         if requested:
@@ -887,6 +1495,12 @@ def serve_settings_protocol():
 if __name__ == "__main__":
     if sys.argv[1:] == ["settings-protocol"]:
         serve_settings_protocol()
+        sys.exit(0)
+    if sys.argv[1:] == ["settings-fixture-worker"]:
+        try:
+            run_mutation_worker()
+        except (OSError, ValueError, RecursionError, KeyError, TypeError):
+            sys.exit(1)
         sys.exit(0)
     try:
         print(json.dumps(run(sys.argv[1] if len(sys.argv) == 2 else "")))

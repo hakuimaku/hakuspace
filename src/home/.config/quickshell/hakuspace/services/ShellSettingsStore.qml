@@ -25,12 +25,13 @@ QtObject {
     property bool reloadQueued: false
     property bool snapshotInvalid: false
     property string writeFailure: ""
+    property string mutationTarget: ""
     readonly property bool dirty: JSON.stringify(values) !== JSON.stringify(savedValues)
     readonly property bool valid: validate(values)
     readonly property string conflictMessage: Object.keys(conflicts).length
         ? "Preferences changed on disk while you were editing: " + Object.keys(conflicts).join(", ") + ". Review or discard your draft before applying."
         : ""
-    readonly property bool canApply: ready && valid && !loading && !saving && !reloadQueued && !snapshotInvalid && !conflictMessage
+    readonly property bool canApply: ready && valid && !loading && !saving && !reloadQueued && !snapshotInvalid && !conflictMessage && !mutationTarget
     // Status edge remains independent from the legacy Taskbar request.
     readonly property string statusEdge: values.chrome.statusEdge
     readonly property string barVisibilityMode: (values.chrome && values.chrome.barVisibilityMode === "autohide") ? "autohide" : "always"
@@ -137,6 +138,7 @@ QtObject {
     // Update a validated draft atomically so Theme and every output react together.
     function setValue(section, key, value) {
         if (!ready || loading) return
+        if (mutationTarget && section === "sound" && (key === mutationTarget || key === "enabled")) return
         var draft = JSON.parse(JSON.stringify(values))
         if (!draft[section] || !Object.prototype.hasOwnProperty.call(draft[section], key)) return
         draft[section][key] = value
@@ -147,7 +149,7 @@ QtObject {
     }
     // Restore the confirmed snapshot immediately without writing to disk.
     function discard() {
-        if (saving || loading) return
+        if (saving || loading || mutationTarget) return
         values = JSON.parse(JSON.stringify(savedValues))
         conflicts = ({})
         writeFailure = ""
@@ -156,22 +158,39 @@ QtObject {
     }
     // Reset is a preview; users still choose Apply or Discard.
     function reset() {
-        if (!ready || saving || loading) return
+        if (!ready || saving || loading || mutationTarget) return
         values = defaults()
         reviewConflicts()
         statusMessage = ""
     }
     function queueReload() {
         reloadQueued = true
-        if (!loading && !saving) reloadTimer.restart()
+        if (!loading && !saving && !mutationTarget) reloadTimer.restart()
     }
     function reload() {
-        if (loading || saving) { reloadQueued = true; return }
+        if (loading || saving || mutationTarget) { reloadQueued = true; return }
         reloadTimer.stop()
         reloadQueued = false
         loading = true
         readProc.command = command("read")
         readProc.running = true
+    }
+    function mutationEligible(key, revision) {
+        return ["volume", "controls", "hover"].includes(key) && ready && valid && !loading && !saving
+            && !reloadQueued && !snapshotInvalid && !conflictMessage && acceptedObservation
+            && acceptedObservation.canonical && acceptedObservation.source === "persisted"
+            && acceptedObservation.revision === revision && values.sound.enabled && savedValues.sound.enabled
+            && sameValue(values.sound[key], savedValues.sound[key])
+    }
+    function guardMutation(key, revision) {
+        if (mutationTarget || !mutationEligible(key, revision)) return false
+        mutationTarget = key
+        return true
+    }
+    function releaseMutation(key) {
+        if (mutationTarget !== key) return
+        mutationTarget = ""
+        queueReload()
     }
     function sameValue(a, b) {
         return a === b || JSON.stringify(a) === JSON.stringify(b)
