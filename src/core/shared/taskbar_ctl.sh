@@ -44,7 +44,11 @@ set_layout() {
         *) printf 'Invalid layout target\n' >&2; return 2 ;;
     esac
     if ! haku_qs_mode; then
-        printf 'Taskbar is available in Hikai only.\n' >&2
+        if [[ "$1" == cycle ]]; then
+            printf 'Layout cycling is available in Hikai only.\n' >&2
+        else
+            printf 'Taskbar is available in Hikai only.\n' >&2
+        fi
         return 2
     fi
     local result
