@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens desktop-shortcut selection or delegates explicit discovery, addition and creation.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"launcher","interface":"gen_shortcut.sh"}
+# HAKU-TAGS: desktop, shortcuts, entries
 
 # Public compatibility facade for desktop shortcut operations.
 # Classic picker UI is isolated in shortcut_rofi.sh; discovery/mutations live

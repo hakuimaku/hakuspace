@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Renders and manages the GTK desktop icon grid and its file interactions.
+# HAKU-META: {"v":1,"scope":"shared","kind":"service","domain":"desktop","interface":"desktop_icons.py"}
+# HAKU-TAGS: icons, desktop, files
 """Hakuspace desktop icon manager."""
 
 import concurrent.futures

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Shows clipboard history in Rofi and copies the selected history entry.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"clipboard","interface":"clipboard_rofi.sh"}
+# HAKU-TAGS: clipboard, history, rofi
 
 # Classic clipboard-history picker frontend.
 # Selection UI lives here; history lifecycle/actions are delegated to the

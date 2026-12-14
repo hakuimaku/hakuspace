@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Provides Rofi flows for adding or creating desktop shortcuts.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"launcher","interface":"shortcut_rofi.sh"}
+# HAKU-TAGS: desktop, shortcuts, rofi
 
 # Classic Rofi frontend for desktop-shortcut discovery/selection.
 # Selection is UI-only; discovery and copy mutations belong to shortcut_ctl.sh.

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Resolves Classic color schemes and renders palette and Labwc theme assets.
+# HAKU-META: {"v":1,"scope":"classic","kind":"controller","domain":"appearance","interface":"classic_palette.py"}
+# HAKU-TAGS: palette, classic, colors
 """Classic 9-scheme palette catalog, HSL classifier with hysteresis, and token renderer."""
 
 import argparse

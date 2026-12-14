@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Routes status-bar startup, toggling and layout actions to Classic or Hikai.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"shell-chrome","interface":"statusbar_manager.sh"}
+# HAKU-TAGS: statusbar, waybar, layout
 
 # Public compatibility facade for status bar management (Classic Waybar and Hikai Topbar/Leftbar).
 # Keep this basename/CLI stable for keybinds, startup files and user configs.

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Captures a region or full screen, saves it and copies the result to the clipboard.
+# HAKU-META: {"v":1,"scope":"shared","kind":"command","domain":"capture","interface":"screenshot.sh"}
+# HAKU-TAGS: screenshot, clipboard, wayland
 
 # Include SCREENSHOT_DIR
 [ -f "$HOME/hakucfg/setting.sh" ] && source "$HOME/hakucfg/setting.sh"

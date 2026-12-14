@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Inspects, recolors and restores supported accent-bearing icon themes.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"appearance","interface":"haku_icon_accent.py"}
+# HAKU-TAGS: icons, accent, backups
 """HakuSpace: safely edit embedded KDE highlight colors in user icon themes."""
 import argparse
 import contextlib

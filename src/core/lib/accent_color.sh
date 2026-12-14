@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Provides a shell function that normalizes valid hex accents or returns a white fallback.
+# HAKU-META: {"v":1,"scope":"lib","kind":"library","domain":"appearance","interface":"accent_color.sh"}
+# HAKU-TAGS: accent, colors, validation
 
 # Validate seeds without changing their brightness before pair derivation.
 accent_color_or_fallback() {

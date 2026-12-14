@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Streams fresh Dock icon URLs as the GTK theme or resolved icon files change.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"service","domain":"shell-chrome","interface":"dock_icon_watch.py"}
+# HAKU-TAGS: dock, icons, watcher
 """Stream fresh Dock icon file URLs when GTK themes or displayed files change."""
 import configparser
 import json

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens the Classic application or emoji launcher in Rofi.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"launcher","interface":"launcher_rofi.sh"}
+# HAKU-TAGS: apps, emoji, rofi
 set -euo pipefail
 
 # Classic launcher frontend. Presentation only; backend routing stays in

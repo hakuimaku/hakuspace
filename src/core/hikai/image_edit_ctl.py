@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Inspects source images and renders edits as separate outputs using an image-edit session payload.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"media","interface":"image_edit_ctl.py"}
+# HAKU-TAGS: image, crop, annotation
 """Inspect and atomically render non-destructive image editor sessions."""
 import argparse
 import json

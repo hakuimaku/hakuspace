@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Shows the Classic power menu and delegates the selected system or session action.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"session","interface":"power_rofi.sh"}
+# HAKU-TAGS: power, session, rofi
 
 # Classic power-menu frontend. Owns icons/menu geometry only; explicit power
 # actions are delegated by stable ID to the headless controller.

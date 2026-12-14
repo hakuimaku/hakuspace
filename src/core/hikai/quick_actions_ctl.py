@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Reports and toggles Sidebar Quick Actions through the relevant system owners.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"session","interface":"quick_actions_ctl.py"}
+# HAKU-TAGS: quick-actions, system, toggles
 """Read and toggle Sidebar Quick Actions through existing system owners."""
 
 import json

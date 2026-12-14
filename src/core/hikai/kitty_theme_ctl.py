@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Renders and applies Hikai's Kitty light palette or restores dark-mode behavior.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"appearance","interface":"kitty_theme_ctl.py"}
+# HAKU-TAGS: kitty, palette, theme
 """Apply Hikai's live Light palette without rewriting custom Kitty settings."""
 
 import argparse

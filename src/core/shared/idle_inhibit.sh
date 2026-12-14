@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Reports or changes manual idle inhibition and can consider audio playback.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"session","interface":"idle_inhibit.sh"}
+# HAKU-TAGS: idle, inhibitors, keep-awake
 
 # Share manual and audio inhibition between native idle and Classic hypridle.
 

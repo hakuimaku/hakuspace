@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Turns display outputs on or off using the active supported compositor.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"display","interface":"dpms_handler.sh"}
+# HAKU-TAGS: dpms, power, outputs
 
 # This script handles DPMS commands for different window managers.
 

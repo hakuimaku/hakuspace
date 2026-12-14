@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Prints a key-value snapshot of host hardware and resource usage for Hikai.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"processes","interface":"sysstats_snapshot.sh"}
+# HAKU-TAGS: system, metrics, telemetry
 # Headless system statistics snapshot collector.
 # Emits key=value lines on stdout. Read-only and non-interactive.
 

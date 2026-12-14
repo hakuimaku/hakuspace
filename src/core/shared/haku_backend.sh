@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Orchestrates Classic and Hikai transitions, verifies health and recovers to Classic.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"session","interface":"haku_backend.sh"}
+# HAKU-TAGS: backend, handoff, recovery
 
 # CLI for switching HakuSpace backends.
 # Complete filename migration before any state consumer starts.

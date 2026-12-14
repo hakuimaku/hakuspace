@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens, closes or toggles the Hikai Navigation surface.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"launcher","interface":"navigation.sh"}
+# HAKU-TAGS: navigation, panel, hikai
 
 # shellcheck source=/dev/null
 source "${HAKU_BIN_DIR:-$HOME/.local/bin}/haku_backend_lib.sh" || exit 1

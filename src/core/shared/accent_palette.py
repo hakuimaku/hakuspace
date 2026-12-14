@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Derives dark- and light-surface accents from one seed color.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"appearance","interface":"accent_palette.py"}
+# HAKU-TAGS: accent, contrast, colors
 """Derive matching accents with readable contrast on every Hikai surface."""
 
 import colorsys

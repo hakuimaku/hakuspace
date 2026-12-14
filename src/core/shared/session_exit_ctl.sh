@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Reports selected process usage and orchestrates cleanup and desktop session exit.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"session","interface":"session_exit_ctl.sh"}
+# HAKU-TAGS: logout, cleanup, processes
 
 # Headless session-exit controller.
 # Process reporting and destructive cleanup live here; user confirmation belongs

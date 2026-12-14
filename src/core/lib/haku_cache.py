@@ -1,3 +1,6 @@
+# HAKU-DESC: Resolves disposable cache paths and renders the Classic wallpaper image reference.
+# HAKU-META: {"v":1,"scope":"lib","kind":"library","domain":"storage","interface":"haku_cache.py"}
+# HAKU-TAGS: cache, wallpaper, xdg
 """Resolve disposable cache paths and publish Classic wallpaper image references."""
 import json
 import os

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Routes notification center, do-not-disturb, clear and count actions to the active shell.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"notifications","interface":"notif.sh"}
+# HAKU-TAGS: notifications, dnd, center
 
 # Facade for notification center
 

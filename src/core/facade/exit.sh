@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens session-exit confirmation or forwards process report and immediate exit requests.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"session","interface":"exit.sh"}
+# HAKU-TAGS: logout, cleanup, confirmation
 
 # Public compatibility facade for the safe session-exit flow.
 # Classic confirmation lives in exit_rofi.sh; cleanup/WM quit is headless.

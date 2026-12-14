@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Provides the Classic login-shell picker, authorization prompts and restart choices.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"session","interface":"shell_rofi.sh"}
+# HAKU-TAGS: login-shell, authentication, rofi
 
 # Global login-shell picker frontend for HakuSpace.
 # Supports both Classic (Rofi) and Hikai (Quickshell) layer interfaces.

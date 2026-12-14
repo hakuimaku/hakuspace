@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Validates, migrates and persists native Hikai shell preferences.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"settings","interface":"hikai_settings_ctl.py"}
+# HAKU-TAGS: preferences, shell, validation
 """Validate and atomically persist native Hikai shell preferences."""
 import copy
 import fcntl

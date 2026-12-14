@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Reads choices from stdin and returns the selection from Rofi or native Hikai IPC.
+# HAKU-META: {"v":1,"scope":"lib","kind":"controller","domain":"launcher","interface":"haku_pick.sh"}
+# HAKU-TAGS: picker, rofi, quickshell
 
 # haku_pick.sh - Universal selector (dmenu replacement) for HakuSpace
 # Reads items from stdin and outputs the selected item to stdout.

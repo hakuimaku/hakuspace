@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Provides mappings and checks for HakuSpace-managed GTK, icon and cursor variants.
+# HAKU-META: {"v":1,"scope":"lib","kind":"library","domain":"appearance","interface":"haku_appearance.sh"}
+# HAKU-TAGS: gtk, icons, cursor
 # Shared appearance defaults and managed-family backend/mode mapping.
 HAKU_GTK_THEME="${HAKU_GTK_THEME:-Hikaide}"
 HAKU_ICON_THEME="${HAKU_ICON_THEME:-Hikaide-Symbols}"

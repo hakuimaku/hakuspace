@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Resolves and caches a GTK theme icon path for a specified application.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"shell-chrome","interface":"taskbar_geticon.sh"}
+# HAKU-TAGS: icons, desktop-entries, lookup
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
         cat <<'EOF'

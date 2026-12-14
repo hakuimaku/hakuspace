@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Loads, saves and queries canonical theme values and provides a Classic GTK override helper.
+# HAKU-META: {"v":1,"scope":"lib","kind":"library","domain":"appearance","interface":"haku_theme.sh"}
+# HAKU-TAGS: theme, state, gtk
 
 # Haku Theme state and rendering model:
 # - ~/.local/state/hakuspace/state/[theme].appearance.env is the single source of truth for

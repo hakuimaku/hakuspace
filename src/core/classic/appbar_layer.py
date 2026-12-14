@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Runs the Classic left AppBar for pinned apps, window controls and workspace actions.
+# HAKU-META: {"v":1,"scope":"classic","kind":"service","domain":"shell-chrome","interface":"appbar_layer.py"}
+# HAKU-TAGS: appbar, windows, wayland
 """Classic mode vertical left AppBar (GTK3 LayerShell + zwlr_foreign_toplevel_manager_v1)."""
 
 import argparse

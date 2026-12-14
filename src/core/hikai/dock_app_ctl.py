@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Validates selected Dock application process identities and sends termination when allowed.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"processes","interface":"dock_app_ctl.py"}
+# HAKU-TAGS: dock, terminate, memory
 """Terminate the selected compositor application's processes after a RAM check."""
 import json
 import os

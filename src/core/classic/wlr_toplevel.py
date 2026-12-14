@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Implements the Wayland foreign-toplevel client used by the Classic AppBar.
+# HAKU-META: {"v":1,"scope":"classic","kind":"library","domain":"compositor","interface":"wlr_toplevel.py"}
+# HAKU-TAGS: wayland, windows, protocol
 """Minimal pure-Python Wayland client for zwlr_foreign_toplevel_manager_v1."""
 
 from dataclasses import dataclass, field

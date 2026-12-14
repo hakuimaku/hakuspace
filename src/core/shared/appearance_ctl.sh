@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Reports and applies selected GTK, icon, cursor and accent settings for the active shell.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"appearance","interface":"appearance_ctl.sh"}
+# HAKU-TAGS: gtk, icons, cursor
 # Appearance policy for optional assets; the safe accent engine is HakuSpace core.
 set -u
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

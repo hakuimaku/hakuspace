@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Selects a recording mode and optional microphone through Rofi.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"capture","interface":"record_rofi.sh"}
+# HAKU-TAGS: recording, audio, rofi
 
 # Classic screen-recorder picker frontend. Owns only mode/source selection;
 # recording lifecycle is delegated to record_ctl.sh using stable IDs.

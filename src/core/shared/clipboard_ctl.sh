@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Manages clipboard watchers and lists, previews, copies or wipes cliphist entries.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"clipboard","interface":"clipboard_ctl.sh"}
+# HAKU-TAGS: clipboard, history, wayland
 
 # Headless clipboard-history controller.
 # Owns cliphist watcher lifecycle and explicit history actions.

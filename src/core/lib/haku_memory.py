@@ -1,3 +1,6 @@
+# HAKU-DESC: Provides Linux process memory and file descriptor sampling helpers.
+# HAKU-META: {"v":1,"scope":"lib","kind":"library","domain":"processes","interface":"haku_memory.py"}
+# HAKU-TAGS: memory, procfs, metrics
 """Read Linux process metrics without retaining process resources between samples."""
 import os
 from pathlib import Path

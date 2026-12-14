@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Routes the HakuMenu opener to Classic Rofi or native Hikai IPC.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"launcher","interface":"hakumenu.sh"}
+# HAKU-TAGS: hakumenu, apps, menu
 set -euo pipefail
 
 # Stable HakuMenu entrypoint. Classic opens the Rofi frontend; Hikai opens the

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Coordinates idle dimming, restoration, output power and recovery under a runtime lock.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"session","interface":"idle_actions.sh"}
+# HAKU-TAGS: idle, brightness, dpms
 
 # Serialize reversible idle effects and retain recovery markers across shell crashes.
 set -eu

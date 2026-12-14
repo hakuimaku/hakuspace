@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Shows Niri animation presets in Rofi and sends selections to the animation controller.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"compositor","interface":"niri_animation_rofi.sh"}
+# HAKU-TAGS: niri, animation, rofi
 
 # Classic Niri animation frontend. Owns Rofi mode/script-mode UX only and
 # delegates all KDL state and mutation to niri_animation_ctl.sh.

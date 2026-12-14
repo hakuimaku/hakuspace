@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Validates and persists HakuSpace dashboard agenda and to-do entries.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"storage","interface":"agenda_store_ctl.py"}
+# HAKU-TAGS: agenda, todos, dashboard
 """Headless persistent storage controller for HakuSpace dashboard agenda/todo items."""
 
 import datetime

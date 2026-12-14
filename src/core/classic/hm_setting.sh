@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Provides the Classic HakuMenu Settings mode and dispatches selected settings actions.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"settings","interface":"hm_setting.sh"}
+# HAKU-TAGS: hakumenu, classic, rofi
 
 spawn() {
     (

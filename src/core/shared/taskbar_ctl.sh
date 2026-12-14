@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Coordinates Hikai Taskbar layouts and delegates Classic AppBar-compatible operations.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"shell-chrome","interface":"taskbar_ctl.sh"}
+# HAKU-TAGS: layout, taskbar, appbar
 
 # Headless Taskbar/AppBar domain/controller API.
 #

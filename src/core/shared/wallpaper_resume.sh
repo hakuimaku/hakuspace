@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Restores the saved Classic wallpaper at startup or after Hikai hands off ownership.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"wallpaper","interface":"wallpaper_resume.sh"}
+# HAKU-TAGS: wallpaper, startup, classic
 
 # This script is used to resume the wallpaper after startup.
 # Classic restores canonical state after native Hikai releases ownership.

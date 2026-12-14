@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Manages Hikai wallpaper discovery, native video proxies and two-phase wallpaper selection.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"wallpaper","interface":"wallpaper_ctl.py"}
+# HAKU-TAGS: video, proxy, cache
 """Native Hikai discovery, proxy cache and two-phase wallpaper selection."""
 import argparse
 import contextlib

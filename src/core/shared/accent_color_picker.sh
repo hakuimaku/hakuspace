@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens a color picker and forwards the chosen accent to the theme controller.
+# HAKU-META: {"v":1,"scope":"shared","kind":"command","domain":"appearance","interface":"accent_color_picker.sh"}
+# HAKU-TAGS: accent, picker, colors
 
 # Public color-picker helper. The picker remains presentation; canonical theme
 # mutation/render/apply is delegated to theme_ctl.sh.

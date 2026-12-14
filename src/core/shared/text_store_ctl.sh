@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Manages private Bio and Quick Note paths, reads and atomic text writes.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"storage","interface":"text_store_ctl.sh"}
+# HAKU-TAGS: notes, bio, persistence
 
 # Headless text store controller for HakuSpace user notes and bio.
 # Owns storage initialization, directory permissions (0700), file permissions (0600),

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Renders backend-specific HakuSpace theme files from state and templates.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"appearance","interface":"gen_style.sh"}
+# HAKU-TAGS: theme, render, templates
 
 source "${HAKU_BIN_DIR:-$HOME/.local/bin}/haku_theme.sh" || exit 1
 if [[ -f "${HAKU_BIN_DIR:-$HOME/.local/bin}/haku_appearance.sh" ]]; then

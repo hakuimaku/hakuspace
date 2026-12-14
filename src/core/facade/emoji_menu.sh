@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens emoji selection or forwards explicit list, history and copy requests.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"clipboard","interface":"emoji_menu.sh"}
+# HAKU-TAGS: emoji, clipboard, picker
 
 # Public compatibility facade for emoji menu.
 # No args preserves the Classic picker or opens the Hikai Action Layer menu.

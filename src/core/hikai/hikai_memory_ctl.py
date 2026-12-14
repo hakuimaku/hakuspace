@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Samples Hikai process memory and records policy reservations for engine recycling.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"processes","interface":"hikai_memory_ctl.py"}
+# HAKU-TAGS: memory, metrics, recycling
 """Sample Hikai and reserve infrequent engine recycling in registered shell state."""
 import argparse
 import fcntl

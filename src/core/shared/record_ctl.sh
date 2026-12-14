@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Reports recorder state and starts or stops explicit screen and audio capture modes.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"capture","interface":"record_ctl.sh"}
+# HAKU-TAGS: recording, audio, portal
 
 # Headless screen-recording controller.
 # Owns capture/audio lifecycle and explicit mode/source actions; picker UI lives

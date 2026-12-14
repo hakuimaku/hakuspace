@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Reads audio devices and streams and applies explicit default, volume, mute and routing changes.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"audio","interface":"dashboard_devices_ctl.py"}
+# HAKU-TAGS: pipewire, mixer, devices
 """On-demand PipeWire/PulseAudio mixer controller for Hikai Dashboard."""
 
 import json

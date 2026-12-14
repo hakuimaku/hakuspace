@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Dispatches explicit system power and session actions used by shell frontends.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"session","interface":"power_ctl.sh"}
+# HAKU-TAGS: power, suspend, logout
 
 # Headless power/session action controller.
 # Presentation and action selection belong in frontend/classic.

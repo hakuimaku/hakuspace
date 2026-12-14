@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Reads and updates shared app pins and icon size while preserving comments in the pin document.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"shell-chrome","interface":"pinned_apps_ctl.py"}
+# HAKU-TAGS: dock, pins, desktop-entries
 """Edit the shared Classic/Hikai Waybar pin document without rewriting its comments."""
 import configparser
 import fcntl

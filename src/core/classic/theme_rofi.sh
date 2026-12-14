@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Shows Classic theme actions for accent, palette and typography.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"appearance","interface":"theme_rofi.sh"}
+# HAKU-TAGS: theme, typography, rofi
 
 # Classic theme frontend. Owns Rofi presentation/selection only and delegates
 # all canonical theme mutation to the headless theme_ctl.sh backend.

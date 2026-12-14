@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Applies generated style to the active compositor and desktop components.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"appearance","interface":"apply_style.sh"}
+# HAKU-TAGS: theme, reload, compositor
 
 source "${HAKU_BIN_DIR:-$HOME/.local/bin}/haku_backend_lib.sh" || exit 1
 

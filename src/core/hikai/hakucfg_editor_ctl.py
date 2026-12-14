@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Lists, validates, backs up and edits supported UTF-8 files under hakucfg config and wm directories.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"settings","interface":"hakucfg_editor_ctl.py"}
+# HAKU-TAGS: config-editor, validation, reload
 """Safely edit UTF-8 files below hakucfg/wm and hakucfg/config."""
 import fcntl
 import hashlib

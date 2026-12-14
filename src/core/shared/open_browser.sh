@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Launches the configured HTTPS browser desktop entry or falls back to xdg-open.
+# HAKU-META: {"v":1,"scope":"shared","kind":"command","domain":"launcher","interface":"open_browser.sh"}
+# HAKU-TAGS: browser, https, desktop
 
 # This script opens the default web browser or the browser set for handling HTTPS links.
 

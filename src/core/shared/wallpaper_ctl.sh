@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Discovers and applies image or video wallpapers, manages previews and synchronizes accent.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"wallpaper","interface":"wallpaper_ctl.sh"}
+# HAKU-TAGS: wallpaper, selection, thumbnails
 
 # Headless wallpaper controller.
 # Owns discovery, explicit apply/stop actions, thumbnail cache, and accent sync.

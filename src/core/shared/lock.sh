@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Requests native Hikai lock and falls back to hyprlock if native locking is unavailable.
+# HAKU-META: {"v":1,"scope":"shared","kind":"command","domain":"session","interface":"lock.sh"}
+# HAKU-TAGS: lock, security, hyprlock
 
 # This script locks the screen using Hikai native session lock in Hikai mode,
 # and hyprlock in Classic mode or as a fail-closed fallback.

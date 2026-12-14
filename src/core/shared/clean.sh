@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Prompts before running the available package manager's cache or store cleanup.
+# HAKU-META: {"v":1,"scope":"shared","kind":"command","domain":"maintenance","interface":"clean.sh"}
+# HAKU-TAGS: packages, cleanup, disk
 
 echo "Cleaning cache and logs..."
 echo "This will remove all files in ~/.cache and clear journal logs older than 2 weeks."

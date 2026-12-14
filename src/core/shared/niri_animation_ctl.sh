@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Lists marked Niri animation presets and validates and updates the chosen preset in KDL.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"compositor","interface":"niri_animation_ctl.sh"}
+# HAKU-TAGS: niri, animation, kdl
 
 # Headless Niri animation controller.
 # Owns KDL discovery/state/mutation only; picker UI belongs in frontend/classic.

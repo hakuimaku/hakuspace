@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Reads and updates the saved request for the native Hikai Dockbar.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"shell-chrome","interface":"dockbar_ctl.sh"}
+# HAKU-TAGS: dockbar, visibility, state
 
 # Control the native compact Dockbar request without starting legacy processes.
 # Load canonical paths without initializing state during status queries.

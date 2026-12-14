@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Toggles the floating Hikai Task Manager or reports that Classic lacks it.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"processes","interface":"task_manager.sh"}
+# HAKU-TAGS: task-manager, panel, hikai
 set -euo pipefail
 
 # shellcheck source=/dev/null

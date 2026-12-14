@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Watches logind session events and delays sleep while the native lock is being secured.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"service","domain":"session","interface":"idle_session_watch.py"}
+# HAKU-TAGS: idle, logind, lock
 """Bridge the current logind session and hold a sleep delay until native lock is secure."""
 import json
 import os

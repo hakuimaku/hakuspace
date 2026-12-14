@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens the application or emoji launcher for the active shell backend.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"launcher","interface":"launcher.sh"}
+# HAKU-TAGS: apps, emoji, picker
 set -euo pipefail
 
 # Public launcher facade. Keep this basename stable for existing keybinds.

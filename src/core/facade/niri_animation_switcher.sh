@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens animation selection or forwards explicit Niri preset queries and updates.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"compositor","interface":"niri_animation_switcher.sh"}
+# HAKU-TAGS: niri, animation, presets
 
 # Public compatibility facade for Niri animation selection.
 # No-arg behavior remains the Classic Rofi UI; explicit state commands are

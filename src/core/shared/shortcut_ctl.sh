@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Finds desktop entries and adds or creates shortcuts in the desktop directory.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"launcher","interface":"shortcut_ctl.sh"}
+# HAKU-TAGS: desktop, shortcuts, entries
 
 # Headless desktop-shortcut controller.
 # Owns discovery and filesystem mutations only; no picker/frontend dependencies.

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens a wallpaper browser or forwards explicit discovery, apply, status and preview requests.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"wallpaper","interface":"wallpaper_select.sh"}
+# HAKU-TAGS: wallpaper, images, video
 
 # Public compatibility facade for wallpaper selection.
 # Classic presentation lives in wallpaper_rofi.sh; explicit actions are headless.

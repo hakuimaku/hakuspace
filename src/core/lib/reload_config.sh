@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Reloads the active compositor configuration and restores an interrupted night-light process when needed.
+# HAKU-META: {"v":1,"scope":"lib","kind":"controller","domain":"compositor","interface":"reload_config.sh"}
+# HAKU-TAGS: reload, compositor, night-light
 
 # This script reloads the configuration for 4 WMs: Hyprland, Niri, MangoWM and Labwc
 

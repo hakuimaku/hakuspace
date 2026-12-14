@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Converts discovered desktop entries into JSON metadata for the shortcut picker.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"launcher","interface":"shortcut_metadata.py"}
+# HAKU-TAGS: desktop-entries, metadata, picker
 """Convert discovered desktop entries to native picker metadata."""
 
 import configparser

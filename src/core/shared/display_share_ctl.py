@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Discovers display outputs and applies, rolls back or stops wired screen projection.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"display","interface":"display_share_ctl.py"}
+# HAKU-TAGS: projection, outputs, mirroring
 """Headless wired screen-sharing / display projection controller across Wayland WMs."""
 
 from __future__ import annotations

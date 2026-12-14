@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens clipboard history or delegates explicit list, copy, watcher and wipe operations.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"clipboard","interface":"clipboard_menu.sh"}
+# HAKU-TAGS: clipboard, history, picker
 
 # Public compatibility facade for clipboard history.
 # No args preserves the Classic picker. Explicit commands expose the headless

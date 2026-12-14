@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Controls desktop icon process startup, visibility and style reload.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"desktop","interface":"desktop_icons_manager.sh"}
+# HAKU-TAGS: icons, lifecycle, desktop
 
 # This script manages the state of desktop icons
 # Toggle them on/off, reload them, or restore the previous state at startup.

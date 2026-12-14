@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens the shell-backend menu or forwards explicit switch, status and recovery operations.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"session","interface":"backend_switcher.sh"}
+# HAKU-TAGS: backend, shell, recovery
 
 # Public compatibility facade for shell backend selection and switching.
 # Interactive mode routes Classic to Rofi and Hikai to the Action Layer;

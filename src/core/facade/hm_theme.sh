@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Provides the Classic HakuMenu Theme mode and dispatches selected desktop appearance actions.
+# HAKU-META: {"v":1,"scope":"facade","kind":"adapter","domain":"appearance","interface":"hm_theme.sh"}
+# HAKU-TAGS: hakumenu, theme, classic
 
 spawn() {
     (

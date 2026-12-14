@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Toggles the Cloudflare WARP connection according to its current CLI status.
+# HAKU-META: {"v":1,"scope":"shared","kind":"command","domain":"network","interface":"warp_toggle.sh"}
+# HAKU-TAGS: warp, vpn, connection
 
 # This script toggles the Cloudflare WARP connection on or off.
 

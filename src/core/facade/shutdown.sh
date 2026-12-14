@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens power controls or dispatches explicit system power and session actions.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"session","interface":"shutdown.sh"}
+# HAKU-TAGS: power, suspend, logout
 
 # Public compatibility facade for the power menu.
 # Classic presentation lives in power_rofi.sh; explicit actions are headless.

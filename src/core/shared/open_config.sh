@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens existing compositor and desktop configuration files in VS Code.
+# HAKU-META: {"v":1,"scope":"shared","kind":"command","domain":"settings","interface":"open_config.sh"}
+# HAKU-TAGS: config, editor, compositor
 set -euo pipefail
 
 # This script opens various configuration files in VS Code, depending on the current window manager.

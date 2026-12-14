@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Returns HakuSpace checkout, operating-system, session and hardware information for Settings.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"settings","interface":"hakuspace_info_ctl.py"}
+# HAKU-TAGS: about, system, repository
 """Read local HakuSpace repository and session information for Settings Info."""
 import json
 import os

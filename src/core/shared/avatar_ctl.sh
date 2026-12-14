@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Reports and replaces the HakuSpace user's normalized avatar image.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"media","interface":"avatar_ctl.sh"}
+# HAKU-TAGS: avatar, image, profile
 
 # Headless avatar controller for HakuSpace user-data.
 # Owns avatar state validation, atomic copy, persistence, and cleanup.

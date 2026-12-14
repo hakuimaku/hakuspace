@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Reads and applies canonical font, accent and Classic palette settings.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"appearance","interface":"theme_ctl.sh"}
+# HAKU-TAGS: font, accent, palette
 
 # Headless theme mutation/controller API.
 # Owns canonical theme state mutation and render/apply orchestration only.

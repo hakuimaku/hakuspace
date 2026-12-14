@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Lists supported login shells and performs approved login-shell changes.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"session","interface":"shell_ctl.sh"}
+# HAKU-TAGS: login-shell, authentication, accounts
 
 # Headless login-shell controller.
 # Owns supported-shell discovery, /etc/shells registration and chsh mutation.

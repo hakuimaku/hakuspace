@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Repairs selected MIME icon aliases and rebuilds caches in user icon themes.
+# HAKU-META: {"v":1,"scope":"shared","kind":"command","domain":"appearance","interface":"fix_icon_theme.sh"}
+# HAKU-TAGS: icons, symlinks, cleanup
 set -eo pipefail
 
 # This script fixes icon themes by creating symlinks for certain icons that may be missing or incorrectly named.

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Routes window traversal and overview requests to Hikai or supported Classic compositor actions.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"compositor","interface":"window_navigator.sh"}
+# HAKU-TAGS: windows, overview, navigation
 set -euo pipefail
 
 # shellcheck source=/dev/null

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Manages Classic Waybar startup, visibility, reload and process lifecycle.
+# HAKU-META: {"v":1,"scope":"classic","kind":"controller","domain":"shell-chrome","interface":"waybar_ctl.sh"}
+# HAKU-TAGS: waybar, statusbar, classic
 
 # Headless Waybar controller API.
 # Owns Waybar config presence checks and process lifecycle.

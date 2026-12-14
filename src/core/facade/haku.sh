@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens or clears the Haku desktop widgets using Kitty and compositor-specific placement.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"widgets","interface":"haku.sh"}
+# HAKU-TAGS: haku, desktop, widgets
 
 # Include Font Size Settings
 [ -f "$HOME/hakucfg/setting.sh" ] && source "$HOME/hakucfg/setting.sh"

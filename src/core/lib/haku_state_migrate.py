@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Migrates or archives legacy state and cache files under canonical HakuSpace names.
+# HAKU-META: {"v":1,"scope":"lib","kind":"controller","domain":"storage","interface":"haku_state_migrate.py"}
+# HAKU-TAGS: state, migration, compatibility
 """Preserve legacy runtime state while upgrading to owner-prefixed filenames."""
 import fcntl
 import json

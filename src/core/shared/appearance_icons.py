@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Discovers installed managed icon variants and cleans verified legacy icon backup entries.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"appearance","interface":"appearance_icons.py"}
+# HAKU-TAGS: icons, themes, cleanup
 """Resolve managed icon installations and remove verified legacy backup entries."""
 import configparser
 import hashlib

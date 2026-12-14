@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Selects still or video wallpapers with Rofi and dispatches explicit selections.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"wallpaper","interface":"wallpaper_rofi.sh"}
+# HAKU-TAGS: wallpaper, video, rofi
 
 # Classic wallpaper frontend. Owns menu geometry and script-mode presentation;
 # discovery and mutations are delegated to the headless controller.

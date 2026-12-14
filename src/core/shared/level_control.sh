@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Handles hardware-key volume, microphone mute and brightness actions.
+# HAKU-META: {"v":1,"scope":"shared","kind":"command","domain":"audio","interface":"level_control.sh"}
+# HAKU-TAGS: volume, microphone, brightness
 set -euo pipefail
 
 # Shared hardware-key actions for all supported window managers.

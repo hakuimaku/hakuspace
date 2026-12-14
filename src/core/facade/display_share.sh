@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens display projection controls or forwards explicit status, apply, rollback and mirror-stop requests.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"display","interface":"display_share.sh"}
+# HAKU-TAGS: projection, monitors, mirroring
 
 # Public facade for wired screen sharing / display projection.
 # Routes interactive invocations to Classic Rofi or Hikai's native ActionMenu,

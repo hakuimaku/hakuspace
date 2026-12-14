@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Lists emoji data and history, updates recents and copies a selected emoji.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"clipboard","interface":"emoji_ctl.sh"}
+# HAKU-TAGS: emoji, history, database
 
 # Headless emoji controller.
 # Owns emoji data access, clipboard operations, and HakuSpace cache history.

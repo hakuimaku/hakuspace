@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Presents available display projection modes and applies the selected mode.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"display","interface":"display_share_rofi.sh"}
+# HAKU-TAGS: projection, monitors, rofi
 
 # Classic display-projection picker frontend. Owns Rofi presentation only and
 # delegates display inspection/mode transitions to display_share_ctl.py.

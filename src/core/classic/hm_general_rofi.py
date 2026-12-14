@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Renders shared General-menu entries as Rofi rows and launches items by ID.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"launcher","interface":"hm_general_rofi.py"}
+# HAKU-TAGS: hakumenu, apps, rofi
 """Present General menu snapshots and dispatch Rofi metadata IDs."""
 import json
 import os

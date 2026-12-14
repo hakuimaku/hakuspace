@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Applies a selected local wallpaper through the active backend and updates wallpaper cache/state.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"wallpaper","interface":"wallpaper_set.sh"}
+# HAKU-TAGS: wallpaper, image, video
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
         cat <<'EOF'

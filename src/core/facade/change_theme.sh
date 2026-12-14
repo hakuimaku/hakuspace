@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens the theme menu or dispatches explicit accent, font and size operations.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"appearance","interface":"change_theme.sh"}
+# HAKU-TAGS: theme, accent, typography
 
 # Public compatibility facade for theme changes.
 # No-arg behavior remains the Classic menu. Explicit mutations are delegated to

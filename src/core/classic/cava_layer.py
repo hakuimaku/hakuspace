@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Displays Cava output in a Classic GTK layer surface with terminal-rendered bars.
+# HAKU-META: {"v":1,"scope":"classic","kind":"service","domain":"audio","interface":"cava_layer.py"}
+# HAKU-TAGS: cava, visualizer, wayland
 import argparse
 import os
 import re

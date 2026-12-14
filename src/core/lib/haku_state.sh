@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Provides canonical shell state paths and the state migration invocation.
+# HAKU-META: {"v":1,"scope":"lib","kind":"library","domain":"storage","interface":"haku_state.sh"}
+# HAKU-TAGS: runtime-state, paths, migration
 
 # Shared persistent root and runtime state directory; sourcing is read-only.
 HAKU_BIN_DIR="${HAKU_BIN_DIR:-$HOME/.local/bin}"

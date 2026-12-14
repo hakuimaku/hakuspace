@@ -1,3 +1,6 @@
+# HAKU-DESC: Resolves canonical state paths and the deployed binary directory for Python callers.
+# HAKU-META: {"v":1,"scope":"lib","kind":"library","domain":"storage","interface":"haku_state.py"}
+# HAKU-TAGS: runtime-state, paths, xdg
 """Canonical runtime state paths; resolving a path never creates files."""
 import os
 from pathlib import Path

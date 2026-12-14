@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Shows the Classic shell-backend picker and dispatches a selected backend.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"session","interface":"backend_rofi.sh"}
+# HAKU-TAGS: backend, classic, rofi
 
 # Classic shell-backend picker frontend. Owns Rofi presentation only and
 # delegates backend transitions to haku_backend.sh.

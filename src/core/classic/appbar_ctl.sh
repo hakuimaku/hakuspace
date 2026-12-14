@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Manages Classic AppBar visibility, process lifecycle and style reloads.
+# HAKU-META: {"v":1,"scope":"classic","kind":"controller","domain":"shell-chrome","interface":"appbar_ctl.sh"}
+# HAKU-TAGS: appbar, layout, classic
 
 # Headless Classic AppBar controller API.
 # Owns desktop.appbar.enabled state and appbar_layer.py process lifecycle.

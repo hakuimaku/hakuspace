@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Migrates legacy chrome state and coordinates Hikai layout updates across preference and state files.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"shell-chrome","interface":"hikai_chrome_state_ctl.py"}
+# HAKU-TAGS: layout, state, migration
 """Split legacy chrome state before Quickshell starts watching its files."""
 import fcntl
 import json

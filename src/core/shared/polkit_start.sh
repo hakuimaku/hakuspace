@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Starts the installed MATE Polkit authentication agent from the supported distro path.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"session","interface":"polkit_start.sh"}
+# HAKU-TAGS: polkit, authentication, startup
 
 # NixOS
 if POLKIT_BIN=$(ls -d /nix/store/*-mate-polkit-*/libexec/polkit-mate-authentication-agent-1 2>/dev/null | head -n 1) && [ -n "$POLKIT_BIN" ]; then

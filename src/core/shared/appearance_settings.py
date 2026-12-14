@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Reads and applies desktop appearance settings and synchronizes managed GTK settings and CSS links.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"appearance","interface":"appearance_settings.py"}
+# HAKU-TAGS: gtk, cursor, css
 """Keep native GTK settings and existing managed CSS links aligned with the mode."""
 import ast
 import configparser

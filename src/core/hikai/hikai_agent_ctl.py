@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Manages the isolated Tensey checkout, launcher wrapper, environment settings and Agent metrics.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"agent","interface":"hikai_agent_ctl.py"}
+# HAKU-TAGS: tensey, model, settings
 """Manage HakuSpace's isolated Tensey repository and ~/.config/tensey/.env."""
 import copy
 import errno

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Checks a process identity and sends an allowlisted signal to the selected process.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"processes","interface":"task_manager_ctl.py"}
+# HAKU-TAGS: signals, task-manager, process
 """Send allowlisted signals to an explicitly selected process identity."""
 import argparse
 import json

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Routes login-shell selection to terminal or desktop flows and forwards explicit shell operations.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"session","interface":"shell_switcher.sh"}
+# HAKU-TAGS: login-shell, authentication, chsh
 
 # Public compatibility facade for login-shell switching.
 # Supports both:

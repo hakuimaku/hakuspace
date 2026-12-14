@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Supervises Hikai's Quickshell process and invokes recovery after repeated failures.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"service","domain":"session","interface":"qs_supervisor.sh"}
+# HAKU-TAGS: quickshell, supervisor, recovery
 
 # Supervisor for Quickshell backend
 

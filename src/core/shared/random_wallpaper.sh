@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Controls random image or video wallpaper rotation and applies each selection.
+# HAKU-META: {"v":1,"scope":"shared","kind":"service","domain":"wallpaper","interface":"random_wallpaper.sh"}
+# HAKU-TAGS: wallpaper, rotation, timer
 
 # Include wallpaper directories and interval
 [ -f "$HOME/hakucfg/setting.sh" ] && source "$HOME/hakucfg/setting.sh"

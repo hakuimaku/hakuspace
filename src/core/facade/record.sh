@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens the recorder picker, controls recording and exposes status, mode and source queries.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"capture","interface":"record.sh"}
+# HAKU-TAGS: recording, audio, portal
 
 # Public compatibility facade for screen recording.
 # No args preserves the old keybind behavior: stop when active, otherwise open

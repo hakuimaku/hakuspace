@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Reads and atomically updates supported literal assignments in the user settings file.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"settings","interface":"setting_ctl.py"}
+# HAKU-TAGS: settings, bash, validation
 """Read and atomically update the supported user options in setting.sh."""
 import json
 import os

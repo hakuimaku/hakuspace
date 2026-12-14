@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Opens HakuMenu in Rofi with General, Theme and Settings modes.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"launcher","interface":"hakumenu_rofi.sh"}
+# HAKU-TAGS: hakumenu, classic, rofi
 set -euo pipefail
 
 # Classic HakuMenu frontend. Menu providers keep their existing public

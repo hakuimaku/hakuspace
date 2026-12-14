@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Shows a Classic session-exit confirmation with a report of high-memory apps.
+# HAKU-META: {"v":1,"scope":"classic","kind":"adapter","domain":"session","interface":"exit_rofi.sh"}
+# HAKU-TAGS: logout, processes, rofi
 
 # Classic confirmation frontend for the safe session-exit flow.
 # It owns the process-report presentation and cancellation semantics only.

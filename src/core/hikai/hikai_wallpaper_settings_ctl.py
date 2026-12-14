@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Validates and persists native wallpaper playback, proxy and browser preferences.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"controller","domain":"settings","interface":"hikai_wallpaper_settings_ctl.py"}
+# HAKU-TAGS: wallpaper, playback, preferences
 """Validate and persist the native wallpaper draft independently of shell settings."""
 import copy
 import fcntl

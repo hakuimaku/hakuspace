@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Provides shell backend detection, runtime paths and Quickshell health and IPC helpers.
+# HAKU-META: {"v":1,"scope":"lib","kind":"library","domain":"session","interface":"haku_backend_lib.sh"}
+# HAKU-TAGS: backend, quickshell, ipc
 
 # Library for Quickshell backend management
 

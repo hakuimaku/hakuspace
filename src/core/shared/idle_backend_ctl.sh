@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Starts or stops Classic hypridle ownership and reconciles it with the shell backend.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"session","interface":"idle_backend_ctl.sh"}
+# HAKU-TAGS: idle, hypridle, backend
 
 # Serialize idle ownership across login, shell switches, and recovery.
 source "${HAKU_BIN_DIR:-$HOME/.local/bin}/haku_backend_lib.sh" || exit 1

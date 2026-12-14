@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Controls Cava Underbar lifecycle, native configuration, edge, color and layer height.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"audio","interface":"cava_manager.sh"}
+# HAKU-TAGS: cava, underbar, visualizer
 
 # This script is a simple wrapper around cava-layer.py to manage its lifecycle (start/stop/toggle)
 

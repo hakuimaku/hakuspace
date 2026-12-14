@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Toggles or restores night light using hyprsunset or gammastep.
+# HAKU-META: {"v":1,"scope":"shared","kind":"command","domain":"display","interface":"nightlight_toggle.sh"}
+# HAKU-TAGS: night-light, temperature, gamma
 
 # This script toggles the night light mode
 # hyprsunset (hyprland) or gammastep (other WM)

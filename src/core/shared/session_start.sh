@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Migrates state and starts or restores the selected desktop backend and its startup services.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"session","interface":"session_start.sh"}
+# HAKU-TAGS: startup, backend, migration
 
 # Early session startup for backends
 

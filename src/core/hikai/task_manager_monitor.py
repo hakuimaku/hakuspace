@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Streams or snapshots Linux process and hardware telemetry for Task Manager.
+# HAKU-META: {"v":1,"scope":"hikai","kind":"service","domain":"processes","interface":"task_manager_monitor.py"}
+# HAKU-TAGS: telemetry, task-manager, linux
 """Stream demand-owned Linux telemetry without external Python dependencies."""
 import argparse
 import csv

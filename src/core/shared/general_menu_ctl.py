@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# HAKU-DESC: Reads, edits and runs shared HakuMenu General entries through stable IDs.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"launcher","interface":"general_menu_ctl.py"}
+# HAKU-TAGS: hakumenu, entries, launch
 """Store and launch the shared General menu through stable item IDs."""
 import argparse
 import fcntl

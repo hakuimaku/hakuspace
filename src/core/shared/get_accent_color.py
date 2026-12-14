@@ -1,3 +1,6 @@
+# HAKU-DESC: Extracts a representative color from an image according to the selected accent mode.
+# HAKU-META: {"v":1,"scope":"shared","kind":"controller","domain":"media","interface":"get_accent_color.py"}
+# HAKU-TAGS: image, accent, palette
 from colorthief import ColorThief
 import colorsys
 import argparse

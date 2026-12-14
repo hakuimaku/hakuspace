@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# HAKU-DESC: Forwards layout, state and lifecycle requests to the Taskbar controller.
+# HAKU-META: {"v":1,"scope":"facade","kind":"command","domain":"shell-chrome","interface":"taskbar_manager.sh"}
+# HAKU-TAGS: taskbar, appbar, layout
 
 # Public compatibility facade for Taskbar management (Hikai).
 # Keep this basename/CLI stable for keybinds and Hikai quick actions.
