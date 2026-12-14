@@ -30,6 +30,7 @@ build/
 /tools/
 /tests/*
 !/tests/test_core_metadata.py
+!/tests/test_settings_protocol.py
 
 # Ignore local release summaries and reports
 /reports/

@@ -276,6 +276,7 @@ registry_get_managed_destinations() {
         echo "$dst"
     done < <(registry_get_core_scripts)
     echo "$DEST_BIN/$CORE_CATALOG_NAME"
+    echo "$DEST_BIN/$CORE_SETTINGS_ATTESTATION"
 
     # 5. GTK3 override file
     echo "$DEST_CONFIG/gtk-3.0/thunar-classic.css"

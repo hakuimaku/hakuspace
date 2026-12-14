@@ -15,6 +15,10 @@ import tempfile
 READ_BYTES = 1024
 HEADER_BYTES = 768
 CATALOG_NAME = ".hakuspace-core.json"
+SETTINGS_ATTESTATION = ".hakuspace-settings.json"
+SETTINGS_PATH = "hikai/hikai_settings_ctl.py"
+SETTINGS_ID = "hakuspace.hikai.shell"
+CONTROLLER_BYTES = 131072
 CATALOG_BYTES = 65536
 MAX_ENTRIES = 256
 CATALOG_ID = {"owner": "hakuspace", "version": 1}
@@ -205,6 +209,52 @@ def deployed_catalog(catalog, source_root, deployed_bin, mode):
     return {**document, "revision": hashlib.sha256(canonical).hexdigest()}
 
 
+def controller_digest(path):
+    fd = os.open(path, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        metadata = os.fstat(fd)
+        if (not stat.S_ISREG(metadata.st_mode) or metadata.st_uid not in (os.getuid(), 0)
+                or metadata.st_mode & 0o022 or not 0 < metadata.st_size <= CONTROLLER_BYTES):
+            raise ValueError("untrusted or oversized settings controller")
+        with open(f"/proc/self/fd/{fd}", "rb", buffering=0) as stream:
+            data = stream.read(CONTROLLER_BYTES + 1)
+            if len(data) != metadata.st_size or os.fstat(fd).st_ctime_ns != metadata.st_ctime_ns:
+                raise ValueError("settings controller changed while hashing")
+        return hashlib.sha256(data).hexdigest()
+    finally:
+        os.close(fd)
+
+
+def settings_attestation(source_root):
+    path = source_root.resolve(strict=True) / SETTINGS_PATH
+    if path.resolve(strict=True) != path:
+        raise ValueError("redirected settings controller source")
+    return {**CATALOG_ID, "provider": SETTINGS_ID, "sha256": controller_digest(path)}
+
+
+def verify_settings_attestation(source_root, deployed_bin, manifest, publish, backup):
+    checked_in = source_root / SETTINGS_ATTESTATION
+    destination = deployed_bin / SETTINGS_ATTESTATION
+    # A pre-S1 source archive can still validate and deploy its K2 metadata.
+    if not checked_in.exists() and not checked_in.is_symlink():
+        if destination.exists() or destination.is_symlink():
+            raise ValueError("installed settings attestation has no source attestation")
+        return
+    source = settings_attestation(source_root)
+    if read_catalog(checked_in) != source or SETTINGS_PATH not in manifest["entries"]:
+        raise ValueError("stale source settings attestation")
+    target = deployed_bin / Path(SETTINGS_PATH).name
+    if manifest["mode"] == "symlink":
+        target = source_root.resolve(strict=True) / SETTINGS_PATH
+    if controller_digest(target) != source["sha256"]:
+        raise ValueError("deployed settings controller differs from its source attestation")
+    expected = {**source, "revision": manifest["revision"]}
+    if publish:
+        publish_catalog(destination, expected, backup=backup)
+    elif read_catalog(destination) != expected:
+        raise ValueError("stale deployed settings attestation")
+
+
 def checked_source_prefix(path):
     if path.resolve(strict=True) != path:
         raise ValueError(f"redirected source path: {path}")
@@ -266,11 +316,13 @@ def main():
     parser.add_argument("--deployed-bin", type=Path)
     parser.add_argument("--deploy-mode", choices=("copy", "symlink"))
     parser.add_argument("--manifest-backup", type=Path)
+    parser.add_argument("--settings-backup", type=Path)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--write-source-catalog", action="store_true")
     action.add_argument("--check-source-catalog", action="store_true")
     action.add_argument("--publish-manifest", action="store_true")
     action.add_argument("--forget-symlink-manifest", action="store_true")
+    action.add_argument("--write-settings-attestation", action="store_true")
     args = parser.parse_args()
     if args.forget_symlink_manifest:
         if args.deployed_bin is None:
@@ -283,6 +335,13 @@ def main():
         if isinstance(current, dict) and (
             current.get("owner"), current.get("version"), current.get("mode"), current.get("source_root")
         ) == ("hakuspace", 1, "symlink", str(args.source_root.resolve())):
+            attestation = path.with_name(SETTINGS_ATTESTATION)
+            try:
+                receipt = read_catalog(attestation)
+                if receipt.get("provider") == SETTINGS_ID and receipt.get("revision") == current.get("revision"):
+                    attestation.unlink()
+            except (FileNotFoundError, ValueError, RecursionError):
+                pass
             path.unlink()
         return 0
     raw_paths = sys.stdin.buffer.read()
@@ -292,6 +351,11 @@ def main():
     try:
         expected = source_catalog(paths, args.source_root)
         catalog_path = args.source_root / CATALOG_NAME
+        if args.write_settings_attestation:
+            if SETTINGS_PATH not in expected["paths"]:
+                raise ValueError("settings controller missing from the source catalog")
+            publish_catalog(args.source_root / SETTINGS_ATTESTATION, settings_attestation(args.source_root))
+            return 0
         if args.write_source_catalog:
             publish_catalog(catalog_path, expected)
             return 0
@@ -301,6 +365,9 @@ def main():
             root = args.source_root.resolve(strict=True)
             for relative in expected["paths"]:
                 checked_source_prefix(root / relative)
+            receipt = root / SETTINGS_ATTESTATION
+            if (receipt.exists() or receipt.is_symlink()) and read_catalog(receipt) != settings_attestation(root):
+                raise ValueError("stale source settings attestation")
             return 0
         if args.publish_manifest or args.deploy_mode:
             if args.deployed_bin is None or args.deploy_mode is None:
@@ -311,6 +378,8 @@ def main():
                 publish_catalog(path, expected_manifest, backup=args.manifest_backup)
             elif read_catalog(path) != expected_manifest:
                 raise ValueError(f"stale deployment manifest: {path}")
+            verify_settings_attestation(args.source_root, args.deployed_bin, expected_manifest,
+                                        args.publish_manifest, args.settings_backup)
             print(f"Validated core metadata for {len(paths)} scripts (source and deployment).")
             return 0
     except (OSError, ValueError, RecursionError) as exc:

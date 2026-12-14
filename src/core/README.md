@@ -80,6 +80,16 @@ Core deployment atomically publishes `$HAKU_BIN_DIR/.hakuspace-core.json` after 
 
 Doctor checks the manifest and its current copies or symlink targets. Deploying core again refreshes a stale or missing manifest. A symlink manifest is removed with its source checkout's core links. Copy-mode unlink preserves installed regular files and their manifest. Older installations without a manifest remain usable as desktop installations and require an updated core deployment for verified discovery.
 
+### Hikai Settings controller attestation
+
+The Settings protocol uses `hikai_settings_ctl.py settings-protocol`. The source file `.hakuspace-settings.json` identifies this fixed provider and records a SHA-256 digest of its full contents. Core deployment verifies the digest and publishes a corresponding per-bin attestation with the K2 manifest revision. Doctor checks both records. A source archive without an attestation can still install K2 metadata. Refresh the committed attestation after intentional controller edits.
+
+```bash
+HAKU_DIR="$PWD" bash -o pipefail -c 'source scripts/variables.sh; registry_core_files | python3 scripts/core_metadata.py "$SOURCE_CORE" --write-settings-attestation'
+```
+
+This attestation binds the local provider to the audited controller contents at publication. It relies on ownership and write permissions of the selected local files. It does not grant authority to invoke another script or any controller write action.
+
 ## Metadata version 1
 
 Every cataloged source has three consecutive comment lines.

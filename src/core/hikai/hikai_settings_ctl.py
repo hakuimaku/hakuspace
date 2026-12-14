@@ -5,11 +5,16 @@
 """Validate and atomically persist native Hikai shell preferences."""
 import copy
 import fcntl
+import hashlib
+import io
 import json
 import os
+import re
 import stat
 import sys
 import tempfile
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 # Keep runtime state outside this versioned preference schema.
@@ -67,6 +72,29 @@ CHROME_ALLOWED = {
     "agentOpenTrigger": ("hover", "click"),
 }
 
+SOUND_VOLUME_MIN = 0
+SOUND_VOLUME_MAX = 100
+SETTINGS_PROTOCOL = 1
+SETTINGS_PROVIDER = "hakuspace.hikai.shell"
+REQUEST_BYTES = 2048
+RESPONSE_BYTES = 16384
+PREFERENCES_BYTES = 262144
+MAX_SETTING_IDS = 10
+SETTING_ID = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*){1,4}", re.ASCII)
+REQUEST_ID = re.compile(r"[a-zA-Z0-9_-]{1,48}", re.ASCII)
+PILOT_LABELS = {
+    "shell.sound.enabled": ("Sound effects", "Enable audio feedback for Hikai interactions and system events."),
+    "shell.sound.volume": ("Sound effects volume", "Adjust Hikai sound-effects gain in percent."),
+    "shell.sound.system": ("System and alert sounds", "Play Hikai cues for alerts and system events."),
+    "shell.sound.panels": ("Drawer and navigation sounds", "Play Hikai cues for drawers, panels and tab changes."),
+    "shell.sound.controls": ("Button and control sounds", "Play Hikai cues for buttons, switches and sliders."),
+    "shell.sound.hover": ("Hover feedback", "Play Hikai cues when hovering over supported controls."),
+    "shell.chrome.barVisibilityMode": ("Shell bar visibility", "Keep the active shell bar visible or reveal it at the screen edge."),
+    "shell.chrome.navigationOpenTrigger": ("Navigation logo trigger", "Choose whether hovering or clicking the logo opens Navigation."),
+    "shell.dock.showTrash": ("Show Trash", "Show the Trash shortcut beside app icons when Taskbar or Dockbar app content is active."),
+    "shell.dock.showDevices": ("Show mounted devices", "Show eligible mounted devices when Taskbar or Dockbar app content is active."),
+}
+
 
 def validate(values, partial=False):
     """Reject unknown fields and exact-type mismatches in documents or patches."""
@@ -121,7 +149,7 @@ def validate(values, partial=False):
                 valid = type(value) is int and 0 <= value <= (24 if key == "radius" else 6)
             elif section == "sound":
                 if key == "volume":
-                    valid = type(value) is int and 0 <= value <= 100
+                    valid = type(value) is int and SOUND_VOLUME_MIN <= value <= SOUND_VOLUME_MAX
                 else:
                     valid = type(value) is bool
             elif key == "baseRadius":
@@ -302,20 +330,29 @@ def open_parent(path, create):
         raise
 
 
+@contextmanager
+def open_preferences(parent_fd, name):
+    """Pin a regular user-owned entry before opening its contents."""
+    fd = os.open(name, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=parent_fd)
+    try:
+        metadata = os.fstat(fd)
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != os.getuid():
+            raise ValueError("settings must be a regular file owned by the current user")
+        with open(f"/proc/self/fd/{fd}", "rb", buffering=0) as stream:
+            yield stream, metadata
+    finally:
+        os.close(fd)
+
+
 def read_file(parent_fd, name):
     """Read regular user-owned files; absent preferences use private defaults."""
     try:
-        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent_fd)
+        with open_preferences(parent_fd, name) as (stream, metadata):
+            with io.TextIOWrapper(stream) as text:
+                values, migrated = migrate(json.load(text))
+            return values, stat.S_IMODE(metadata.st_mode) & 0o640, migrated
     except FileNotFoundError:
         return copy.deepcopy(DEFAULTS), 0o600, False
-    with os.fdopen(fd) as stream:
-        metadata = os.fstat(stream.fileno())
-        if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != os.getuid():
-            raise ValueError("settings must be a regular file owned by the current user")
-        # Retain owner access and optional group read, dropping unsafe permission bits.
-        mode = stat.S_IMODE(metadata.st_mode) & 0o640
-        values, migrated = migrate(json.load(stream))
-        return values, mode, migrated
 
 
 def replace_file(parent_fd, name, values, mode):
@@ -379,7 +416,188 @@ def run(action):
         os.close(parent_fd)
 
 
+def setting_definition(setting_id):
+    _, section, key = setting_id.split(".")
+    label, description = PILOT_LABELS[setting_id]
+    default = DEFAULTS[section][key]
+    value_type, constraints = "boolean", {}
+    unit = ui_step = None
+    if section == "chrome":
+        value_type, constraints = "enum", {"values": list(CHROME_ALLOWED[key])}
+    elif type(default) is int:
+        value_type = "integer"
+        constraints = {"minimum": SOUND_VOLUME_MIN, "maximum": SOUND_VOLUME_MAX, "step": None}
+        unit, ui_step = "%", 5
+    sound_dependency = section == "sound" and key != "enabled"
+    requirements = []
+    if section == "sound":
+        requirements = ["sound_effects_backend_ready"]
+    elif section == "dock":
+        requirements = ["taskbar_or_dockbar_app_content_active"]
+    elif key == "navigationOpenTrigger":
+        requirements = ["navigation_logo_present"]
+    return {
+        "id": setting_id, "storage_key": f"{section}.{key}", "label": label, "description": description,
+        "provider": SETTINGS_PROVIDER, "type": value_type, "default": default, "default_source": "schema_16",
+        "constraints": constraints, "unit": unit, "ui_step": ui_step, "effect": "live_binding",
+        "dependencies": ([{"id": "shell.sound.enabled", "equals": True, "ui": "collapse"}]
+                         if sound_dependency else []),
+        "conditions": {"shells": ["hikai"], "compositors": ["hyprland", "niri", "mango"],
+                       "runtime_requirements": requirements},
+        "availability": {"status": "supported", "reason": "qualified_pilot_read"},
+        "access": {"read": True, "write": False, "verify_runtime": False},
+    }
+
+
+class SettingsProtocolError(ValueError):
+    pass
+
+
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def reject_json_constant(_):
+    raise ValueError("non-JSON constant")
+
+
+def strict_json(data):
+    return json.loads(data.decode("utf-8"), object_pairs_hook=unique_fields, parse_constant=reject_json_constant)
+
+
+def preference_snapshot():
+    # This protocol reads the canonical home location. UI/test overrides belong to the regular CLI.
+    path = Path.home() / "hakucfg/hikai/hikai-shell.json"
+    try:
+        parent = open_parent(path, False)
+    except FileNotFoundError:
+        return None, DEFAULTS, "default_derived", None
+    until = time.monotonic() + 0.25
+    try:
+        while True:
+            try:
+                fcntl.flock(parent, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                remaining = until - time.monotonic()
+                if remaining <= 0:
+                    raise SettingsProtocolError("preferences_busy") from None
+                time.sleep(min(0.01, remaining))
+        try:
+            with open_preferences(parent, path.name) as (stream, before):
+                if before.st_size > PREFERENCES_BYTES:
+                    raise SettingsProtocolError("preferences_too_large")
+                contents = stream.read(PREFERENCES_BYTES + 1)
+                after = os.fstat(stream.fileno())
+                try:
+                    current = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+                except FileNotFoundError:
+                    raise SettingsProtocolError("preferences_changed") from None
+                signatures = {(s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
+                              for s in (before, after, current)}
+                if len(signatures) != 1:
+                    raise SettingsProtocolError("preferences_changed")
+                if len(contents) > PREFERENCES_BYTES:
+                    raise SettingsProtocolError("preferences_too_large")
+        except FileNotFoundError:
+            return None, DEFAULTS, "default_derived", None
+    finally:
+        os.close(parent)
+    raw = strict_json(contents)
+    values, migrated = migrate(raw)
+    return raw, values, "migrated_in_memory" if migrated else "persisted", "sha256:" + hashlib.sha256(contents).hexdigest()
+
+
+def setting_value(setting_id, raw, values, source):
+    _, section, key = setting_id.split(".")
+    value = values[section][key]
+    existing_section = raw.get(section) if raw else None
+    original = existing_section.get(key) if isinstance(existing_section, dict) else None
+    quality = ("persisted" if type(original) is type(value) and original == value else source)
+    state = {"source": quality, "value": value}
+    if quality == "persisted":
+        state["persisted"] = original
+    dependency = {"status": "none"}
+    if section == "sound" and key != "enabled":
+        enabled = values["sound"]["enabled"]
+        dependency = {"status": "satisfied" if enabled else "inactive", "id": "shell.sound.enabled",
+                      "evidence": "preference_snapshot"}
+    definition = setting_definition(setting_id)
+    return {"id": setting_id, "type": definition["type"], "unit": definition["unit"],
+            "preference": state, "dependency": dependency,
+            "effective": {"status": "unverified", "reason": "no_authoritative_runtime_observation"}}
+
+
+def settings_response(data):
+    response = {"version": SETTINGS_PROTOCOL, "preference_schema": DEFAULTS["version"],
+                "provider": SETTINGS_PROVIDER, "request_id": None, "op": None}
+    try:
+        if len(data) > REQUEST_BYTES:
+            raise SettingsProtocolError("request_too_large")
+        request = strict_json(data)
+        if type(request) is not dict:
+            raise SettingsProtocolError("invalid_request")
+        request_id = request.get("request_id")
+        if not isinstance(request_id, str) or not REQUEST_ID.fullmatch(request_id):
+            raise SettingsProtocolError("invalid_request_id")
+        response["request_id"] = request_id
+        op = request.get("op")
+        if op not in ("capabilities", "describe", "get"):
+            raise SettingsProtocolError("unsupported_operation")
+        response["op"] = op
+        if type(request.get("version")) is not int or request["version"] != SETTINGS_PROTOCOL:
+            raise SettingsProtocolError("unsupported_protocol")
+        expected = {"version", "request_id", "op"}
+        if op != "capabilities":
+            expected.add("ids")
+        if request.keys() != expected:
+            raise SettingsProtocolError("invalid_request_fields")
+        if op == "capabilities":
+            return {**response, "status": "ok", "ids": list(PILOT_LABELS), "write": False}
+        ids = request["ids"]
+        if (type(ids) is not list or not 1 <= len(ids) <= MAX_SETTING_IDS or any(
+                not isinstance(i, str) or len(i) > 96 or not SETTING_ID.fullmatch(i) for i in ids
+        ) or len(set(ids)) != len(ids)):
+            raise SettingsProtocolError("invalid_setting_ids")
+        if any(i not in PILOT_LABELS for i in ids):
+            raise SettingsProtocolError("unsupported_setting")
+        if op == "describe":
+            return {**response, "status": "ok", "settings": [setting_definition(i) for i in ids]}
+    except SettingsProtocolError as error:
+        return {**response, "status": str(error)}
+    except (ValueError, RecursionError):
+        return {**response, "status": "invalid_json"}
+    try:
+        raw, values, source, revision = preference_snapshot()
+    except SettingsProtocolError as error:
+        return {**response, "status": str(error)}
+    except OSError:
+        return {**response, "status": "preferences_unavailable"}
+    except (ValueError, RecursionError):
+        return {**response, "status": "preferences_invalid"}
+    return {**response, "status": "ok", "document_source": source, "revision": revision,
+            "settings": [setting_value(i, raw, values, source) for i in ids]}
+
+
+def serve_settings_protocol():
+    response = settings_response(sys.stdin.buffer.read(REQUEST_BYTES + 1))
+    payload = json.dumps(response, ensure_ascii=True, separators=(",", ":")).encode("ascii")
+    if len(payload) + 1 > RESPONSE_BYTES:
+        payload = json.dumps({"version": SETTINGS_PROTOCOL, "preference_schema": DEFAULTS["version"],
+                              "provider": SETTINGS_PROVIDER, "request_id": response["request_id"],
+                              "op": response["op"], "status": "response_too_large"}).encode("ascii")
+    sys.stdout.buffer.write(payload + b"\n")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["settings-protocol"]:
+        serve_settings_protocol()
+        sys.exit(0)
     try:
         print(json.dumps(run(sys.argv[1] if len(sys.argv) == 2 else "")))
     except (OSError, ValueError, UnicodeError) as error:

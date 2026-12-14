@@ -42,8 +42,14 @@ deploy_core() (
     local file dst saved_manifest=0 manifest="$DEST_BIN/$CORE_CATALOG_NAME"
     local manifest_rel="${manifest#"$HOME"/}"
     local backup_manifest="$BACKUP_DIR/${manifest_rel#/}"
+    local receipt="$DEST_BIN/$CORE_SETTINGS_ATTESTATION"
+    local receipt_rel="${receipt#"$HOME"/}"
     if [[ -L "$manifest" || ( -e "$manifest" && ! -f "$manifest" ) ]]; then
         log_error "Refusing to replace nonregular core manifest: $manifest"
+        return 1
+    fi
+    if [[ -L "$receipt" || ( -e "$receipt" && ! -f "$receipt" ) ]]; then
+        log_error "Refusing to replace nonregular settings attestation: $receipt"
         return 1
     fi
     for file in "${files[@]}"; do
@@ -77,7 +83,7 @@ deploy_core() (
 
     printf '%s\0' "${files[@]}" | python3 "$validator" "$SOURCE_CORE" \
         --deployed-bin "$DEST_BIN" --deploy-mode "$mode" --publish-manifest \
-        --manifest-backup "$backup_manifest" || return 1
+        --manifest-backup "$backup_manifest" --settings-backup "$BACKUP_DIR/${receipt_rel#/}" || return 1
 
     log_ok "Core scripts deployed successfully to $DEST_BIN"
 )
