@@ -141,6 +141,16 @@ run_doctor() {
             [[ -f "$dst" && -x "$dst" ]] || MISSING_LINKS+=("Missing core executable: $dst")
         done < <(registry_get_core_scripts)
     fi
+
+    local metadata_ok=1
+    if ! (
+        set -o pipefail
+        registry_core_files | python3 "$HAKU_DIR/scripts/core_metadata.py" "$SOURCE_CORE" \
+            --deployed-bin "$DEST_BIN" --deploy-mode "$deploy_mode"
+    ); then
+        metadata_ok=0
+        log_warn "Core script metadata validation failed."
+    fi
     local migration_status=0 migration_note=''
     "$HAKU_DIR/scripts/migrate.sh" --audit || migration_status=$?
     case "$migration_status" in
@@ -219,7 +229,7 @@ run_doctor() {
     fi
 
     echo ""
-    if [[ $total_issues -eq 0 && $state_ok -eq 1 && $hakucfg_ok -eq 1 ]]; then
+    if [[ $total_issues -eq 0 && $state_ok -eq 1 && $hakucfg_ok -eq 1 && $metadata_ok -eq 1 ]]; then
         if [[ -n "$migration_note" ]]; then
             log_warn "Doctor deployment checks passed; $migration_note."
         else

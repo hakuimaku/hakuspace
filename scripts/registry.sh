@@ -275,6 +275,7 @@ registry_get_managed_destinations() {
     while IFS='|' read -r src dst; do
         echo "$dst"
     done < <(registry_get_core_scripts)
+    echo "$DEST_BIN/$CORE_CATALOG_NAME"
 
     # 5. GTK3 override file
     echo "$DEST_CONFIG/gtk-3.0/thunar-classic.css"

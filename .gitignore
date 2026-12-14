@@ -28,7 +28,8 @@ build/
 
 # Agent-local test/tooling (kept outside the repo)
 /tools/
-/tests/
+/tests/*
+!/tests/test_core_metadata.py
 
 # Ignore local release summaries and reports
 /reports/

@@ -13,7 +13,7 @@ source "$HAKU_DIR/scripts/functions.sh"
 source "$HAKU_DIR/scripts/filesystem.sh"
 source "$HAKU_DIR/scripts/runtime.sh"
 
-deploy_core() {
+deploy_core() (
     local mode="${1:-symlink}"
     local skip_backup="${2:-0}"
 
@@ -30,33 +30,40 @@ deploy_core() {
         return 1
     fi
     ensure_dir "$DEST_BIN" || return 1
+    local bin_lock
+    exec {bin_lock}<"$DEST_BIN" || return 1
+    flock -x "$bin_lock" || return 1
 
-    # Validate the entire catalog before replacing any destination.
-    local -A seen_scripts=()
-    while IFS= read -r -d '' file; do
-        local filename
-        filename="$(basename "$file")"
-        [[ "$filename" == "README.md" ]] && continue
+    local -a files=()
+    mapfile -d '' -t files < <(registry_core_files)
+    local validator="$HAKU_DIR/scripts/core_metadata.py"
+    printf '%s\0' "${files[@]}" | python3 "$validator" "$SOURCE_CORE" --check-source-catalog || return 1
 
-        if [[ -n "${seen_scripts[$filename]:-}" ]]; then
-            log_error "Script name collision: '$filename' found in both '${seen_scripts[$filename]}' and '$file'"
-            return 1
-        fi
-        seen_scripts["$filename"]="$file"
-
-    done < <(registry_core_files)
-
-    local file dst
-    while IFS='|' read -r file dst; do
-        chmod +x "$file"
+    local file dst saved_manifest=0 manifest="$DEST_BIN/$CORE_CATALOG_NAME"
+    local manifest_rel="${manifest#"$HOME"/}"
+    local backup_manifest="$BACKUP_DIR/${manifest_rel#/}"
+    if [[ -L "$manifest" || ( -e "$manifest" && ! -f "$manifest" ) ]]; then
+        log_error "Refusing to replace nonregular core manifest: $manifest"
+        return 1
+    fi
+    for file in "${files[@]}"; do
+        dst="$DEST_BIN/${file##*/}"
+        chmod +x "$file" || return 1
         # Unchanged copies need neither replacement nor another backup.
         if [[ "$mode" == copy && -f "$dst" && -x "$dst" && ! -L "$dst" ]] && cmp -s "$file" "$dst"; then
             continue
         fi
-        if [[ -e "$dst" || -L "$dst" ]]; then
-            if [[ -L "$dst" && "$(readlink "$dst")" == "$(realpath "$file")" && "$mode" == symlink ]]; then
-                continue
+        if [[ -L "$dst" && "$mode" == symlink && "$(readlink "$dst")" == "$(realpath "$file")" ]]; then
+            continue
+        fi
+        if [[ $saved_manifest -eq 0 && -f "$manifest" ]]; then
+            mkdir -p "$(dirname "$backup_manifest")" || return 1
+            if [[ ! -e "$backup_manifest" ]]; then
+                cp -p -- "$manifest" "$backup_manifest" || return 1
             fi
+            saved_manifest=1
+        fi
+        if [[ -e "$dst" || -L "$dst" ]]; then
             # Preserve existing content at managed names before replacing it.
             backup_item "$dst" || return 1
         fi
@@ -66,10 +73,14 @@ deploy_core() {
             ln -s "$(realpath "$file")" "$dst" || return 1
             log_symlink "$file => $dst"
         fi
-    done < <(registry_get_core_scripts)
+    done
+
+    printf '%s\0' "${files[@]}" | python3 "$validator" "$SOURCE_CORE" \
+        --deployed-bin "$DEST_BIN" --deploy-mode "$mode" --publish-manifest \
+        --manifest-backup "$backup_manifest" || return 1
 
     log_ok "Core scripts deployed successfully to $DEST_BIN"
-}
+)
 
 # CLI Handling
 MODE="${HAKUSPACE_DEPLOY_MODE:-symlink}"

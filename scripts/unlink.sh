@@ -62,21 +62,27 @@ unlink_recursive() {
     fi
 }
 
-unlink_core() {
+unlink_core() (
     log_info "Unlinking core scripts from $DEST_BIN..."
-    [[ -d "$SOURCE_CORE" ]] || return 0
+    [[ -d "$SOURCE_CORE" && -d "$DEST_BIN" && ! -L "$DEST_BIN" ]] || return 0
+    local bin_lock
+    exec {bin_lock}<"$DEST_BIN" || return 1
+    flock -x "$bin_lock" || return 1
     local src dst
     while IFS='|' read -r src dst; do
         unlink_file_target "$src" "$dst"
     done < <(registry_get_core_scripts)
-}
+    if [[ -f "$DEST_BIN/$CORE_CATALOG_NAME" && ! -L "$DEST_BIN/$CORE_CATALOG_NAME" ]]; then
+        python3 "$HAKU_DIR/scripts/core_metadata.py" "$SOURCE_CORE" --deployed-bin "$DEST_BIN" --forget-symlink-manifest
+    fi
+)
 
 unlink_module() {
     local mod="${1:-}"
 
     if [[ "$mod" == "core" ]]; then
         unlink_core
-        return 0
+        return $?
     fi
 
     local mappings
