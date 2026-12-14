@@ -17,6 +17,7 @@ QtObject {
         : daemon.processId > 0 && workerReady ? "ready"
         : daemon.running ? "starting" : "stopped"
     property int _restartAttempts: 0
+    property bool _tearingDown: false
     property var _lastPlayedMs: ({})
 
     function _localPath(resolved) {
@@ -79,6 +80,7 @@ QtObject {
     }
 
     onEnabledChanged: {
+        if (_tearingDown) return
         if (enabled) {
             _restartAttempts = 0
             if (available && _scriptPath.length > 0 && _soundsDir.length > 0) {
@@ -95,7 +97,12 @@ QtObject {
         }
     }
 
-    Component.onDestruction: _stopDaemon()
+    Component.onDestruction: {
+        _tearingDown = true
+        restartTimer.stop()
+        // Readiness bindings no longer need to publish while the singleton is being destroyed.
+        if (daemon.running) daemon.write("quit\n")
+    }
 
     property Process daemon: Process {
         running: false
@@ -103,13 +110,14 @@ QtObject {
         command: ["python3", "-B", root._scriptPath, root._soundsDir]
         stdout: SplitParser {
             onRead: data => {
-                if (data.trim() === "ready") root.workerReady = true
+                if (!root._tearingDown && data.trim() === "ready") root.workerReady = true
             }
         }
         stderr: SplitParser {
             onRead: data => console.warn("SoundEffects:", data.trim())
         }
         onExited: (code, status) => {
+            if (root._tearingDown) return
             root.workerReady = false
             if (!root.enabled) return
             root._restartAttempts += 1
@@ -126,7 +134,7 @@ QtObject {
         interval: 500
         repeat: false
         onTriggered: {
-            if (root.enabled && root.available && !daemon.running) {
+            if (!root._tearingDown && root.enabled && root.available && !daemon.running) {
                 daemon.running = true
             }
         }
