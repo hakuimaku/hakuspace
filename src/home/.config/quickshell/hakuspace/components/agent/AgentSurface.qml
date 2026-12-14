@@ -13,6 +13,7 @@ FocusScope {
     id: root
     required property bool panelActive
     signal requestClose()
+    signal requestSettings()
     focus: panelActive
     readonly property bool windowActive: Window.active
     property bool promptFocusPending: false
@@ -27,15 +28,6 @@ FocusScope {
 
     readonly property bool chatMode: AgentService.mode === "chat"
     property bool conversationDrawerOpen: false
-    readonly property var quickPrompts: chatMode ? [
-        "Explain how Wayland works",
-        "Help me brainstorm a project",
-        "Give me an example of how to use rsync"
-    ] : [
-        "Check CPU temp and available RAM",
-        "Is rm -rf ./build safe?",
-        "What is rsync?"
-    ]
 
     function focusInput() {
         if (!panelActive) return
@@ -360,7 +352,10 @@ FocusScope {
                         triggerIconPixelSize: Theme.fontSize + Theme.spaceMd
                         triggerTitlePixelSize: Theme.fontSize + 2
                         triggerArrowColor: activeFocus ? Theme.accent : root.secondaryText
-                        triggerArrowPixelSize: Theme.fontSize + Theme.spaceXs
+                        triggerArrowText: modelChoice.triggerArrowText
+                        triggerArrowFontFamily: modelChoice.triggerArrowFontFamily
+                        triggerArrowPixelSize: modelChoice.triggerArrowPixelSize
+                        triggerArrowRotation: 180
                         popupBackgroundColor: root.composerFill
                         enabled: AgentService.canSwitchMode && !UiState.nativeDialogOpen
                         value: AgentService.mode
@@ -521,6 +516,29 @@ FocusScope {
                         target: clearAgentChat
                         active: clearAgentChat.hovered || clearAgentChat.activeFocus
                         text: clearAgentChat.Accessible.name
+                    }
+                }
+
+                ChatAction {
+                    id: headerSettings
+                    objectName: "agent-settings"
+                    width: height
+                    enabled: root.panelActive && !UiState.nativeDialogOpen
+                    Accessible.name: "Agent settings"
+                    onClicked: root.requestSettings()
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰒓"
+                        font.family: Theme.iconFontFamily
+                        font.pixelSize: Theme.fontSize + Theme.spaceXs
+                        color: headerSettings.foreground
+                    }
+
+                    Settings.SettingsTooltip {
+                        target: headerSettings
+                        active: headerSettings.hovered || headerSettings.activeFocus
+                        text: headerSettings.Accessible.name
                     }
                 }
 
@@ -1313,74 +1331,34 @@ FocusScope {
                 anchors.leftMargin: (conversationSidebar.width + Theme.spaceMd) * conversationSidebar.reveal
                 visible: AgentService.ready
 
-                // Empty state with greeting + clickable prompt suggestions
                 Column {
                     z: 1
                     anchors.centerIn: parent
                     width: Math.min(parent.width, 540)
-                    spacing: Theme.spaceLg
+                    spacing: Theme.spaceXs
                     visible: AgentService.messageCount === 0
 
-                    Column {
+                    Text {
                         width: parent.width
-                        spacing: Theme.spaceXs
-
-                        Text {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            text: "How can I help?"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize + 5
-                            font.weight: Font.DemiBold
-                            color: root.primaryText
-                        }
-
-                        Text {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize - 1
-                            color: root.mutedText
-                            text: AgentService.selectedModelInstalled
-                                ? (root.chatMode ? "Local chatbot" : "Local read-only Linux advisor")
-                                    + " · " + AgentService.selectedModel + " / " + AgentService.selectedLevel
-                                : "Model " + AgentService.selectedModel + " is not downloaded yet. Click Download below or pick another model."
-                        }
+                        horizontalAlignment: Text.AlignHCenter
+                        text: "How can I help?"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize + 5
+                        font.weight: Font.DemiBold
+                        color: root.primaryText
                     }
 
-                    Flow {
+                    Text {
                         width: parent.width
-                        spacing: Theme.spaceSm
-                        visible: AgentService.selectedModelInstalled
-
-                        Repeater {
-                            model: root.quickPrompts
-                            delegate: Motion.MorphButton {
-                                hoverScaleOnly: true
-                                required property string modelData
-                                height: Theme.controlHeight
-                                width: Math.min(parent.width, chipText.implicitWidth + Theme.spaceLg * 1.5)
-                                radius: Theme.radius
-                                border.width: 0
-                                enabled: !AgentService.busy
-                                idleColor: root.subtleFill
-                                hoverColor: root.subtleFill
-                                pressedColor: root.subtleFill
-                                hoverScaleDelta: 0.05
-                                hoverXScaleDelta: 0
-                                onClicked: AgentService.sendPrompt(modelData)
-
-                                Text {
-                                    id: chipText
-                                    anchors.centerIn: parent
-                                    text: modelData
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Math.max(11, Theme.fontSize - 2)
-                                    color: root.secondaryText
-                                }
-                            }
-                        }
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize - 1
+                        color: root.mutedText
+                        text: AgentService.selectedModelInstalled
+                            ? (root.chatMode ? "Local chatbot" : "Local read-only Linux advisor")
+                                + " · " + AgentService.selectedModel + " / " + AgentService.selectedLevel
+                            : "Model " + AgentService.selectedModel + " is not downloaded yet. Click Download below or pick another model."
                     }
                 }
 
@@ -1863,6 +1841,7 @@ FocusScope {
                             visible: AgentService.models.length > 0
 
                             Settings.SettingsChoiceRow {
+                                id: modelChoice
                                 hoverScaleOnly: true
                                 objectName: "agent-model-choice"
                                 anchors.fill: parent

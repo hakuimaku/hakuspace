@@ -46,6 +46,13 @@ else:
     ]))
 """
 
+GPU_LAYER_ENV_KEYS = {
+    "gpuLayers": "TENSEY_GPU_LAYERS",
+    "fastGpuLayers": "TENSEY_FAST_GPU_LAYERS",
+    "balancedGpuLayers": "TENSEY_BALANCED_GPU_LAYERS",
+    "powerGpuLayers": "TENSEY_POWER_GPU_LAYERS",
+}
+
 ENV_DEFAULTS = {
     "storageDir": "",
     "model": "3b",
@@ -55,6 +62,10 @@ ENV_DEFAULTS = {
     "maxTempC": 82,
     "minAvailRamMb": 3072,
     "threads": 0,
+    "gpuLayers": "0",
+    "fastGpuLayers": None,
+    "balancedGpuLayers": None,
+    "powerGpuLayers": None,
 }
 
 ENV_KEY_MAP = {
@@ -66,6 +77,7 @@ ENV_KEY_MAP = {
     "maxTempC": "TENSEY_MAX_TEMP_C",
     "minAvailRamMb": "TENSEY_MIN_AVAIL_RAM_MB",
     "threads": "TENSEY_THREADS",
+    **GPU_LAYER_ENV_KEYS,
 }
 
 ENV_LINE_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
@@ -275,6 +287,7 @@ def read_env_values() -> dict:
         "maxTempC": _parse_int(raw.get("TENSEY_MAX_TEMP_C"), ENV_DEFAULTS["maxTempC"], 50, 100),
         "minAvailRamMb": _parse_int(raw.get("TENSEY_MIN_AVAIL_RAM_MB"), ENV_DEFAULTS["minAvailRamMb"], 512, 65536),
         "threads": _parse_int(raw.get("TENSEY_THREADS"), ENV_DEFAULTS["threads"], 0, 128),
+        **{key: raw.get(env_key, ENV_DEFAULTS[key]) for key, env_key in GPU_LAYER_ENV_KEYS.items()},
     }
 
 
@@ -321,6 +334,13 @@ def validate_env_patch(patch: dict, model_registry: dict) -> dict:
             if type(value) is not int or not (0 <= value <= 128):
                 raise ValueError("env.threads: must be an integer between 0 and 128")
             clean[key] = value
+        elif key in GPU_LAYER_ENV_KEYS:
+            if value is None and ENV_DEFAULTS[key] is None:
+                clean[key] = None
+            elif type(value) is str and re.fullmatch(r"[0-9]+", value):
+                clean[key] = value
+            else:
+                raise ValueError(f"{GPU_LAYER_ENV_KEYS[key]}: must be a non-negative integer")
     return clean
 
 
@@ -354,6 +374,8 @@ def write_env_updates(patch: dict) -> None:
             desired[env_key] = str(val) if val else None
         elif key == "threads":
             desired[env_key] = str(val) if val > 0 else None
+        elif key in GPU_LAYER_ENV_KEYS:
+            desired[env_key] = val
         elif key == "maxTempC":
             desired[env_key] = f"{float(val):.1f}"
         else:
@@ -373,7 +395,7 @@ def write_env_updates(patch: dict) -> None:
         env_key = match.group(1)
         new_val = desired[env_key]
         if new_val is None:
-            # Drop active override so Tensey falls back to its built-in default.
+            # Drop the assignment to let Tensey resolve its fallback.
             seen.add(env_key)
             continue
         if env_key in seen:
@@ -633,7 +655,12 @@ def build_response(cfg: dict, env_values: dict, extra: dict | None = None, *, mo
     registry = dict(model_registry if model_registry is not None else inspect_model_registry(Path(repo["path"])))
     configured = env_values["model"]
     resolved = resolve_model_selector(configured, registry)
-    registry.update(configuredSelector=configured, effectiveSelector=resolved)
+    selector = resolved or configured
+    registry.update(
+        configuredSelector=configured,
+        effectiveSelector=resolved,
+        settingsSelector=LEGACY_MODEL_SELECTORS.get(selector, selector),
+    )
     if registry["models"] and not resolved:
         registry["warning"] = f"The configured model '{configured}' is unknown to the selected Tensey checkout."
     payload = {

@@ -71,7 +71,9 @@ QtObject {
         if (["number", "duration", "integer"].includes(d.control) && (!Number.isInteger(value) || value < d.min || value > d.max || (value - d.min) % (d.step || 1))) return false
         if (d.options && !d.options.some(function(option) { return option.value === value })) return false
         if (d.control === "list" && (!Array.isArray(value) || value.some(function(v) { return typeof v !== "string" || !v.trim() || /[\r\n\0]/.test(v) }) || new Set(value).size !== value.length)) return false
-        if (["path", "text"].includes(d.control) && (typeof value !== "string" || /[\r\n\0]/.test(value) || (d.control === "path" && !value && !d.allowEmpty))) return false
+        if (d.nonNegativeInteger) {
+            if (!(value === null && d.allowUnset) && (typeof value !== "string" || !value || /[^0-9]/.test(value))) return false
+        } else if (["path", "text"].includes(d.control) && (typeof value !== "string" || /[\r\n\0]/.test(value) || (d.control === "path" && !value && !d.allowEmpty))) return false
         if (d.provider === "general") {
             if (!SettingsStore.isKeyEditable(d.key)) return false
             var general = Object.assign({}, SettingsStore.values); general[d.key] = value

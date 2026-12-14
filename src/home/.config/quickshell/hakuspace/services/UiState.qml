@@ -171,7 +171,7 @@ QtObject {
     signal hakuMenuReturnRequested(string screenName)
     property string hakuMenuQuery: ""
     property string hakuMenuSelectionLabel: ""
-    // Remember the requested Settings domain when opening from the wallpaper browser.
+    // Carry the requested domain until its Settings panel can select it.
     property string settingsGroup: ""
     // Wallpaper presentation shares one interaction owner and output.
     property string wallpaperPresentation: "closed"
@@ -608,8 +608,9 @@ QtObject {
     }
 
     // Opens centered settings panel on the specified screen.
-    function openSettings(screenName) {
+    function openSettings(screenName, category) {
         settingsScreenName = screenName
+        if (category) settingsGroup = category
         claimInteraction("settings", screenName)
         activePanel = "settings"
     }

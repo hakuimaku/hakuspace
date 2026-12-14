@@ -34,13 +34,17 @@ QtObject {
             repo: { repoPath: "~/.local/share/hakuspace/tensey" },
             env: {
                 storageDir: "",
-                model: "3b",
+                model: "balanced",
                 level: "medium",
                 llamaServer: "",
                 port: 8089,
                 maxTempC: 82,
                 minAvailRamMb: 3072,
-                threads: 0
+                threads: 0,
+                gpuLayers: "0",
+                fastGpuLayers: null,
+                balancedGpuLayers: null,
+                powerGpuLayers: null
             }
         }
     }
@@ -89,6 +93,11 @@ QtObject {
         if (!Number.isInteger(env.maxTempC) || env.maxTempC < 50 || env.maxTempC > 100) return false
         if (!Number.isInteger(env.minAvailRamMb) || env.minAvailRamMb < 512 || env.minAvailRamMb > 65536) return false
         if (!Number.isInteger(env.threads) || env.threads < 0 || env.threads > 128) return false
+        // Keep existing .env values visible and validate GPU edits independently.
+        if (typeof env.gpuLayers !== "string") return false
+        for (var key of ["fastGpuLayers", "balancedGpuLayers", "powerGpuLayers"]) {
+            if (env[key] !== null && typeof env[key] !== "string") return false
+        }
         return true
     }
 
@@ -184,13 +193,15 @@ QtObject {
         var data = JSON.parse(text)
         if (!data.ok || !validate(data.values)) throw new Error("Invalid agent settings response")
         var pendingEnv = preserveEnvDraft ? JSON.parse(JSON.stringify(values.env)) : null
-        savedValues = data.values
+        var saved = JSON.parse(JSON.stringify(data.values))
+        saved.env.model = data.status?.modelRegistry?.settingsSelector || saved.env.model
+        savedValues = saved
         if (data.status) {
             if (data.status.repo) repoStatus = data.status.repo
             if (data.status.storage) storageStatus = data.status.storage
             modelRegistry = data.status.modelRegistry || null
         }
-        var next = JSON.parse(JSON.stringify(data.values))
+        var next = JSON.parse(JSON.stringify(saved))
         if (preserveEnvDraft && pendingEnv && writingSnapshot && writingSnapshot.env) {
             for (var key in pendingEnv) {
                 if (pendingEnv[key] !== writingSnapshot.env[key]) next.env[key] = pendingEnv[key]

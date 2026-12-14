@@ -28,6 +28,7 @@ SettingsActionButton {
     property alias triggerArrowText: arrow.text
     property alias triggerArrowFontFamily: arrow.font.family
     property alias triggerArrowPixelSize: arrow.font.pixelSize
+    property alias triggerArrowRotation: arrow.rotation
     property alias popupBackgroundColor: menuBackground.color
     property alias popupBorderWidth: menuBackground.border.width
     readonly property var visibleOptions: searchable

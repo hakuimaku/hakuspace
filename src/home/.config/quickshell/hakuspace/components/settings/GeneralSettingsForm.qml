@@ -184,11 +184,19 @@ Column {
                     topPadding: Theme.spaceSm; bottomPadding: Theme.spaceSm
                     height: Theme.comfortableControlHeight
                     text: String(row.value || ""); selectByMouse: true
+                    placeholderText: row.descriptor.nonNegativeInteger && row.value === ""
+                        ? "Invalid empty value" : (row.descriptor.placeholder || "")
+                    inputMethodHints: row.descriptor.nonNegativeInteger ? Qt.ImhDigitsOnly : Qt.ImhNone
+                    validator: row.descriptor.nonNegativeInteger ? decimalValidator : null
+                    RegularExpressionValidator {
+                        id: decimalValidator
+                        regularExpression: row.descriptor.allowUnset ? /^[0-9]*$/ : /^[0-9]+$/
+                    }
                     color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 1
                     Accessible.name: row.descriptor.label
                     Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
                     background: Rectangle { radius: Theme.radius; color: Theme.hoverMuted; border.width: parent.activeFocus ? 1 : 0; border.color: Theme.accent }
-                    onEditingFinished: row.set(text, false)
+                    onEditingFinished: row.set(row.descriptor.allowUnset && text === "" ? null : text, false)
                 }
             }
         }

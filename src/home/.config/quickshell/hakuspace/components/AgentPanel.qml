@@ -168,6 +168,7 @@ Item {
                     && UiState.ownsInteraction("agent", root.modelData.name)
                 opacity: Math.max(0, Math.min(1, (root.reveal - 0.35) / 0.65))
                 onRequestClose: UiState.closeAgent()
+                onRequestSettings: UiState.openSettings(root.modelData.name, "Agent")
             }
         }
     }
