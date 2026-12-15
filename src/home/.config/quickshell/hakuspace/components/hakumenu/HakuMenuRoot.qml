@@ -58,7 +58,23 @@ FocusScope {
         if (interactionOwned) Qt.callLater(forcePrimaryFocus)
         else clearPrimaryFocus()
     }
-    Component.onCompleted: syncPage()
+    readonly property string visualGroup: "menu"
+    property string screenName: ""
+    readonly property bool visualMounted: panelOpen && visible
+    readonly property bool visualIdle: !interactionOwned
+    property int chromeRegistration: 0
+
+    function visualData() {
+        return {host: bottomAttached ? "bottom" : "menu", shown: panelOpen && visible,
+            style: tabStyle, page: taskManagerTab ? "performance" : "menu",
+            underline: bottomDivider.visible, pill: tabSelectionPill.targetIndex >= 0,
+            indicator_width: tabSelectionPill.width, indicator_height: tabSelectionPill.height}
+    }
+    Component.onCompleted: {
+        syncPage()
+        chromeRegistration = ChromeSettingsState.attach(root)
+    }
+    Component.onDestruction: ChromeSettingsState.detach(root)
     Keys.priority: Keys.AfterItem
     Keys.onPressed: event => {
         keyboardActivity()

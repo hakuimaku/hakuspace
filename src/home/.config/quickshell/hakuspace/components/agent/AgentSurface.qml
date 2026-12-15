@@ -206,7 +206,7 @@ FocusScope {
                 text: {
                     const preview = settingsConfirmation.preview
                     if (!preview) return ""
-                    const value = data => preview.unit ? data + preview.unit : data ? "On" : "Off"
+                    const value = data => preview.unit ? data + preview.unit : typeof data === "string" ? data : data ? "On" : "Off"
                     return "Current " + value(preview.current) + " → Target " + value(preview.target)
                 }
                 textFormat: Text.PlainText
@@ -220,7 +220,9 @@ FocusScope {
                 text: {
                     const preview = settingsConfirmation.preview
                     if (!preview) return ""
-                    return preview.dependency + "\nEligible · No conflict · " + AgentService.settingsSeconds + "s left"
+                    const choices = preview.constraints?.values
+                    return preview.dependency + (choices ? "\nAllowed values: " + choices.join(", ") : "")
+                        + "\nEligible · No conflict · " + AgentService.settingsSeconds + "s left"
                         + (preview.unrelated_draft ? "\nOther Settings drafts will be kept." : "")
                 }
                 textFormat: Text.PlainText
