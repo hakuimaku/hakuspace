@@ -69,8 +69,8 @@ get_active_monitor() {
 make_cache_img() {
     local is_successfull=1
 
-    # Make Niri backdrop
-    if [[ "${XDG_CURRENT_DESKTOP:-}" == "niri" ]] || pgrep -x "niri" >/dev/null 2>&1; then
+    # Make Niri backdrop only when the current session is Niri (never via global pgrep)
+    if [[ -n "${NIRI_SOCKET:-}" || "${XDG_CURRENT_DESKTOP,,}" == *niri* ]]; then
         if { [[ "$NATIVE_COMMIT" != 1 ]] || ensure_awww awww-daemon-backdrop; } && \
             magick "${WALLPAPER}[0]" -background black -alpha remove -set option:filter:blur 1.0 -blur 0x15 "$CACHE_DIR/backdrop.jpg" 2>/dev/null; then
             awww img -n "awww-daemon-backdrop" --transition-type none "$CACHE_DIR/backdrop.jpg"
