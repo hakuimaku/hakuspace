@@ -95,4 +95,37 @@ Scope {
             })
         }
     }
+
+    IpcHandler {
+        target: "hikaiChromeObservation"
+        function observeV1(nonce: string, requested: string): string {
+            const keys = ChromeSettingsState.keys
+            if (!/^[0-9a-f]{32}$/.test(nonce) || requested.length > 144) return ""
+            const ids = requested.split(",")
+            if (ids.length > keys.length || new Set(ids).size !== ids.length ||
+                    ids.some(id => !id.startsWith("shell.") || !keys.includes(id.slice(6)))) return ""
+            const store = ShellSettingsStore
+            const accepted = store.acceptedObservation
+            return JSON.stringify({
+                version: 1, provider: "hakuspace.hikai.chrome", nonce: nonce,
+                instance: Quickshell.instanceId, shell_id: Quickshell.shellId, pid: Quickshell.processId,
+                shell: AppState.shellBackend, compositor: WM.backendName,
+                wayland: /^wayland(?:-|$)/.test(Qt.platform.pluginName),
+                compositor_ready: root.compositorReady,
+                ready: store.ready, loading: store.loading, saving: store.saving, pending: store.reloadQueued,
+                dirty: store.dirty, conflicted: !!store.conflictMessage, invalid: store.snapshotInvalid,
+                canonical: accepted ? accepted.canonical : null,
+                revision: accepted ? accepted.revision : null, source: accepted ? accepted.source : null,
+                stable: ChromeSettingsState.settled,
+                settings: ids.map(id => {
+                    const key = id.slice(6)
+                    return {id: id, value: ChromeSettingsState.preference(key, store.values), draft: ChromeSettingsState.draft(key),
+                            conflict: store.conflicts[key] === true,
+                            dependencies_clean: ChromeSettingsState.dependenciesClean(),
+                            consumer: ChromeSettingsState.evidence(key)}
+                }),
+                sampled_ms: Date.now()
+            })
+        }
+    }
 }

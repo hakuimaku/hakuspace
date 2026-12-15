@@ -7,6 +7,7 @@ import "../services/WM"
 Scope {
     id: root
     property bool qualification: false
+    property bool chromeQualification: false
     property bool geometryQualification: false
     property bool legacyFixture: false
     property string workerPath: ""
@@ -65,7 +66,13 @@ os.execve(python_fd, ['/usr/bin/python3', '-I', '-S', '-B', '/proc/self/fd/' + s
         return AppState.shellBackend === "hikai" && WM.backendName === "niri" && !!WM.backendItem
             && WM.workspaces.length > 0 && /^wayland(?:-|$)/.test(Qt.platform.pluginName)
             && (key.startsWith("sound.") ? SoundEffects.enabled && SoundEffects.available && SoundEffects.daemonState === "ready"
+                : ChromeSettingsState.keys.includes(key) ? qualification && chromeQualification && !!ChromeSettingsState.layoutIdentity(key)
                 : qualification && geometryQualification && GeometrySettingsState.stable)
+    }
+
+    function layoutIdentity(key) {
+        if (key.startsWith("sound.")) return ""
+        return ChromeSettingsState.keys.includes(key) ? ChromeSettingsState.layoutIdentity(key) : GeometrySettingsState.layoutIdentity()
     }
 
     function grant() {
@@ -73,8 +80,8 @@ os.execve(python_fd, ['/usr/bin/python3', '-I', '-S', '-B', '/proc/self/fd/' + s
         awaitingGrant = false
         answered = true
         var accepted = eligible(guardedKey) && ShellSettingsStore.mutationTarget === guardedKey
-            && ShellSettingsStore.mutationEligible(guardedKey, operation.revision, qualification, geometryQualification)
-            && (!guardedLayout || GeometrySettingsState.layoutIdentity() === guardedLayout)
+            && ShellSettingsStore.mutationEligible(guardedKey, operation.revision, qualification, geometryQualification, chromeQualification)
+            && (!guardedLayout || layoutIdentity(guardedKey) === guardedLayout)
         worker.write(cancelRequested ? "cancel\n" : accepted ? "publish\n" : "reject\n")
     }
 
@@ -92,9 +99,9 @@ os.execve(python_fd, ['/usr/bin/python3', '-I', '-S', '-B', '/proc/self/fd/' + s
                     || !data.setting.startsWith("shell.")) return false
             const key = data.setting.slice(6)
             if (!root.eligible(key) || !ShellSettingsStore.guardMutation(key, data.revision, root.qualification,
-                                                                        root.geometryQualification)) return false
+                                                                        root.geometryQualification, root.chromeQualification)) return false
             root.guardedKey = key
-            root.guardedLayout = key.startsWith("sound.") ? "" : GeometrySettingsState.layoutIdentity()
+            root.guardedLayout = layoutIdentity(key)
             root.operation = Object.assign(data, {owner_pid: Quickshell.processId})
             worker.running = true
             watchdog.restart()

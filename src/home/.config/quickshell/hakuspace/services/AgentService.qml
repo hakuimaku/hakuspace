@@ -455,6 +455,7 @@ QtObject {
         } else if (frame.event === "preview" && !_settingsRecovery && !_settingsRecovering
                    && /^[0-9a-f]{32}$/.test(frame.operation) && /^[0-9a-f]{32}$/.test(frame.client)
                    && (/^shell\.sound\.(volume|hover|controls|system|panels)$/.test(frame.setting)
+                       || /^shell\.(topbar\.(clock|windowTitle)|dock\.(showTrash|showDevices))$/.test(frame.setting)
                        || frame.setting === "shell.appearance.baseRadius" || frame.setting === "shell.roundedScreen.radius")
                    && typeof frame.label === "string" && frame.label.length <= 80
                    && typeof frame.dependency === "string" && frame.dependency.length <= 80

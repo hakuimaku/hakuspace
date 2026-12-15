@@ -140,6 +140,8 @@ PanelWindow {
         height: parent.height
         color: Theme.surface
         Bar.LeftStatusModules {
+                chromeHostActive: root.statusActive
+                chromeHostShown: root.shown
             anchors.fill: parent
             screenName: root.modelData.name
             ownerWindow: root

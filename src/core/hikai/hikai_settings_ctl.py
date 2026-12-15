@@ -194,6 +194,8 @@ RUNTIME_VERSION = 1
 RUNTIME_IDS = ("shell.sound.volume", "shell.sound.controls", "shell.sound.hover")
 SOUND_VOLUME_ID = "shell.sound.volume"
 EXTENDED_RUNTIME_IDS = (*RUNTIME_IDS, "shell.sound.system", "shell.sound.panels")
+CHROME_IDS = ("shell.topbar.clock", "shell.topbar.windowTitle", "shell.dock.showTrash", "shell.dock.showDevices")
+CHROME_PROVIDER = "hakuspace.hikai.chrome"
 RUNTIME_DOMAINS = {"sound": EXTENDED_RUNTIME_IDS, "geometry": GEOMETRY_IDS}
 FIXTURE_MUTATION_IDS = ("shell.sound.volume", "shell.sound.controls", "shell.sound.hover")
 OWNER_MUTATION_IDS = (*FIXTURE_MUTATION_IDS, "shell.sound.system", "shell.sound.panels")
@@ -205,6 +207,10 @@ MUTATION_TARGETS = {
     "shell.sound.panels": ("sound", "panels", "sound"),
     "shell.appearance.baseRadius": ("appearance", "baseRadius", "geometry"),
     "shell.roundedScreen.radius": ("roundedScreen", "radius", "geometry"),
+    "shell.topbar.clock": ("topbar", "clock", "chrome"),
+    "shell.topbar.windowTitle": ("topbar", "windowTitle", "chrome"),
+    "shell.dock.showTrash": ("dock", "showTrash", "chrome"),
+    "shell.dock.showDevices": ("dock", "showDevices", "chrome"),
 }
 RUNTIME_PROVIDER = "hakuspace.hikai.sound"
 REVISION = re.compile(r"sha256:[a-f0-9]{64}", re.ASCII)
@@ -863,8 +869,18 @@ def valid_frame(frame):
     return True
 
 
-def validate_geometry_sample(sample, session, nonce, ids, started_ms):
-    validate_sample_envelope(sample, session, nonce, started_ms, GEOMETRY_PROVIDER, RUNTIME_VERSION, "stable")
+def valid_chrome_consumer(row, ident):
+    devices = ident == CHROME_IDS[-1]
+    host = ("top", "left", "bottom") if ident.startswith("shell.topbar.") else ("bottom", "dock")
+    return (type(row) is dict and row.keys() == set("output host shown policy visible available count".split()) | ({"eligible"} if devices else set())
+            and type(row["output"]) is str and re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", row["output"])
+            and row["host"] in host and all(type(row[key]) is bool for key in ("shown", "policy", "visible", "available"))
+            and type(row["count"]) is int and 0 <= row["count"] <= 1024
+            and (type(row["eligible"]) is int and 0 <= row["eligible"] <= 1024 if devices else row["count"] == 0))
+
+
+def validate_geometry_sample(sample, session, nonce, ids, started_ms, *, chrome=False):
+    validate_sample_envelope(sample, session, nonce, started_ms, CHROME_PROVIDER if chrome else GEOMETRY_PROVIDER, RUNTIME_VERSION, "stable")
     if (type(sample["stable"]) is not bool or type(sample["settings"]) is not list
             or len(sample["settings"]) != len(ids)):
         raise RuntimeObservationError("invalid_runtime_response")
@@ -878,7 +894,7 @@ def validate_geometry_sample(sample, session, nonce, ids, started_ms):
         if ident == BASE_RADIUS:
             if len(consumer) != 4 or any(type(x) is not int or not 0 <= x <= 96 for x in consumer):
                 raise RuntimeObservationError("invalid_runtime_response")
-        elif (len(consumer) > 8 or not all(valid_frame(frame) for frame in consumer)
+        elif (len(consumer) > 8 or not all(valid_chrome_consumer(frame, ident) if chrome else valid_frame(frame) for frame in consumer)
               or len({frame["output"] for frame in consumer}) != len(consumer)):
             raise RuntimeObservationError("invalid_runtime_response")
 
@@ -897,7 +913,17 @@ def classify_geometry(ident, preference, obs, runtime):
         return {"status": "unverified", "reason": runtime["reason"]}
     value = preference["value"]
     consumer = obs["consumer"]
-    if ident == BASE_RADIUS:
+    chrome = ident in CHROME_IDS
+    if chrome:
+        def matches(host):
+            if host["policy"] is not value or host["visible"] and not (value and host["shown"]):
+                return False
+            if ident == CHROME_IDS[-1]:
+                return host["count"] == (host["eligible"] if value else 0) and host["visible"] is (host["shown"] and host["count"] > 0)
+            return host["visible"] is (value and host["shown"])
+
+        agrees = bool(consumer) and len({host["host"] for host in consumer}) == 1 and all(map(matches, consumer))
+    elif ident == BASE_RADIUS:
         agrees = consumer == [value, (8*value+3)//6, (14*value+3)//6, 4*value]
     else:
         agrees = bool(consumer) and all(qualified_frame(frame, value)
@@ -910,10 +936,11 @@ def classify_geometry(ident, preference, obs, runtime):
         (runtime["conflicted"], "conflict", "store_conflict"),
         (not runtime["ready"] or runtime["invalid"], "unverified", "store_unavailable"),
         (runtime["loading"] or runtime["saving"] or runtime["pending"], "unverified", "store_busy"),
-        (not runtime["stable"], "unverified", "geometry_unsettled"),
+        (not runtime["stable"], "unverified", "chrome_unsettled" if chrome else "geometry_unsettled"),
         (obs["draft"] or not obs["dependencies_clean"], "unverified", "draft_active"),
         (runtime["correlation"] != "matched", "unverified", runtime["correlation"]),
         (runtime["source"] != "persisted", "unverified", "revision_unavailable"),
+        (chrome and not consumer, "unverified", "consumer_absent"),
         (obs["value"] != value or not agrees, "unverified", "consumer_mismatch"),
     )
     for condition, status, reason in checks:
@@ -922,9 +949,10 @@ def classify_geometry(ident, preference, obs, runtime):
     return {"status": "verified", "reason": "configured_consumer", "value": value}
 
 
-def runtime_observation(ids, source, revision, *, extended=False, geometry=False):
+def runtime_observation(ids, source, revision, *, extended=False, geometry=False, chrome=False):
     count = [0]
-    sample_version = 2 if extended and not geometry else RUNTIME_VERSION
+    frame_domain = chrome or geometry
+    sample_version = 2 if extended and not frame_domain else RUNTIME_VERSION
     try:
         env, config = runtime_environment()
         deadline = time.monotonic() + 0.7
@@ -937,14 +965,14 @@ def runtime_observation(ids, source, revision, *, extended=False, geometry=False
             identity = process_identity(session[2], executable)
             nonce = secrets.token_hex(16)
             started_ms = time.time_ns() // 1_000_000
-            endpoint = "hikaiGeometryObservation" if geometry else "hikaiSettingsObservation"
+            endpoint = "hikaiChromeObservation" if chrome else "hikaiGeometryObservation" if geometry else "hikaiSettingsObservation"
             sample = quickshell_command(fd, ["ipc", "--id", session[0], "call", endpoint,
                                              f"observeV{sample_version}", nonce, ",".join(ids)], env, deadline, count,
-                                       12288 if geometry else 4096)
+                                       12288 if frame_domain else 4096)
             if selected_session() != session or process_identity(session[2], executable) != identity:
                 raise RuntimeObservationError("runtime_session_changed")
-        if geometry:
-            validate_geometry_sample(sample, session, nonce, ids, started_ms)
+        if frame_domain:
+            validate_geometry_sample(sample, session, nonce, ids, started_ms, chrome=chrome)
         else:
             validate_runtime_sample(sample, session, nonce, ids, started_ms, sample_version)
         if sample["canonical"] is False:
@@ -964,7 +992,7 @@ def runtime_observation(ids, source, revision, *, extended=False, geometry=False
         if not 0 <= age <= 1000:
             raise RuntimeObservationError("stale_runtime_sample")
         runtime = {key: sample[key] for key in (*RUNTIME_STORE_FLAGS, "version", "provider", "instance", "shell",
-                                               "compositor", "revision", "source", "stable" if geometry else "sound")}
+                                               "compositor", "revision", "source", "stable" if frame_domain else "sound")}
         runtime.update(status="observed", correlation=correlation, age_ms=age, ipc_calls=count[0],
                        wayland=sample["wayland"] and "WAYLAND_DISPLAY" in env)
         return runtime, {row["id"]: row for row in sample["settings"]}
@@ -1218,8 +1246,8 @@ def qualification_journal(authority=None):
             raise MutationError("qualification_disabled")
         activation = journal_read(directory, "activation.json")
         required = {"runtime", "boot_id", "authority_hash", "session", "owner_pid", "owner_start", "root", "mode", "sha256"}
-        if (activation.keys() not in (required, required | {"geometry"})
-                or ("geometry" in activation and activation["geometry"] is not True)
+        if (not required <= activation.keys() <= required | {"geometry", "chrome"}
+                or any(key in activation and activation[key] is not True for key in ("geometry", "chrome"))
                 or activation["runtime"] != str(runtime)
                 or activation["boot_id"] != Path("/proc/sys/kernel/random/boot_id").read_text().strip()
                 or not INSTANCE_ID.fullmatch(activation["session"])
@@ -1329,24 +1357,24 @@ def qualified_mutation_snapshot(setting_id):
 
 def mutation_runtime(setting_id, source, revision):
     return runtime_observation((setting_id,), source, revision, extended=setting_id not in RUNTIME_IDS,
-                               geometry=setting_id in GEOMETRY_IDS)
+                               geometry=setting_id in GEOMETRY_IDS, chrome=setting_id in CHROME_IDS)
 
 
 def mutation_effective(ident, raw, values, source, observations, runtime):
-    if ident in GEOMETRY_IDS:
+    if ident in (*GEOMETRY_IDS, *CHROME_IDS):
         row = scalar_value(ident, raw, values, source)
         return classify_geometry(ident, row["preference"], observations.get(ident), runtime)
     return classify_effective(setting_value(ident, raw, values, source), observations.get(ident), runtime)
 
 
-def mutation_ids(qualified, geometry=False):
+def mutation_ids(qualified, geometry=False, chrome=False):
     if not qualified:
         return FIXTURE_MUTATION_IDS
-    return (*OWNER_MUTATION_IDS, *GEOMETRY_IDS) if geometry else OWNER_MUTATION_IDS
+    return (*OWNER_MUTATION_IDS, *(GEOMETRY_IDS if geometry else ()), *(CHROME_IDS if chrome else ()))
 
 
-def validate_mutation_target(setting_id, value, *, qualified=False, geometry=False):
-    if setting_id not in mutation_ids(qualified, geometry):
+def validate_mutation_target(setting_id, value, *, qualified=False, geometry=False, chrome=False):
+    if setting_id not in mutation_ids(qualified, geometry, chrome):
         raise MutationError("unsupported_setting")
     section, key, domain = MUTATION_TARGETS[setting_id]
     if not FIELDS[setting_id].accepts(value):
@@ -1368,7 +1396,8 @@ def operation_result(operation):
 def preview_mutation(directory, request, activation=None):
     setting_id, target = request["setting"], request["target"]
     geometry = bool(activation and activation.get("geometry"))
-    validate_mutation_target(setting_id, target, qualified=activation is not None, geometry=geometry)
+    validate_mutation_target(setting_id, target, qualified=activation is not None, geometry=geometry,
+                             chrome=bool(activation and activation.get("chrome")))
     if request["channel"] not in (MUTATION_CHANNELS if activation is None else OWNER_CHANNELS):
         raise MutationError("invalid_channel")
     previous, revision, runtime = qualified_mutation_snapshot(setting_id)
@@ -1383,11 +1412,11 @@ def preview_mutation(directory, request, activation=None):
     with mutation_lock(directory, monotonic_ms() + 250, "journal_busy"):
         reserve_journal_slot(directory, operation["client"])
         store_operation(directory, operation)
-    limits = (scalar_definition(setting_id, FIELDS[setting_id]) if setting_id in GEOMETRY_IDS else setting_definition(setting_id))["constraints"]
-    effect = "configured_geometry_consumer" if setting_id in GEOMETRY_IDS else "configured_sound_consumer"
+    limits = (scalar_definition(setting_id, FIELDS[setting_id]) if setting_id in (*GEOMETRY_IDS, *CHROME_IDS) else setting_definition(setting_id))["constraints"]
+    effect = "configured_chrome_visibility" if setting_id in CHROME_IDS else "configured_geometry_consumer" if setting_id in GEOMETRY_IDS else "configured_sound_consumer"
     return {**operation_result(operation), "preview": {"challenge": challenge, "no_op": previous == target,
             "constraints": limits, "effect": effect,
-            "dependency": "settled_geometry" if setting_id in GEOMETRY_IDS else "sound_enabled", "target_draft": False, "unrelated_draft": runtime["dirty"],
+            "dependency": "settled_chrome_host" if setting_id in CHROME_IDS else "settled_geometry" if setting_id in GEOMETRY_IDS else "sound_enabled", "target_draft": False, "unrelated_draft": runtime["dirty"],
             "conflict": False, "eligible": True}}
 
 
@@ -1579,7 +1608,7 @@ def guarded_publication(journal, operation, spec, parent):
         ident = operation["setting"]
         section, key, domain = MUTATION_TARGETS[ident]
         validate_mutation_target(ident, operation["target"], qualified=operation["channel"] in OWNER_CHANNELS,
-                                 geometry=domain == "geometry")
+                                 geometry=domain == "geometry", chrome=domain == "chrome")
         if revision != operation["revision"] or document[section][key] != operation["previous"]:
             raise MutationError("stale_revision")
         if domain == "sound" and document["sound"]["enabled"] is not True:
@@ -1648,7 +1677,7 @@ def open_worker_journal(qualified, spec, parent):
             if (spec["session"] != activation["session"] or parent != activation["owner_pid"]):
                 raise MutationError("invalid_guard")
             check_qualification_session(activation)
-            if spec["setting"] not in mutation_ids(True, activation.get("geometry") is True):
+            if spec["setting"] not in mutation_ids(True, activation.get("geometry") is True, activation.get("chrome") is True):
                 raise MutationError("invalid_guard")
             yield journal
     else:
@@ -1666,7 +1695,7 @@ def run_mutation_worker(*, qualified=False):
             or any(not mutation_token(spec[key]) for key in ("operation", "claim"))
             or type(spec["owner_pid"]) is not int or type(spec["dispatch_until_ms"]) is not int
             or not isinstance(spec["revision"], str) or not REVISION.fullmatch(spec["revision"])
-            or spec["setting"] not in mutation_ids(qualified, geometry=True)):
+            or spec["setting"] not in mutation_ids(qualified, geometry=True, chrome=True)):
         raise MutationError("invalid_guard")
     parent = spec["owner_pid"]
     # Keep the worker subordinate to the runtime throughout the publication window.
@@ -1790,7 +1819,7 @@ def mutation_response(request):
             before = _quickshell_subprocesses
             if action != "preview":
                 existing = load_operation(directory, request["operation"], request["client"])
-                if existing["setting"] not in mutation_ids(True, activation.get("geometry") is True):
+                if existing["setting"] not in mutation_ids(True, activation.get("geometry") is True, activation.get("chrome") is True):
                     raise MutationError("unsupported_setting")
             answer = dispatch_mutation(directory, request, activation)
             if "operation" in answer:
@@ -1954,17 +1983,18 @@ def domain_response(request, envelope):
             "op": op if type(op) is str and len(op) <= 16 else None, "domain": domain}
     try:
         required = {"version", "op", "request_id"}
-        if op == "capabilities":
+        if op in ("capabilities", "discover"):
             if request.keys() != required:
                 raise SettingsProtocolError("invalid_request_fields")
-            return {**base, "status": "ok", "write": False, "domains": {key: list(ids) for key, ids in RUNTIME_DOMAINS.items()}}
+            domains = {**RUNTIME_DOMAINS, "chrome": CHROME_IDS} if op == "discover" else RUNTIME_DOMAINS
+            return {**base, "status": "ok", "write": False, "domains": {key: list(ids) for key, ids in domains.items()}}
         if op != "get":
             raise SettingsProtocolError("unsupported_operation")
         if request.keys() != required | {"domain", "ids"}:
             raise SettingsProtocolError("invalid_request_fields")
-        if domain not in RUNTIME_DOMAINS:
+        if domain not in (*RUNTIME_DOMAINS, "chrome"):
             raise SettingsProtocolError("unsupported_setting")
-        allowed = RUNTIME_DOMAINS[domain]
+        allowed = CHROME_IDS if domain == "chrome" else RUNTIME_DOMAINS[domain]
         ids = request["ids"]
         if (type(ids) is not list or not 1 <= len(ids) <= len(allowed)
                 or not all(type(item) is str for item in ids) or len(ids) != len(set(ids))):
@@ -1974,14 +2004,14 @@ def domain_response(request, envelope):
         if os.environ.get("HAKUSPACE_HIKAI_SETTINGS_FILE"):
             raise SettingsProtocolError("preference_override")
         raw, values, source, revision = preference_snapshot()
-        geometry = domain == "geometry"
-        runtime, observed = runtime_observation(ids, source, revision, extended=True, geometry=geometry)
+        frame_domain = domain != "sound"
+        runtime, observed = runtime_observation(ids, source, revision, extended=True, geometry=domain == "geometry", chrome=domain == "chrome")
         settings = []
         for ident in ids:
-            row = scalar_value(ident, raw, values, source) if geometry else setting_value(ident, raw, values, source)
+            row = scalar_value(ident, raw, values, source) if frame_domain else setting_value(ident, raw, values, source)
             obs = observed.get(ident)
-            row["observed"] = obs if geometry else ({k: obs[k] for k in ("value", "draft", "conflict")} if obs else None)
-            row["effective"] = (classify_geometry(ident, row["preference"], obs, runtime) if geometry
+            row["observed"] = obs if frame_domain else ({k: obs[k] for k in ("value", "draft", "conflict")} if obs else None)
+            row["effective"] = (classify_geometry(ident, row["preference"], obs, runtime) if frame_domain
                                 else classify_effective(row, obs, runtime))
             settings.append(row)
         return {**base, "status": "ok", "document_source": source, "revision": revision, "settings": settings, "runtime": runtime}

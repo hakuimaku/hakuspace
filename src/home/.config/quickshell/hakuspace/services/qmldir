@@ -58,3 +58,4 @@ singleton SoundEffects 1.0 SoundEffects.qml
 singleton AgentSettingsStore 1.0 AgentSettingsStore.qml
 singleton AgentService 1.0 AgentService.qml
 singleton GeometrySettingsState 1.0 GeometrySettingsState.qml
+singleton ChromeSettingsState 1.0 ChromeSettingsState.qml

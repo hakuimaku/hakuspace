@@ -63,7 +63,7 @@ class QualificationFixture(RuntimeFixture):
         self.wait_state(lambda s: s["daemon"] == "ready" and s["compositorReady"], "qualification runtime")
         self.activate_owner()
 
-    def activate_owner(self, *, geometry=False):
+    def activate_owner(self, *, geometry=False, chrome=False):
         runtime = json.loads(self.call("state"))
         with self.controller.trusted_quickshell() as (_, executable):
             start = self.controller.process_identity(self.session.pid, executable).decode("ascii")
@@ -74,6 +74,8 @@ class QualificationFixture(RuntimeFixture):
                 "mode": self.mode, "sha256": self.digest}
         if geometry:
             data["geometry"] = True
+        if chrome:
+            data["chrome"] = True
         marker.write_text(json.dumps(data))
         marker.chmod(0o600)
 

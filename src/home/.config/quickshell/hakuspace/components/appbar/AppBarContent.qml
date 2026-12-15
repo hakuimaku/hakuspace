@@ -52,9 +52,17 @@ Item {
     property real reorderGrabX: 0
     property var reorderSnapshot: []
     property rect reorderMarker: Qt.rect(0, 0, 0, 0)
-    readonly property var places: ShellSettingsStore.dockShowDevices ? SysStats.mounts.filter(function(mount) {
+    readonly property string screenName: modelData ? modelData.name : ""
+    readonly property string chromeHost: activationSource === "taskbar" ? "bottom" : "dock"
+    readonly property bool chromeHostActive: active
+    readonly property bool chromeHostShown: shown
+    readonly property string chromeGroup: "dock"
+    property int chromeRegistration: 0
+    readonly property bool devicesPolicy: ShellSettingsStore.dockShowDevices
+    readonly property var eligiblePlaces: SysStats.mounts.filter(function(mount) {
         return mount.target && mount.target !== "/" && !/^\/(boot|home|usr|var|etc|nix)(\/|$)/.test(mount.target)
-    }) : []
+    })
+    readonly property var places: devicesPolicy ? eligiblePlaces : []
     readonly property bool tooltipsEnabled: shown && !suppressTooltips && !reorderKey && !pinMessage
         && !(UiState.activePanel === "appMenu" && !!UiState.appMenu && UiState.appMenu.screenName === root.modelData.name)
 
@@ -67,8 +75,20 @@ Item {
         }
     }
     onShownChanged: if (!shown) { cancelTermination(); cancelReorder(); clearPinFeedback() }
-    Component.onCompleted: syncStats()
-    Component.onDestruction: if (statsSubscribed) SysStats.releaseExtended()
+    Component.onCompleted: {
+        syncStats()
+        chromeRegistration = ChromeSettingsState.attach(root)
+    }
+    Component.onDestruction: {
+        ChromeSettingsState.detach(root)
+        if (statsSubscribed) SysStats.releaseExtended()
+    }
+    function chromeEvidence(key) {
+        if (key === "dock.showTrash")
+            return {policy: trashItem.configuredVisibility, visible: trashItem.visible, available: true, count: 0}
+        return {policy: devicesPolicy, visible: deviceRepeater.count > 0 && shown,
+                available: true, count: deviceRepeater.count, eligible: eligiblePlaces.length}
+    }
     // Only actual key or pointer input changes the tooltip's interaction mode.
     function setInputMode(keyboard) {
         if (keyboard) root.inputLifetime.beginKeyboardLease()
@@ -341,6 +361,7 @@ Item {
                 width: 1; height: root.iconSize * 0.6; y: 12; color: Theme.border
             }
             Repeater {
+                id: deviceRepeater
                 model: root.places
                 delegate: Dock.DockItem {
                     required property var modelData
@@ -355,7 +376,9 @@ Item {
                 }
             }
             Dock.DockItem {
-                visible: ShellSettingsStore.dockShowTrash
+                id: trashItem
+                readonly property bool configuredVisibility: ShellSettingsStore.dockShowTrash
+                visible: configuredVisibility
                 tooltipEnabled: root.tooltipsEnabled
                 keyboardMode: root.inputLifetime.keyboardLease
                 onInputModeRequested: keyboard => root.setInputMode(keyboard)
