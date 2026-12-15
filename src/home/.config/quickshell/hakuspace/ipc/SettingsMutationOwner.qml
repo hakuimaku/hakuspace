@@ -70,7 +70,7 @@ os.execve(python_fd, ['/usr/bin/python3', '-I', '-S', '-B', '/proc/self/fd/' + s
         awaitingGrant = false
         answered = true
         var accepted = eligible() && ShellSettingsStore.mutationTarget === guardedKey
-            && ShellSettingsStore.mutationEligible(guardedKey, operation.revision)
+            && ShellSettingsStore.mutationEligible(guardedKey, operation.revision, qualification)
         worker.write(cancelRequested ? "cancel\n" : accepted ? "publish\n" : "reject\n")
     }
 
@@ -85,9 +85,9 @@ os.execve(python_fd, ['/usr/bin/python3', '-I', '-S', '-B', '/proc/self/fd/' + s
                     || !/^[a-f0-9]{32}$/.test(data.operation) || !/^[a-f0-9]{32}$/.test(data.claim)
                     || data.session !== Quickshell.instanceId || !/^sha256:[a-f0-9]{64}$/.test(data.revision)
                     || !Number.isSafeInteger(data.dispatch_until_ms) || typeof data.setting !== "string"
-                    || !/^shell\.sound\.(volume|controls|hover)$/.test(data.setting)) return false
-            var key = data.setting.split(".")[2]
-            if (!ShellSettingsStore.guardMutation(key, data.revision)) return false
+                    || !data.setting.startsWith("shell.sound.")) return false
+            var key = data.setting.slice("shell.sound.".length)
+            if (!ShellSettingsStore.guardMutation(key, data.revision, root.qualification)) return false
             root.guardedKey = key
             root.operation = Object.assign(data, {owner_pid: Quickshell.processId})
             worker.running = true

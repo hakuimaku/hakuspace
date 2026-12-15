@@ -181,11 +181,16 @@ CHROME_ALLOWED = {"statusEdge": ("top", "left"), **{
 SOUND_VOLUME_MIN, SOUND_VOLUME_MAX, _ = FIELDS["shell.sound.volume"].domain
 SETTINGS_PROTOCOL = 1
 RUNTIME_SETTINGS_PROTOCOL = 2
+EXTENDED_RUNTIME_PROTOCOL = 5
 MUTATION_SETTINGS_PROTOCOL = 3
 SCALAR_SETTINGS_PROTOCOL = 4
 SETTINGS_PROVIDER = "hakuspace.hikai.shell"
 RUNTIME_VERSION = 1
 RUNTIME_IDS = ("shell.sound.volume", "shell.sound.controls", "shell.sound.hover")
+SOUND_VOLUME_ID = "shell.sound.volume"
+EXTENDED_RUNTIME_IDS = (*RUNTIME_IDS, "shell.sound.system", "shell.sound.panels")
+FIXTURE_MUTATION_IDS = ("shell.sound.volume", "shell.sound.controls", "shell.sound.hover")
+OWNER_MUTATION_IDS = (*FIXTURE_MUTATION_IDS, "shell.sound.system", "shell.sound.panels")
 RUNTIME_PROVIDER = "hakuspace.hikai.sound"
 REVISION = re.compile(r"sha256:[a-f0-9]{64}", re.ASCII)
 INSTANCE_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{5,63}", re.ASCII)
@@ -781,11 +786,11 @@ RUNTIME_STORE_FLAGS = ("wayland", "compositor_ready", "ready", "loading", "savin
 RUNTIME_SOURCES = ("default_derived", "persisted", "migrated_in_memory")
 
 
-def validate_runtime_sample(sample, session, nonce, ids, started_ms):
+def validate_runtime_sample(sample, session, nonce, ids, started_ms, sample_version=RUNTIME_VERSION):
     flags = set(RUNTIME_STORE_FLAGS)
     if (type(sample) is not dict or sample.keys() != flags | set(
             "version provider nonce instance shell_id pid shell compositor canonical revision source sound settings sampled_ms".split())
-            or type(sample["version"]) is not int or sample["version"] != RUNTIME_VERSION
+            or type(sample["version"]) is not int or sample["version"] != sample_version
             or sample["provider"] != RUNTIME_PROVIDER or sample["nonce"] != nonce
             or type(sample["pid"]) is not int or (sample["instance"], sample["shell_id"], sample["pid"]) != session
             or sample["shell"] not in ("hikai", "classic") or sample["compositor"] not in ("hyprland", "niri", "mango", "ext", "none")
@@ -815,12 +820,13 @@ def validate_runtime_sample(sample, session, nonce, ids, started_ms):
         if (type(row) is not dict or row.keys() != {"id", "value", "draft", "conflict"} or row["id"] != setting_id
                 or type(row["draft"]) is not bool or type(row["conflict"]) is not bool
                 or (type(row["value"]) is not int or not SOUND_VOLUME_MIN <= row["value"] <= SOUND_VOLUME_MAX
-                    if setting_id == RUNTIME_IDS[0] else type(row["value"]) is not bool)):
+                    if setting_id == SOUND_VOLUME_ID else type(row["value"]) is not bool)):
             raise RuntimeObservationError("invalid_runtime_response")
 
 
-def runtime_observation(ids, source, revision):
+def runtime_observation(ids, source, revision, *, extended=False):
     count = [0]
+    sample_version = 2 if extended else RUNTIME_VERSION
     try:
         env, config = runtime_environment()
         deadline = time.monotonic() + 0.7
@@ -834,10 +840,10 @@ def runtime_observation(ids, source, revision):
             nonce = secrets.token_hex(16)
             started_ms = time.time_ns() // 1_000_000
             sample = quickshell_command(fd, ["ipc", "--id", session[0], "call", "hikaiSettingsObservation",
-                                             "observeV1", nonce, ",".join(ids)], env, deadline, count, 4096)
+                                             f"observeV{sample_version}", nonce, ",".join(ids)], env, deadline, count, 4096)
             if selected_session() != session or process_identity(session[2], executable) != identity:
                 raise RuntimeObservationError("runtime_session_changed")
-        validate_runtime_sample(sample, session, nonce, ids, started_ms)
+        validate_runtime_sample(sample, session, nonce, ids, started_ms, sample_version)
         if sample["canonical"] is False:
             raise RuntimeObservationError("preference_override")
         try:
@@ -872,7 +878,9 @@ def classify_effective(row, observation, runtime):
     sound = runtime["sound"]
     checks = (
         (runtime["shell"] != "hikai", "inactive", "classic_shell"),
-        (not runtime["wayland"] or runtime["compositor"] not in ("hyprland", "niri", "mango"), "unavailable", "unsupported_compositor"),
+        (not runtime["wayland"] or runtime["compositor"] not in ("hyprland", "niri", "mango")
+         or (row["id"] not in RUNTIME_IDS and runtime["compositor"] != "niri"),
+         "unavailable", "unsupported_compositor"),
         (not runtime["compositor_ready"], "unavailable", "compositor_unconfirmed"),
         (observation["conflict"], "conflict", "target_conflict"),
         (runtime["conflicted"], "conflict", "store_conflict"),
@@ -1208,7 +1216,7 @@ def qualified_mutation_snapshot(setting_id):
         raise MutationError("preferences_unavailable") from None
     if source != "persisted" or revision is None:
         raise MutationError("canonical_document_required")
-    runtime, observations = runtime_observation((setting_id,), source, revision)
+    runtime, observations = mutation_runtime(setting_id, source, revision)
     row = setting_value(setting_id, raw, values, source)
     state = classify_effective(row, observations.get(setting_id), runtime)
     if state["status"] != "verified" or runtime.get("compositor") != "niri":
@@ -1216,8 +1224,12 @@ def qualified_mutation_snapshot(setting_id):
     return state["value"], revision, runtime
 
 
-def validate_mutation_target(setting_id, value):
-    if setting_id not in RUNTIME_IDS:
+def mutation_runtime(setting_id, source, revision):
+    return runtime_observation((setting_id,), source, revision, extended=setting_id not in RUNTIME_IDS)
+
+
+def validate_mutation_target(setting_id, value, *, qualified=False):
+    if setting_id not in (OWNER_MUTATION_IDS if qualified else FIXTURE_MUTATION_IDS):
         raise MutationError("unsupported_setting")
     key = setting_id.rsplit(".", 1)[-1]
     try:
@@ -1240,7 +1252,7 @@ def operation_result(operation):
 
 def preview_mutation(directory, request, activation=None):
     setting_id, target = request["setting"], request["target"]
-    validate_mutation_target(setting_id, target)
+    validate_mutation_target(setting_id, target, qualified=activation is not None)
     if request["channel"] not in (MUTATION_CHANNELS if activation is None else OWNER_CHANNELS):
         raise MutationError("invalid_channel")
     previous, revision, runtime = qualified_mutation_snapshot(setting_id)
@@ -1446,7 +1458,8 @@ def guarded_publication(journal, operation, spec, parent):
         lock_start = time.monotonic_ns()
         timepoints["lock_wait"] = (lock_start - locked_at) // 1000
         document, revision, original = read_persisted_document(directory, path)
-        key = validate_mutation_target(operation["setting"], operation["target"])
+        key = validate_mutation_target(operation["setting"], operation["target"],
+                                       qualified=operation["channel"] in OWNER_CHANNELS)
         if revision != operation["revision"] or document["sound"][key] != operation["previous"]:
             raise MutationError("stale_revision")
         if document["sound"]["enabled"] is not True:
@@ -1530,7 +1543,8 @@ def run_mutation_worker(*, qualified=False):
                                                   "dispatch_until_ms", "owner_pid"}
             or any(not mutation_token(spec[key]) for key in ("operation", "claim"))
             or type(spec["owner_pid"]) is not int or type(spec["dispatch_until_ms"]) is not int
-            or not isinstance(spec["revision"], str) or not REVISION.fullmatch(spec["revision"]) or spec["setting"] not in RUNTIME_IDS):
+            or not isinstance(spec["revision"], str) or not REVISION.fullmatch(spec["revision"])
+            or spec["setting"] not in (OWNER_MUTATION_IDS if qualified else FIXTURE_MUTATION_IDS)):
         raise MutationError("invalid_guard")
     parent = spec["owner_pid"]
     # Keep the worker subordinate to the runtime throughout the publication window.
@@ -1606,7 +1620,7 @@ def mutation_status(directory, request):
             else:
                 started = time.monotonic_ns()
                 setting_id = operation["setting"]
-                runtime, observed = runtime_observation((setting_id,), source, current_revision)
+                runtime, observed = mutation_runtime(setting_id, source, current_revision)
                 runtime_us = (time.monotonic_ns() - started) // 1000
                 ipc_calls = runtime["ipc_calls"]
                 effective = classify_effective(setting_value(setting_id, raw, values, source), observed.get(setting_id), runtime)
@@ -1827,10 +1841,16 @@ def settings_response(data):
         if type(version) is int and version == MUTATION_SETTINGS_PROTOCOL and op in MUTATION_OPERATIONS:
             response.update(version=version, op=op)
             return {**response, **mutation_response(request)}
+        if version == EXTENDED_RUNTIME_PROTOCOL and type(version) is int:
+            response["version"] = version
+            response["op"] = op if type(op) is str and len(op) <= 32 else None
+            if op not in ("capabilities", "get"):
+                raise SettingsProtocolError("unsupported_operation")
         if op not in ("capabilities", "describe", "get"):
             raise SettingsProtocolError("unsupported_operation")
         response["op"] = op
-        if type(version) is not int or version not in (SETTINGS_PROTOCOL, RUNTIME_SETTINGS_PROTOCOL, MUTATION_SETTINGS_PROTOCOL):
+        if type(version) is not int or version not in (SETTINGS_PROTOCOL, RUNTIME_SETTINGS_PROTOCOL, MUTATION_SETTINGS_PROTOCOL,
+                                                  EXTENDED_RUNTIME_PROTOCOL):
             raise SettingsProtocolError("unsupported_protocol")
         response["version"] = version
         expected = {"version", "request_id", "op"}
@@ -1838,17 +1858,20 @@ def settings_response(data):
             expected.add("ids")
         if request.keys() != expected:
             raise SettingsProtocolError("invalid_request_fields")
+        extended = version == EXTENDED_RUNTIME_PROTOCOL
+        runtime_ids = EXTENDED_RUNTIME_IDS if extended else RUNTIME_IDS
+        available_ids = runtime_ids if extended else PILOT_LABELS
         if op == "capabilities":
-            capabilities = {**response, "status": "ok", "ids": list(PILOT_LABELS), "write": False}
+            capabilities = {**response, "status": "ok", "ids": list(available_ids), "write": False}
             if version >= RUNTIME_SETTINGS_PROTOCOL:
-                capabilities["runtime_ids"] = list(RUNTIME_IDS)
+                capabilities["runtime_ids"] = list(runtime_ids)
             return capabilities
         ids = request["ids"]
-        if (type(ids) is not list or not 1 <= len(ids) <= MAX_SETTING_IDS or any(
+        if (type(ids) is not list or not 1 <= len(ids) <= (len(runtime_ids) if extended else MAX_SETTING_IDS) or any(
                 not isinstance(i, str) or len(i) > 96 or not SETTING_ID.fullmatch(i) for i in ids
         ) or len(set(ids)) != len(ids)):
             raise SettingsProtocolError("invalid_setting_ids")
-        if any(i not in PILOT_LABELS for i in ids):
+        if any(i not in available_ids for i in ids):
             raise SettingsProtocolError("unsupported_setting")
         if op == "describe":
             definitions = [setting_definition(i) for i in ids]
@@ -1871,10 +1894,10 @@ def settings_response(data):
     output = {**response, "status": "ok", "document_source": source, "revision": revision,
               "settings": [setting_value(i, raw, values, source) for i in ids]}
     if version >= RUNTIME_SETTINGS_PROTOCOL:
-        requested = [i for i in ids if i in RUNTIME_IDS]
+        requested = [i for i in ids if i in runtime_ids]
         output["runtime"] = None
         if requested:
-            runtime, observed = runtime_observation(requested, source, revision)
+            runtime, observed = runtime_observation(requested, source, revision, extended=extended)
             output["runtime"] = runtime
             for row in output["settings"]:
                 if row["id"] in requested:

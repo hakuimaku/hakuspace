@@ -454,7 +454,7 @@ QtObject {
             _settingsResult = frame
         } else if (frame.event === "preview" && !_settingsRecovery && !_settingsRecovering
                    && /^[0-9a-f]{32}$/.test(frame.operation) && /^[0-9a-f]{32}$/.test(frame.client)
-                   && /^shell\.sound\.(volume|hover|controls)$/.test(frame.setting)
+                   && /^shell\.sound\.(volume|hover|controls|system|panels)$/.test(frame.setting)
                    && typeof frame.label === "string" && frame.label.length <= 80
                    && typeof frame.dependency === "string" && frame.dependency.length <= 80
                    && frame.eligible === true && frame.conflict === false

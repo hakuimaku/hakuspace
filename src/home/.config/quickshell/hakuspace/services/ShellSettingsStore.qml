@@ -175,15 +175,17 @@ QtObject {
         readProc.command = command("read")
         readProc.running = true
     }
-    function mutationEligible(key, revision) {
-        return ["volume", "controls", "hover"].includes(key) && ready && valid && !loading && !saving
+    function mutationEligible(key, revision, qualified) {
+        const supported = ["volume", "controls", "hover"].includes(key)
+            || (qualified === true && ["system", "panels"].includes(key))
+        return supported && ready && valid && !loading && !saving
             && !reloadQueued && !snapshotInvalid && !conflictMessage && acceptedObservation
             && acceptedObservation.canonical && acceptedObservation.source === "persisted"
             && acceptedObservation.revision === revision && values.sound.enabled && savedValues.sound.enabled
             && sameValue(values.sound[key], savedValues.sound[key])
     }
-    function guardMutation(key, revision) {
-        if (mutationTarget || !mutationEligible(key, revision)) return false
+    function guardMutation(key, revision, qualified) {
+        if (mutationTarget || !mutationEligible(key, revision, qualified)) return false
         mutationTarget = key
         return true
     }
