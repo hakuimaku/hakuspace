@@ -23,6 +23,7 @@ SETTINGS_ID = "hakuspace.hikai.shell"
 OWNER_ROLE = "settings-owner-worker"
 EXTRA_SETTINGS_PROVIDERS = {
     "hakuspace.general.settings": "shared/setting_ctl.py",
+    "hakuspace.theme.settings": "shared/theme_settings_ctl.py",
 }
 CONTROLLER_BYTES = 131072
 CATALOG_BYTES = 65536

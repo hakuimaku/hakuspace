@@ -127,6 +127,7 @@
     "shared/temp_note.sh",
     "shared/text_store_ctl.sh",
     "shared/theme_ctl.sh",
+    "shared/theme_settings_ctl.py",
     "shared/wallpaper_ctl.sh",
     "shared/wallpaper_resume.sh",
     "shared/wallpaper_set.sh",

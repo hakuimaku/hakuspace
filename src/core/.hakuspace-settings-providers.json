@@ -4,6 +4,10 @@
     "hakuspace.general.settings": {
       "controller": "shared/setting_ctl.py",
       "sha256": "7ed822a187b180ea05bc3fcab351e5bb0461d851b5615e71c1ccba9f6f20ee92"
+    },
+    "hakuspace.theme.settings": {
+      "controller": "shared/theme_settings_ctl.py",
+      "sha256": "ecf0c1f4eddabf888cd27b4c2dbe0ba295b730a5e95091236c97945fc72186ca"
     }
   },
   "version": 1
