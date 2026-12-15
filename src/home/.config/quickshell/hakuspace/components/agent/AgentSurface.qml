@@ -27,6 +27,8 @@ FocusScope {
     readonly property color errorFill: Qt.tint(Theme.surface, Qt.alpha(Theme.danger, 0.16))
 
     readonly property bool chatMode: AgentService.mode === "chat"
+    readonly property bool showConversation: AgentService.ready
+        || (AgentService.phase === "checking" && AgentService.doctorData?.ready === true)
     property bool conversationDrawerOpen: false
 
     function focusInput() {
@@ -414,6 +416,17 @@ FocusScope {
         return "CPU " + cpu + " · " + temp + " · LLM " + memory
     }
 
+    AgentBackground {
+        id: background
+        x: mainLayout.x + bodyArea.x + conversationArea.x
+        y: mainLayout.y + bodyArea.y
+        width: conversationArea.width
+        height: bodyArea.height + mainLayout.spacing
+        greetingWidth: Math.max(welcomeTitle.contentWidth, welcomeDetail.contentWidth)
+        visible: root.showConversation
+        scene: AgentService.messageCount === 0 ? AgentBackground.Welcome : AgentBackground.Conversation
+    }
+
     Column {
         id: mainLayout
         anchors.fill: parent
@@ -691,7 +704,7 @@ FocusScope {
                     || AgentService.phase === "installing_cli"
                     || AgentService.phase === "needs_setup"
                     || AgentService.phase === "setting_up"
-                    || (AgentService.phase === "checking" && !AgentService.doctorData)
+                    || (AgentService.phase === "checking" && !root.showConversation)
                     || (AgentService.phase === "error" && !AgentService.ready)
 
                 Column {
@@ -928,7 +941,8 @@ FocusScope {
                 id: drawerToggle
                 objectName: "agent-conversation-drawer-toggle"
                 z: 3
-                visible: root.chatMode && AgentService.chatHistoryAvailable && AgentService.ready
+                visible: root.chatMode && AgentService.chatHistoryAvailable && root.showConversation
+                enabled: AgentService.ready
                 width: height
                 radius: width / 2
                 idleColor: Theme.surface
@@ -1428,21 +1442,23 @@ FocusScope {
 
             // 2b. Ready / Running chat area (familiar Gemini / Claude / ChatGPT UX)
             Item {
+                id: conversationArea
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.leftMargin: (conversationSidebar.width + Theme.spaceMd) * conversationSidebar.reveal
-                visible: AgentService.ready
+                visible: root.showConversation
 
                 Column {
                     z: 1
                     anchors.centerIn: parent
                     width: Math.min(parent.width, 540)
                     spacing: Theme.spaceXs
-                    visible: AgentService.messageCount === 0
+                    visible: background.scene === AgentBackground.Welcome
 
                     Text {
+                        id: welcomeTitle
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         text: "How can I help?"
@@ -1453,6 +1469,7 @@ FocusScope {
                     }
 
                     Text {
+                        id: welcomeDetail
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
