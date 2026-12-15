@@ -177,14 +177,19 @@ class ThemeProtocolTests(unittest.TestCase):
         (core / "hikai").mkdir(parents=True)
         (core / "shared").mkdir(parents=True)
         shutil.copy2(ROOT / "src/core/hikai/hikai_settings_ctl.py", core / "hikai")
-        shutil.copy2(ROOT / "src/core/shared/setting_ctl.py", core / "shared")
-        shutil.copy2(CONTROLLER, core / "shared")
         shutil.copy2(ROOT / "src/core/.hakuspace-settings.json", core)
         shutil.copy2(ROOT / "src/core/.hakuspace-settings-owner.json", core)
         shutil.copy2(ROOT / "src/core/.hakuspace-settings-providers.json", core)
+        providers_receipt = json.loads((ROOT / "src/core/.hakuspace-settings-providers.json").read_text(encoding="utf-8"))
+        paths = ["hikai/hikai_settings_ctl.py"]
+        for entry in providers_receipt["providers"].values():
+            rel = entry["controller"]
+            if rel not in paths:
+                shutil.copy2(ROOT / "src/core" / rel, core / rel)
+                paths.append(rel)
         (core / ".hakuspace-core.json").write_text(json.dumps({
             "owner": "hakuspace", "version": 1,
-            "paths": ["hikai/hikai_settings_ctl.py", "shared/setting_ctl.py", "shared/theme_settings_ctl.py"],
+            "paths": sorted(paths),
         }))
         shutil.copytree(ROOT / "scripts", repo / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
         for script in ("migrate.sh", "packages.sh", "state.sh", "hakucfg.sh"):
@@ -199,7 +204,7 @@ class ThemeProtocolTests(unittest.TestCase):
                 manifest = json.loads((bin_dir / ".hakuspace-core.json").read_bytes())
                 self.assertEqual(json.loads(receipt.read_bytes())["revision"], manifest["revision"])
                 doctor = subprocess.run(["bash", str(repo / "scripts/doctor.sh")], env=env, text=True, capture_output=True)
-                self.assertIn("Validated core metadata for 3 scripts", doctor.stdout)
+                self.assertIn(f"Validated core metadata for {len(paths)} scripts", doctor.stdout)
                 if mode == "copy":
                     target = bin_dir / CONTROLLER.name
                     target.write_bytes(target.read_bytes() + b"\n# tamper\n")
