@@ -54,6 +54,7 @@
     "hikai/hakucfg_editor_ctl.py",
     "hikai/hakuspace_info_ctl.py",
     "hikai/hikai_agent_ctl.py",
+    "hikai/hikai_agent_settings_ctl.py",
     "hikai/hikai_chrome_state_ctl.py",
     "hikai/hikai_memory_ctl.py",
     "hikai/hikai_settings_ctl.py",

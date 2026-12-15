@@ -5,6 +5,10 @@
       "controller": "shared/setting_ctl.py",
       "sha256": "7ed822a187b180ea05bc3fcab351e5bb0461d851b5615e71c1ccba9f6f20ee92"
     },
+    "hakuspace.hikai.agent": {
+      "controller": "hikai/hikai_agent_settings_ctl.py",
+      "sha256": "b7486f7c330bac42afa645faa7b303032879e35bb4a179d5802f7c89e2cfefe9"
+    },
     "hakuspace.hikai.wallpaper": {
       "controller": "hikai/hikai_wallpaper_settings_ctl.py",
       "sha256": "1f6319aafcd22f824954eb3eb22c6bb8906d6bb3e4e7be575b4e9ba0d7732f7c"
