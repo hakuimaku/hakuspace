@@ -21,67 +21,168 @@ import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from typing import NamedTuple
 
-# Keep runtime state outside this versioned preference schema.
-DEFAULTS = {
-    "version": 16,
-    "chrome": {
-        "statusEdge": "top",
-        "barVisibilityMode": "always",
-        "notificationPopupPosition": "center",
-        "actionLayerAnimation": "scale",
-        "hakuMenuHoverScale": "1.05",
-        "hakuMenuTabStyle": "underline",
-        "hakuMenuAnimation": "expand",
-        "navigationOpenTrigger": "hover",
-        "hakuMenuOpenTrigger": "hover",
-        "agentOpenTrigger": "hover",
-    },
-    "appearance": {"baseRadius": 12, "surfaceTone": "dark", "colorMode": "dark"},
-    "sound": {"enabled": True, "volume": 70, "system": True, "panels": True, "controls": True, "hover": True},
-    "roundedScreen": {"radius": 20, "borderThickness": 4},
-    "dock": {"visibilityMode": "autohide", "exclusiveSpace": False, "iconSize": 36,
-             "hoverLift": 14, "hoverScale": 0, "showTrash": True, "showDevices": True},
-    "topbar": {**dict.fromkeys(("workspaces", "windowTitle", "center", "cava", "tray",
-                               "quickControls", "drawerOptions", "clock", "notifications",
-                               "centerPromptEnabled"), True),
-               "cavaStyle": "box",
-               "centerPromptInterval": 300,
-               "centerPromptDuration": 20,
-               "centerPromptList": [
-                    "System nominal. Ready when you are!",
-                    "May your coffee be strong and your builds green :)",
-                    "Still procrastinating, or is this 'research'? o_O",
-                    "Hydrate. Unclench your jaw. Fix your posture. :O",
-                    "Time for a sip of water. Stay hydrated. :D",
-                    "Blink more. Give your eyes a quick rest. :(",
-                    "Posture check: sit up straight, drop shoulders. ^_^"
-               ]},
-    "idle": {"enabled": True, "dimEnabled": True, "dimTimeout": 300, "dimPercent": 10,
-             "lockEnabled": True, "lockTimeout": 30, "displayOffEnabled": True,
-             "displayOffTimeout": 30, "suspendEnabled": True, "suspendTimeout": 300,
-             "respectAppInhibitors": True, "inhibitOnAudio": False},
+class Scalar(NamedTuple):
+    catalog_id: str
+    default: bool | int | str
+    domain: tuple
+    label: str
+    description: str
+    aliases: tuple = ()
+    unit: str | None = None
+    ui_step: int | None = None
+    dependencies: tuple = ()
+
+    @property
+    def kind(self):
+        return {bool: "boolean", int: "integer", str: "enum"}[type(self.default)]
+
+    def accepts(self, value):
+        if type(value) is not type(self.default):
+            return False
+        if self.kind == "integer":
+            low, high, step = self.domain
+            return low <= value <= high and value % step == 0
+        return self.kind == "boolean" or value in self.domain
+
+
+# This table owns the fifty cataloged scalar preferences. QML retains its existing presentation.
+FIELDS = {
+    'shell.chrome.barVisibilityMode': Scalar('shell.chrome.barVisibilityMode', 'always', ('always', 'autohide'),
+        'Shell visibility', 'Keep the active shell bar visible or reveal it when the pointer approaches the screen edge.', aliases=('visibility',)),
+    'shell.chrome.notificationPopupPosition': Scalar('shell.chrome.notificationPopupPosition', 'center', ('center', 'anchor'),
+        'Popup position', 'Show notification popups at the top center or attached to the Notification Center.'),
+    'shell.chrome.actionLayerAnimation': Scalar('shell.chrome.actionLayerAnimation', 'scale', ('scale', 'fade', 'unfold', 'blur', 'slide'),
+        'Open and close animation', 'Choose the transition style used when opening and closing Action Menu and Shutdown layers.'),
+    'shell.chrome.hakuMenuHoverScale': Scalar('shell.chrome.hakuMenuHoverScale', '1.05', ('1.00', '1.05', '1.10'),
+        'Hover scale', 'Choose how much rows and controls enlarge when hovered in HakuMenu.'),
+    'shell.chrome.hakuMenuTabStyle': Scalar('shell.chrome.hakuMenuTabStyle', 'underline', ('underline', 'pill'),
+        'Tab style', 'Choose how the Menu and Performance tabs appear at the top of HakuMenu.'),
+    'shell.chrome.hakuMenuAnimation': Scalar('shell.chrome.hakuMenuAnimation', 'expand', ('expand', 'slide', 'reveal'),
+        'Open and close animation', 'Choose whether HakuMenu expands from the center, slides vertically, or reveals smoothly like the Agent layer.'),
+    'shell.chrome.navigationOpenTrigger': Scalar('shell.chrome.navigationOpenTrigger', 'hover', ('hover', 'click'),
+        'Logo trigger', 'Open Navigation on logo hover or scale on hover and open on click.'),
+    'shell.chrome.hakuMenuOpenTrigger': Scalar('shell.chrome.hakuMenuOpenTrigger', 'hover', ('hover', 'click'),
+        'Top edge trigger', 'Open HakuMenu on top edge hover or require a click while hovering.'),
+    'shell.chrome.agentOpenTrigger': Scalar('shell.chrome.agentOpenTrigger', 'hover', ('hover', 'click'),
+        'Bottom edge trigger', 'Open Agent after hovering the bottom edge for 2 seconds, or require a click while hovering.'),
+    'shell.appearance.baseRadius': Scalar('radius', 12, (0, 24, 1),
+        'Shell radius', 'Round the corners of shell panels and controls.', aliases=('radius',), unit='px', ui_step=1),
+    'shell.appearance.surfaceTone': Scalar('surface', 'dark', ('ink', 'dark', 'soft'),
+        'Surface tone', 'Choose the background tone used by shell panels.', aliases=('surface',)),
+    'shell.appearance.colorMode': Scalar('colorMode', 'dark', ('dark', 'light'),
+        'Theme Mode', 'Use a dark or light appearance for shell panels and controls.', aliases=('colorMode',)),
+    'shell.sound.enabled': Scalar('shell.sound.enabled', True, (),
+        'Sound effects', 'Play futuristic audio feedback for shell interactions and system events.'),
+    'shell.sound.volume': Scalar('shell.sound.volume', 70, (0, 100, 1),
+        'Volume', 'Adjust the master volume for Hikai sound effects.', unit='%', ui_step=5, dependencies=(('shell.sound.enabled', True, 'collapse'),)),
+    'shell.sound.system': Scalar('shell.sound.system', True, (),
+        'System & alerts', 'Notifications, focus timer, lock screen, screen recorder, power profile and OSD feedback.', dependencies=(('shell.sound.enabled', True, 'collapse'),)),
+    'shell.sound.panels': Scalar('shell.sound.panels', True, (),
+        'Drawers & navigation', 'Status bar drawers, Dashboard/Sidebar handoff and switching tabs.', dependencies=(('shell.sound.enabled', True, 'collapse'),)),
+    'shell.sound.controls': Scalar('shell.sound.controls', True, (),
+        'Buttons & controls', 'Button clicks, switches and slider ticks.', dependencies=(('shell.sound.enabled', True, 'collapse'),)),
+    'shell.sound.hover': Scalar('shell.sound.hover', True, (),
+        'Hover feedback', 'Subtle tactile sound when hovering status bar modules and interactive buttons.', dependencies=(('shell.sound.enabled', True, 'collapse'),)),
+    'shell.roundedScreen.radius': Scalar('shell.roundedScreen.radius', 20, (0, 24, 1),
+        'Screen corner radius', 'Round the outer corners of the desktop frame.', unit='px', ui_step=1),
+    'shell.roundedScreen.borderThickness': Scalar('shell.roundedScreen.borderThickness', 4, (0, 6, 1),
+        'Screen border', 'Set the width of the border around the desktop.', unit='px', ui_step=1),
+    'shell.dock.visibilityMode': Scalar('shell.dock.visibilityMode', 'autohide', ('autohide', 'always'),
+        'Dockbar visibility', 'Keep Dockbar visible or reveal it when the pointer approaches.', aliases=('visibility',), dependencies=(('runtime.layout.mode', ('topbar', 'leftbar'), 'disable'),)),
+    'shell.dock.exclusiveSpace': Scalar('shell.dock.exclusiveSpace', False, (),
+        'Reserve screen space', 'Reserve space for Dockbar so windows do not cover it.', dependencies=(('runtime.layout.mode', ('topbar', 'leftbar'), 'disable'),)),
+    'shell.dock.iconSize': Scalar('shell.dock.iconSize', 36, (24, 72, 4),
+        'Icon size', 'Set the app icon size in Taskbar and Dockbar.', unit='px', ui_step=4),
+    'shell.dock.hoverLift': Scalar('shell.dock.hoverLift', 14, (0, 48, 1),
+        'Hover lift', 'Raise app icons by this distance when hovered.', unit='px', ui_step=1),
+    'shell.dock.hoverScale': Scalar('shell.dock.hoverScale', 0, (0, 100, 1),
+        'Hover scale', 'Enlarge app icons by this percentage when hovered.', unit='%', ui_step=1),
+    'shell.dock.showTrash': Scalar('shell.dock.showTrash', True, (),
+        'Show Trash', 'Show the Trash shortcut beside app icons.'),
+    'shell.dock.showDevices': Scalar('shell.dock.showDevices', True, (),
+        'Show mounted devices', 'Show shortcuts to mounted storage devices beside app icons.'),
+    'shell.topbar.workspaces': Scalar('shell.topbar.workspaces', True, (),
+        'Workspaces', 'Show workspace indicators on the status bar.'),
+    'shell.topbar.windowTitle': Scalar('shell.topbar.windowTitle', True, (),
+        'Window title', 'Show the title of the focused window on the status bar.'),
+    'shell.topbar.center': Scalar('shell.topbar.center', True, (),
+        'Center module', 'Show media and system information in the center of Top Bar.'),
+    'shell.topbar.cava': Scalar('shell.topbar.cava', True, (),
+        'Cava', 'Show the audio visualizer beside the center module.'),
+    'shell.topbar.tray': Scalar('shell.topbar.tray', True, (),
+        'System tray', 'Show application tray icons on the status bar.'),
+    'shell.topbar.quickControls': Scalar('shell.topbar.quickControls', True, (),
+        'Quick controls', 'Show shortcuts for appearance, audio and battery controls.'),
+    'shell.topbar.drawerOptions': Scalar('shell.topbar.drawerOptions', True, (),
+        'Drawer options', 'Show the expandable options drawer for power profile, wallpaper workspace and screen recorder.'),
+    'shell.topbar.clock': Scalar('shell.topbar.clock', True, (),
+        'Clock', 'Show the date and time on the status bar.'),
+    'shell.topbar.notifications': Scalar('shell.topbar.notifications', True, (),
+        'Notifications', 'Show the notification indicator and notification center button.'),
+    'shell.topbar.centerPromptEnabled': Scalar('shell.topbar.centerPromptEnabled', True, (),
+        'Center periodic messages', 'Periodically show a greeting, encouragement, or sarcastic remark in the center module.', dependencies=(('shell.topbar.center', True, 'disable'),)),
+    'shell.topbar.cavaStyle': Scalar('shell.topbar.cavaStyle', 'box', ('box', 'pill', 'fluid'),
+        'Cava style', 'Choose the visualizer wave style: box, pill, or fluid.', dependencies=(('shell.topbar.cava', True, 'collapse'),)),
+    'shell.idle.enabled': Scalar('idle-enabled', True, (),
+        'Idle management', 'Run the dim, lock, screen-off and suspend sequence after inactivity.', aliases=('idle-enabled',)),
+    'shell.idle.dimEnabled': Scalar('idle-dimEnabled', True, (),
+        'Screen dim', 'Lower screen brightness after the dim interval.', aliases=('idle-dimEnabled',)),
+    'shell.idle.dimTimeout': Scalar('idle-dimTimeout', 300, (10, 86400, 10),
+        'Dim after', 'First delay in the cumulative idle sequence. Disabled stages contribute no delay.', aliases=('idle-dimTimeout',), unit='s', ui_step=10, dependencies=(('shell.idle.dimEnabled', True, 'disable'),)),
+    'shell.idle.dimPercent': Scalar('idle-dimPercent', 10, (1, 100, 1),
+        'Dim brightness', 'Lower screen brightness to this percentage while idle.', aliases=('idle-dimPercent',), unit='%', ui_step=1),
+    'shell.idle.lockEnabled': Scalar('idle-lockEnabled', True, (),
+        'Lock session', 'Lock the session at the lock milestone in the idle sequence.', aliases=('idle-lockEnabled',)),
+    'shell.idle.lockTimeout': Scalar('idle-lockTimeout', 30, (10, 86400, 10),
+        'Lock after dim', 'Add this delay to the enabled earlier stages when scheduling the idle lock.', aliases=('idle-lockTimeout',), unit='s', ui_step=10, dependencies=(('shell.idle.lockEnabled', True, 'disable'),)),
+    'shell.idle.displayOffEnabled': Scalar('idle-displayOffEnabled', True, (),
+        'Turn displays off', 'Turn the displays off at the screen-off milestone.', aliases=('idle-displayOffEnabled',)),
+    'shell.idle.displayOffTimeout': Scalar('idle-displayOffTimeout', 30, (10, 86400, 10),
+        'Screen off after lock', 'Add this delay to the enabled earlier stages when scheduling screen-off.', aliases=('idle-displayOffTimeout',), unit='s', ui_step=10, dependencies=(('shell.idle.displayOffEnabled', True, 'disable'),)),
+    'shell.idle.suspendEnabled': Scalar('idle-suspendEnabled', True, (),
+        'Suspend', 'Suspend the computer at the final idle milestone.', aliases=('idle-suspendEnabled',)),
+    'shell.idle.suspendTimeout': Scalar('idle-suspendTimeout', 300, (10, 86400, 10),
+        'Suspend after screen off', 'Add this delay to the enabled earlier stages when scheduling suspend.', aliases=('idle-suspendTimeout',), unit='s', ui_step=10, dependencies=(('shell.idle.suspendEnabled', True, 'disable'),)),
+    'shell.idle.respectAppInhibitors': Scalar('idle-respectAppInhibitors', True, (),
+        'Respect application inhibitors', 'Let applications delay idle actions while they request to stay awake.', aliases=('idle-respectAppInhibitors',)),
+    'shell.idle.inhibitOnAudio': Scalar('idle-inhibitOnAudio', False, (),
+        'Keep awake while audio is playing', 'Pause the idle countdown while audio is playing.', aliases=('idle-inhibitOnAudio',)),
 }
 
 
-CHROME_ALLOWED = {
-    "statusEdge": ("top", "left"),
-    "barVisibilityMode": ("always", "autohide"),
-    "notificationPopupPosition": ("center", "anchor"),
-    "actionLayerAnimation": ("scale", "fade", "unfold", "blur", "slide"),
-    "hakuMenuHoverScale": ("1.00", "1.05", "1.10"),
-    "hakuMenuTabStyle": ("underline", "pill"),
-    "hakuMenuAnimation": ("expand", "slide", "reveal"),
-    "navigationOpenTrigger": ("hover", "click"),
-    "hakuMenuOpenTrigger": ("hover", "click"),
-    "agentOpenTrigger": ("hover", "click"),
-}
+# Preserve the historical document key order as well as the values.
+def schema_defaults():
+    values = {"version": 16, "chrome": {"statusEdge": "top"}}
+    for setting_id, field in FIELDS.items():
+        _, section, key = setting_id.split(".")
+        values.setdefault(section, {})[key] = field.default
+    values["topbar"].update(
+        centerPromptInterval=300,
+        centerPromptDuration=20,
+        centerPromptList=
+        ['System nominal. Ready when you are!',
+         'May your coffee be strong and your builds green :)',
+         "Still procrastinating, or is this 'research'? o_O",
+         'Hydrate. Unclench your jaw. Fix your posture. :O',
+         'Time for a sip of water. Stay hydrated. :D',
+         'Blink more. Give your eyes a quick rest. :(',
+         'Posture check: sit up straight, drop shoulders. ^_^']
+    )
+    return values
 
-SOUND_VOLUME_MIN = 0
-SOUND_VOLUME_MAX = 100
+
+DEFAULTS = schema_defaults()
+CHROME_ALLOWED = {"statusEdge": ("top", "left"), **{
+    setting_id.rsplit(".", 1)[1]: field.domain for setting_id, field in FIELDS.items()
+    if setting_id.startswith("shell.chrome.")
+}}
+SOUND_VOLUME_MIN, SOUND_VOLUME_MAX, _ = FIELDS["shell.sound.volume"].domain
 SETTINGS_PROTOCOL = 1
 RUNTIME_SETTINGS_PROTOCOL = 2
 MUTATION_SETTINGS_PROTOCOL = 3
+SCALAR_SETTINGS_PROTOCOL = 4
 SETTINGS_PROVIDER = "hakuspace.hikai.shell"
 RUNTIME_VERSION = 1
 RUNTIME_IDS = ("shell.sound.volume", "shell.sound.controls", "shell.sound.hover")
@@ -92,6 +193,10 @@ REQUEST_BYTES = 2048
 RESPONSE_BYTES = 16384
 PREFERENCES_BYTES = 262144
 MAX_SETTING_IDS = 10
+SCALAR_OPERATIONS = ("capabilities", "list", "describe", "get")
+MAX_SCALAR_IDS = 256
+MAX_SCALAR_PAGE = 24
+MAX_SETTING_ID_BYTES = 96
 SETTING_ID = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*){1,4}", re.ASCII)
 REQUEST_ID = re.compile(r"[a-zA-Z0-9_-]{1,48}", re.ASCII)
 PILOT_LABELS = {
@@ -126,50 +231,19 @@ def validate(values, partial=False):
         if not partial and set(fields) != set(DEFAULTS[section]):
             raise ValueError(f"{section}: missing fields")
         for key, value in fields.items():
-            if section == "chrome":
-                allowed = CHROME_ALLOWED[key]
-                valid = type(value) is str and value in allowed
-            elif section == "idle":
-                if type(DEFAULTS[section][key]) is bool:
-                    valid = type(value) is bool
-                else:
-                    low, high = (1, 100) if key == "dimPercent" else (10, 86400)
-                    valid = type(value) is int and low <= value <= high and (key == "dimPercent" or value % 10 == 0)
-            elif section == "dock":
-                if key == "visibilityMode":
-                    valid = type(value) is str and value in ("autohide", "always")
-                elif key in ("exclusiveSpace", "showTrash", "showDevices"):
-                    valid = type(value) is bool
-                elif key == "iconSize":
-                    valid = type(value) is int and 24 <= value <= 72 and value % 4 == 0
-                else:
-                    valid = type(value) is int and 0 <= value <= (48 if key == "hoverLift" else 100)
-            elif section == "topbar":
-                if key == "cavaStyle":
-                    valid = type(value) is str and value in ("box", "pill", "fluid")
-                elif key == "centerPromptInterval":
-                    valid = type(value) is int and 10 <= value <= 86400
-                elif key == "centerPromptDuration":
-                    valid = type(value) is int and 3 <= value <= 120
-                elif key == "centerPromptList":
-                    valid = (type(value) is list
-                             and all(type(item) is str and item.strip() and not any(ch in item for ch in "\r\n\0") for item in value)
-                             and len(set(value)) == len(value))
-                else:
-                    valid = type(value) is bool
-            elif section == "roundedScreen":
-                valid = type(value) is int and 0 <= value <= (24 if key == "radius" else 6)
-            elif section == "sound":
-                if key == "volume":
-                    valid = type(value) is int and SOUND_VOLUME_MIN <= value <= SOUND_VOLUME_MAX
-                else:
-                    valid = type(value) is bool
-            elif key == "baseRadius":
-                valid = type(value) is int and 0 <= value <= 24
-            elif key == "colorMode":
-                valid = type(value) is str and value in ("dark", "light")
+            field = FIELDS.get(f"shell.{section}.{key}")
+            if field is not None:
+                valid = field.accepts(value)
+            elif key == "statusEdge":
+                valid = type(value) is str and value in CHROME_ALLOWED[key]
+            elif key == "centerPromptInterval":
+                valid = type(value) is int and 10 <= value <= 86400
+            elif key == "centerPromptDuration":
+                valid = type(value) is int and 3 <= value <= 120
             else:
-                valid = type(value) is str and value in ("ink", "dark", "soft")
+                valid = (type(value) is list
+                         and all(type(item) is str and item.strip() and not any(ch in item for ch in "\r\n\0") for item in value)
+                         and len(set(value)) == len(value))
             if not valid:
                 raise ValueError(f"{section}.{key}: invalid value")
     return values
@@ -1601,6 +1675,138 @@ def dispatch_mutation(directory, request, activation=None):
     return mutation_status(directory, request)
 
 
+def scalar_availability():
+    return {"status": "supported", "shells": ["hikai"], "compositors": ["hyprland", "niri", "mango"]}
+
+
+def scalar_summary(setting_id, field):
+    return {"id": setting_id, "label": field.label, "type": field.kind, "availability": scalar_availability()}
+
+
+def scalar_definition(setting_id, field):
+    constraints = {}
+    if field.kind == "integer":
+        low, high, step = field.domain
+        constraints = {"minimum": low, "maximum": high, "quantum": step}
+    elif field.kind == "enum":
+        constraints = {"values": list(field.domain)}
+    dependencies = []
+    for target, condition, behavior in field.dependencies:
+        rule = {"one_of": list(condition)} if type(condition) is tuple else {"equals": condition}
+        dependencies.append({"id": target, "behavior": behavior, **rule})
+    return {
+        **scalar_summary(setting_id, field),
+        "catalog_id": field.catalog_id, "storage_key": setting_id.split(".", 1)[1],
+        "default": field.default, "description": field.description, "aliases": list(field.aliases),
+        "constraints": constraints, "unit": field.unit, "ui_step": field.ui_step, "dependencies": dependencies,
+        "access": {"read": True, "write": False, "verify_runtime": False},
+    }
+
+
+def scalar_revision():
+    projection = [scalar_definition(name, FIELDS[name]) for name in sorted(FIELDS)]
+    return document_revision(json.dumps(projection, sort_keys=True, separators=(",", ":")).encode("ascii"))
+
+
+def scalar_id(value):
+    return type(value) is str and len(value) <= MAX_SETTING_ID_BYTES and SETTING_ID.fullmatch(value)
+
+
+def scalar_page(request, revision):
+    prefix = request.get("prefix")
+    cursor = request.get("after_id")
+    limit = request.get("limit", MAX_SCALAR_PAGE)
+    if type(limit) is not int or not 1 <= limit <= MAX_SCALAR_PAGE:
+        raise SettingsProtocolError("invalid_page_limit")
+    if prefix is not None and (prefix != "shell" and (not scalar_id(prefix) or not prefix.startswith("shell."))):
+        raise SettingsProtocolError("invalid_prefix")
+    ordered = sorted(setting_id for setting_id in FIELDS if prefix is None or setting_id.startswith(prefix + "."))
+    if not ordered:
+        raise SettingsProtocolError("unsupported_prefix")
+    start = 0
+    if cursor is not None:
+        if not scalar_id(cursor) or cursor not in ordered[:-1]:
+            raise SettingsProtocolError("invalid_cursor")
+        start = ordered.index(cursor) + 1
+    page = ordered[start:start + limit]
+    more = start + len(page) < len(ordered)
+    return {"catalog_revision": revision, "prefix": prefix, "after_id": cursor, "limit": limit,
+            "total": len(ordered), "count": len(page), "truncated": more,
+            "next_after_id": page[-1] if more else None,
+            "settings": [scalar_summary(setting_id, FIELDS[setting_id]) for setting_id in page]}
+
+
+def scalar_value(setting_id, raw, values, source):
+    field = FIELDS[setting_id]
+    _, section, key = setting_id.split(".")
+    value = values[section][key]
+    existing = raw.get(section) if raw else None
+    original = existing.get(key) if type(existing) is dict else None
+    quality = "persisted" if type(original) is type(value) and original == value else source
+    preference = {"source": quality, "value": value}
+    if quality == "persisted":
+        preference["persisted"] = original
+    states = []
+    for target, condition, _ in field.dependencies:
+        if target not in FIELDS:
+            states.append({"id": target, "status": "unverified", "evidence": "runtime_not_observed"})
+        else:
+            _, group, name = target.split(".")
+            value = values[group][name]
+            allowed = condition if type(condition) is tuple else (condition,)
+            status = "satisfied" if any(type(value) is type(item) and value == item for item in allowed) else "inactive"
+            states.append({"id": target, "status": status, "evidence": "preference_snapshot"})
+    return {**scalar_definition(setting_id, field), "preference": preference, "dependency_status": states,
+            "effective": {"status": "unverified", "reason": "no_authoritative_runtime_observation"}}
+
+
+def scalar_response(request, envelope):
+    op = request.get("op")
+    base = {**envelope, "version": SCALAR_SETTINGS_PROTOCOL, "op": op if type(op) is str and len(op) <= 32 else None}
+    try:
+        if op not in SCALAR_OPERATIONS:
+            raise SettingsProtocolError("unsupported_operation")
+        required = {"version", "op", "request_id"}
+        if op != "capabilities":
+            required.add("catalog_revision")
+        if op in ("describe", "get"):
+            required.add("ids")
+        optional = {"prefix", "after_id", "limit"} if op == "list" else set()
+        if not required <= request.keys() <= required | optional:
+            raise SettingsProtocolError("invalid_request_fields")
+        revision = scalar_revision()
+        if op == "capabilities":
+            return {**base, "status": "ok", "catalog_revision": revision, "catalog_size": len(FIELDS),
+                    "operations": list(SCALAR_OPERATIONS), "write": False,
+                    "limits": {"catalog_ids": MAX_SCALAR_IDS, "page_rows": MAX_SCALAR_PAGE, "request_ids": MAX_SETTING_IDS,
+                               "id_bytes": MAX_SETTING_ID_BYTES, "request_bytes": REQUEST_BYTES,
+                               "response_bytes": RESPONSE_BYTES}}
+        if request["catalog_revision"] != revision:
+            raise SettingsProtocolError("stale_catalog")
+        if op == "list":
+            return {**base, "status": "ok", **scalar_page(request, revision)}
+        ids = request["ids"]
+        if (type(ids) is not list or not 1 <= len(ids) <= MAX_SETTING_IDS
+                or not all(scalar_id(name) for name in ids) or len(ids) != len(set(ids))):
+            raise SettingsProtocolError("invalid_setting_ids")
+        if any(name not in FIELDS for name in ids):
+            raise SettingsProtocolError("unsupported_setting")
+        if op == "describe":
+            return {**base, "status": "ok", "catalog_revision": revision,
+                    "settings": [scalar_definition(name, FIELDS[name]) for name in ids]}
+        if os.environ.get("HAKUSPACE_HIKAI_SETTINGS_FILE"):
+            raise SettingsProtocolError("preference_override")
+        raw, values, source, persisted_revision = preference_snapshot()
+        return {**base, "status": "ok", "catalog_revision": revision, "document_source": source,
+                "revision": persisted_revision, "settings": [scalar_value(name, raw, values, source) for name in ids]}
+    except SettingsProtocolError as error:
+        return {**base, "status": str(error)}
+    except OSError:
+        return {**base, "status": "preferences_unavailable"}
+    except (ValueError, RecursionError):
+        return {**base, "status": "preferences_invalid"}
+
+
 def settings_response(data):
     response = {"version": SETTINGS_PROTOCOL, "preference_schema": DEFAULTS["version"],
                 "provider": SETTINGS_PROVIDER, "request_id": None, "op": None}
@@ -1616,6 +1822,8 @@ def settings_response(data):
         response["request_id"] = request_id
         op = request.get("op")
         version = request.get("version")
+        if type(version) is int and version == SCALAR_SETTINGS_PROTOCOL:
+            return scalar_response(request, response)
         if type(version) is int and version == MUTATION_SETTINGS_PROTOCOL and op in MUTATION_OPERATIONS:
             response.update(version=version, op=op)
             return {**response, **mutation_response(request)}
