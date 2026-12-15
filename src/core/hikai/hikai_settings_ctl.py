@@ -182,6 +182,11 @@ SOUND_VOLUME_MIN, SOUND_VOLUME_MAX, _ = FIELDS["shell.sound.volume"].domain
 SETTINGS_PROTOCOL = 1
 RUNTIME_SETTINGS_PROTOCOL = 2
 EXTENDED_RUNTIME_PROTOCOL = 5
+DOMAIN_RUNTIME_PROTOCOL = 6
+BASE_RADIUS = "shell.appearance.baseRadius"
+SCREEN_RADIUS = "shell.roundedScreen.radius"
+GEOMETRY_IDS = (BASE_RADIUS, SCREEN_RADIUS)
+GEOMETRY_PROVIDER = "hakuspace.hikai.geometry"
 MUTATION_SETTINGS_PROTOCOL = 3
 SCALAR_SETTINGS_PROTOCOL = 4
 SETTINGS_PROVIDER = "hakuspace.hikai.shell"
@@ -189,8 +194,18 @@ RUNTIME_VERSION = 1
 RUNTIME_IDS = ("shell.sound.volume", "shell.sound.controls", "shell.sound.hover")
 SOUND_VOLUME_ID = "shell.sound.volume"
 EXTENDED_RUNTIME_IDS = (*RUNTIME_IDS, "shell.sound.system", "shell.sound.panels")
+RUNTIME_DOMAINS = {"sound": EXTENDED_RUNTIME_IDS, "geometry": GEOMETRY_IDS}
 FIXTURE_MUTATION_IDS = ("shell.sound.volume", "shell.sound.controls", "shell.sound.hover")
 OWNER_MUTATION_IDS = (*FIXTURE_MUTATION_IDS, "shell.sound.system", "shell.sound.panels")
+MUTATION_TARGETS = {
+    "shell.sound.volume": ("sound", "volume", "sound"),
+    "shell.sound.controls": ("sound", "controls", "sound"),
+    "shell.sound.hover": ("sound", "hover", "sound"),
+    "shell.sound.system": ("sound", "system", "sound"),
+    "shell.sound.panels": ("sound", "panels", "sound"),
+    "shell.appearance.baseRadius": ("appearance", "baseRadius", "geometry"),
+    "shell.roundedScreen.radius": ("roundedScreen", "radius", "geometry"),
+}
 RUNTIME_PROVIDER = "hakuspace.hikai.sound"
 REVISION = re.compile(r"sha256:[a-f0-9]{64}", re.ASCII)
 INSTANCE_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{5,63}", re.ASCII)
@@ -786,12 +801,13 @@ RUNTIME_STORE_FLAGS = ("wayland", "compositor_ready", "ready", "loading", "savin
 RUNTIME_SOURCES = ("default_derived", "persisted", "migrated_in_memory")
 
 
-def validate_runtime_sample(sample, session, nonce, ids, started_ms, sample_version=RUNTIME_VERSION):
+def validate_sample_envelope(sample, session, nonce, started_ms, provider, sample_version, domain_field):
     flags = set(RUNTIME_STORE_FLAGS)
     if (type(sample) is not dict or sample.keys() != flags | set(
-            "version provider nonce instance shell_id pid shell compositor canonical revision source sound settings sampled_ms".split())
+            "version provider nonce instance shell_id pid shell compositor canonical revision source settings sampled_ms".split())
+            | {domain_field}
             or type(sample["version"]) is not int or sample["version"] != sample_version
-            or sample["provider"] != RUNTIME_PROVIDER or sample["nonce"] != nonce
+            or sample["provider"] != provider or sample["nonce"] != nonce
             or type(sample["pid"]) is not int or (sample["instance"], sample["shell_id"], sample["pid"]) != session
             or sample["shell"] not in ("hikai", "classic") or sample["compositor"] not in ("hyprland", "niri", "mango", "ext", "none")
             or any(type(sample[key]) is not bool for key in flags)
@@ -807,6 +823,10 @@ def validate_runtime_sample(sample, session, nonce, ids, started_ms, sample_vers
     sampled = sample["sampled_ms"]
     if type(sampled) is not int or not started_ms <= sampled <= now_ms or now_ms - sampled > 1000:
         raise RuntimeObservationError("stale_runtime_sample")
+
+
+def validate_runtime_sample(sample, session, nonce, ids, started_ms, sample_version=RUNTIME_VERSION):
+    validate_sample_envelope(sample, session, nonce, started_ms, RUNTIME_PROVIDER, sample_version, "sound")
     sound = sample["sound"]
     if (type(sound) is not dict or sound.keys() != {"master", "enabled", "available", "master_draft", "daemon", "mute"}
             or any(type(sound[key]) is not bool for key in ("master", "enabled", "available", "master_draft"))
@@ -824,9 +844,87 @@ def validate_runtime_sample(sample, session, nonce, ids, started_ms, sample_vers
             raise RuntimeObservationError("invalid_runtime_response")
 
 
-def runtime_observation(ids, source, revision, *, extended=False):
+def bounded_geometry_number(value):
+    return type(value) in (int, float) and 0 <= value <= 32768
+
+
+def valid_frame(frame):
+    quantities = "width height frame_width frame_height radius mask border left_inset right_inset top_inset bottom_inset bar_left dock_zone".split()
+    if (type(frame) is not dict or frame.keys() != set(quantities) | set("output edge visual horizontal left right".split())
+            or any(not bounded_geometry_number(frame[field]) for field in quantities)
+            or type(frame["output"]) is not str or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", frame["output"])
+            or frame["edge"] not in ("top", "left", "bottom") or type(frame["visual"]) is not bool):
+        return False
+    for side, length in (("horizontal", 3), ("left", 2), ("right", 2)):
+        reservation = frame[side]
+        if (type(reservation) is not list or len(reservation) != length or type(reservation[0]) is not bool
+                or not bounded_geometry_number(reservation[1]) or (length == 3 and type(reservation[2]) is not bool)):
+            return False
+    return True
+
+
+def validate_geometry_sample(sample, session, nonce, ids, started_ms):
+    validate_sample_envelope(sample, session, nonce, started_ms, GEOMETRY_PROVIDER, RUNTIME_VERSION, "stable")
+    if (type(sample["stable"]) is not bool or type(sample["settings"]) is not list
+            or len(sample["settings"]) != len(ids)):
+        raise RuntimeObservationError("invalid_runtime_response")
+    for row, ident in zip(sample["settings"], ids, strict=True):
+        if (type(row) is not dict or row.keys() != {"id", "value", "draft", "conflict", "dependencies_clean", "consumer"}
+                or row["id"] != ident or not FIELDS[ident].accepts(row["value"])
+                or any(type(row[flag]) is not bool for flag in ("dependencies_clean", "draft", "conflict"))
+                or type(row["consumer"]) is not list):
+            raise RuntimeObservationError("invalid_runtime_response")
+        consumer = row["consumer"]
+        if ident == BASE_RADIUS:
+            if len(consumer) != 4 or any(type(x) is not int or not 0 <= x <= 96 for x in consumer):
+                raise RuntimeObservationError("invalid_runtime_response")
+        elif (len(consumer) > 8 or not all(valid_frame(frame) for frame in consumer)
+              or len({frame["output"] for frame in consumer}) != len(consumer)):
+            raise RuntimeObservationError("invalid_runtime_response")
+
+
+def qualified_frame(frame, value):
+    border = frame["border"]
+    mask = max(0, min(frame["radius"], (frame["frame_width"] - 2 * border) / 2,
+                      (frame["frame_height"] - border) / 2))
+    return (0 < frame["frame_width"] <= frame["width"] and 0 < frame["frame_height"] <= frame["height"]
+            and frame["radius"] == value and frame["mask"] == mask
+            and frame["visual"] is (value > 0 or border > 0))
+
+
+def classify_geometry(ident, preference, obs, runtime):
+    if not obs:
+        return {"status": "unverified", "reason": runtime["reason"]}
+    value = preference["value"]
+    consumer = obs["consumer"]
+    if ident == BASE_RADIUS:
+        agrees = consumer == [value, (8*value+3)//6, (14*value+3)//6, 4*value]
+    else:
+        agrees = bool(consumer) and all(qualified_frame(frame, value)
+                                       for frame in consumer)
+    checks = (
+        (runtime["shell"] != "hikai", "inactive", "classic_shell"),
+        (not runtime["wayland"] or runtime["compositor"] != "niri", "unavailable", "unsupported_compositor"),
+        (not runtime["compositor_ready"], "unavailable", "compositor_unconfirmed"),
+        (obs["conflict"], "conflict", "target_conflict"),
+        (runtime["conflicted"], "conflict", "store_conflict"),
+        (not runtime["ready"] or runtime["invalid"], "unverified", "store_unavailable"),
+        (runtime["loading"] or runtime["saving"] or runtime["pending"], "unverified", "store_busy"),
+        (not runtime["stable"], "unverified", "geometry_unsettled"),
+        (obs["draft"] or not obs["dependencies_clean"], "unverified", "draft_active"),
+        (runtime["correlation"] != "matched", "unverified", runtime["correlation"]),
+        (runtime["source"] != "persisted", "unverified", "revision_unavailable"),
+        (obs["value"] != value or not agrees, "unverified", "consumer_mismatch"),
+    )
+    for condition, status, reason in checks:
+        if condition:
+            return {"status": status, "reason": reason}
+    return {"status": "verified", "reason": "configured_consumer", "value": value}
+
+
+def runtime_observation(ids, source, revision, *, extended=False, geometry=False):
     count = [0]
-    sample_version = 2 if extended else RUNTIME_VERSION
+    sample_version = 2 if extended and not geometry else RUNTIME_VERSION
     try:
         env, config = runtime_environment()
         deadline = time.monotonic() + 0.7
@@ -839,11 +937,16 @@ def runtime_observation(ids, source, revision, *, extended=False):
             identity = process_identity(session[2], executable)
             nonce = secrets.token_hex(16)
             started_ms = time.time_ns() // 1_000_000
-            sample = quickshell_command(fd, ["ipc", "--id", session[0], "call", "hikaiSettingsObservation",
-                                             f"observeV{sample_version}", nonce, ",".join(ids)], env, deadline, count, 4096)
+            endpoint = "hikaiGeometryObservation" if geometry else "hikaiSettingsObservation"
+            sample = quickshell_command(fd, ["ipc", "--id", session[0], "call", endpoint,
+                                             f"observeV{sample_version}", nonce, ",".join(ids)], env, deadline, count,
+                                       12288 if geometry else 4096)
             if selected_session() != session or process_identity(session[2], executable) != identity:
                 raise RuntimeObservationError("runtime_session_changed")
-        validate_runtime_sample(sample, session, nonce, ids, started_ms, sample_version)
+        if geometry:
+            validate_geometry_sample(sample, session, nonce, ids, started_ms)
+        else:
+            validate_runtime_sample(sample, session, nonce, ids, started_ms, sample_version)
         if sample["canonical"] is False:
             raise RuntimeObservationError("preference_override")
         try:
@@ -861,7 +964,7 @@ def runtime_observation(ids, source, revision, *, extended=False):
         if not 0 <= age <= 1000:
             raise RuntimeObservationError("stale_runtime_sample")
         runtime = {key: sample[key] for key in (*RUNTIME_STORE_FLAGS, "version", "provider", "instance", "shell",
-                                               "compositor", "revision", "source", "sound")}
+                                               "compositor", "revision", "source", "stable" if geometry else "sound")}
         runtime.update(status="observed", correlation=correlation, age_ms=age, ipc_calls=count[0],
                        wayland=sample["wayland"] and "WAYLAND_DISPLAY" in env)
         return runtime, {row["id"]: row for row in sample["settings"]}
@@ -1114,8 +1217,9 @@ def qualification_journal(authority=None):
         if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
             raise MutationError("qualification_disabled")
         activation = journal_read(directory, "activation.json")
-        if (activation.keys() != {"runtime", "boot_id", "authority_hash", "session", "owner_pid",
-                                  "owner_start", "root", "mode", "sha256"}
+        required = {"runtime", "boot_id", "authority_hash", "session", "owner_pid", "owner_start", "root", "mode", "sha256"}
+        if (activation.keys() not in (required, required | {"geometry"})
+                or ("geometry" in activation and activation["geometry"] is not True)
                 or activation["runtime"] != str(runtime)
                 or activation["boot_id"] != Path("/proc/sys/kernel/random/boot_id").read_text().strip()
                 or not INSTANCE_ID.fullmatch(activation["session"])
@@ -1217,25 +1321,36 @@ def qualified_mutation_snapshot(setting_id):
     if source != "persisted" or revision is None:
         raise MutationError("canonical_document_required")
     runtime, observations = mutation_runtime(setting_id, source, revision)
-    row = setting_value(setting_id, raw, values, source)
-    state = classify_effective(row, observations.get(setting_id), runtime)
+    state = mutation_effective(setting_id, raw, values, source, observations, runtime)
     if state["status"] != "verified" or runtime.get("compositor") != "niri":
         raise MutationError("runtime_ineligible")
     return state["value"], revision, runtime
 
 
 def mutation_runtime(setting_id, source, revision):
-    return runtime_observation((setting_id,), source, revision, extended=setting_id not in RUNTIME_IDS)
+    return runtime_observation((setting_id,), source, revision, extended=setting_id not in RUNTIME_IDS,
+                               geometry=setting_id in GEOMETRY_IDS)
 
 
-def validate_mutation_target(setting_id, value, *, qualified=False):
-    if setting_id not in (OWNER_MUTATION_IDS if qualified else FIXTURE_MUTATION_IDS):
+def mutation_effective(ident, raw, values, source, observations, runtime):
+    if ident in GEOMETRY_IDS:
+        row = scalar_value(ident, raw, values, source)
+        return classify_geometry(ident, row["preference"], observations.get(ident), runtime)
+    return classify_effective(setting_value(ident, raw, values, source), observations.get(ident), runtime)
+
+
+def mutation_ids(qualified, geometry=False):
+    if not qualified:
+        return FIXTURE_MUTATION_IDS
+    return (*OWNER_MUTATION_IDS, *GEOMETRY_IDS) if geometry else OWNER_MUTATION_IDS
+
+
+def validate_mutation_target(setting_id, value, *, qualified=False, geometry=False):
+    if setting_id not in mutation_ids(qualified, geometry):
         raise MutationError("unsupported_setting")
-    key = setting_id.rsplit(".", 1)[-1]
-    try:
-        validate({"sound": {key: value}}, partial=True)
-    except ValueError:
-        raise MutationError("invalid_target") from None
+    section, key, domain = MUTATION_TARGETS[setting_id]
+    if not FIELDS[setting_id].accepts(value):
+        raise MutationError("invalid_target")
     return key
 
 
@@ -1252,7 +1367,8 @@ def operation_result(operation):
 
 def preview_mutation(directory, request, activation=None):
     setting_id, target = request["setting"], request["target"]
-    validate_mutation_target(setting_id, target, qualified=activation is not None)
+    geometry = bool(activation and activation.get("geometry"))
+    validate_mutation_target(setting_id, target, qualified=activation is not None, geometry=geometry)
     if request["channel"] not in (MUTATION_CHANNELS if activation is None else OWNER_CHANNELS):
         raise MutationError("invalid_channel")
     previous, revision, runtime = qualified_mutation_snapshot(setting_id)
@@ -1267,9 +1383,11 @@ def preview_mutation(directory, request, activation=None):
     with mutation_lock(directory, monotonic_ms() + 250, "journal_busy"):
         reserve_journal_slot(directory, operation["client"])
         store_operation(directory, operation)
+    limits = (scalar_definition(setting_id, FIELDS[setting_id]) if setting_id in GEOMETRY_IDS else setting_definition(setting_id))["constraints"]
+    effect = "configured_geometry_consumer" if setting_id in GEOMETRY_IDS else "configured_sound_consumer"
     return {**operation_result(operation), "preview": {"challenge": challenge, "no_op": previous == target,
-            "constraints": setting_definition(setting_id)["constraints"], "effect": "configured_sound_consumer",
-            "dependency": "sound_enabled", "target_draft": False, "unrelated_draft": runtime["dirty"],
+            "constraints": limits, "effect": effect,
+            "dependency": "settled_geometry" if setting_id in GEOMETRY_IDS else "sound_enabled", "target_draft": False, "unrelated_draft": runtime["dirty"],
             "conflict": False, "eligible": True}}
 
 
@@ -1458,14 +1576,16 @@ def guarded_publication(journal, operation, spec, parent):
         lock_start = time.monotonic_ns()
         timepoints["lock_wait"] = (lock_start - locked_at) // 1000
         document, revision, original = read_persisted_document(directory, path)
-        key = validate_mutation_target(operation["setting"], operation["target"],
-                                       qualified=operation["channel"] in OWNER_CHANNELS)
-        if revision != operation["revision"] or document["sound"][key] != operation["previous"]:
+        ident = operation["setting"]
+        section, key, domain = MUTATION_TARGETS[ident]
+        validate_mutation_target(ident, operation["target"], qualified=operation["channel"] in OWNER_CHANNELS,
+                                 geometry=domain == "geometry")
+        if revision != operation["revision"] or document[section][key] != operation["previous"]:
             raise MutationError("stale_revision")
-        if document["sound"]["enabled"] is not True:
+        if domain == "sound" and document["sound"]["enabled"] is not True:
             raise MutationError("dependency_inactive")
         expected = copy.deepcopy(document)
-        expected["sound"][key] = operation["target"]
+        expected[section][key] = operation["target"]
         validate(expected)
 
         def final_guard():
@@ -1528,6 +1648,8 @@ def open_worker_journal(qualified, spec, parent):
             if (spec["session"] != activation["session"] or parent != activation["owner_pid"]):
                 raise MutationError("invalid_guard")
             check_qualification_session(activation)
+            if spec["setting"] not in mutation_ids(True, activation.get("geometry") is True):
+                raise MutationError("invalid_guard")
             yield journal
     else:
         with experimental_journal() as journal:
@@ -1544,7 +1666,7 @@ def run_mutation_worker(*, qualified=False):
             or any(not mutation_token(spec[key]) for key in ("operation", "claim"))
             or type(spec["owner_pid"]) is not int or type(spec["dispatch_until_ms"]) is not int
             or not isinstance(spec["revision"], str) or not REVISION.fullmatch(spec["revision"])
-            or spec["setting"] not in (OWNER_MUTATION_IDS if qualified else FIXTURE_MUTATION_IDS)):
+            or spec["setting"] not in mutation_ids(qualified, geometry=True)):
         raise MutationError("invalid_guard")
     parent = spec["owner_pid"]
     # Keep the worker subordinate to the runtime throughout the publication window.
@@ -1575,8 +1697,8 @@ def recover_publication(operation):
     try:
         with open_worker_preferences(monotonic_ms() + 250) as (parent, path):
             document, revision, info = read_persisted_document(parent, path)
-            key = operation["setting"].rsplit(".", 1)[-1]
-            if (revision == operation["result_revision"] and document["sound"][key] == operation["target"]
+            section, key, _ = MUTATION_TARGETS[operation["setting"]]
+            if (revision == operation["result_revision"] and document[section][key] == operation["target"]
                     and file_identity(info) == operation["prepared_identity"]):
                 os.fsync(parent)
                 finish_operation(operation, "persisted_verified", "recovered_readback")
@@ -1623,7 +1745,7 @@ def mutation_status(directory, request):
                 runtime, observed = mutation_runtime(setting_id, source, current_revision)
                 runtime_us = (time.monotonic_ns() - started) // 1000
                 ipc_calls = runtime["ipc_calls"]
-                effective = classify_effective(setting_value(setting_id, raw, values, source), observed.get(setting_id), runtime)
+                effective = mutation_effective(setting_id, raw, values, source, observed, runtime)
                 if runtime.get("instance") != operation["session"]:
                     runtime_reason = "session_changed" if runtime.get("instance") else effective["reason"]
                 elif (runtime["compositor"] == "niri" and effective["status"] == "verified"
@@ -1666,6 +1788,10 @@ def mutation_response(request):
             if action in ("preview", "authorize", "commit"):
                 check_qualification_session(activation)
             before = _quickshell_subprocesses
+            if action != "preview":
+                existing = load_operation(directory, request["operation"], request["client"])
+                if existing["setting"] not in mutation_ids(True, activation.get("geometry") is True):
+                    raise MutationError("unsupported_setting")
             answer = dispatch_mutation(directory, request, activation)
             if "operation" in answer:
                 answer["operation"]["ipc_calls"] = _quickshell_subprocesses - before
@@ -1821,6 +1947,52 @@ def scalar_response(request, envelope):
         return {**base, "status": "preferences_invalid"}
 
 
+def domain_response(request, envelope):
+    op, domain = request.get("op"), request.get("domain")
+    domain = domain if type(domain) is str and len(domain) <= 16 else None
+    base = {**envelope, "version": DOMAIN_RUNTIME_PROTOCOL,
+            "op": op if type(op) is str and len(op) <= 16 else None, "domain": domain}
+    try:
+        required = {"version", "op", "request_id"}
+        if op == "capabilities":
+            if request.keys() != required:
+                raise SettingsProtocolError("invalid_request_fields")
+            return {**base, "status": "ok", "write": False, "domains": {key: list(ids) for key, ids in RUNTIME_DOMAINS.items()}}
+        if op != "get":
+            raise SettingsProtocolError("unsupported_operation")
+        if request.keys() != required | {"domain", "ids"}:
+            raise SettingsProtocolError("invalid_request_fields")
+        if domain not in RUNTIME_DOMAINS:
+            raise SettingsProtocolError("unsupported_setting")
+        allowed = RUNTIME_DOMAINS[domain]
+        ids = request["ids"]
+        if (type(ids) is not list or not 1 <= len(ids) <= len(allowed)
+                or not all(type(item) is str for item in ids) or len(ids) != len(set(ids))):
+            raise SettingsProtocolError("invalid_setting_ids")
+        if any(ident not in allowed for ident in ids):
+            raise SettingsProtocolError("unsupported_setting")
+        if os.environ.get("HAKUSPACE_HIKAI_SETTINGS_FILE"):
+            raise SettingsProtocolError("preference_override")
+        raw, values, source, revision = preference_snapshot()
+        geometry = domain == "geometry"
+        runtime, observed = runtime_observation(ids, source, revision, extended=True, geometry=geometry)
+        settings = []
+        for ident in ids:
+            row = scalar_value(ident, raw, values, source) if geometry else setting_value(ident, raw, values, source)
+            obs = observed.get(ident)
+            row["observed"] = obs if geometry else ({k: obs[k] for k in ("value", "draft", "conflict")} if obs else None)
+            row["effective"] = (classify_geometry(ident, row["preference"], obs, runtime) if geometry
+                                else classify_effective(row, obs, runtime))
+            settings.append(row)
+        return {**base, "status": "ok", "document_source": source, "revision": revision, "settings": settings, "runtime": runtime}
+    except SettingsProtocolError as error:
+        return {**base, "status": str(error)}
+    except OSError:
+        return {**base, "status": "preferences_unavailable"}
+    except (ValueError, RecursionError):
+        return {**base, "status": "preferences_invalid"}
+
+
 def settings_response(data):
     response = {"version": SETTINGS_PROTOCOL, "preference_schema": DEFAULTS["version"],
                 "provider": SETTINGS_PROVIDER, "request_id": None, "op": None}
@@ -1836,6 +2008,8 @@ def settings_response(data):
         response["request_id"] = request_id
         op = request.get("op")
         version = request.get("version")
+        if type(version) is int and version == DOMAIN_RUNTIME_PROTOCOL:
+            return domain_response(request, response)
         if type(version) is int and version == SCALAR_SETTINGS_PROTOCOL:
             return scalar_response(request, response)
         if type(version) is int and version == MUTATION_SETTINGS_PROTOCOL and op in MUTATION_OPERATIONS:

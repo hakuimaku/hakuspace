@@ -7,6 +7,7 @@ import "../services/WM"
 Scope {
     id: root
     property bool qualification: false
+    property bool geometryQualification: false
     property bool legacyFixture: false
     property string workerPath: ""
     property string workerDigest: ""
@@ -16,6 +17,7 @@ Scope {
         && workerPath.startsWith("/") && /^[a-f0-9]{64}$/.test(workerDigest)
     property var operation: null
     property string guardedKey: ""
+    property string guardedLayout: ""
     property bool awaitingGrant: false
     property bool cancelRequested: false
     property bool answered: false
@@ -59,18 +61,20 @@ os.set_inheritable(mem, True)
 os.execve(python_fd, ['/usr/bin/python3', '-I', '-S', '-B', '/proc/self/fd/' + str(mem), entry], os.environ)
 `
 
-    function eligible() {
+    function eligible(key) {
         return AppState.shellBackend === "hikai" && WM.backendName === "niri" && !!WM.backendItem
             && WM.workspaces.length > 0 && /^wayland(?:-|$)/.test(Qt.platform.pluginName)
-            && SoundEffects.enabled && SoundEffects.available && SoundEffects.daemonState === "ready"
+            && (key.startsWith("sound.") ? SoundEffects.enabled && SoundEffects.available && SoundEffects.daemonState === "ready"
+                : qualification && geometryQualification && GeometrySettingsState.stable)
     }
 
     function grant() {
         if (!awaitingGrant || !operation) return
         awaitingGrant = false
         answered = true
-        var accepted = eligible() && ShellSettingsStore.mutationTarget === guardedKey
-            && ShellSettingsStore.mutationEligible(guardedKey, operation.revision, qualification)
+        var accepted = eligible(guardedKey) && ShellSettingsStore.mutationTarget === guardedKey
+            && ShellSettingsStore.mutationEligible(guardedKey, operation.revision, qualification, geometryQualification)
+            && (!guardedLayout || GeometrySettingsState.layoutIdentity() === guardedLayout)
         worker.write(cancelRequested ? "cancel\n" : accepted ? "publish\n" : "reject\n")
     }
 
@@ -78,17 +82,19 @@ os.execve(python_fd, ['/usr/bin/python3', '-I', '-S', '-B', '/proc/self/fd/' + s
         enabled: root.enabled
         target: root.qualification ? "hikaiSettingsMutationOwner" : "hikaiSettingsMutationFixture"
         function beginV1(payload: string): bool {
-            if (!root.enabled || worker.running || root.operation || payload.length > 1024 || !root.eligible()) return false
+            if (!root.enabled || worker.running || root.operation || payload.length > 1024) return false
             var data
             try { data = JSON.parse(payload) } catch (error) { return false }
             if (!data || Object.keys(data).sort().join(",") !== "claim,dispatch_until_ms,operation,revision,session,setting"
                     || !/^[a-f0-9]{32}$/.test(data.operation) || !/^[a-f0-9]{32}$/.test(data.claim)
                     || data.session !== Quickshell.instanceId || !/^sha256:[a-f0-9]{64}$/.test(data.revision)
                     || !Number.isSafeInteger(data.dispatch_until_ms) || typeof data.setting !== "string"
-                    || !data.setting.startsWith("shell.sound.")) return false
-            var key = data.setting.slice("shell.sound.".length)
-            if (!ShellSettingsStore.guardMutation(key, data.revision, root.qualification)) return false
+                    || !data.setting.startsWith("shell.")) return false
+            const key = data.setting.slice(6)
+            if (!root.eligible(key) || !ShellSettingsStore.guardMutation(key, data.revision, root.qualification,
+                                                                        root.geometryQualification)) return false
             root.guardedKey = key
+            root.guardedLayout = key.startsWith("sound.") ? "" : GeometrySettingsState.layoutIdentity()
             root.operation = Object.assign(data, {owner_pid: Quickshell.processId})
             worker.running = true
             watchdog.restart()
@@ -129,6 +135,7 @@ os.execve(python_fd, ['/usr/bin/python3', '-I', '-S', '-B', '/proc/self/fd/' + s
             root.operation = null
             ShellSettingsStore.releaseMutation(root.guardedKey)
             root.guardedKey = ""
+            root.guardedLayout = ""
         }
     }
 }

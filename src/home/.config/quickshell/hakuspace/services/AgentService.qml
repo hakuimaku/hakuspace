@@ -454,15 +454,18 @@ QtObject {
             _settingsResult = frame
         } else if (frame.event === "preview" && !_settingsRecovery && !_settingsRecovering
                    && /^[0-9a-f]{32}$/.test(frame.operation) && /^[0-9a-f]{32}$/.test(frame.client)
-                   && /^shell\.sound\.(volume|hover|controls|system|panels)$/.test(frame.setting)
+                   && (/^shell\.sound\.(volume|hover|controls|system|panels)$/.test(frame.setting)
+                       || frame.setting === "shell.appearance.baseRadius" || frame.setting === "shell.roundedScreen.radius")
                    && typeof frame.label === "string" && frame.label.length <= 80
                    && typeof frame.dependency === "string" && frame.dependency.length <= 80
                    && frame.eligible === true && frame.conflict === false
                    && typeof frame.unrelated_draft === "boolean"
                    && Number.isInteger(frame.expires_in_ms) && frame.expires_in_ms > 0 && frame.expires_in_ms <= 30000) {
             const volume = frame.setting === "shell.sound.volume"
-            const valid = value => volume ? (Number.isInteger(value) && value >= 0 && value <= 100) : typeof value === "boolean"
-            if (!valid(frame.current) || !valid(frame.target) || frame.unit !== (volume ? "%" : "")) return
+            const geometry = frame.setting === "shell.appearance.baseRadius" || frame.setting === "shell.roundedScreen.radius"
+            const valid = value => volume || geometry ? Number.isSafeInteger(value) && value >= 0 : typeof value === "boolean"
+            if (!valid(frame.current) || !valid(frame.target) || frame.unit !== (geometry ? " px" : volume ? "%" : "")) return
+            if (volume && (frame.current > 100 || frame.target > 100)) return
             _settingsRecovery = {operation: frame.operation, client: frame.client}
             _settingsExpires = Date.now() + frame.expires_in_ms
             settingsSeconds = Math.ceil(frame.expires_in_ms / 1000)

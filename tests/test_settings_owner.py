@@ -60,7 +60,11 @@ class QualificationFixture(RuntimeFixture):
     def activate(self):
         self.publish(self.defaults())
         self.start_shell()
-        runtime = self.wait_state(lambda s: s["daemon"] == "ready" and s["compositorReady"], "qualification runtime")
+        self.wait_state(lambda s: s["daemon"] == "ready" and s["compositorReady"], "qualification runtime")
+        self.activate_owner()
+
+    def activate_owner(self, *, geometry=False):
+        runtime = json.loads(self.call("state"))
         with self.controller.trusted_quickshell() as (_, executable):
             start = self.controller.process_identity(self.session.pid, executable).decode("ascii")
         marker = self.journal / "activation.json"
@@ -68,6 +72,8 @@ class QualificationFixture(RuntimeFixture):
                 "authority_hash": self.controller.token_digest(self.authority), "session": runtime["instance"],
                 "owner_pid": self.session.pid, "owner_start": start, "root": str(self.provider),
                 "mode": self.mode, "sha256": self.digest}
+        if geometry:
+            data["geometry"] = True
         marker.write_text(json.dumps(data))
         marker.chmod(0o600)
 
