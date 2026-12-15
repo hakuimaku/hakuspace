@@ -17,9 +17,13 @@ HEADER_BYTES = 768
 CATALOG_NAME = ".hakuspace-core.json"
 SETTINGS_ATTESTATION = ".hakuspace-settings.json"
 OWNER_ATTESTATION = ".hakuspace-settings-owner.json"
+PROVIDERS_ATTESTATION = ".hakuspace-settings-providers.json"
 SETTINGS_PATH = "hikai/hikai_settings_ctl.py"
 SETTINGS_ID = "hakuspace.hikai.shell"
 OWNER_ROLE = "settings-owner-worker"
+EXTRA_SETTINGS_PROVIDERS = {
+    "hakuspace.general.settings": "shared/setting_ctl.py",
+}
 CONTROLLER_BYTES = 131072
 CATALOG_BYTES = 65536
 MAX_ENTRIES = 256
@@ -239,22 +243,38 @@ def owner_attestation(source):
     return {**source, "role": OWNER_ROLE, "entrypoint": OWNER_ROLE}
 
 
+def providers_attestation(source_root):
+    root = source_root.resolve(strict=True)
+    providers = {}
+    for provider_id, relative in sorted(EXTRA_SETTINGS_PROVIDERS.items()):
+        path = root / relative
+        if path.resolve(strict=True) != path:
+            raise ValueError(f"redirected settings provider source: {relative}")
+        providers[provider_id] = {"controller": relative, "sha256": controller_digest(path)}
+    return {**CATALOG_ID, "providers": providers}
+
+
 def verify_source_attestations(source_root):
     source = settings_attestation(source_root)
     if read_catalog(source_root / SETTINGS_ATTESTATION) != source:
         raise ValueError("stale source settings attestation")
     if read_catalog(source_root / OWNER_ATTESTATION) != owner_attestation(source):
         raise ValueError("stale source settings owner attestation")
+    providers_path = source_root / PROVIDERS_ATTESTATION
+    if providers_path.exists() or providers_path.is_symlink():
+        if read_catalog(providers_path) != providers_attestation(source_root):
+            raise ValueError("stale source settings providers attestation")
     return source
 
 
-def verify_settings_attestation(source_root, deployed_bin, manifest, publish, backup, owner_backup):
+def verify_settings_attestation(source_root, deployed_bin, manifest, publish, backup, owner_backup, providers_backup=None):
     checked_in = source_root / SETTINGS_ATTESTATION
     destination = deployed_bin / SETTINGS_ATTESTATION
     # A pre-S1 source archive can still validate and deploy its K2 metadata.
     if not checked_in.exists() and not checked_in.is_symlink():
         if any(p.exists() or p.is_symlink() for p in (
-                destination, source_root / OWNER_ATTESTATION, deployed_bin / OWNER_ATTESTATION)):
+                destination, source_root / OWNER_ATTESTATION, deployed_bin / OWNER_ATTESTATION,
+                source_root / PROVIDERS_ATTESTATION, deployed_bin / PROVIDERS_ATTESTATION)):
             raise ValueError("installed settings attestation has no source attestation")
         return
     source = verify_source_attestations(source_root)
@@ -272,6 +292,27 @@ def verify_settings_attestation(source_root, deployed_bin, manifest, publish, ba
             publish_catalog(path, expected, backup=prior)
         elif read_catalog(path) != expected:
             raise ValueError(f"stale deployed settings attestation: {path.name}")
+    source_providers = source_root / PROVIDERS_ATTESTATION
+    deployed_providers = deployed_bin / PROVIDERS_ATTESTATION
+    if not source_providers.exists() and not source_providers.is_symlink():
+        if deployed_providers.exists() or deployed_providers.is_symlink():
+            raise ValueError("installed settings providers attestation has no source attestation")
+        return
+    providers_doc = providers_attestation(source_root)
+    for provider_id, entry in providers_doc["providers"].items():
+        relative = entry["controller"]
+        if relative not in manifest["entries"]:
+            raise ValueError(f"stale source settings providers attestation: {provider_id}")
+        deployed_target = deployed_bin / Path(relative).name
+        if manifest["mode"] == "symlink":
+            deployed_target = source_root.resolve(strict=True) / relative
+        if controller_digest(deployed_target) != entry["sha256"]:
+            raise ValueError(f"deployed settings provider differs from its source attestation: {provider_id}")
+    expected_providers = {**providers_doc, "revision": manifest["revision"]}
+    if publish:
+        publish_catalog(deployed_providers, expected_providers, backup=providers_backup)
+    elif read_catalog(deployed_providers) != expected_providers:
+        raise ValueError(f"stale deployed settings attestation: {deployed_providers.name}")
 
 
 def checked_source_prefix(path):
@@ -337,6 +378,7 @@ def main():
     parser.add_argument("--manifest-backup", type=Path)
     parser.add_argument("--settings-backup", type=Path)
     parser.add_argument("--settings-owner-backup", type=Path)
+    parser.add_argument("--settings-providers-backup", type=Path)
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--write-source-catalog", action="store_true")
     action.add_argument("--check-source-catalog", action="store_true")
@@ -355,11 +397,14 @@ def main():
         if isinstance(current, dict) and (
             current.get("owner"), current.get("version"), current.get("mode"), current.get("source_root")
         ) == ("hakuspace", 1, "symlink", str(args.source_root.resolve())):
-            for name in (SETTINGS_ATTESTATION, OWNER_ATTESTATION):
+            for name in (SETTINGS_ATTESTATION, OWNER_ATTESTATION, PROVIDERS_ATTESTATION):
                 attestation = path.with_name(name)
                 try:
                     receipt = read_catalog(attestation)
-                    if receipt.get("provider") == SETTINGS_ID and receipt.get("revision") == current.get("revision"):
+                    matches_provider = receipt.get("provider") == SETTINGS_ID or (
+                        name == PROVIDERS_ATTESTATION and isinstance(receipt.get("providers"), dict)
+                    )
+                    if matches_provider and receipt.get("revision") == current.get("revision"):
                         attestation.unlink()
                 except (FileNotFoundError, ValueError, RecursionError):
                     pass
@@ -375,9 +420,13 @@ def main():
         if args.write_settings_attestation:
             if SETTINGS_PATH not in expected["paths"]:
                 raise ValueError("settings controller missing from the source catalog")
+            for provider_id, relative in EXTRA_SETTINGS_PROVIDERS.items():
+                if relative not in expected["paths"]:
+                    raise ValueError(f"settings provider {provider_id} missing from the source catalog")
             source = settings_attestation(args.source_root)
             publish_catalog(args.source_root / SETTINGS_ATTESTATION, source)
             publish_catalog(args.source_root / OWNER_ATTESTATION, owner_attestation(source))
+            publish_catalog(args.source_root / PROVIDERS_ATTESTATION, providers_attestation(args.source_root))
             return 0
         if args.write_source_catalog:
             publish_catalog(catalog_path, expected)
@@ -390,7 +439,8 @@ def main():
                 checked_source_prefix(root / relative)
             receipt = root / SETTINGS_ATTESTATION
             owner_receipt = root / OWNER_ATTESTATION
-            if any(p.exists() or p.is_symlink() for p in (receipt, owner_receipt)):
+            providers_receipt = root / PROVIDERS_ATTESTATION
+            if any(p.exists() or p.is_symlink() for p in (receipt, owner_receipt, providers_receipt)):
                 verify_source_attestations(root)
             return 0
         if args.publish_manifest or args.deploy_mode:
@@ -403,7 +453,8 @@ def main():
             elif read_catalog(path) != expected_manifest:
                 raise ValueError(f"stale deployment manifest: {path}")
             verify_settings_attestation(args.source_root, args.deployed_bin, expected_manifest,
-                                        args.publish_manifest, args.settings_backup, args.settings_owner_backup)
+                                        args.publish_manifest, args.settings_backup, args.settings_owner_backup,
+                                        args.settings_providers_backup)
             print(f"Validated core metadata for {len(paths)} scripts (source and deployment).")
             return 0
     except (OSError, ValueError, RecursionError) as exc:

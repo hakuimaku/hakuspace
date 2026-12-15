@@ -1,0 +1,10 @@
+{
+  "owner": "hakuspace",
+  "providers": {
+    "hakuspace.general.settings": {
+      "controller": "shared/setting_ctl.py",
+      "sha256": "7ed822a187b180ea05bc3fcab351e5bb0461d851b5615e71c1ccba9f6f20ee92"
+    }
+  },
+  "version": 1
+}

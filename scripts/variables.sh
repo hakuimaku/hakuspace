@@ -46,6 +46,7 @@ DEST_BIN="${HAKU_BIN_DIR:-$HOME/.local/bin}"
 CORE_CATALOG_NAME='.hakuspace-core.json'
 CORE_SETTINGS_ATTESTATION='.hakuspace-settings.json'
 CORE_SETTINGS_OWNER_ATTESTATION='.hakuspace-settings-owner.json'
+CORE_SETTINGS_PROVIDERS_ATTESTATION='.hakuspace-settings-providers.json'
 
 # Arrays to handle multiple WMs (default empty for set -u safety)
 SELECTED_WMS=("${SELECTED_WMS[@]:-}")

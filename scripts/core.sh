@@ -46,11 +46,13 @@ deploy_core() (
     local receipt_rel="${receipt#"$HOME"/}"
     local owner_receipt="$DEST_BIN/$CORE_SETTINGS_OWNER_ATTESTATION"
     local owner_rel="${owner_receipt#"$HOME"/}"
+    local providers_receipt="$DEST_BIN/$CORE_SETTINGS_PROVIDERS_ATTESTATION"
+    local providers_rel="${providers_receipt#"$HOME"/}"
     if [[ -L "$manifest" || ( -e "$manifest" && ! -f "$manifest" ) ]]; then
         log_error "Refusing to replace nonregular core manifest: $manifest"
         return 1
     fi
-    for dst in "$receipt" "$owner_receipt"; do
+    for dst in "$receipt" "$owner_receipt" "$providers_receipt"; do
         if [[ -L "$dst" || ( -e "$dst" && ! -f "$dst" ) ]]; then
             log_error "Refusing to replace nonregular settings attestation: $dst"
             return 1
@@ -88,7 +90,8 @@ deploy_core() (
     printf '%s\0' "${files[@]}" | python3 "$validator" "$SOURCE_CORE" \
         --deployed-bin "$DEST_BIN" --deploy-mode "$mode" --publish-manifest \
         --manifest-backup "$backup_manifest" --settings-backup "$BACKUP_DIR/${receipt_rel#/}" \
-        --settings-owner-backup "$BACKUP_DIR/${owner_rel#/}" || return 1
+        --settings-owner-backup "$BACKUP_DIR/${owner_rel#/}" \
+        --settings-providers-backup "$BACKUP_DIR/${providers_rel#/}" || return 1
 
     log_ok "Core scripts deployed successfully to $DEST_BIN"
 )
