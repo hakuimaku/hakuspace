@@ -17,10 +17,20 @@ Item {
         property real customHeight: 0
     }
     // Expose resource counts without retaining destroyed surface objects.
-    readonly property var loaders: [navigation, settings, agent, note, taskManager, taskMetricOverlay, tray, appMenu, center, wallpaper, wallpaperWorkspace, action, popup, osd, navigator, imageEditor, avatarEditor, wallpaperEditor]
+    readonly property var loaders: [navigation, settings, agent, note, taskManager, taskMetricOverlay, tray, appMenu, center, wallpaper, wallpaperWorkspace, action, popup, osd, centerPrompt, navigator, imageEditor, avatarEditor, wallpaperEditor]
     readonly property int loadedCount: loaders.filter(function(loader) { return loader.active }).length + menu.loadedCount
     readonly property var navigationItem: navigation.active ? navigation.item : null
     readonly property var avatarPickerItem: avatarPicker.active ? avatarPicker.item : null
+    readonly property bool centerPromptWanted: !!root.modelData
+        && ChromeLayout.topBarMode
+        && ChromeLayout.statusBarAutoHide
+        && !BarTransitionState.active
+        && CenterState.promptVisible
+        && !CenterState.osdVisible && CenterState.osdExpansion === 0
+        && !UiState.dashboardVisuallyActive
+        && !(UiState.activePanel === "hakumenu" && UiState.hakuMenuMode !== "closed" && UiState.hakuMenuScreenName === root.modelData.name)
+        && !ScreenGeometry.isStatusBarRevealed("top", root.modelData.name)
+        && !(ShellSettingsStore.notificationPopupPosition === "center" && NotificationStore._started && NotificationStore.popupForScreen(root.modelData.name).length > 0)
 
     Base.LifecycleLoader {
         id: imageEditor
@@ -123,6 +133,11 @@ Item {
         id: osd
         requested: CenterState.osdVisible || CenterState.osdExpansion > 0
         LevelOsdOverlay { modelData: root.modelData }
+    }
+    Base.LifecycleLoader {
+        id: centerPrompt
+        requested: root.centerPromptWanted
+        CenterPromptOverlay { modelData: root.modelData; wanted: root.centerPromptWanted }
     }
     Base.LifecycleLoader {
         id: navigator
