@@ -46,24 +46,29 @@ deploy_core() (
     local receipt_rel="${receipt#"$HOME"/}"
     local owner_receipt="$DEST_BIN/$CORE_SETTINGS_OWNER_ATTESTATION"
     local owner_rel="${owner_receipt#"$HOME"/}"
+    local providers_receipt="$DEST_BIN/$CORE_SETTINGS_PROVIDERS_ATTESTATION"
+    local providers_rel="${providers_receipt#"$HOME"/}"
     if [[ -L "$manifest" || ( -e "$manifest" && ! -f "$manifest" ) ]]; then
         log_error "Refusing to replace nonregular core manifest: $manifest"
         return 1
     fi
-    for dst in "$receipt" "$owner_receipt"; do
+    for dst in "$receipt" "$owner_receipt" "$providers_receipt"; do
         if [[ -L "$dst" || ( -e "$dst" && ! -f "$dst" ) ]]; then
             log_error "Refusing to replace nonregular settings attestation: $dst"
             return 1
         fi
     done
+    local -a unchanged_existing=()
     for file in "${files[@]}"; do
         dst="$DEST_BIN/${file##*/}"
         chmod +x "$file" || return 1
         # Unchanged copies need neither replacement nor another backup.
         if [[ "$mode" == copy && -f "$dst" && -x "$dst" && ! -L "$dst" ]] && cmp -s "$file" "$dst"; then
+            unchanged_existing+=("$dst")
             continue
         fi
         if [[ -L "$dst" && "$mode" == symlink && "$(readlink "$dst")" == "$(realpath "$file")" ]]; then
+            unchanged_existing+=("$dst")
             continue
         fi
         if [[ $saved_manifest -eq 0 && -f "$manifest" ]]; then
@@ -85,10 +90,23 @@ deploy_core() (
         fi
     done
 
+    if [[ $saved_manifest -eq 1 && ${#unchanged_existing[@]} -gt 0 ]]; then
+        local existing_rel backup_existing
+        for dst in "${unchanged_existing[@]}"; do
+            existing_rel="${dst#"$HOME"/}"
+            backup_existing="$BACKUP_DIR/${existing_rel#/}"
+            if [[ ! -e "$backup_existing" && ! -L "$backup_existing" ]]; then
+                mkdir -p "$(dirname "$backup_existing")" || return 1
+                cp -a -- "$dst" "$backup_existing" || return 1
+            fi
+        done
+    fi
+
     printf '%s\0' "${files[@]}" | python3 "$validator" "$SOURCE_CORE" \
         --deployed-bin "$DEST_BIN" --deploy-mode "$mode" --publish-manifest \
         --manifest-backup "$backup_manifest" --settings-backup "$BACKUP_DIR/${receipt_rel#/}" \
-        --settings-owner-backup "$BACKUP_DIR/${owner_rel#/}" || return 1
+        --settings-owner-backup "$BACKUP_DIR/${owner_rel#/}" \
+        --settings-providers-backup "$BACKUP_DIR/${providers_rel#/}" || return 1
 
     log_ok "Core scripts deployed successfully to $DEST_BIN"
 )

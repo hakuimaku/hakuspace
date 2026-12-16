@@ -9,6 +9,20 @@ Item {
     // Each output owns its anchors and tray menu lifecycle.
     required property string screenName
     required property var ownerWindow
+    property bool chromeHostActive: false
+    property bool chromeHostShown: false
+    readonly property string chromeGroup: "status"
+    property int chromeRegistration: 0
+    readonly property string chromeHost: "left"
+    Component.onCompleted: chromeRegistration = ChromeSettingsState.attach(root)
+    Component.onDestruction: ChromeSettingsState.detach(root)
+    function chromeEvidence(key) {
+        const module = key === "topbar.clock" ? clockModule : windowTitle
+        return {policy: module.configuredVisibility, visible: module.visible,
+                available: key === "topbar.clock" || titleAvailable(), count: 0}
+    }
+    function titleAvailable() { return windowTitle.activeTitle.length > 0 }
+
     // Hide only this output's leading modules until the workspace close finishes.
     readonly property bool wallpaperWorkspaceActive: UiState.wallpaperWorkspaceActiveFor(screenName)
     readonly property bool wallpaperWorkspaceHidden: wallpaperWorkspaceActive && !UiState.wallpaperCloseRequested
@@ -145,7 +159,8 @@ Item {
         y: root.lanes.titleY + (root.lanes.titleHeight - height) / 2
         vertical: true
         maximumLength: root.lanes.titleHeight
-        visible: ShellSettingsStore.showWindowTitle
+        readonly property bool configuredVisibility: ShellSettingsStore.showWindowTitle
+        visible: configuredVisibility
     }
     // The bottom lane scrolls independently and keeps the clock and bell at its trailing edge.
     Flickable {
@@ -187,9 +202,11 @@ Item {
                 screenName: root.screenName
             }
             TopModules.ClockGroup {
+                id: clockModule
                 anchors.horizontalCenter: parent.horizontalCenter
                 vertical: true
-                visible: ShellSettingsStore.showClock
+                readonly property bool configuredVisibility: ShellSettingsStore.showClock
+                visible: configuredVisibility
             }
             TopModules.NotificationGroup {
                 anchors.horizontalCenter: parent.horizontalCenter

@@ -345,6 +345,7 @@ Item {
 
             HakuMenuRoot {
                 id: menu
+                screenName: root.modelData?.name ?? ""
                 anchors.top: parent.top
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: root.targetMenuWidth

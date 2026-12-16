@@ -21,70 +21,208 @@ import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from typing import NamedTuple
 
-# Keep runtime state outside this versioned preference schema.
-DEFAULTS = {
-    "version": 16,
-    "chrome": {
-        "statusEdge": "top",
-        "barVisibilityMode": "always",
-        "notificationPopupPosition": "center",
-        "actionLayerAnimation": "scale",
-        "hakuMenuHoverScale": "1.05",
-        "hakuMenuTabStyle": "underline",
-        "hakuMenuAnimation": "expand",
-        "navigationOpenTrigger": "hover",
-        "hakuMenuOpenTrigger": "hover",
-        "agentOpenTrigger": "hover",
-    },
-    "appearance": {"baseRadius": 12, "surfaceTone": "dark", "colorMode": "dark"},
-    "sound": {"enabled": True, "volume": 70, "system": True, "panels": True, "controls": True, "hover": True},
-    "roundedScreen": {"radius": 20, "borderThickness": 4},
-    "dock": {"visibilityMode": "autohide", "exclusiveSpace": False, "iconSize": 36,
-             "hoverLift": 14, "hoverScale": 0, "showTrash": True, "showDevices": True},
-    "topbar": {**dict.fromkeys(("workspaces", "windowTitle", "center", "cava", "tray",
-                               "quickControls", "drawerOptions", "clock", "notifications",
-                               "centerPromptEnabled"), True),
-               "cavaStyle": "box",
-               "centerPromptInterval": 300,
-               "centerPromptDuration": 20,
-               "centerPromptList": [
-                    "System nominal. Ready when you are!",
-                    "May your coffee be strong and your builds green :)",
-                    "Still procrastinating, or is this 'research'? o_O",
-                    "Hydrate. Unclench your jaw. Fix your posture. :O",
-                    "Time for a sip of water. Stay hydrated. :D",
-                    "Blink more. Give your eyes a quick rest. :(",
-                    "Posture check: sit up straight, drop shoulders. ^_^"
-               ]},
-    "idle": {"enabled": True, "dimEnabled": True, "dimTimeout": 300, "dimPercent": 10,
-             "lockEnabled": True, "lockTimeout": 30, "displayOffEnabled": True,
-             "displayOffTimeout": 30, "suspendEnabled": True, "suspendTimeout": 300,
-             "respectAppInhibitors": True, "inhibitOnAudio": False},
+class Scalar(NamedTuple):
+    catalog_id: str
+    default: bool | int | str
+    domain: tuple
+    label: str
+    description: str
+    aliases: tuple = ()
+    unit: str | None = None
+    ui_step: int | None = None
+    dependencies: tuple = ()
+
+    @property
+    def kind(self):
+        return {bool: "boolean", int: "integer", str: "enum"}[type(self.default)]
+
+    def accepts(self, value):
+        if type(value) is not type(self.default):
+            return False
+        if self.kind == "integer":
+            low, high, step = self.domain
+            return low <= value <= high and value % step == 0
+        return self.kind == "boolean" or value in self.domain
+
+
+# This table owns the fifty cataloged scalar preferences. QML retains its existing presentation.
+FIELDS = {
+    'shell.chrome.barVisibilityMode': Scalar('shell.chrome.barVisibilityMode', 'always', ('always', 'autohide'),
+        'Shell visibility', 'Keep the active shell bar visible or reveal it when the pointer approaches the screen edge.', aliases=('visibility',)),
+    'shell.chrome.notificationPopupPosition': Scalar('shell.chrome.notificationPopupPosition', 'center', ('center', 'anchor'),
+        'Popup position', 'Show notification popups at the top center or attached to the Notification Center.'),
+    'shell.chrome.actionLayerAnimation': Scalar('shell.chrome.actionLayerAnimation', 'scale', ('scale', 'fade', 'unfold', 'blur', 'slide'),
+        'Open and close animation', 'Choose the transition style used when opening and closing Action Menu and Shutdown layers.'),
+    'shell.chrome.hakuMenuHoverScale': Scalar('shell.chrome.hakuMenuHoverScale', '1.05', ('1.00', '1.05', '1.10'),
+        'Hover scale', 'Choose how much rows and controls enlarge when hovered in HakuMenu.'),
+    'shell.chrome.hakuMenuTabStyle': Scalar('shell.chrome.hakuMenuTabStyle', 'underline', ('underline', 'pill'),
+        'Tab style', 'Choose how the Menu and Performance tabs appear at the top of HakuMenu.'),
+    'shell.chrome.hakuMenuAnimation': Scalar('shell.chrome.hakuMenuAnimation', 'expand', ('expand', 'slide', 'reveal'),
+        'Open and close animation', 'Choose whether HakuMenu expands from the center, slides vertically, or reveals smoothly like the Agent layer.'),
+    'shell.chrome.navigationOpenTrigger': Scalar('shell.chrome.navigationOpenTrigger', 'hover', ('hover', 'click'),
+        'Logo trigger', 'Open Navigation on logo hover or scale on hover and open on click.'),
+    'shell.chrome.hakuMenuOpenTrigger': Scalar('shell.chrome.hakuMenuOpenTrigger', 'hover', ('hover', 'click'),
+        'Top edge trigger', 'Open HakuMenu on top edge hover or require a click while hovering.'),
+    'shell.chrome.agentOpenTrigger': Scalar('shell.chrome.agentOpenTrigger', 'hover', ('hover', 'click'),
+        'Bottom edge trigger', 'Open Agent after hovering the bottom edge for 2 seconds, or require a click while hovering.'),
+    'shell.appearance.baseRadius': Scalar('radius', 12, (0, 24, 1),
+        'Shell radius', 'Round the corners of shell panels and controls.', aliases=('radius',), unit='px', ui_step=1),
+    'shell.appearance.surfaceTone': Scalar('surface', 'dark', ('ink', 'dark', 'soft'),
+        'Surface tone', 'Choose the background tone used by shell panels.', aliases=('surface',)),
+    'shell.appearance.colorMode': Scalar('colorMode', 'dark', ('dark', 'light'),
+        'Theme Mode', 'Use a dark or light appearance for shell panels and controls.', aliases=('colorMode',)),
+    'shell.sound.enabled': Scalar('shell.sound.enabled', True, (),
+        'Sound effects', 'Play futuristic audio feedback for shell interactions and system events.'),
+    'shell.sound.volume': Scalar('shell.sound.volume', 70, (0, 100, 1),
+        'Volume', 'Adjust the master volume for Hikai sound effects.', unit='%', ui_step=5, dependencies=(('shell.sound.enabled', True, 'collapse'),)),
+    'shell.sound.system': Scalar('shell.sound.system', True, (),
+        'System & alerts', 'Notifications, focus timer, lock screen, screen recorder, power profile and OSD feedback.', dependencies=(('shell.sound.enabled', True, 'collapse'),)),
+    'shell.sound.panels': Scalar('shell.sound.panels', True, (),
+        'Drawers & navigation', 'Status bar drawers, Dashboard/Sidebar handoff and switching tabs.', dependencies=(('shell.sound.enabled', True, 'collapse'),)),
+    'shell.sound.controls': Scalar('shell.sound.controls', True, (),
+        'Buttons & controls', 'Button clicks, switches and slider ticks.', dependencies=(('shell.sound.enabled', True, 'collapse'),)),
+    'shell.sound.hover': Scalar('shell.sound.hover', True, (),
+        'Hover feedback', 'Subtle tactile sound when hovering status bar modules and interactive buttons.', dependencies=(('shell.sound.enabled', True, 'collapse'),)),
+    'shell.roundedScreen.radius': Scalar('shell.roundedScreen.radius', 20, (0, 24, 1),
+        'Screen corner radius', 'Round the outer corners of the desktop frame.', unit='px', ui_step=1),
+    'shell.roundedScreen.borderThickness': Scalar('shell.roundedScreen.borderThickness', 4, (0, 6, 1),
+        'Screen border', 'Set the width of the border around the desktop.', unit='px', ui_step=1),
+    'shell.dock.visibilityMode': Scalar('shell.dock.visibilityMode', 'autohide', ('autohide', 'always'),
+        'Dockbar visibility', 'Keep Dockbar visible or reveal it when the pointer approaches.', aliases=('visibility',), dependencies=(('runtime.layout.mode', ('topbar', 'leftbar'), 'disable'),)),
+    'shell.dock.exclusiveSpace': Scalar('shell.dock.exclusiveSpace', False, (),
+        'Reserve screen space', 'Reserve space for Dockbar so windows do not cover it.', dependencies=(('runtime.layout.mode', ('topbar', 'leftbar'), 'disable'),)),
+    'shell.dock.iconSize': Scalar('shell.dock.iconSize', 36, (24, 72, 4),
+        'Icon size', 'Set the app icon size in Taskbar and Dockbar.', unit='px', ui_step=4),
+    'shell.dock.hoverLift': Scalar('shell.dock.hoverLift', 14, (0, 48, 1),
+        'Hover lift', 'Raise app icons by this distance when hovered.', unit='px', ui_step=1),
+    'shell.dock.hoverScale': Scalar('shell.dock.hoverScale', 0, (0, 100, 1),
+        'Hover scale', 'Enlarge app icons by this percentage when hovered.', unit='%', ui_step=1),
+    'shell.dock.showTrash': Scalar('shell.dock.showTrash', True, (),
+        'Show Trash', 'Show the Trash shortcut beside app icons.'),
+    'shell.dock.showDevices': Scalar('shell.dock.showDevices', True, (),
+        'Show mounted devices', 'Show shortcuts to mounted storage devices beside app icons.'),
+    'shell.topbar.workspaces': Scalar('shell.topbar.workspaces', True, (),
+        'Workspaces', 'Show workspace indicators on the status bar.'),
+    'shell.topbar.windowTitle': Scalar('shell.topbar.windowTitle', True, (),
+        'Window title', 'Show the title of the focused window on the status bar.'),
+    'shell.topbar.center': Scalar('shell.topbar.center', True, (),
+        'Center module', 'Show media and system information in the center of Top Bar.'),
+    'shell.topbar.cava': Scalar('shell.topbar.cava', True, (),
+        'Cava', 'Show the audio visualizer beside the center module.'),
+    'shell.topbar.tray': Scalar('shell.topbar.tray', True, (),
+        'System tray', 'Show application tray icons on the status bar.'),
+    'shell.topbar.quickControls': Scalar('shell.topbar.quickControls', True, (),
+        'Quick controls', 'Show shortcuts for appearance, audio and battery controls.'),
+    'shell.topbar.drawerOptions': Scalar('shell.topbar.drawerOptions', True, (),
+        'Drawer options', 'Show the expandable options drawer for power profile, wallpaper workspace and screen recorder.'),
+    'shell.topbar.clock': Scalar('shell.topbar.clock', True, (),
+        'Clock', 'Show the date and time on the status bar.'),
+    'shell.topbar.notifications': Scalar('shell.topbar.notifications', True, (),
+        'Notifications', 'Show the notification indicator and notification center button.'),
+    'shell.topbar.centerPromptEnabled': Scalar('shell.topbar.centerPromptEnabled', True, (),
+        'Center periodic messages', 'Periodically show a greeting, encouragement, or sarcastic remark in the center module.', dependencies=(('shell.topbar.center', True, 'disable'),)),
+    'shell.topbar.cavaStyle': Scalar('shell.topbar.cavaStyle', 'box', ('box', 'pill', 'fluid'),
+        'Cava style', 'Choose the visualizer wave style: box, pill, or fluid.', dependencies=(('shell.topbar.cava', True, 'collapse'),)),
+    'shell.idle.enabled': Scalar('idle-enabled', True, (),
+        'Idle management', 'Run the dim, lock, screen-off and suspend sequence after inactivity.', aliases=('idle-enabled',)),
+    'shell.idle.dimEnabled': Scalar('idle-dimEnabled', True, (),
+        'Screen dim', 'Lower screen brightness after the dim interval.', aliases=('idle-dimEnabled',)),
+    'shell.idle.dimTimeout': Scalar('idle-dimTimeout', 300, (10, 86400, 10),
+        'Dim after', 'First delay in the cumulative idle sequence. Disabled stages contribute no delay.', aliases=('idle-dimTimeout',), unit='s', ui_step=10, dependencies=(('shell.idle.dimEnabled', True, 'disable'),)),
+    'shell.idle.dimPercent': Scalar('idle-dimPercent', 10, (1, 100, 1),
+        'Dim brightness', 'Lower screen brightness to this percentage while idle.', aliases=('idle-dimPercent',), unit='%', ui_step=1),
+    'shell.idle.lockEnabled': Scalar('idle-lockEnabled', True, (),
+        'Lock session', 'Lock the session at the lock milestone in the idle sequence.', aliases=('idle-lockEnabled',)),
+    'shell.idle.lockTimeout': Scalar('idle-lockTimeout', 30, (10, 86400, 10),
+        'Lock after dim', 'Add this delay to the enabled earlier stages when scheduling the idle lock.', aliases=('idle-lockTimeout',), unit='s', ui_step=10, dependencies=(('shell.idle.lockEnabled', True, 'disable'),)),
+    'shell.idle.displayOffEnabled': Scalar('idle-displayOffEnabled', True, (),
+        'Turn displays off', 'Turn the displays off at the screen-off milestone.', aliases=('idle-displayOffEnabled',)),
+    'shell.idle.displayOffTimeout': Scalar('idle-displayOffTimeout', 30, (10, 86400, 10),
+        'Screen off after lock', 'Add this delay to the enabled earlier stages when scheduling screen-off.', aliases=('idle-displayOffTimeout',), unit='s', ui_step=10, dependencies=(('shell.idle.displayOffEnabled', True, 'disable'),)),
+    'shell.idle.suspendEnabled': Scalar('idle-suspendEnabled', True, (),
+        'Suspend', 'Suspend the computer at the final idle milestone.', aliases=('idle-suspendEnabled',)),
+    'shell.idle.suspendTimeout': Scalar('idle-suspendTimeout', 300, (10, 86400, 10),
+        'Suspend after screen off', 'Add this delay to the enabled earlier stages when scheduling suspend.', aliases=('idle-suspendTimeout',), unit='s', ui_step=10, dependencies=(('shell.idle.suspendEnabled', True, 'disable'),)),
+    'shell.idle.respectAppInhibitors': Scalar('idle-respectAppInhibitors', True, (),
+        'Respect application inhibitors', 'Let applications delay idle actions while they request to stay awake.', aliases=('idle-respectAppInhibitors',)),
+    'shell.idle.inhibitOnAudio': Scalar('idle-inhibitOnAudio', False, (),
+        'Keep awake while audio is playing', 'Pause the idle countdown while audio is playing.', aliases=('idle-inhibitOnAudio',)),
 }
 
 
-CHROME_ALLOWED = {
-    "statusEdge": ("top", "left"),
-    "barVisibilityMode": ("always", "autohide"),
-    "notificationPopupPosition": ("center", "anchor"),
-    "actionLayerAnimation": ("scale", "fade", "unfold", "blur", "slide"),
-    "hakuMenuHoverScale": ("1.00", "1.05", "1.10"),
-    "hakuMenuTabStyle": ("underline", "pill"),
-    "hakuMenuAnimation": ("expand", "slide", "reveal"),
-    "navigationOpenTrigger": ("hover", "click"),
-    "hakuMenuOpenTrigger": ("hover", "click"),
-    "agentOpenTrigger": ("hover", "click"),
-}
+# Preserve the historical document key order as well as the values.
+def schema_defaults():
+    values = {"version": 16, "chrome": {"statusEdge": "top"}}
+    for setting_id, field in FIELDS.items():
+        _, section, key = setting_id.split(".")
+        values.setdefault(section, {})[key] = field.default
+    values["topbar"].update(
+        centerPromptInterval=300,
+        centerPromptDuration=20,
+        centerPromptList=
+        ['System nominal. Ready when you are!',
+         'May your coffee be strong and your builds green :)',
+         "Still procrastinating, or is this 'research'? o_O",
+         'Hydrate. Unclench your jaw. Fix your posture. :O',
+         'Time for a sip of water. Stay hydrated. :D',
+         'Blink more. Give your eyes a quick rest. :(',
+         'Posture check: sit up straight, drop shoulders. ^_^']
+    )
+    return values
 
-SOUND_VOLUME_MIN = 0
-SOUND_VOLUME_MAX = 100
+
+DEFAULTS = schema_defaults()
+CHROME_ALLOWED = {"statusEdge": ("top", "left"), **{
+    setting_id.rsplit(".", 1)[1]: field.domain for setting_id, field in FIELDS.items()
+    if setting_id.startswith("shell.chrome.")
+}}
+SOUND_VOLUME_MIN, SOUND_VOLUME_MAX, _ = FIELDS["shell.sound.volume"].domain
 SETTINGS_PROTOCOL = 1
 RUNTIME_SETTINGS_PROTOCOL = 2
+EXTENDED_RUNTIME_PROTOCOL = 5
+DOMAIN_RUNTIME_PROTOCOL = 6
+BASE_RADIUS = "shell.appearance.baseRadius"
+SCREEN_RADIUS = "shell.roundedScreen.radius"
+GEOMETRY_IDS = (BASE_RADIUS, SCREEN_RADIUS)
+GEOMETRY_PROVIDER = "hakuspace.hikai.geometry"
 MUTATION_SETTINGS_PROTOCOL = 3
+SCALAR_SETTINGS_PROTOCOL = 4
 SETTINGS_PROVIDER = "hakuspace.hikai.shell"
 RUNTIME_VERSION = 1
 RUNTIME_IDS = ("shell.sound.volume", "shell.sound.controls", "shell.sound.hover")
+SOUND_VOLUME_ID = "shell.sound.volume"
+EXTENDED_RUNTIME_IDS = (*RUNTIME_IDS, "shell.sound.system", "shell.sound.panels")
+CHROME_IDS = ("shell.topbar.clock", "shell.topbar.windowTitle", "shell.dock.showTrash", "shell.dock.showDevices")
+CHROME_PROVIDER = "hakuspace.hikai.chrome"
+DOCK_DEVICES = "shell.dock.showDevices"
+HOVER_LIFT = "shell.dock.hoverLift"
+HOVER_SCALE = "shell.dock.hoverScale"
+TAB_STYLE = "shell.chrome.hakuMenuTabStyle"
+VISUAL_IDS = (HOVER_LIFT, HOVER_SCALE, TAB_STYLE)
+VISUAL_DOMAIN = "visual-effects"
+VISUAL_PROVIDER = "hakuspace.hikai.visual-effects"
+RUNTIME_DOMAINS = {"sound": EXTENDED_RUNTIME_IDS, "geometry": GEOMETRY_IDS}
+QUERY_DOMAINS = {**RUNTIME_DOMAINS, "chrome": CHROME_IDS, VISUAL_DOMAIN: VISUAL_IDS}
+FIXTURE_MUTATION_IDS = ("shell.sound.volume", "shell.sound.controls", "shell.sound.hover")
+OWNER_MUTATION_IDS = (*FIXTURE_MUTATION_IDS, "shell.sound.system", "shell.sound.panels")
+MUTATION_TARGETS = {
+    "shell.sound.volume": ("sound", "volume", "sound"),
+    "shell.sound.controls": ("sound", "controls", "sound"),
+    "shell.sound.hover": ("sound", "hover", "sound"),
+    "shell.sound.system": ("sound", "system", "sound"),
+    "shell.sound.panels": ("sound", "panels", "sound"),
+    "shell.appearance.baseRadius": ("appearance", "baseRadius", "geometry"),
+    "shell.roundedScreen.radius": ("roundedScreen", "radius", "geometry"),
+    "shell.topbar.clock": ("topbar", "clock", "chrome"),
+    "shell.topbar.windowTitle": ("topbar", "windowTitle", "chrome"),
+    "shell.dock.showTrash": ("dock", "showTrash", "chrome"),
+    "shell.dock.showDevices": ("dock", "showDevices", "chrome"),
+    HOVER_LIFT: ("dock", "hoverLift", VISUAL_DOMAIN),
+    HOVER_SCALE: ("dock", "hoverScale", VISUAL_DOMAIN),
+    TAB_STYLE: ("chrome", "hakuMenuTabStyle", VISUAL_DOMAIN),
+}
 RUNTIME_PROVIDER = "hakuspace.hikai.sound"
 REVISION = re.compile(r"sha256:[a-f0-9]{64}", re.ASCII)
 INSTANCE_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{5,63}", re.ASCII)
@@ -92,6 +230,10 @@ REQUEST_BYTES = 2048
 RESPONSE_BYTES = 16384
 PREFERENCES_BYTES = 262144
 MAX_SETTING_IDS = 10
+SCALAR_OPERATIONS = ("capabilities", "list", "describe", "get")
+MAX_SCALAR_IDS = 256
+MAX_SCALAR_PAGE = 24
+MAX_SETTING_ID_BYTES = 96
 SETTING_ID = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*){1,4}", re.ASCII)
 REQUEST_ID = re.compile(r"[a-zA-Z0-9_-]{1,48}", re.ASCII)
 PILOT_LABELS = {
@@ -126,50 +268,19 @@ def validate(values, partial=False):
         if not partial and set(fields) != set(DEFAULTS[section]):
             raise ValueError(f"{section}: missing fields")
         for key, value in fields.items():
-            if section == "chrome":
-                allowed = CHROME_ALLOWED[key]
-                valid = type(value) is str and value in allowed
-            elif section == "idle":
-                if type(DEFAULTS[section][key]) is bool:
-                    valid = type(value) is bool
-                else:
-                    low, high = (1, 100) if key == "dimPercent" else (10, 86400)
-                    valid = type(value) is int and low <= value <= high and (key == "dimPercent" or value % 10 == 0)
-            elif section == "dock":
-                if key == "visibilityMode":
-                    valid = type(value) is str and value in ("autohide", "always")
-                elif key in ("exclusiveSpace", "showTrash", "showDevices"):
-                    valid = type(value) is bool
-                elif key == "iconSize":
-                    valid = type(value) is int and 24 <= value <= 72 and value % 4 == 0
-                else:
-                    valid = type(value) is int and 0 <= value <= (48 if key == "hoverLift" else 100)
-            elif section == "topbar":
-                if key == "cavaStyle":
-                    valid = type(value) is str and value in ("box", "pill", "fluid")
-                elif key == "centerPromptInterval":
-                    valid = type(value) is int and 10 <= value <= 86400
-                elif key == "centerPromptDuration":
-                    valid = type(value) is int and 3 <= value <= 120
-                elif key == "centerPromptList":
-                    valid = (type(value) is list
-                             and all(type(item) is str and item.strip() and not any(ch in item for ch in "\r\n\0") for item in value)
-                             and len(set(value)) == len(value))
-                else:
-                    valid = type(value) is bool
-            elif section == "roundedScreen":
-                valid = type(value) is int and 0 <= value <= (24 if key == "radius" else 6)
-            elif section == "sound":
-                if key == "volume":
-                    valid = type(value) is int and SOUND_VOLUME_MIN <= value <= SOUND_VOLUME_MAX
-                else:
-                    valid = type(value) is bool
-            elif key == "baseRadius":
-                valid = type(value) is int and 0 <= value <= 24
-            elif key == "colorMode":
-                valid = type(value) is str and value in ("dark", "light")
+            field = FIELDS.get(f"shell.{section}.{key}")
+            if field is not None:
+                valid = field.accepts(value)
+            elif key == "statusEdge":
+                valid = type(value) is str and value in CHROME_ALLOWED[key]
+            elif key == "centerPromptInterval":
+                valid = type(value) is int and 10 <= value <= 86400
+            elif key == "centerPromptDuration":
+                valid = type(value) is int and 3 <= value <= 120
             else:
-                valid = type(value) is str and value in ("ink", "dark", "soft")
+                valid = (type(value) is list
+                         and all(type(item) is str and item.strip() and not any(ch in item for ch in "\r\n\0") for item in value)
+                         and len(set(value)) == len(value))
             if not valid:
                 raise ValueError(f"{section}.{key}: invalid value")
     return values
@@ -707,12 +818,13 @@ RUNTIME_STORE_FLAGS = ("wayland", "compositor_ready", "ready", "loading", "savin
 RUNTIME_SOURCES = ("default_derived", "persisted", "migrated_in_memory")
 
 
-def validate_runtime_sample(sample, session, nonce, ids, started_ms):
+def validate_sample_envelope(sample, session, nonce, started_ms, provider, sample_version, domain_field):
     flags = set(RUNTIME_STORE_FLAGS)
     if (type(sample) is not dict or sample.keys() != flags | set(
-            "version provider nonce instance shell_id pid shell compositor canonical revision source sound settings sampled_ms".split())
-            or type(sample["version"]) is not int or sample["version"] != RUNTIME_VERSION
-            or sample["provider"] != RUNTIME_PROVIDER or sample["nonce"] != nonce
+            "version provider nonce instance shell_id pid shell compositor canonical revision source settings sampled_ms".split())
+            | {domain_field}
+            or type(sample["version"]) is not int or sample["version"] != sample_version
+            or sample["provider"] != provider or sample["nonce"] != nonce
             or type(sample["pid"]) is not int or (sample["instance"], sample["shell_id"], sample["pid"]) != session
             or sample["shell"] not in ("hikai", "classic") or sample["compositor"] not in ("hyprland", "niri", "mango", "ext", "none")
             or any(type(sample[key]) is not bool for key in flags)
@@ -728,6 +840,10 @@ def validate_runtime_sample(sample, session, nonce, ids, started_ms):
     sampled = sample["sampled_ms"]
     if type(sampled) is not int or not started_ms <= sampled <= now_ms or now_ms - sampled > 1000:
         raise RuntimeObservationError("stale_runtime_sample")
+
+
+def validate_runtime_sample(sample, session, nonce, ids, started_ms, sample_version=RUNTIME_VERSION):
+    validate_sample_envelope(sample, session, nonce, started_ms, RUNTIME_PROVIDER, sample_version, "sound")
     sound = sample["sound"]
     if (type(sound) is not dict or sound.keys() != {"master", "enabled", "available", "master_draft", "daemon", "mute"}
             or any(type(sound[key]) is not bool for key in ("master", "enabled", "available", "master_draft"))
@@ -741,12 +857,171 @@ def validate_runtime_sample(sample, session, nonce, ids, started_ms):
         if (type(row) is not dict or row.keys() != {"id", "value", "draft", "conflict"} or row["id"] != setting_id
                 or type(row["draft"]) is not bool or type(row["conflict"]) is not bool
                 or (type(row["value"]) is not int or not SOUND_VOLUME_MIN <= row["value"] <= SOUND_VOLUME_MAX
-                    if setting_id == RUNTIME_IDS[0] else type(row["value"]) is not bool)):
+                    if setting_id == SOUND_VOLUME_ID else type(row["value"]) is not bool)):
             raise RuntimeObservationError("invalid_runtime_response")
 
 
-def runtime_observation(ids, source, revision):
+def bounded_geometry_number(value):
+    return type(value) in (int, float) and 0 <= value <= 32768
+
+
+def valid_frame(frame):
+    quantities = "width height frame_width frame_height radius mask border left_inset right_inset top_inset bottom_inset bar_left dock_zone".split()
+    if (type(frame) is not dict or frame.keys() != set(quantities) | set("output edge visual horizontal left right".split())
+            or any(not bounded_geometry_number(frame[field]) for field in quantities)
+            or type(frame["output"]) is not str or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", frame["output"])
+            or frame["edge"] not in ("top", "left", "bottom") or type(frame["visual"]) is not bool):
+        return False
+    for side, length in (("horizontal", 3), ("left", 2), ("right", 2)):
+        reservation = frame[side]
+        if (type(reservation) is not list or len(reservation) != length or type(reservation[0]) is not bool
+                or not bounded_geometry_number(reservation[1]) or (length == 3 and type(reservation[2]) is not bool)):
+            return False
+    return True
+
+
+def accepted_visual(setting, value):
+    return FIELDS[setting].accepts(value)
+
+
+def visual_number(value, maximum):
+    return type(value) in (float, int) and 0 <= value <= maximum
+
+
+def visual_consumer(row, setting):
+    if (type(row) is not dict or type(row.get("output")) is not str
+            or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", row["output"])
+            or type(row.get("idle")) is not bool or type(row.get("shown")) is not bool):
+        return False
+    common = {"output", "host", "idle", "shown"}
+    if setting in (HOVER_LIFT, HOVER_SCALE):
+        flags = {"moving", "input_safe"}
+        numbers = set("size slot_width slot_height icon_width pointer_width pointer_height headroom padding viewport_width viewport_height mask_width mask_height".split())
+        return (row.keys() == common | numbers | flags | {"lift", "scale", "influence", "icon_lift", "icon_scale", "pointer_y"}
+                and row["host"] in ("dock", "bottom") and all(type(row[k]) is bool for k in flags)
+                and accepted_visual(HOVER_LIFT, row["lift"]) and accepted_visual(HOVER_SCALE, row["scale"])
+                and all(visual_number(row[k], 16384) for k in numbers)
+                and visual_number(row["influence"], 1) and visual_number(row["icon_lift"], 48)
+                and visual_number(row["icon_scale"], 2) and row["icon_scale"] >= 1
+                and type(row["pointer_y"]) in (float, int) and -200 <= row["pointer_y"] <= 0)
+    return (setting == TAB_STYLE
+            and row.keys() == common | {"style", "page", "underline", "pill", "indicator_width", "indicator_height"}
+            and row["host"] in ("menu", "bottom") and accepted_visual(TAB_STYLE, row["style"])
+            and row["page"] in ("menu", "performance") and type(row["underline"]) is bool and type(row["pill"]) is bool
+            and visual_number(row["indicator_width"], 16384) and visual_number(row["indicator_height"], 1024))
+
+
+def visual_matches(row, setting, value):
+    if setting in (HOVER_LIFT, HOVER_SCALE):
+        size = row["size"]
+        lift, scale, influence = row["lift"], row["scale"], row["influence"]
+        headroom = lift + size * scale / 100
+        def near(actual, expected):
+            return abs(actual - expected) <= 0.02
+        settled = row["moving"] or (near(row["icon_lift"], influence * lift)
+                                    and near(row["icon_scale"], 1 + influence * scale / 100))
+        return (row["lift" if setting == HOVER_LIFT else "scale"] == value
+                and size > 0 and row["viewport_width"] > 0 and row["viewport_height"] > 0
+                and near(row["slot_width"], size + 16) and near(row["slot_height"], size + 13)
+                and near(row["icon_width"], size * row["icon_scale"]) and settled
+                and near(row["headroom"], headroom + 4) and near(row["padding"], size * scale / 200)
+                and near(row["pointer_width"], row["slot_width"]) and near(row["pointer_y"], -headroom)
+                and near(row["pointer_height"], row["slot_height"] + headroom)
+                and (not row["shown"] or row["input_safe"] and row["mask_width"] > 0 and row["mask_height"] > 0))
+    return (row["style"] == value and row["underline"] is (value == "underline") and row["pill"] is (value == "pill")
+            and row["indicator_width"] > 0 and row["indicator_height"] > 0 and row["shown"])
+
+
+def valid_chrome_consumer(row, ident):
+    devices = ident == DOCK_DEVICES
+    host = ("top", "left", "bottom") if ident.startswith("shell.topbar.") else ("bottom", "dock")
+    return (type(row) is dict and row.keys() == set("output host shown policy visible available count".split()) | ({"eligible"} if devices else set())
+            and type(row["output"]) is str and re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", row["output"])
+            and row["host"] in host and all(type(row[key]) is bool for key in ("shown", "policy", "visible", "available"))
+            and type(row["count"]) is int and 0 <= row["count"] <= 1024
+            and (type(row["eligible"]) is int and 0 <= row["eligible"] <= 1024 if devices else row["count"] == 0))
+
+
+def validate_geometry_sample(sample, session, nonce, ids, started_ms, *, chrome=False, visual=False):
+    provider = VISUAL_PROVIDER if visual else CHROME_PROVIDER if chrome else GEOMETRY_PROVIDER
+    validate_sample_envelope(sample, session, nonce, started_ms, provider, RUNTIME_VERSION, "stable")
+    if (type(sample["stable"]) is not bool or type(sample["settings"]) is not list
+            or len(sample["settings"]) != len(ids)):
+        raise RuntimeObservationError("invalid_runtime_response")
+    for row, ident in zip(sample["settings"], ids, strict=True):
+        if (type(row) is not dict or row.keys() != {"id", "value", "draft", "conflict", "dependencies_clean", "consumer"}
+                or row["id"] != ident or not FIELDS[ident].accepts(row["value"])
+                or any(type(row[flag]) is not bool for flag in ("dependencies_clean", "draft", "conflict"))
+                or type(row["consumer"]) is not list):
+            raise RuntimeObservationError("invalid_runtime_response")
+        consumer = row["consumer"]
+        if ident == BASE_RADIUS:
+            if len(consumer) != 4 or any(type(x) is not int or not 0 <= x <= 96 for x in consumer):
+                raise RuntimeObservationError("invalid_runtime_response")
+        elif (len(consumer) > 8
+              or not all(visual_consumer(frame, ident) if visual else valid_chrome_consumer(frame, ident) if chrome else valid_frame(frame)
+                         for frame in consumer)
+              or len({frame["output"] for frame in consumer}) != len(consumer)):
+            raise RuntimeObservationError("invalid_runtime_response")
+
+
+def qualified_frame(frame, value):
+    border = frame["border"]
+    mask = max(0, min(frame["radius"], (frame["frame_width"] - 2 * border) / 2,
+                      (frame["frame_height"] - border) / 2))
+    return (0 < frame["frame_width"] <= frame["width"] and 0 < frame["frame_height"] <= frame["height"]
+            and frame["radius"] == value and frame["mask"] == mask
+            and frame["visual"] is (value > 0 or border > 0))
+
+
+def classify_geometry(ident, preference, obs, runtime):
+    if not obs:
+        return {"status": "unverified", "reason": runtime["reason"]}
+    value = preference["value"]
+    consumer = obs["consumer"]
+    chrome = ident in CHROME_IDS
+    visual = ident in VISUAL_IDS
+    if visual:
+        agrees = bool(consumer) and all(visual_matches(row, ident, value) for row in consumer)
+    elif chrome:
+        def matches(host):
+            if host["policy"] is not value or host["visible"] and not (value and host["shown"]):
+                return False
+            if ident == DOCK_DEVICES:
+                return host["count"] == (host["eligible"] if value else 0) and host["visible"] is (host["shown"] and host["count"] > 0)
+            return host["visible"] is (value and host["shown"])
+
+        agrees = bool(consumer) and len({host["host"] for host in consumer}) == 1 and all(map(matches, consumer))
+    elif ident == BASE_RADIUS:
+        agrees = consumer == [value, (8*value+3)//6, (14*value+3)//6, 4*value]
+    else:
+        agrees = bool(consumer) and all(qualified_frame(frame, value)
+                                       for frame in consumer)
+    checks = (
+        (runtime["shell"] != "hikai", "inactive", "classic_shell"),
+        (not runtime["wayland"] or runtime["compositor"] != "niri", "unavailable", "unsupported_compositor"),
+        (not runtime["compositor_ready"], "unavailable", "compositor_unconfirmed"),
+        (obs["conflict"], "conflict", "target_conflict"),
+        (runtime["conflicted"], "conflict", "store_conflict"),
+        (not runtime["ready"] or runtime["invalid"], "unverified", "store_unavailable"),
+        (runtime["loading"] or runtime["saving"] or runtime["pending"], "unverified", "store_busy"),
+        (not runtime["stable"], "unverified", "chrome_unsettled" if chrome or visual else "geometry_unsettled"),
+        (obs["draft"] or not obs["dependencies_clean"], "unverified", "draft_active"),
+        (runtime["correlation"] != "matched", "unverified", runtime["correlation"]),
+        (runtime["source"] != "persisted", "unverified", "revision_unavailable"),
+        ((chrome or visual) and not consumer, "unverified", "consumer_absent"),
+        (obs["value"] != value or not agrees, "unverified", "consumer_mismatch"),
+    )
+    for condition, status, reason in checks:
+        if condition:
+            return {"status": status, "reason": reason}
+    return {"status": "verified", "reason": "configured_consumer", "value": value}
+
+
+def runtime_observation(ids, source, revision, *, extended=False, geometry=False, chrome=False, visual=False):
     count = [0]
+    frame_domain = chrome or geometry or visual
+    sample_version = 2 if extended and not frame_domain else RUNTIME_VERSION
     try:
         env, config = runtime_environment()
         deadline = time.monotonic() + 0.7
@@ -759,11 +1034,17 @@ def runtime_observation(ids, source, revision):
             identity = process_identity(session[2], executable)
             nonce = secrets.token_hex(16)
             started_ms = time.time_ns() // 1_000_000
-            sample = quickshell_command(fd, ["ipc", "--id", session[0], "call", "hikaiSettingsObservation",
-                                             "observeV1", nonce, ",".join(ids)], env, deadline, count, 4096)
+            endpoint = ("hikaiVisualObservation" if visual else "hikaiChromeObservation" if chrome
+                        else "hikaiGeometryObservation" if geometry else "hikaiSettingsObservation")
+            sample = quickshell_command(fd, ["ipc", "--id", session[0], "call", endpoint,
+                                             f"observeV{sample_version}", nonce, ",".join(ids)], env, deadline, count,
+                                       12288 if frame_domain else 4096)
             if selected_session() != session or process_identity(session[2], executable) != identity:
                 raise RuntimeObservationError("runtime_session_changed")
-        validate_runtime_sample(sample, session, nonce, ids, started_ms)
+        if frame_domain:
+            validate_geometry_sample(sample, session, nonce, ids, started_ms, chrome=chrome, visual=visual)
+        else:
+            validate_runtime_sample(sample, session, nonce, ids, started_ms, sample_version)
         if sample["canonical"] is False:
             raise RuntimeObservationError("preference_override")
         try:
@@ -781,7 +1062,7 @@ def runtime_observation(ids, source, revision):
         if not 0 <= age <= 1000:
             raise RuntimeObservationError("stale_runtime_sample")
         runtime = {key: sample[key] for key in (*RUNTIME_STORE_FLAGS, "version", "provider", "instance", "shell",
-                                               "compositor", "revision", "source", "sound")}
+                                               "compositor", "revision", "source", "stable" if frame_domain else "sound")}
         runtime.update(status="observed", correlation=correlation, age_ms=age, ipc_calls=count[0],
                        wayland=sample["wayland"] and "WAYLAND_DISPLAY" in env)
         return runtime, {row["id"]: row for row in sample["settings"]}
@@ -798,7 +1079,9 @@ def classify_effective(row, observation, runtime):
     sound = runtime["sound"]
     checks = (
         (runtime["shell"] != "hikai", "inactive", "classic_shell"),
-        (not runtime["wayland"] or runtime["compositor"] not in ("hyprland", "niri", "mango"), "unavailable", "unsupported_compositor"),
+        (not runtime["wayland"] or runtime["compositor"] not in ("hyprland", "niri", "mango")
+         or (row["id"] not in RUNTIME_IDS and runtime["compositor"] != "niri"),
+         "unavailable", "unsupported_compositor"),
         (not runtime["compositor_ready"], "unavailable", "compositor_unconfirmed"),
         (observation["conflict"], "conflict", "target_conflict"),
         (runtime["conflicted"], "conflict", "store_conflict"),
@@ -1032,8 +1315,9 @@ def qualification_journal(authority=None):
         if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
             raise MutationError("qualification_disabled")
         activation = journal_read(directory, "activation.json")
-        if (activation.keys() != {"runtime", "boot_id", "authority_hash", "session", "owner_pid",
-                                  "owner_start", "root", "mode", "sha256"}
+        required = {"runtime", "boot_id", "authority_hash", "session", "owner_pid", "owner_start", "root", "mode", "sha256"}
+        if (not required <= activation.keys() <= required | {"geometry", "chrome", "visual_effects"}
+                or any(key in activation and activation[key] is not True for key in ("geometry", "chrome", "visual_effects"))
                 or activation["runtime"] != str(runtime)
                 or activation["boot_id"] != Path("/proc/sys/kernel/random/boot_id").read_text().strip()
                 or not INSTANCE_ID.fullmatch(activation["session"])
@@ -1134,22 +1418,39 @@ def qualified_mutation_snapshot(setting_id):
         raise MutationError("preferences_unavailable") from None
     if source != "persisted" or revision is None:
         raise MutationError("canonical_document_required")
-    runtime, observations = runtime_observation((setting_id,), source, revision)
-    row = setting_value(setting_id, raw, values, source)
-    state = classify_effective(row, observations.get(setting_id), runtime)
-    if state["status"] != "verified" or runtime.get("compositor") != "niri":
+    runtime, observations = mutation_runtime(setting_id, source, revision)
+    state = mutation_effective(setting_id, raw, values, source, observations, runtime)
+    if (state["status"] != "verified" or runtime.get("compositor") != "niri"
+            or setting_id in VISUAL_IDS and not all(row["idle"] for row in observations[setting_id]["consumer"])):
         raise MutationError("runtime_ineligible")
     return state["value"], revision, runtime
 
 
-def validate_mutation_target(setting_id, value):
-    if setting_id not in RUNTIME_IDS:
+def mutation_runtime(setting_id, source, revision):
+    return runtime_observation((setting_id,), source, revision, extended=setting_id not in RUNTIME_IDS,
+                               geometry=setting_id in GEOMETRY_IDS, chrome=setting_id in CHROME_IDS, visual=setting_id in VISUAL_IDS)
+
+
+def mutation_effective(ident, raw, values, source, observations, runtime):
+    if ident in (*GEOMETRY_IDS, *CHROME_IDS, *VISUAL_IDS):
+        row = scalar_value(ident, raw, values, source)
+        return classify_geometry(ident, row["preference"], observations.get(ident), runtime)
+    return classify_effective(setting_value(ident, raw, values, source), observations.get(ident), runtime)
+
+
+def mutation_ids(qualified, geometry=False, chrome=False, visual=False):
+    if not qualified:
+        return FIXTURE_MUTATION_IDS
+    return (*OWNER_MUTATION_IDS, *(GEOMETRY_IDS if geometry else ()), *(CHROME_IDS if chrome else ()),
+            *(VISUAL_IDS if visual else ()))
+
+
+def validate_mutation_target(setting_id, value, *, qualified=False, geometry=False, chrome=False, visual=False):
+    if setting_id not in mutation_ids(qualified, geometry, chrome, visual):
         raise MutationError("unsupported_setting")
-    key = setting_id.rsplit(".", 1)[-1]
-    try:
-        validate({"sound": {key: value}}, partial=True)
-    except ValueError:
-        raise MutationError("invalid_target") from None
+    _, key, _ = MUTATION_TARGETS[setting_id]
+    if not FIELDS[setting_id].accepts(value):
+        raise MutationError("invalid_target")
     return key
 
 
@@ -1166,7 +1467,9 @@ def operation_result(operation):
 
 def preview_mutation(directory, request, activation=None):
     setting_id, target = request["setting"], request["target"]
-    validate_mutation_target(setting_id, target)
+    geometry = bool(activation and activation.get("geometry"))
+    validate_mutation_target(setting_id, target, qualified=activation is not None, geometry=geometry,
+                             chrome=bool(activation and activation.get("chrome")), visual=bool(activation and activation.get("visual_effects")))
     if request["channel"] not in (MUTATION_CHANNELS if activation is None else OWNER_CHANNELS):
         raise MutationError("invalid_channel")
     previous, revision, runtime = qualified_mutation_snapshot(setting_id)
@@ -1181,9 +1484,17 @@ def preview_mutation(directory, request, activation=None):
     with mutation_lock(directory, monotonic_ms() + 250, "journal_busy"):
         reserve_journal_slot(directory, operation["client"])
         store_operation(directory, operation)
+    domain = MUTATION_TARGETS[setting_id][2]
+    definition = setting_definition(setting_id) if domain == "sound" else scalar_definition(setting_id, FIELDS[setting_id])
+    effect, dependency = {
+        "sound": ("configured_sound_consumer", "sound_enabled"),
+        "geometry": ("configured_geometry_consumer", "settled_geometry"),
+        "chrome": ("configured_chrome_visibility", "settled_chrome_host"),
+        VISUAL_DOMAIN: ("configured_visual_effect", "idle_visual_consumer"),
+    }[domain]
     return {**operation_result(operation), "preview": {"challenge": challenge, "no_op": previous == target,
-            "constraints": setting_definition(setting_id)["constraints"], "effect": "configured_sound_consumer",
-            "dependency": "sound_enabled", "target_draft": False, "unrelated_draft": runtime["dirty"],
+            "constraints": definition["constraints"], "effect": effect, "dependency": dependency,
+            "target_draft": False, "unrelated_draft": runtime["dirty"],
             "conflict": False, "eligible": True}}
 
 
@@ -1372,13 +1683,16 @@ def guarded_publication(journal, operation, spec, parent):
         lock_start = time.monotonic_ns()
         timepoints["lock_wait"] = (lock_start - locked_at) // 1000
         document, revision, original = read_persisted_document(directory, path)
-        key = validate_mutation_target(operation["setting"], operation["target"])
-        if revision != operation["revision"] or document["sound"][key] != operation["previous"]:
+        ident = operation["setting"]
+        section, key, domain = MUTATION_TARGETS[ident]
+        validate_mutation_target(ident, operation["target"], qualified=operation["channel"] in OWNER_CHANNELS,
+                                 geometry=domain == "geometry", chrome=domain == "chrome", visual=domain == VISUAL_DOMAIN)
+        if revision != operation["revision"] or document[section][key] != operation["previous"]:
             raise MutationError("stale_revision")
-        if document["sound"]["enabled"] is not True:
+        if domain == "sound" and document["sound"]["enabled"] is not True:
             raise MutationError("dependency_inactive")
         expected = copy.deepcopy(document)
-        expected["sound"][key] = operation["target"]
+        expected[section][key] = operation["target"]
         validate(expected)
 
         def final_guard():
@@ -1441,6 +1755,9 @@ def open_worker_journal(qualified, spec, parent):
             if (spec["session"] != activation["session"] or parent != activation["owner_pid"]):
                 raise MutationError("invalid_guard")
             check_qualification_session(activation)
+            if spec["setting"] not in mutation_ids(True, activation.get("geometry") is True, activation.get("chrome") is True,
+                                                         activation.get("visual_effects") is True):
+                raise MutationError("invalid_guard")
             yield journal
     else:
         with experimental_journal() as journal:
@@ -1456,7 +1773,8 @@ def run_mutation_worker(*, qualified=False):
                                                   "dispatch_until_ms", "owner_pid"}
             or any(not mutation_token(spec[key]) for key in ("operation", "claim"))
             or type(spec["owner_pid"]) is not int or type(spec["dispatch_until_ms"]) is not int
-            or not isinstance(spec["revision"], str) or not REVISION.fullmatch(spec["revision"]) or spec["setting"] not in RUNTIME_IDS):
+            or not isinstance(spec["revision"], str) or not REVISION.fullmatch(spec["revision"])
+            or spec["setting"] not in mutation_ids(qualified, geometry=True, chrome=True, visual=True)):
         raise MutationError("invalid_guard")
     parent = spec["owner_pid"]
     # Keep the worker subordinate to the runtime throughout the publication window.
@@ -1487,8 +1805,8 @@ def recover_publication(operation):
     try:
         with open_worker_preferences(monotonic_ms() + 250) as (parent, path):
             document, revision, info = read_persisted_document(parent, path)
-            key = operation["setting"].rsplit(".", 1)[-1]
-            if (revision == operation["result_revision"] and document["sound"][key] == operation["target"]
+            section, key, _ = MUTATION_TARGETS[operation["setting"]]
+            if (revision == operation["result_revision"] and document[section][key] == operation["target"]
                     and file_identity(info) == operation["prepared_identity"]):
                 os.fsync(parent)
                 finish_operation(operation, "persisted_verified", "recovered_readback")
@@ -1532,10 +1850,10 @@ def mutation_status(directory, request):
             else:
                 started = time.monotonic_ns()
                 setting_id = operation["setting"]
-                runtime, observed = runtime_observation((setting_id,), source, current_revision)
+                runtime, observed = mutation_runtime(setting_id, source, current_revision)
                 runtime_us = (time.monotonic_ns() - started) // 1000
                 ipc_calls = runtime["ipc_calls"]
-                effective = classify_effective(setting_value(setting_id, raw, values, source), observed.get(setting_id), runtime)
+                effective = mutation_effective(setting_id, raw, values, source, observed, runtime)
                 if runtime.get("instance") != operation["session"]:
                     runtime_reason = "session_changed" if runtime.get("instance") else effective["reason"]
                 elif (runtime["compositor"] == "niri" and effective["status"] == "verified"
@@ -1578,6 +1896,15 @@ def mutation_response(request):
             if action in ("preview", "authorize", "commit"):
                 check_qualification_session(activation)
             before = _quickshell_subprocesses
+            if action != "preview":
+                if action == "cancel":
+                    existing = load_operation(directory, request["operation"], request["client"])
+                else:
+                    with mutation_lock(directory, monotonic_ms() + 250, "journal_busy"):
+                        existing = load_operation(directory, request["operation"], request["client"])
+                if existing["setting"] not in mutation_ids(True, activation.get("geometry") is True, activation.get("chrome") is True,
+                                                         activation.get("visual_effects") is True):
+                    raise MutationError("unsupported_setting")
             answer = dispatch_mutation(directory, request, activation)
             if "operation" in answer:
                 answer["operation"]["ipc_calls"] = _quickshell_subprocesses - before
@@ -1601,6 +1928,192 @@ def dispatch_mutation(directory, request, activation=None):
     return mutation_status(directory, request)
 
 
+def scalar_availability():
+    return {"status": "supported", "shells": ["hikai"], "compositors": ["hyprland", "niri", "mango"]}
+
+
+def scalar_summary(setting_id, field):
+    return {"id": setting_id, "label": field.label, "type": field.kind, "availability": scalar_availability()}
+
+
+def scalar_definition(setting_id, field):
+    constraints = {}
+    if field.kind == "integer":
+        low, high, step = field.domain
+        constraints = {"minimum": low, "maximum": high, "quantum": step}
+    elif field.kind == "enum":
+        constraints = {"values": list(field.domain)}
+    dependencies = []
+    for target, condition, behavior in field.dependencies:
+        rule = {"one_of": list(condition)} if type(condition) is tuple else {"equals": condition}
+        dependencies.append({"id": target, "behavior": behavior, **rule})
+    return {
+        **scalar_summary(setting_id, field),
+        "catalog_id": field.catalog_id, "storage_key": setting_id.split(".", 1)[1],
+        "default": field.default, "description": field.description, "aliases": list(field.aliases),
+        "constraints": constraints, "unit": field.unit, "ui_step": field.ui_step, "dependencies": dependencies,
+        "access": {"read": True, "write": False, "verify_runtime": False},
+    }
+
+
+def scalar_revision():
+    projection = [scalar_definition(name, FIELDS[name]) for name in sorted(FIELDS)]
+    return document_revision(json.dumps(projection, sort_keys=True, separators=(",", ":")).encode("ascii"))
+
+
+def scalar_id(value):
+    return type(value) is str and len(value) <= MAX_SETTING_ID_BYTES and SETTING_ID.fullmatch(value)
+
+
+def scalar_page(request, revision):
+    prefix = request.get("prefix")
+    cursor = request.get("after_id")
+    limit = request.get("limit", MAX_SCALAR_PAGE)
+    if type(limit) is not int or not 1 <= limit <= MAX_SCALAR_PAGE:
+        raise SettingsProtocolError("invalid_page_limit")
+    if prefix is not None and (prefix != "shell" and (not scalar_id(prefix) or not prefix.startswith("shell."))):
+        raise SettingsProtocolError("invalid_prefix")
+    ordered = sorted(setting_id for setting_id in FIELDS if prefix is None or setting_id.startswith(prefix + "."))
+    if not ordered:
+        raise SettingsProtocolError("unsupported_prefix")
+    start = 0
+    if cursor is not None:
+        if not scalar_id(cursor) or cursor not in ordered[:-1]:
+            raise SettingsProtocolError("invalid_cursor")
+        start = ordered.index(cursor) + 1
+    page = ordered[start:start + limit]
+    more = start + len(page) < len(ordered)
+    return {"catalog_revision": revision, "prefix": prefix, "after_id": cursor, "limit": limit,
+            "total": len(ordered), "count": len(page), "truncated": more,
+            "next_after_id": page[-1] if more else None,
+            "settings": [scalar_summary(setting_id, FIELDS[setting_id]) for setting_id in page]}
+
+
+def scalar_value(setting_id, raw, values, source):
+    field = FIELDS[setting_id]
+    _, section, key = setting_id.split(".")
+    value = values[section][key]
+    existing = raw.get(section) if raw else None
+    original = existing.get(key) if type(existing) is dict else None
+    quality = "persisted" if type(original) is type(value) and original == value else source
+    preference = {"source": quality, "value": value}
+    if quality == "persisted":
+        preference["persisted"] = original
+    states = []
+    for target, condition, _ in field.dependencies:
+        if target not in FIELDS:
+            states.append({"id": target, "status": "unverified", "evidence": "runtime_not_observed"})
+        else:
+            _, group, name = target.split(".")
+            value = values[group][name]
+            allowed = condition if type(condition) is tuple else (condition,)
+            status = "satisfied" if any(type(value) is type(item) and value == item for item in allowed) else "inactive"
+            states.append({"id": target, "status": status, "evidence": "preference_snapshot"})
+    return {**scalar_definition(setting_id, field), "preference": preference, "dependency_status": states,
+            "effective": {"status": "unverified", "reason": "no_authoritative_runtime_observation"}}
+
+
+def scalar_response(request, envelope):
+    op = request.get("op")
+    base = {**envelope, "version": SCALAR_SETTINGS_PROTOCOL, "op": op if type(op) is str and len(op) <= 32 else None}
+    try:
+        if op not in SCALAR_OPERATIONS:
+            raise SettingsProtocolError("unsupported_operation")
+        required = {"version", "op", "request_id"}
+        if op != "capabilities":
+            required.add("catalog_revision")
+        if op in ("describe", "get"):
+            required.add("ids")
+        optional = {"prefix", "after_id", "limit"} if op == "list" else set()
+        if not required <= request.keys() <= required | optional:
+            raise SettingsProtocolError("invalid_request_fields")
+        revision = scalar_revision()
+        if op == "capabilities":
+            return {**base, "status": "ok", "catalog_revision": revision, "catalog_size": len(FIELDS),
+                    "operations": list(SCALAR_OPERATIONS), "write": False,
+                    "limits": {"catalog_ids": MAX_SCALAR_IDS, "page_rows": MAX_SCALAR_PAGE, "request_ids": MAX_SETTING_IDS,
+                               "id_bytes": MAX_SETTING_ID_BYTES, "request_bytes": REQUEST_BYTES,
+                               "response_bytes": RESPONSE_BYTES}}
+        if request["catalog_revision"] != revision:
+            raise SettingsProtocolError("stale_catalog")
+        if op == "list":
+            return {**base, "status": "ok", **scalar_page(request, revision)}
+        ids = request["ids"]
+        if (type(ids) is not list or not 1 <= len(ids) <= MAX_SETTING_IDS
+                or not all(scalar_id(name) for name in ids) or len(ids) != len(set(ids))):
+            raise SettingsProtocolError("invalid_setting_ids")
+        if any(name not in FIELDS for name in ids):
+            raise SettingsProtocolError("unsupported_setting")
+        if op == "describe":
+            return {**base, "status": "ok", "catalog_revision": revision,
+                    "settings": [scalar_definition(name, FIELDS[name]) for name in ids]}
+        if os.environ.get("HAKUSPACE_HIKAI_SETTINGS_FILE"):
+            raise SettingsProtocolError("preference_override")
+        raw, values, source, persisted_revision = preference_snapshot()
+        return {**base, "status": "ok", "catalog_revision": revision, "document_source": source,
+                "revision": persisted_revision, "settings": [scalar_value(name, raw, values, source) for name in ids]}
+    except SettingsProtocolError as error:
+        return {**base, "status": str(error)}
+    except OSError:
+        return {**base, "status": "preferences_unavailable"}
+    except (ValueError, RecursionError):
+        return {**base, "status": "preferences_invalid"}
+
+
+def domain_response(request, envelope):
+    op, domain = request.get("op"), request.get("domain")
+    domain = domain if type(domain) is str and len(domain) <= 16 else None
+    base = {**envelope, "version": DOMAIN_RUNTIME_PROTOCOL,
+            "op": op if type(op) is str and len(op) <= 16 else None, "domain": domain}
+    try:
+        required = {"version", "op", "request_id"}
+        if op in ("capabilities", "discover"):
+            if request.keys() != required:
+                raise SettingsProtocolError("invalid_request_fields")
+            domains = {**RUNTIME_DOMAINS, "chrome": CHROME_IDS} if op == "discover" else RUNTIME_DOMAINS
+            return {**base, "status": "ok", "write": False, "domains": {key: list(ids) for key, ids in domains.items()}}
+        if op == "domain_info":
+            if request.keys() != required | {"domain"}:
+                raise SettingsProtocolError("invalid_request_fields")
+            if domain not in QUERY_DOMAINS:
+                raise SettingsProtocolError("unsupported_setting")
+            return {**base, "status": "ok", "ids": list(QUERY_DOMAINS[domain]), "write": False}
+        if op != "get":
+            raise SettingsProtocolError("unsupported_operation")
+        if request.keys() != required | {"domain", "ids"}:
+            raise SettingsProtocolError("invalid_request_fields")
+        if domain not in QUERY_DOMAINS:
+            raise SettingsProtocolError("unsupported_setting")
+        allowed = QUERY_DOMAINS[domain]
+        ids = request["ids"]
+        if (type(ids) is not list or not 1 <= len(ids) <= len(allowed)
+                or not all(type(item) is str for item in ids) or len(ids) != len(set(ids))):
+            raise SettingsProtocolError("invalid_setting_ids")
+        if any(ident not in allowed for ident in ids):
+            raise SettingsProtocolError("unsupported_setting")
+        if os.environ.get("HAKUSPACE_HIKAI_SETTINGS_FILE"):
+            raise SettingsProtocolError("preference_override")
+        raw, values, source, revision = preference_snapshot()
+        frame_domain = domain != "sound"
+        runtime, observed = runtime_observation(ids, source, revision, extended=True, geometry=domain == "geometry",
+                                               chrome=domain == "chrome", visual=domain == VISUAL_DOMAIN)
+        settings = []
+        for ident in ids:
+            row = scalar_value(ident, raw, values, source) if frame_domain else setting_value(ident, raw, values, source)
+            obs = observed.get(ident)
+            row["observed"] = obs if frame_domain else ({k: obs[k] for k in ("value", "draft", "conflict")} if obs else None)
+            row["effective"] = (classify_geometry(ident, row["preference"], obs, runtime) if frame_domain
+                                else classify_effective(row, obs, runtime))
+            settings.append(row)
+        return {**base, "status": "ok", "document_source": source, "revision": revision, "settings": settings, "runtime": runtime}
+    except SettingsProtocolError as error:
+        return {**base, "status": str(error)}
+    except OSError:
+        return {**base, "status": "preferences_unavailable"}
+    except (ValueError, RecursionError):
+        return {**base, "status": "preferences_invalid"}
+
+
 def settings_response(data):
     response = {"version": SETTINGS_PROTOCOL, "preference_schema": DEFAULTS["version"],
                 "provider": SETTINGS_PROVIDER, "request_id": None, "op": None}
@@ -1616,13 +2129,23 @@ def settings_response(data):
         response["request_id"] = request_id
         op = request.get("op")
         version = request.get("version")
+        if type(version) is int and version == DOMAIN_RUNTIME_PROTOCOL:
+            return domain_response(request, response)
+        if type(version) is int and version == SCALAR_SETTINGS_PROTOCOL:
+            return scalar_response(request, response)
         if type(version) is int and version == MUTATION_SETTINGS_PROTOCOL and op in MUTATION_OPERATIONS:
             response.update(version=version, op=op)
             return {**response, **mutation_response(request)}
+        if version == EXTENDED_RUNTIME_PROTOCOL and type(version) is int:
+            response["version"] = version
+            response["op"] = op if type(op) is str and len(op) <= 32 else None
+            if op not in ("capabilities", "get"):
+                raise SettingsProtocolError("unsupported_operation")
         if op not in ("capabilities", "describe", "get"):
             raise SettingsProtocolError("unsupported_operation")
         response["op"] = op
-        if type(version) is not int or version not in (SETTINGS_PROTOCOL, RUNTIME_SETTINGS_PROTOCOL, MUTATION_SETTINGS_PROTOCOL):
+        if type(version) is not int or version not in (SETTINGS_PROTOCOL, RUNTIME_SETTINGS_PROTOCOL, MUTATION_SETTINGS_PROTOCOL,
+                                                  EXTENDED_RUNTIME_PROTOCOL):
             raise SettingsProtocolError("unsupported_protocol")
         response["version"] = version
         expected = {"version", "request_id", "op"}
@@ -1630,17 +2153,20 @@ def settings_response(data):
             expected.add("ids")
         if request.keys() != expected:
             raise SettingsProtocolError("invalid_request_fields")
+        extended = version == EXTENDED_RUNTIME_PROTOCOL
+        runtime_ids = EXTENDED_RUNTIME_IDS if extended else RUNTIME_IDS
+        available_ids = runtime_ids if extended else PILOT_LABELS
         if op == "capabilities":
-            capabilities = {**response, "status": "ok", "ids": list(PILOT_LABELS), "write": False}
+            capabilities = {**response, "status": "ok", "ids": list(available_ids), "write": False}
             if version >= RUNTIME_SETTINGS_PROTOCOL:
-                capabilities["runtime_ids"] = list(RUNTIME_IDS)
+                capabilities["runtime_ids"] = list(runtime_ids)
             return capabilities
         ids = request["ids"]
-        if (type(ids) is not list or not 1 <= len(ids) <= MAX_SETTING_IDS or any(
+        if (type(ids) is not list or not 1 <= len(ids) <= (len(runtime_ids) if extended else MAX_SETTING_IDS) or any(
                 not isinstance(i, str) or len(i) > 96 or not SETTING_ID.fullmatch(i) for i in ids
         ) or len(set(ids)) != len(ids)):
             raise SettingsProtocolError("invalid_setting_ids")
-        if any(i not in PILOT_LABELS for i in ids):
+        if any(i not in available_ids for i in ids):
             raise SettingsProtocolError("unsupported_setting")
         if op == "describe":
             definitions = [setting_definition(i) for i in ids]
@@ -1663,10 +2189,10 @@ def settings_response(data):
     output = {**response, "status": "ok", "document_source": source, "revision": revision,
               "settings": [setting_value(i, raw, values, source) for i in ids]}
     if version >= RUNTIME_SETTINGS_PROTOCOL:
-        requested = [i for i in ids if i in RUNTIME_IDS]
+        requested = [i for i in ids if i in runtime_ids]
         output["runtime"] = None
         if requested:
-            runtime, observed = runtime_observation(requested, source, revision)
+            runtime, observed = runtime_observation(requested, source, revision, extended=extended)
             output["runtime"] = runtime
             for row in output["settings"]:
                 if row["id"] in requested:

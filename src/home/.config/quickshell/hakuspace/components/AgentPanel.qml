@@ -163,10 +163,11 @@ Item {
             }
 
             Agent.AgentSurface {
-                anchors.fill: parent
+                // The container clips the slide; keep transcript and artwork geometry stable.
+                width: parent.width
+                height: root.panelHeight
                 panelActive: root.panelOpen && !root.panelClosing && !!root.modelData
                     && UiState.ownsInteraction("agent", root.modelData.name)
-                opacity: Math.max(0, Math.min(1, (root.reveal - 0.35) / 0.65))
                 onRequestClose: UiState.closeAgent()
                 onRequestSettings: UiState.openSettings(root.modelData.name, "Agent")
             }

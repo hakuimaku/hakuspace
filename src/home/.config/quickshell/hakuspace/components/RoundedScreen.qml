@@ -13,8 +13,25 @@ Item {
     readonly property real cornerRadius: ScreenGeometry.roundedRadius
     readonly property color frameColor: Theme.surface
     readonly property Item frameItem: frame
+    readonly property bool geometrySettled: frame.reserveProgress === (frame.barOpenOnOutput ? 1 : 0)
     property alias horizontalReservationWindow: horizontalReservation
     property alias leftReservationWindow: leftReservation
+
+    Component.onCompleted: GeometrySettingsState.attach(rootItem)
+    Component.onDestruction: GeometrySettingsState.detach(rootItem)
+    function geometryEvidence() {
+        return {
+            output: modelData.name, width: modelData.width, height: modelData.height,
+            edge: frame.edge, frame_width: frame.width, frame_height: frame.height,
+            radius: cornerRadius, mask: frame.r, visual: visualWindow.visible,
+            border: sideInset, left_inset: ScreenGeometry.leftInset, right_inset: ScreenGeometry.rightInset,
+            top_inset: ScreenGeometry.topBorderThickness, bottom_inset: ScreenGeometry.bottomInset,
+            bar_left: ScreenGeometry.leftChromeWidth, dock_zone: ScreenGeometry.dockbarReservation(modelData.name),
+            horizontal: [horizontalReservation.visible, horizontalReservation.exclusiveZone, horizontalReservation.anchors.top],
+            left: [leftReservation.visible, leftReservation.exclusiveZone],
+            right: [rightReservation.visible, rightReservation.exclusiveZone]
+        }
+    }
 
     // Render corner masks and rails opposite the status bar without intercepting input.
     PanelWindow {

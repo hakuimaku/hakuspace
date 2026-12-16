@@ -52,9 +52,39 @@ Item {
     property real reorderGrabX: 0
     property var reorderSnapshot: []
     property rect reorderMarker: Qt.rect(0, 0, 0, 0)
-    readonly property var places: ShellSettingsStore.dockShowDevices ? SysStats.mounts.filter(function(mount) {
+    readonly property string screenName: modelData ? modelData.name : ""
+    readonly property string chromeHost: activationSource === "taskbar" ? "bottom" : "dock"
+    readonly property bool chromeHostActive: active
+    readonly property bool chromeHostShown: shown
+    readonly property string chromeGroup: "dock"
+    property int chromeRegistration: 0
+    readonly property string visualGroup: "dock"
+    readonly property bool visualMounted: active
+    readonly property bool visualIdle: !reorderKey && !terminationKey && !pinMessage && !pendingPin
+        && !viewport.moving && !inputLifetime.pointerInside && !inputLifetime.keyboardLease && !inputLifetime.externallyLeased
+        && !inputLifetime.animationLease && !inputLifetime.focusRestoreLease
+        && !(UiState.activePanel === "appMenu" && UiState.appMenu?.screenName === screenName)
+
+    function visualData() {
+        const first = appSlots.count > 0 ? appSlots.itemAt(0)?.visualIcon : null
+        const icon = first || (trashItem.configuredVisibility ? trashItem : deviceRepeater.itemAt(0))
+        if (!icon) return null
+        const geometry = icon.visualGeometry()
+        const hit = icon.mapToItem(hostWindow.contentItem, 0, geometry.pointer_y)
+        const region = safeRect
+        const covered = hit.x >= region.x - 1 && hit.y >= region.y - 1
+            && hit.x + geometry.pointer_width <= region.x + region.width + 1
+            && hit.y + geometry.pointer_height <= region.y + region.height + 1
+        return Object.assign(geometry, {host: chromeHost, shown: shown, lift: ShellSettingsStore.dockHoverLift,
+            scale: ShellSettingsStore.dockHoverScale, headroom: headroom, padding: hoverPadding,
+            viewport_width: viewport.width, viewport_height: viewport.height, mask_width: region.width,
+            mask_height: region.height, input_safe: covered})
+    }
+    readonly property bool devicesPolicy: ShellSettingsStore.dockShowDevices
+    readonly property var eligiblePlaces: SysStats.mounts.filter(function(mount) {
         return mount.target && mount.target !== "/" && !/^\/(boot|home|usr|var|etc|nix)(\/|$)/.test(mount.target)
-    }) : []
+    })
+    readonly property var places: devicesPolicy ? eligiblePlaces : []
     readonly property bool tooltipsEnabled: shown && !suppressTooltips && !reorderKey && !pinMessage
         && !(UiState.activePanel === "appMenu" && !!UiState.appMenu && UiState.appMenu.screenName === root.modelData.name)
 
@@ -67,8 +97,20 @@ Item {
         }
     }
     onShownChanged: if (!shown) { cancelTermination(); cancelReorder(); clearPinFeedback() }
-    Component.onCompleted: syncStats()
-    Component.onDestruction: if (statsSubscribed) SysStats.releaseExtended()
+    Component.onCompleted: {
+        syncStats()
+        chromeRegistration = ChromeSettingsState.attach(root)
+    }
+    Component.onDestruction: {
+        ChromeSettingsState.detach(root)
+        if (statsSubscribed) SysStats.releaseExtended()
+    }
+    function chromeEvidence(key) {
+        if (key === "dock.showTrash")
+            return {policy: trashItem.configuredVisibility, visible: trashItem.visible, available: true, count: 0}
+        return {policy: devicesPolicy, visible: deviceRepeater.count > 0 && shown,
+                available: true, count: deviceRepeater.count, eligible: eligiblePlaces.length}
+    }
     // Only actual key or pointer input changes the tooltip's interaction mode.
     function setInputMode(keyboard) {
         if (keyboard) root.inputLifetime.beginKeyboardLease()
@@ -285,6 +327,7 @@ Item {
                 model: apps
                 delegate: Row {
                     id: appSlot
+                    readonly property alias visualIcon: appIcon
                     required property string modelData
                     readonly property var app: DockApps.renderedApps.find(function(value) { return value.key === appSlot.modelData })
                     spacing: 4
@@ -341,6 +384,7 @@ Item {
                 width: 1; height: root.iconSize * 0.6; y: 12; color: Theme.border
             }
             Repeater {
+                id: deviceRepeater
                 model: root.places
                 delegate: Dock.DockItem {
                     required property var modelData
@@ -355,7 +399,9 @@ Item {
                 }
             }
             Dock.DockItem {
-                visible: ShellSettingsStore.dockShowTrash
+                id: trashItem
+                readonly property bool configuredVisibility: ShellSettingsStore.dockShowTrash
+                visible: configuredVisibility
                 tooltipEnabled: root.tooltipsEnabled
                 keyboardMode: root.inputLifetime.keyboardLease
                 onInputModeRequested: keyboard => root.setInputMode(keyboard)

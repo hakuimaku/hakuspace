@@ -138,7 +138,12 @@ QtObject {
     // Update a validated draft atomically so Theme and every output react together.
     function setValue(section, key, value) {
         if (!ready || loading) return
-        if (mutationTarget && section === "sound" && (key === mutationTarget || key === "enabled")) return
+        const path = section + "." + key
+        if (mutationTarget && (path === mutationTarget
+                || (mutationTarget.startsWith("sound.") ? path === "sound.enabled"
+                    : ChromeSettingsState.keys.includes(mutationTarget) ? ChromeSettingsState.inputs.includes(path)
+                    : ChromeSettingsState.visualKeys.includes(mutationTarget) ? ChromeSettingsState.visualDependencies(mutationTarget).includes(path)
+                    : GeometrySettingsState.dependencies(mutationTarget).includes(path)))) return
         var draft = JSON.parse(JSON.stringify(values))
         if (!draft[section] || !Object.prototype.hasOwnProperty.call(draft[section], key)) return
         draft[section][key] = value
@@ -175,15 +180,25 @@ QtObject {
         readProc.command = command("read")
         readProc.running = true
     }
-    function mutationEligible(key, revision) {
-        return ["volume", "controls", "hover"].includes(key) && ready && valid && !loading && !saving
-            && !reloadQueued && !snapshotInvalid && !conflictMessage && acceptedObservation
-            && acceptedObservation.canonical && acceptedObservation.source === "persisted"
-            && acceptedObservation.revision === revision && values.sound.enabled && savedValues.sound.enabled
-            && sameValue(values.sound[key], savedValues.sound[key])
+    function mutationEligible(key, revision, qualified, geometry, chrome, visual) {
+        const sound = ["sound.volume", "sound.controls", "sound.hover"].includes(key)
+            || (qualified === true && ["sound.system", "sound.panels"].includes(key))
+        const geometryTarget = qualified === true && geometry === true
+            && ["appearance.baseRadius", "roundedScreen.radius"].includes(key)
+        const chromeTarget = qualified === true && chrome === true && ChromeSettingsState.keys.includes(key)
+        const visualTarget = qualified === true && visual === true && ChromeSettingsState.visualKeys.includes(key)
+        if (!(sound || geometryTarget || chromeTarget || visualTarget) || !ready || !valid || loading || saving || reloadQueued
+                || snapshotInvalid || conflictMessage || !acceptedObservation || !acceptedObservation.canonical
+                || acceptedObservation.source !== "persisted" || acceptedObservation.revision !== revision)
+            return false
+        const parts = key.split(".")
+        return sameValue(values[parts[0]][parts[1]], savedValues[parts[0]][parts[1]])
+            && (sound ? values.sound.enabled && savedValues.sound.enabled : chromeTarget ? ChromeSettingsState.dependenciesClean() && !!ChromeSettingsState.layoutIdentity(key)
+                : visualTarget ? ChromeSettingsState.visualDependenciesClean(key) && !!ChromeSettingsState.visualIdentity(key)
+                : GeometrySettingsState.guardsClean(key))
     }
-    function guardMutation(key, revision) {
-        if (mutationTarget || !mutationEligible(key, revision)) return false
+    function guardMutation(key, revision, qualified, geometry, chrome, visual) {
+        if (mutationTarget || !mutationEligible(key, revision, qualified, geometry, chrome, visual)) return false
         mutationTarget = key
         return true
     }

@@ -230,6 +230,8 @@ Item {
                 border.width: 0
             }
             Bar.StatusModules {
+                chromeHostActive: root.active
+                chromeHostShown: root.shown
                 id: statusModules
                 y: taskbarWindow.height - root.targetHeight
                 ownerWindow: taskbarWindow

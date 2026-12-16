@@ -168,6 +168,8 @@ PanelWindow {
         border.color: Theme.border
 
         Bar.StatusModules {
+                chromeHostActive: root.statusActive
+                chromeHostShown: root.shown
             objectName: "topbarModules"
             ownerWindow: root
             screenName: root.modelData.name

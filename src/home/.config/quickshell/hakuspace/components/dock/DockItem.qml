@@ -39,8 +39,15 @@ Item {
     // Captured launcher seeds follow the actual lifted artwork inside this fixed slot.
     readonly property rect iconRect: Qt.rect((width - iconSize * iconScale) / 2,
         7 - iconLift - iconSize * (iconScale - 1), iconSize * iconScale, iconSize * iconScale)
+    function visualGeometry() {
+        return {size: iconSize, slot_width: width, slot_height: height, icon_width: image.width,
+            pointer_width: pointer.width, pointer_y: pointer.y, pointer_height: pointer.height,
+            influence: hoverWeight, icon_lift: iconLift, icon_scale: iconScale,
+            moving: liftAnimation.running || scaleAnimation.running}
+    }
     Behavior on iconLift {
         NumberAnimation {
+            id: liftAnimation
             duration: HAnimation.buttonHoverDuration
             easing.type: Easing.BezierSpline
             easing.bezierCurve: HAnimation.buttonHoverCurve
@@ -48,6 +55,7 @@ Item {
     }
     Behavior on iconScale {
         NumberAnimation {
+            id: scaleAnimation
             duration: HAnimation.buttonHoverDuration
             easing.type: Easing.BezierSpline
             easing.bezierCurve: HAnimation.buttonHoverCurve

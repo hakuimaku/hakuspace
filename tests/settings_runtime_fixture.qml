@@ -17,7 +17,7 @@ ShellRoot {
                 active: store.values.sound, saved: store.savedValues.sound, dirty: store.dirty,
                 conflicts: store.conflicts, canApply: store.canApply, daemon: SoundEffects.daemonState,
                 compositorReady: observationIpc.compositorReady,
-                guard: store.mutationTarget, awaitingGrant: mutationIpc.awaitingGrant, commitWorker: mutationIpc.workerPid,
+                guard: store.mutationTarget.startsWith("sound.") ? store.mutationTarget.slice(6) : store.mutationTarget, awaitingGrant: mutationIpc.awaitingGrant, commitWorker: mutationIpc.workerPid,
                 revision: store.acceptedObservation ? store.acceptedObservation.revision : null})
         }
         function draft(key: string, json: string) { ShellSettingsStore.setValue("sound", key, JSON.parse(json)) }

@@ -169,7 +169,10 @@ class RuntimeFixture:
         self.call("draft", key, json.dumps(value))
 
     def query(self, ids=PILOT, version=2):
-        request = {"version": version, "op": "get", "ids": list(ids), "request_id": "fixture"}
+        return self.read_protocol({"version": version, "op": "get", "ids": list(ids)})
+
+    def read_protocol(self, request):
+        request = {"request_id": "fixture", **request}
         command = [sys.executable, "-B", str(self.root / "src/core/hikai/hikai_settings_ctl.py"), "settings-protocol"]
         result = subprocess.run(command, input=json.dumps(request).encode(), env=self.env, capture_output=True, check=True, timeout=3)
         return json.loads(result.stdout)

@@ -1,0 +1,9 @@
+# Hikai Shell Settings schema
+
+`src/core/hikai/hikai_settings_ctl.py` owns the 50 cataloged scalar Shell preferences in `FIELDS`. Keys are stable `shell.<section>.<key>` protocol IDs. Each row records the catalog ID, canonical default, domain, display metadata and dependencies. Value type is exact. Boolean values never satisfy an integer domain. A numeric UI step is a presentation hint, and backend validation uses the declared quantum.
+
+`DEFAULTS` preserves the v16 document format and its historical key order. The controller retains the existing migration chain and the UI read, write and reset actions. The catalog still owns UI presentation and its existing reset values. In particular, the periodic Center prompt list has seven controller and QML fallback entries and five per-control UI reset entries. The list, Center scheduling, Center prompt display duration and raw status-edge fields have no v4 descriptors.
+
+Sound volume accepts integers from 0 through 100 with quantum 1. Its slider moves in steps of 5. Dock icon size accepts 24 through 72 in multiples of four. The UI Dock size operation still updates pin icon sizes before saving the Shell document. Idle delays accept 10 through 86,400 seconds in multiples of ten. The runtime's lock, screen-off and suspend milestones add the delays for their enabled preceding stages. A disabled stage contributes zero.
+
+Settings v4 offers `capabilities`, `list`, `describe` and `get` through the fixed `settings-protocol` entrypoint. The provider emits a catalog revision based on its sorted semantic descriptors. Responses report `write: false` and effective runtime stays `unverified`. The v2 runtime subset and v3 isolated mutation targets retain their original allowlists. Source and isolated deployed copies must match their existing read and owner worker attestations.

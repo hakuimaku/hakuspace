@@ -27,6 +27,8 @@ FocusScope {
     readonly property color errorFill: Qt.tint(Theme.surface, Qt.alpha(Theme.danger, 0.16))
 
     readonly property bool chatMode: AgentService.mode === "chat"
+    readonly property bool showConversation: AgentService.ready
+        || (AgentService.phase === "checking" && AgentService.doctorData?.ready === true)
     property bool conversationDrawerOpen: false
 
     function focusInput() {
@@ -62,9 +64,27 @@ FocusScope {
     }
     onWindowActiveChanged: if (windowActive) applyPromptFocus()
 
+    HoverHandler {
+        enabled: background.canRest
+        // Qt can refresh the hover point on repaints even with a stationary cursor.
+        readonly property point location: point.position
+        onLocationChanged: if (hovered) background.noteActivity()
+    }
+    TapHandler {
+        enabled: background.canRest
+        gesturePolicy: TapHandler.DragThreshold
+        onPressedChanged: if (pressed) background.noteActivity()
+    }
+    Keys.onPressed: event => {
+        background.noteActivity()
+        event.accepted = false
+    }
+
     Connections {
         target: AgentService
+        function onModeChanged() { background.noteActivity() }
         function onConversationIdChanged() {
+            background.noteActivity()
             AgentService.cancelSettings()
             chatTranscriptView.scrollToLatest()
             if (!root.openingConversationId || AgentService.conversationId !== root.openingConversationId) return
@@ -206,7 +226,7 @@ FocusScope {
                 text: {
                     const preview = settingsConfirmation.preview
                     if (!preview) return ""
-                    const value = data => preview.unit ? data + preview.unit : data ? "On" : "Off"
+                    const value = data => preview.unit ? data + preview.unit : typeof data === "string" ? data : data ? "On" : "Off"
                     return "Current " + value(preview.current) + " → Target " + value(preview.target)
                 }
                 textFormat: Text.PlainText
@@ -220,7 +240,9 @@ FocusScope {
                 text: {
                     const preview = settingsConfirmation.preview
                     if (!preview) return ""
-                    return preview.dependency + "\nEligible · No conflict · " + AgentService.settingsSeconds + "s left"
+                    const choices = preview.constraints?.values
+                    return preview.dependency + (choices ? "\nAllowed values: " + choices.join(", ") : "")
+                        + "\nEligible · No conflict · " + AgentService.settingsSeconds + "s left"
                         + (preview.unrelated_draft ? "\nOther Settings drafts will be kept." : "")
                 }
                 textFormat: Text.PlainText
@@ -410,6 +432,48 @@ FocusScope {
             memory = mib < 1024 ? mib.toFixed(0) + " MiB" : (mib / 1024).toFixed(1) + " GiB"
         }
         return "CPU " + cpu + " · " + temp + " · LLM " + memory
+    }
+
+    AgentBackground {
+        id: background
+        // Keep the artwork in panel coordinates even when the history drawer moves the text.
+        x: mainLayout.x + bodyArea.x
+        y: mainLayout.y + bodyArea.y
+        width: bodyArea.width
+        height: bodyArea.height + mainLayout.spacing
+        greetingWidth: Math.max(welcomeTitle.implicitWidth, Math.min(greeting.maxWidth, detailMetrics.advanceWidth))
+        greetingOffset: conversationArea.x / 2
+        visible: root.showConversation
+        readonly property string requestScene: {
+            const count = AgentService.messageCount
+            const tail = count === 0 ? null : root.chatMode
+                ? AgentService.chatMessages.get(count - 1)?.modelData : AgentService.agentMessages[count - 1]
+            if (AgentService.phase === "running")
+                return root.chatMode && tail?.streaming ? "responding" : "thinking"
+            if (!tail) return "welcome"
+            if (tail.outcome === "failed" || tail.outcome === "interrupted"
+                    || (tail.outcome === "partial" && !tail.text.trim()))
+                return "confused"
+            return "listening"
+        }
+        readonly property bool waiting: root.panelActive && active && AgentService.phase === "ready"
+        readonly property bool canRest: waiting && requestScene === "listening"
+        property bool resting: false
+        scene: canRest && resting ? "resting" : requestScene
+        idle: waiting && (scene === "welcome" || scene === "listening")
+        onCanRestChanged: noteActivity()
+
+        function noteActivity() {
+            resting = false
+            if (canRest) restDelay.restart()
+            else restDelay.stop()
+        }
+
+        Timer {
+            id: restDelay
+            interval: 60000
+            onTriggered: background.resting = true
+        }
     }
 
     Column {
@@ -689,7 +753,7 @@ FocusScope {
                     || AgentService.phase === "installing_cli"
                     || AgentService.phase === "needs_setup"
                     || AgentService.phase === "setting_up"
-                    || (AgentService.phase === "checking" && !AgentService.doctorData)
+                    || (AgentService.phase === "checking" && !root.showConversation)
                     || (AgentService.phase === "error" && !AgentService.ready)
 
                 Column {
@@ -926,7 +990,8 @@ FocusScope {
                 id: drawerToggle
                 objectName: "agent-conversation-drawer-toggle"
                 z: 3
-                visible: root.chatMode && AgentService.chatHistoryAvailable && AgentService.ready
+                visible: root.chatMode && AgentService.chatHistoryAvailable && root.showConversation
+                enabled: AgentService.ready
                 width: height
                 radius: width / 2
                 idleColor: Theme.surface
@@ -1426,21 +1491,25 @@ FocusScope {
 
             // 2b. Ready / Running chat area (familiar Gemini / Claude / ChatGPT UX)
             Item {
+                id: conversationArea
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.leftMargin: (conversationSidebar.width + Theme.spaceMd) * conversationSidebar.reveal
-                visible: AgentService.ready
+                visible: root.showConversation
 
                 Column {
+                    id: greeting
+                    readonly property real maxWidth: 540
                     z: 1
                     anchors.centerIn: parent
-                    width: Math.min(parent.width, 540)
+                    width: Math.min(parent.width, maxWidth)
                     spacing: Theme.spaceXs
                     visible: AgentService.messageCount === 0
 
                     Text {
+                        id: welcomeTitle
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         text: "How can I help?"
@@ -1450,7 +1519,16 @@ FocusScope {
                         color: root.primaryText
                     }
 
+                    TextMetrics {
+                        id: detailMetrics
+                        font: welcomeDetail.font
+                        text: AgentService.selectedModelInstalled ? welcomeDetail.agentDetail : welcomeDetail.text
+                    }
+
                     Text {
+                        id: welcomeDetail
+                        readonly property string modelSuffix: " · " + AgentService.selectedModel + " / " + AgentService.selectedLevel
+                        readonly property string agentDetail: "Local read-only Linux advisor" + modelSuffix
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
@@ -1458,8 +1536,7 @@ FocusScope {
                         font.pixelSize: Theme.fontSize - 1
                         color: root.mutedText
                         text: AgentService.selectedModelInstalled
-                            ? (root.chatMode ? "Local chatbot" : "Local read-only Linux advisor")
-                                + " · " + AgentService.selectedModel + " / " + AgentService.selectedLevel
+                            ? (root.chatMode ? "Local chatbot" + modelSuffix : agentDetail)
                             : "Model " + AgentService.selectedModel + " is not downloaded yet. Click Download below or pick another model."
                     }
                 }
@@ -1476,6 +1553,7 @@ FocusScope {
                     property bool followLatest: true
                     onCountChanged: scheduleScroll()
                     onVisibleChanged: if (visible) scheduleScroll()
+                    onMovementStarted: background.noteActivity()
                     onMovementEnded: followLatest = atYEnd
 
                     function scrollToLatest() {
@@ -1899,6 +1977,8 @@ FocusScope {
 
                     TextInput {
                         id: promptInput
+                        onTextEdited: background.noteActivity()
+                        onCursorPositionChanged: background.noteActivity()
                         objectName: "agent-prompt"
                         anchors.left: root.chatMode ? parent.left : addPathButton.right
                         anchors.right: parent.right

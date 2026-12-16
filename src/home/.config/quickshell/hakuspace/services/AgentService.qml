@@ -454,15 +454,35 @@ QtObject {
             _settingsResult = frame
         } else if (frame.event === "preview" && !_settingsRecovery && !_settingsRecovering
                    && /^[0-9a-f]{32}$/.test(frame.operation) && /^[0-9a-f]{32}$/.test(frame.client)
-                   && /^shell\.sound\.(volume|hover|controls)$/.test(frame.setting)
+                   && (/^shell\.sound\.(volume|hover|controls|system|panels)$/.test(frame.setting)
+                       || /^shell\.(topbar\.(clock|windowTitle)|dock\.(showTrash|showDevices))$/.test(frame.setting)
+                       || frame.setting === "shell.appearance.baseRadius" || frame.setting === "shell.roundedScreen.radius"
+                       || typeof frame.setting === "string" && frame.setting.startsWith("shell.") && ChromeSettingsState.visualKeys.includes(frame.setting.slice(6)))
                    && typeof frame.label === "string" && frame.label.length <= 80
                    && typeof frame.dependency === "string" && frame.dependency.length <= 80
                    && frame.eligible === true && frame.conflict === false
                    && typeof frame.unrelated_draft === "boolean"
                    && Number.isInteger(frame.expires_in_ms) && frame.expires_in_ms > 0 && frame.expires_in_ms <= 30000) {
             const volume = frame.setting === "shell.sound.volume"
-            const valid = value => volume ? (Number.isInteger(value) && value >= 0 && value <= 100) : typeof value === "boolean"
-            if (!valid(frame.current) || !valid(frame.target) || frame.unit !== (volume ? "%" : "")) return
+            const geometry = frame.setting === "shell.appearance.baseRadius" || frame.setting === "shell.roundedScreen.radius"
+            const valid = value => volume || geometry ? Number.isSafeInteger(value) && value >= 0 : typeof value === "boolean"
+            const supportsVisual = ChromeSettingsState.visualKeys.includes(frame.setting.slice(6))
+            if (supportsVisual) {
+                const members = frame.setting === "shell.chrome.hakuMenuTabStyle" ? ["underline", "pill"] : null
+                const max = frame.setting === "shell.dock.hoverLift" ? 48 : 100
+                const unit = members ? "" : max === 48 ? " px" : "%"
+                const constraints = frame.constraints
+                if (!constraints || frame.unit !== unit) return
+                if (members) {
+                    if (Object.keys(constraints).length !== 1 || JSON.stringify(constraints.values) !== JSON.stringify(members)
+                            || !members.includes(frame.current) || !members.includes(frame.target)) return
+                } else if (Object.keys(constraints).length !== 3 || constraints.minimum !== 0 || constraints.maximum !== max
+                        || constraints.quantum !== 1 || ![frame.current, frame.target].every(value =>
+                            Number.isSafeInteger(value) && value >= 0 && value <= max)) return
+            } else {
+                if (!valid(frame.current) || !valid(frame.target) || frame.unit !== (geometry ? " px" : volume ? "%" : "")) return
+                if (volume && (frame.current > 100 || frame.target > 100)) return
+            }
             _settingsRecovery = {operation: frame.operation, client: frame.client}
             _settingsExpires = Date.now() + frame.expires_in_ms
             settingsSeconds = Math.ceil(frame.expires_in_ms / 1000)
