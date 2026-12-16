@@ -167,4 +167,4 @@ Full technical and developer documentation lives in `docs/` (Vietnamese translat
 | Contributor | Contribution | References |
 |---|---|---|
 | [tspillow](https://github.com/tspillow) | Created the `tokyo` Waybar style, retired when Classic adopted the 8-scheme layout. | [`5267a4df`](https://github.com/hakuimaku/hakuspace/commit/5267a4df), [`4ea823c2`](https://github.com/hakuimaku/hakuspace/commit/4ea823c2) · [Last version](https://github.com/hakuimaku/hakuspace/tree/059575675bd2e5a064d18e6697d9b14155a64937/src/home/.config/waybar/tokyo) |
-| [Arucaden](https://github.com/Arucaden) | Added auto-hide mode for Hikai status bars. | [PR #41](https://github.com/hakuimaku/hakuspace/pull/41) |
+| [Arucaden](https://github.com/Arucaden) | Added auto-hide for Hikai's Top Bar, Left Bar, and Taskbar. Added a periodic prompt overlay for the auto-hidden Top Bar. Prevented overlapping screenshot captures and disabled shortcut repeat in Niri. | [PR #41](https://github.com/hakuimaku/hakuspace/pull/41), [PR #42](https://github.com/hakuimaku/hakuspace/pull/42), [PR #44](https://github.com/hakuimaku/hakuspace/pull/44) |
