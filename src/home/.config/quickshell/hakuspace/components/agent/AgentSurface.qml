@@ -745,6 +745,7 @@ FocusScope {
 
             // 2a. Missing CLI / Setup / Verify card
             Rectangle {
+                id: setupCard
                 anchors.fill: parent
                 radius: Theme.largeRadius
                 color: root.subtleFill
@@ -756,231 +757,275 @@ FocusScope {
                     || (AgentService.phase === "checking" && !root.showConversation)
                     || (AgentService.phase === "error" && !AgentService.ready)
 
-                Column {
-                    anchors.centerIn: parent
-                    width: Math.min(parent.width - Theme.panelPadding * 2, 540)
-                    spacing: Theme.spaceMd
+                Flickable {
+                    id: setupScroll
+                    width: Math.min(Math.max(0, setupCard.width - Theme.cardPadding * 2), 540 + Theme.spaceSm * 2)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: Theme.spaceSm
+                    anchors.bottom: setupActions.visible ? setupActions.top : parent.bottom
+                    anchors.bottomMargin: Theme.spaceSm
+                    contentWidth: width
+                    contentHeight: setupDetails.implicitHeight
+                    flickableDirection: Flickable.VerticalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
 
-                    Text {
-                        width: parent.width
-                        wrapMode: Text.WordWrap
-                        horizontalAlignment: Text.AlignHCenter
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize + 3
-                        font.weight: Font.DemiBold
-                        color: root.primaryText
-                        text: AgentService.phase === "missing_cli" ? "Tensey not installed"
-                            : AgentService.phase === "installing_cli" ? "Cloning Tensey repository…"
-                            : AgentService.phase === "needs_setup" ? "Tensey Setup Required"
-                            : AgentService.phase === "setting_up" ? "Setting up Tensey…"
-                            : AgentService.phase === "checking" ? "Verifying Tensey…"
-                            : "Tensey Error"
+                    readonly property bool receivingLogs: AgentService.phase === "installing_cli"
+                        || AgentService.phase === "setting_up"
+                    property bool followLog: true
+                    onMovementEnded: followLog = atYEnd
+                    onContentHeightChanged: {
+                        if (receivingLogs && followLog) Qt.callLater(followLatestLog)
                     }
 
-                    Text {
-                        width: parent.width
-                        wrapMode: Text.WordWrap
-                        horizontalAlignment: Text.AlignHCenter
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize - 1
-                        color: AgentService.errorMessage ? Theme.danger : root.secondaryText
-                        text: AgentService.errorMessage || AgentService.statusMessage || "Checking environment…"
+                    function followLatestLog() {
+                        if (receivingLogs && followLog && !moving && !setupScrollbar.pressed)
+                            contentY = Math.max(0, contentHeight - height)
                     }
 
-                    Column {
-                        width: parent.width
-                        spacing: Theme.spaceSm
-                        visible: AgentService.issues.length > 0
-
-                        Repeater {
-                            model: AgentService.issues
-                            delegate: Text {
-                                required property var modelData
-                                width: parent.width
-                                wrapMode: Text.WordWrap
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Math.max(11, Theme.fontSize - 2)
-                                color: modelData.severity === "error" ? Theme.danger : Theme.warning
-                                text: "• [" + modelData.code + "] " + modelData.message
-                            }
+                    Connections {
+                        target: AgentService
+                        function onPhaseChanged() {
+                            setupScroll.contentY = 0
+                            setupScroll.followLog = true
                         }
                     }
 
-                    // Show determinate progress bar only when real percentage telemetry is reported.
+                    Controls.ScrollBar.vertical: Motion.HScrollBar {
+                        id: setupScrollbar
+                        onPressedChanged: if (!pressed) setupScroll.followLog = setupScroll.atYEnd
+                    }
+
                     Column {
-                        width: parent.width
-                        spacing: Theme.spaceXs
-                        visible: (AgentService.phase === "setting_up" || AgentService.phase === "installing_cli")
-                            && AgentService.setupProgress >= 0
+                        id: setupDetails
+                        width: Math.max(0, setupScroll.width - Theme.spaceSm * 2)
+                        x: Theme.spaceSm
+                        y: Math.max(0, (setupScroll.height - implicitHeight) / 2)
+                        spacing: Theme.spaceSm
 
                         Text {
                             width: parent.width
+                            wrapMode: Text.Wrap
                             horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideMiddle
                             font.family: Theme.fontFamily
-                            font.pixelSize: Math.max(11, Theme.fontSize - 2)
-                            color: root.secondaryText
-                            text: AgentService.setupProgressLabel || (Math.round(AgentService.setupProgress * 100) + "%")
+                            font.pixelSize: Theme.fontSize + 3
+                            font.weight: Font.DemiBold
+                            color: root.primaryText
+                            text: AgentService.phase === "missing_cli" ? "Tensey not installed"
+                                : AgentService.phase === "installing_cli" ? "Cloning Tensey repository…"
+                                : AgentService.phase === "needs_setup" ? "Tensey Setup Required"
+                                : AgentService.phase === "setting_up" ? "Setting up Tensey…"
+                                : AgentService.phase === "checking" ? "Verifying Tensey…"
+                                : "Tensey Error"
+                        }
+
+                        Text {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            horizontalAlignment: Text.AlignHCenter
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize - 1
+                            color: AgentService.errorMessage ? Theme.danger : root.secondaryText
+                            text: AgentService.errorMessage || AgentService.statusMessage || "Checking environment…"
+                        }
+
+                        Column {
+                            width: parent.width
+                            spacing: Theme.spaceSm
+                            visible: AgentService.issues.length > 0
+
+                            Repeater {
+                                model: AgentService.issues
+                                delegate: Text {
+                                    required property var modelData
+                                    width: parent.width
+                                    wrapMode: Text.Wrap
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Math.max(11, Theme.fontSize - 2)
+                                    color: modelData.severity === "error" ? Theme.danger : Theme.warning
+                                    text: "• [" + modelData.code + "] " + modelData.message
+                                }
+                            }
+                        }
+
+                        // Show determinate progress bar only when real percentage telemetry is reported.
+                        Column {
+                            width: parent.width
+                            spacing: Theme.spaceXs
+                            visible: (AgentService.phase === "setting_up" || AgentService.phase === "installing_cli")
+                                && AgentService.setupProgress >= 0
+
+                            Text {
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideMiddle
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Math.max(11, Theme.fontSize - 2)
+                                color: root.secondaryText
+                                text: AgentService.setupProgressLabel || (Math.round(AgentService.setupProgress * 100) + "%")
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: Theme.spaceXs + 2
+                                radius: height / 2
+                                color: root.composerFill
+                                clip: true
+
+                                Rectangle {
+                                    height: parent.height
+                                    radius: parent.radius
+                                    color: Theme.accent
+                                    width: parent.width * Math.max(0, Math.min(1, AgentService.setupProgress))
+                                    Behavior on width {
+                                        NumberAnimation { duration: HAnimation.fast; easing.type: Easing.OutCubic }
+                                    }
+                                }
+                            }
                         }
 
                         Rectangle {
                             width: parent.width
-                            height: Theme.spaceXs + 2
-                            radius: height / 2
+                            height: setupLogLines.implicitHeight + Theme.spaceSm * 2
+                            radius: Theme.radius
                             color: root.composerFill
-                            clip: true
+                            border.width: 1
+                            border.color: Theme.hoverMuted
+                            visible: AgentService.setupLogs.length > 0
 
-                            Rectangle {
-                                height: parent.height
-                                radius: parent.radius
-                                color: Theme.accent
-                                width: parent.width * Math.max(0, Math.min(1, AgentService.setupProgress))
-                                Behavior on width {
-                                    NumberAnimation { duration: HAnimation.fast; easing.type: Easing.OutCubic }
+                            Column {
+                                id: setupLogLines
+                                width: Math.max(0, parent.width - Theme.spaceSm * 2)
+                                x: Theme.spaceSm
+                                y: Theme.spaceSm
+                                spacing: 2
+
+                                Repeater {
+                                    model: AgentService.setupLogs
+                                    delegate: Text {
+                                        required property string modelData
+                                        width: setupLogLines.width
+                                        wrapMode: Text.WrapAnywhere
+                                        textFormat: Text.PlainText
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Math.max(10, Theme.fontSize - 3)
+                                        color: modelData.indexOf("[error]") === 0 || modelData.indexOf("[stderr]") === 0
+                                            ? Theme.danger
+                                            : modelData.indexOf("[done]") === 0
+                                                ? Theme.accent
+                                                : root.secondaryText
+                                        text: modelData
+                                    }
                                 }
                             }
                         }
                     }
+                }
 
-                    // Live streaming log console for clone / setup / error diagnostics.
-                    Rectangle {
-                        id: setupLogBox
-                        width: parent.width
-                        height: Math.min(176, Math.max(76, setupLogList.contentHeight + Theme.spaceSm * 2))
+                Row {
+                    id: setupActions
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.spaceSm
+                    visible: AgentService.phase !== "checking"
+
+                    Motion.MorphButton {
+                        hoverScaleOnly: true
+                        visible: AgentService.phase === "missing_cli"
+                        height: Theme.comfortableControlHeight
+                        width: installBtnText.implicitWidth + Theme.panelPadding * 1.5
                         radius: Theme.radius
-                        color: root.composerFil
-                        border.width: 1
-                        border.color: Theme.hoverMuted
-                        clip: true
-                        visible: AgentService.setupLogs.length > 0
+                        border.width: 0
+                        idleColor: Theme.accent
+                        hoverColor: Theme.accent
+                        pressedColor: Theme.accent
+                        hoverScaleDelta: 0.05
+                        hoverXScaleDelta: 0
+                        onClicked: AgentService.installCli()
 
-                        ListView {
-                            id: setupLogList
-                            anchors.fill: parent
-                            anchors.margins: Theme.spaceSm
-                            clip: true
-                            spacing: 2
-                            model: AgentService.setupLogs
-                            onCountChanged: Qt.callLater(function() {
-                                if (setupLogList) setupLogList.positionViewAtEnd()
-                            })
-                            delegate: Text {
-                                required property string modelData
-                                width: setupLogList.width
-                                wrapMode: Text.WrapAnywhere
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Math.max(10, Theme.fontSize - 3)
-                                color: modelData.indexOf("[error]") === 0 || modelData.indexOf("[stderr]") === 0
-                                    ? Theme.danger
-                                    : modelData.indexOf("[done]") === 0
-                                        ? Theme.accent
-                                        : root.secondaryText
-                                text: modelData
-                            }
+                        Text {
+                            id: installBtnText
+                            anchors.centerIn: parent
+                            text: "Clone Tensey Repository"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+                            font.weight: Font.DemiBold
+                            color: Theme.onAccentColor
                         }
                     }
 
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: Theme.spaceMd
+                    Motion.MorphButton {
+                        hoverScaleOnly: true
+                        visible: (AgentService.phase === "needs_setup" || AgentService.phase === "error") && AgentService.cliInstalled
+                        height: Theme.comfortableControlHeight
+                        width: setupBtnText.implicitWidth + Theme.panelPadding * 1.5
+                        radius: Theme.radius
+                        border.width: 0
+                        idleColor: Theme.accent
+                        hoverColor: Theme.accent
+                        pressedColor: Theme.accent
+                        hoverScaleDelta: 0.05
+                        hoverXScaleDelta: 0
+                        onClicked: AgentService.runSetup([AgentService.selectedModel])
 
-                        Motion.MorphButton {
-                            hoverScaleOnly: true
-                            visible: AgentService.phase === "missing_cli"
-                            height: Theme.comfortableControlHeight
-                            width: installBtnText.implicitWidth + Theme.panelPadding * 1.5
-                            radius: Theme.radius
-                            border.width: 0
-                            idleColor: Theme.accent
-                            hoverColor: Theme.accent
-                            pressedColor: Theme.accent
-                            hoverScaleDelta: 0.05
-                            hoverXScaleDelta: 0
-                            onClicked: AgentService.installCli()
-
-                            Text {
-                                id: installBtnText
-                                anchors.centerIn: parent
-                                text: "Clone Tensey Repository"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSize
-                                font.weight: Font.DemiBold
-                                color: Theme.onAccentColor
-                            }
+                        Text {
+                            id: setupBtnText
+                            anchors.centerIn: parent
+                            text: "Run Setup (download " + AgentService.selectedModel + ")"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+                            font.weight: Font.DemiBold
+                            color: Theme.onAccentColor
                         }
+                    }
 
-                        Motion.MorphButton {
-                            hoverScaleOnly: true
-                            visible: (AgentService.phase === "needs_setup" || AgentService.phase === "error") && AgentService.cliInstalled
-                            height: Theme.comfortableControlHeight
-                            width: setupBtnText.implicitWidth + Theme.panelPadding * 1.5
-                            radius: Theme.radius
-                            border.width: 0
-                            idleColor: Theme.accent
-                            hoverColor: Theme.accent
-                            pressedColor: Theme.accent
-                            hoverScaleDelta: 0.05
-                            hoverXScaleDelta: 0
-                            onClicked: AgentService.runSetup([AgentService.selectedModel])
+                    Motion.MorphButton {
+                        hoverScaleOnly: true
+                        visible: AgentService.phase === "error" && !AgentService.cliInstalled
+                        height: Theme.comfortableControlHeight
+                        width: retryBtnText.implicitWidth + Theme.panelPadding * 1.5
+                        radius: Theme.radius
+                        border.width: 0
+                        idleColor: Theme.accent
+                        hoverColor: Theme.accent
+                        pressedColor: Theme.accent
+                        hoverScaleDelta: 0.05
+                        hoverXScaleDelta: 0
+                        onClicked: AgentService.verify()
 
-                            Text {
-                                id: setupBtnText
-                                anchors.centerIn: parent
-                                text: "Run Setup (download " + AgentService.selectedModel + ")"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSize
-                                font.weight: Font.DemiBold
-                                color: Theme.onAccentColor
-                            }
+                        Text {
+                            id: retryBtnText
+                            anchors.centerIn: parent
+                            text: "Retry Verify"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+                            font.weight: Font.DemiBold
+                            color: Theme.onAccentColor
                         }
+                    }
 
-                        Motion.MorphButton {
-                            hoverScaleOnly: true
-                            visible: AgentService.phase === "error" && !AgentService.cliInstalled
-                            height: Theme.comfortableControlHeight
-                            width: retryBtnText.implicitWidth + Theme.panelPadding * 1.5
-                            radius: Theme.radius
-                            border.width: 0
-                            idleColor: Theme.accent
-                            hoverColor: Theme.accent
-                            pressedColor: Theme.accent
-                            hoverScaleDelta: 0.05
-                            hoverXScaleDelta: 0
-                            onClicked: AgentService.verify()
+                    Motion.MorphButton {
+                        hoverScaleOnly: true
+                        visible: AgentService.phase === "setting_up" || AgentService.phase === "installing_cli"
+                        height: Theme.comfortableControlHeight
+                        width: cancelSetupText.implicitWidth + Theme.panelPadding * 1.5
+                        radius: Theme.radius
+                        border.width: 0
+                        idleColor: root.composerFill
+                        hoverColor: root.composerFill
+                        pressedColor: root.composerFill
+                        hoverScaleDelta: 0.05
+                        hoverXScaleDelta: 0
+                        onClicked: AgentService.cancel()
 
-                            Text {
-                                id: retryBtnText
-                                anchors.centerIn: parent
-                                text: "Retry Verify"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSize
-                                font.weight: Font.DemiBold
-                                color: Theme.onAccentColor
-                            }
-                        }
-
-                        Motion.MorphButton {
-                            hoverScaleOnly: true
-                            visible: AgentService.phase === "setting_up" || AgentService.phase === "installing_cli"
-                            height: Theme.comfortableControlHeight
-                            width: cancelSetupText.implicitWidth + Theme.panelPadding * 1.5
-                            radius: Theme.radius
-                            border.width: 0
-                            idleColor: root.composerFill
-                            hoverColor: root.composerFill
-                            pressedColor: root.composerFill
-                            hoverScaleDelta: 0.05
-                            hoverXScaleDelta: 0
-                            onClicked: AgentService.cancel()
-
-                            Text {
-                                id: cancelSetupText
-                                anchors.centerIn: parent
-                                text: "Cancel"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSize
-                                color: Theme.danger
-                            }
+                        Text {
+                            id: cancelSetupText
+                            anchors.centerIn: parent
+                            text: "Cancel"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+                            color: Theme.danger
                         }
                     }
                 }
