@@ -44,6 +44,14 @@ for cmd in grim wl-copy; do
     }
 done
 
+# Prevent overlapping capture sessions from stacked hotkey presses.
+if command -v flock >/dev/null 2>&1; then
+    lock_file="${XDG_RUNTIME_DIR:-/tmp}/hakuspace-screenshot-$(id -u).lock"
+    [[ -L "$lock_file" ]] && { echo "Refusing symlink lock file: $lock_file" >&2; exit 1; }
+    exec {lock_fd}>"$lock_file" || exit 1
+    flock -n "$lock_fd" || exit 0
+fi
+
 if [[ "$mode" == "region" ]]; then
     command -v slurp >/dev/null 2>&1 || {
         echo "Missing dependency: slurp (required for region mode)" >&2
@@ -54,6 +62,9 @@ if [[ "$mode" == "region" ]]; then
 else
     grim "$file" || exit 1
 fi
+
+# Release the lock before wl-copy forks into the background.
+[[ -n "${lock_fd:-}" ]] && exec {lock_fd}>&-
 
 wl-copy < "$file"
 echo "Saved & copied: $file"
