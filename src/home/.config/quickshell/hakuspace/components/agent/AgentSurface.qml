@@ -446,8 +446,8 @@ FocusScope {
         visible: root.showConversation
         readonly property string requestScene: {
             const count = AgentService.messageCount
-            const tail = count === 0 ? null : root.chatMode
-                ? AgentService.chatMessages.get(count - 1)?.modelData : AgentService.agentMessages[count - 1]
+            const messages = root.chatMode ? AgentService.chatMessages : AgentService.agentMessages
+            const tail = count === 0 ? null : messages.get(count - 1)?.modelData
             if (AgentService.phase === "running")
                 return root.chatMode && tail?.streaming ? "responding" : "thinking"
             if (!tail) return "welcome"
@@ -661,7 +661,7 @@ FocusScope {
                     id: clearAgentChat
                     objectName: "agent-clear-transcript"
                     visible: !root.chatMode
-                    enabled: AgentService.canSwitchMode && AgentService.agentMessages.length > 0
+                    enabled: AgentService.canSwitchMode && AgentService.agentMessages.count > 0
                     width: height
                     hoverScaleDelta: 0.05
                     Accessible.name: "Clear agent chat"
@@ -1544,6 +1544,7 @@ FocusScope {
                 // Conversation ListView (User bubbles right-aligned, Assistant clean left-aligned)
                 component TranscriptView: ListView {
                     id: messageList
+                    reuseItems: true
                     property bool showMemoryNotice: false
                     anchors.fill: parent
                     anchors.bottomMargin: statusLine.visible ? (statusLine.height + Theme.spaceSm) : 0
@@ -1826,8 +1827,6 @@ FocusScope {
                 TranscriptView {
                     id: chatTranscriptView
                     objectName: "chat-transcript"
-                    // Keep long text delegates available when following streamed replies.
-                    reuseItems: true
                     anchors.topMargin: drawerToggle.visible ? drawerToggle.height + Theme.spaceSm : 0
                     model: AgentService.chatMessages
                     visible: root.chatMode && count > 0

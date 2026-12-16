@@ -27,9 +27,8 @@ QtObject {
     property string errorMessage: ""
     property string mode: "chat"
     readonly property ListModel chatMessages: ListModel { dynamicRoles: true }
-    property var _agentMessages: []
-    readonly property var agentMessages: _agentMessages
-    readonly property int messageCount: mode === "chat" ? chatMessages.count : _agentMessages.length
+    readonly property ListModel agentMessages: ListModel { dynamicRoles: true }
+    readonly property int messageCount: mode === "chat" ? chatMessages.count : agentMessages.count
     property string streamText: ""
     property string _streamBuffer: ""
 
@@ -150,7 +149,7 @@ QtObject {
                 chatMessages.append({ modelData: entry })
             }
         } else {
-            _agentMessages = _agentMessages.concat([entry])
+            agentMessages.append({ modelData: entry })
         }
     }
 
@@ -582,7 +581,7 @@ QtObject {
             if (_hasChatHistory) _runConversation("new")
             else chatMessages.clear()
         } else {
-            _agentMessages = []
+            agentMessages.clear()
         }
     }
 
