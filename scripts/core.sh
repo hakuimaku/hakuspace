@@ -58,14 +58,17 @@ deploy_core() (
             return 1
         fi
     done
+    local -a unchanged_existing=()
     for file in "${files[@]}"; do
         dst="$DEST_BIN/${file##*/}"
         chmod +x "$file" || return 1
         # Unchanged copies need neither replacement nor another backup.
         if [[ "$mode" == copy && -f "$dst" && -x "$dst" && ! -L "$dst" ]] && cmp -s "$file" "$dst"; then
+            unchanged_existing+=("$dst")
             continue
         fi
         if [[ -L "$dst" && "$mode" == symlink && "$(readlink "$dst")" == "$(realpath "$file")" ]]; then
+            unchanged_existing+=("$dst")
             continue
         fi
         if [[ $saved_manifest -eq 0 && -f "$manifest" ]]; then
@@ -86,6 +89,18 @@ deploy_core() (
             log_symlink "$file => $dst"
         fi
     done
+
+    if [[ $saved_manifest -eq 1 && ${#unchanged_existing[@]} -gt 0 ]]; then
+        local existing_rel backup_existing
+        for dst in "${unchanged_existing[@]}"; do
+            existing_rel="${dst#"$HOME"/}"
+            backup_existing="$BACKUP_DIR/${existing_rel#/}"
+            if [[ ! -e "$backup_existing" && ! -L "$backup_existing" ]]; then
+                mkdir -p "$(dirname "$backup_existing")" || return 1
+                cp -a -- "$dst" "$backup_existing" || return 1
+            fi
+        done
+    fi
 
     printf '%s\0' "${files[@]}" | python3 "$validator" "$SOURCE_CORE" \
         --deployed-bin "$DEST_BIN" --deploy-mode "$mode" --publish-manifest \
