@@ -219,7 +219,6 @@ QtObject {
     }
 
     function openPanel() {
-        if (canSwitchMode) mode = "chat"
         verify()
     }
 
