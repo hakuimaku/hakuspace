@@ -151,19 +151,49 @@ list_sources() {
     fi
     require_pactl || return 1
 
-    local sources=()
-    mapfile -t sources < <(pactl list short sources 2>/dev/null | awk '$2 !~ /\.monitor$/ {print $2}')
-
     if [[ "$format" == "--json" ]]; then
-        local first=1 source
+        local default_source
+        default_source=$(LC_ALL=C pactl get-default-source 2>/dev/null || true)
+
+        local first=1 id label desc port is_default
         printf '['
-        for source in "${sources[@]}"; do
+        while IFS=$'\t' read -r id label desc port; do
+            [[ -n "$id" ]] || continue
+            is_default=false
+            [[ "$id" == "$default_source" ]] && is_default=true
             (( first )) || printf ','
-            printf '{"id":"%s"}' "$(json_escape "$source")"
+            printf '{"id":"%s","label":"%s","description":"%s","port":"%s","default":%s}' \
+                "$(json_escape "$id")" "$(json_escape "$label")" \
+                "$(json_escape "$desc")" "$(json_escape "$port")" "$is_default"
             first=0
-        done
+        done < <(LC_ALL=C pactl list sources 2>/dev/null | awk '
+            function flush() {
+                if (name != "" && name !~ /\.monitor$/) {
+                    lbl = (nick != "" ? nick : (prof != "" ? prof : (desc != "" ? desc : name)))
+                    gsub(/^\[[^]]+\][[:space:]]*/, "", port)
+                    printf "%s\t%s\t%s\t%s\n", name, lbl, desc, port
+                }
+                name = ""; desc = ""; nick = ""; prof = ""; port = ""
+            }
+            /^Source #/ { flush(); next }
+            /^\tName: / { sub(/^\tName: /, ""); name = $0; next }
+            /^\tDescription: / { sub(/^\tDescription: /, ""); desc = $0; next }
+            /^\tActive Port: / { sub(/^\tActive Port: /, ""); port = $0; next }
+            /^\t\tnode\.nick = "/ {
+                sub(/^\t\tnode\.nick = "/, ""); sub(/"$/, ""); nick = $0; next
+            }
+            /^\t\tdevice\.profile\.description = "/ {
+                sub(/^\t\tdevice\.profile\.description = "/, ""); sub(/"$/, ""); prof = $0; next
+            }
+            END { flush() }
+        ')
         printf ']\n'
-    elif (( ${#sources[@]} > 0 )); then
+        return 0
+    fi
+
+    local sources=()
+    mapfile -t sources < <(LC_ALL=C pactl list short sources 2>/dev/null | awk '$2 !~ /\.monitor$/ {print $2}')
+    if (( ${#sources[@]} > 0 )); then
         printf '%s\n' "${sources[@]}"
     fi
 }
