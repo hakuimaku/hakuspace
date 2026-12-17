@@ -265,7 +265,7 @@ cd ~/hakuspace
 ~/.local/bin/haku_backend.sh --verify
 ```
 
-If you keep your own WM config instead of linking a HakuSpace WM module, add `~/.local/bin/session_start.sh --early` to your compositor autostart (HakuSpace's bundled Hyprland, Niri, MangoWM, and Labwc configs already include it). Hikai depends on the scripts deployed by `core`; linking `quickshell` alone is not sufficient.
+The bundled Hyprland, Niri, MangoWM, and Labwc configs call `~/.local/bin/session_start.sh --startup` for the full HakuSpace autostart. If your own WM config already starts desktop services, use `~/.local/bin/session_start.sh --early` in its startup hook for HakuSpace backend initialization. Hikai requires both the `quickshell` and `core` modules.
 
 ### Install Packages
 ```bash

@@ -45,13 +45,18 @@ preview_dir() {
 ensure_watchers() {
     require_command wl-paste || return 1
     require_command cliphist || return 1
+    require_command flock || return 1
 
-    # Preserve the existing lifecycle contract: if no wl-paste process exists,
-    # start one text watcher and one image watcher backed by cliphist.
-    if ! pgrep -x wl-paste >/dev/null 2>&1; then
-        wl-paste --type text --watch cliphist store >/dev/null 2>&1 &
-        wl-paste --type image --watch cliphist store >/dev/null 2>&1 &
-    fi
+    local runtime=${XDG_RUNTIME_DIR:-/run/user/$EUID} type
+    [[ -d "$runtime" ]] || return 1
+    mkdir -p -- "$runtime/hakuspace" || return 1
+    for type in text image; do
+        if ! pgrep -u "$EUID" -f "^([^[:space:]]*/)?wl-paste --type $type --watch cliphist store$" >/dev/null; then
+            # Keep the lock in wl-paste to serialize concurrent requests from the menu and autostart.
+            flock -n -F "$runtime/hakuspace/cliphist-$type.lock" \
+                wl-paste --type "$type" --watch cliphist store </dev/null >/dev/null 2>&1 &
+        fi
+    done
 }
 
 list_history() {

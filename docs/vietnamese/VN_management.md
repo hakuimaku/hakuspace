@@ -154,7 +154,7 @@ cd ~/hakuspace
 ~/.local/bin/haku_backend.sh --verify
 ```
 
-Nếu dùng cấu hình WM riêng, hãy thêm `~/.local/bin/session_start.sh --early` vào autostart của compositor (cấu hình Hyprland, Niri, MangoWM và Labwc đi kèm repo đã gọi sẵn hook này). Hikai phụ thuộc vào script của module `core`, không nên chỉ link riêng `quickshell`.
+Cấu hình Hyprland, Niri, MangoWM và Labwc đi kèm gọi `~/.local/bin/session_start.sh --startup` để chạy đầy đủ autostart của HakuSpace. Nếu cấu hình WM riêng đã tự chạy các dịch vụ desktop, dùng `~/.local/bin/session_start.sh --early` trong hook khởi động để khởi tạo backend HakuSpace. Hikai cần cả hai module `quickshell` và `core`.
 
 ### Cài đặt Packages
 ```bash

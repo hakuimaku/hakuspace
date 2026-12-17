@@ -13,24 +13,7 @@
 
 -- See https://wiki.hypr.land/Configuring/Basics/Autostart/
 
-hl.on("hyprland.start", function () 
-    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
-    hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
-    hl.exec_cmd("$HOME/.local/bin/polkit_start.sh")
-    hl.exec_cmd("$HOME/.local/bin/session_start.sh --early")
-    hl.exec_cmd("wl-paste --type text --watch cliphist store")
-    hl.exec_cmd("wl-paste --type image --watch cliphist store")
-    hl.exec_cmd("nm-applet --indicator")
-    hl.exec_cmd("blueman-applet")
-    hl.exec_cmd("fcitx5 -d")
-
-    -- Resume wallpaper on startup
-    hl.exec_cmd("$HOME/.local/bin/wallpaper_resume.sh")
-
-    hl.exec_cmd("$HOME/.local/bin/statusbar_manager.sh; $HOME/.local/bin/appbar_ctl.sh --startup") -- Run status bar before Classic AppBar
-    hl.exec_cmd("$HOME/.local/bin/desktop_icons_manager.sh --startup") -- Run desktop icons if state is true
-    hl.exec_cmd("$HOME/.local/bin/nightlight_toggle.sh --startup") -- Run night light if state is true
-
-    hl.exec_cmd("$HOME/.local/bin/welcome.sh")
+hl.on("hyprland.start", function ()
+    hl.exec_cmd([[exec "$HOME/.local/bin/session_start.sh" --startup hyprland]])
 end)
 
