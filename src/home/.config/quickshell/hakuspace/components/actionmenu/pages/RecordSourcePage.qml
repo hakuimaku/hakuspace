@@ -35,6 +35,15 @@ ActionMenu.ActionMenuPage {
         return tokens[tokens.length - 1].replace(/_/g, " ");
     }
 
+    function formatSourceSecondary(item) {
+        if (!item) return "";
+        var parts = [];
+        if (item["default"]) parts.push("Default");
+        if (item.port) parts.push(item.port);
+        if (parts.length > 0) return parts.join(" • ");
+        return item.id || "";
+    }
+
     property bool loading: true
     property bool showLoadingIndicator: false
 
@@ -57,15 +66,22 @@ ActionMenu.ActionMenuPage {
             }
         }
         onExited: {
+            var defaultIdx = 0;
             try {
                 var parsed = JSON.parse(root.rawOutput.trim());
                 if (Array.isArray(parsed)) {
                     root.sources = parsed;
+                    for (var i = 0; i < parsed.length; i++) {
+                        if (parsed[i] && parsed[i]["default"]) {
+                            defaultIdx = i;
+                            break;
+                        }
+                    }
                 }
             } catch (e) {
                 root.sources = [];
             }
-            root.selectedIndex = 0;
+            root.selectedIndex = defaultIdx;
             root.loading = false;
         }
     }
@@ -195,8 +211,8 @@ ActionMenu.ActionMenuPage {
                 z: 1
                 width: sourcesList.width - vbar.reservedGutter
                 icon: "󰍬"
-                label: root.formatSourceLabel(modelData.id)
-                secondaryText: modelData.id
+                label: modelData.label || root.formatSourceLabel(modelData.id)
+                secondaryText: root.formatSourceSecondary(modelData)
                 selected: root.selectedIndex === index
                 focused: selected
 
