@@ -58,7 +58,7 @@ FIELDS = {
     'shell.chrome.hakuMenuHoverScale': Scalar('shell.chrome.hakuMenuHoverScale', '1.05', ('1.00', '1.05', '1.10'),
         'Hover scale', 'Choose how much rows and controls enlarge when hovered in HakuMenu.'),
     'shell.chrome.hakuMenuTabStyle': Scalar('shell.chrome.hakuMenuTabStyle', 'underline', ('underline', 'pill'),
-        'Tab style', 'Choose how the Menu and Performance tabs appear at the top of HakuMenu.'),
+        'Tab style', 'Choose how the Menu, Hub, and Performance tabs appear at the top of HakuMenu.'),
     'shell.chrome.hakuMenuAnimation': Scalar('shell.chrome.hakuMenuAnimation', 'expand', ('expand', 'slide', 'reveal'),
         'Open and close animation', 'Choose whether HakuMenu expands from the center, slides vertically, or reveals smoothly like the Agent layer.'),
     'shell.chrome.navigationOpenTrigger': Scalar('shell.chrome.navigationOpenTrigger', 'hover', ('hover', 'click'),
@@ -907,7 +907,7 @@ def visual_consumer(row, setting):
     return (setting == TAB_STYLE
             and row.keys() == common | {"style", "page", "underline", "pill", "indicator_width", "indicator_height"}
             and row["host"] in ("menu", "bottom") and accepted_visual(TAB_STYLE, row["style"])
-            and row["page"] in ("menu", "performance") and type(row["underline"]) is bool and type(row["pill"]) is bool
+            and row["page"] in ("menu", "controlCenter", "performance") and type(row["underline"]) is bool and type(row["pill"]) is bool
             and visual_number(row["indicator_width"], 16384) and visual_number(row["indicator_height"], 1024))
 
 

@@ -3,19 +3,18 @@ import QtQuick.Controls
 import Quickshell.Io
 import "../../services"
 import "../../config/UiCatalog.js" as UiCatalog
+import "../sidebar" as Sidebar
 import "../motion" as Motion
 
 FocusScope {
     id: root
-    signal closeRequested(bool keyboard)
-    signal railFocusRequested()
+    signal closeRequested()
     signal actionRequested(string key)
     signal powerActionRequested(string id)
 
     property int selectedIndex: 0
     property int preferredColumn: 0
     property bool keyboardCursor: false
-    property bool horizontal: false
     property var toggleStates: ({})
     property string errorMessage: ""
     property string statusOutput: ""
@@ -23,12 +22,14 @@ FocusScope {
     property Item hoveredTooltipTarget: null
     property string hoveredTooltipText: ""
 
-    readonly property var actions: UiCatalog.sidebarControlCenterActions
+    readonly property var actions: UiCatalog.controlCenterActions
     readonly property var powerActions: UiCatalog.actionMenuPowerActions
 
-    readonly property int columnCount: 4
-    readonly property int rowCount: 5
-    readonly property real cellSpacing: 8
+    readonly property int columnCount: 8
+    readonly property int actionColumns: columnCount / 2
+    readonly property real halfWidth: (width - cellSpacing) / 2
+    readonly property int rowCount: 3
+    readonly property real cellSpacing: Theme.spaceMd
     readonly property real cellWidth: Math.max(1, (width - (columnCount - 1) * cellSpacing) / columnCount)
     readonly property real cellHeight: Math.max(1, (height - (rowCount - 1) * cellSpacing) / rowCount)
 
@@ -56,7 +57,7 @@ FocusScope {
         : PpdProfile.profile === "power-saver" ? "Power Saver"
         : "Power Profile"
 
-    component ControlTile: SidebarMorphButton {
+    component ControlTile: Sidebar.SidebarMorphButton {
         id: controlTile
         property string tileIcon: ""
         property string tileLabel: ""
@@ -234,7 +235,6 @@ FocusScope {
         powerActionRequested(action.id)
     }
 
-    // Keep toggle commands serialized and leave navigation close policy to parent.
     function activate(index) {
         if (index >= 0 && index < actions.length) {
             var action = actions[index]
@@ -251,50 +251,28 @@ FocusScope {
         if (index === 12) { actionRequested("settings"); return }
     }
 
-    // Navigate the 5x4 grid: rows 0-1 (1x1), rows 2-3 (1x4 sliders), row 4 (1x2, 1x1, 1x1).
+    // The sliders span the right half. Keep left/right for level changes.
     function moveSelection(dx, dy) {
         keyboardCursor = true
         if (selectedIndex < 8) {
-            var row = Math.floor(selectedIndex / columnCount)
-            var col = selectedIndex % columnCount
-            if (!horizontal && dx < 0 && col === 0) { railFocusRequested(); return }
-            if (dx !== 0) {
-                var nextCol = Math.max(0, Math.min(columnCount - 1, col + dx))
-                selectedIndex = row * columnCount + nextCol
-                preferredColumn = nextCol
-            } else if (dy < 0) {
-                if (row > 0) selectedIndex -= columnCount
-                else if (horizontal) { railFocusRequested(); return }
-            } else if (dy > 0) {
-                if (row === 0) selectedIndex += columnCount
-                else selectedIndex = 8
-            }
-            return
-        }
-        if (selectedIndex === 8) {
-            if (dy < 0) selectedIndex = 4 + Math.max(0, Math.min(3, preferredColumn))
-            else if (dy > 0) selectedIndex = 9
-            else if (dx !== 0) queueLevel("brightness", displayBrightness + dx * 5)
-            return
-        }
-        if (selectedIndex === 9) {
+            const row = Math.floor(selectedIndex / actionColumns)
+            const col = selectedIndex % actionColumns
+            preferredColumn = col
+            if (dx > 0 && col === actionColumns - 1) selectedIndex = 8 + row
+            else if (dx !== 0) {
+                preferredColumn = Math.max(0, col + dx)
+                selectedIndex = row * actionColumns + preferredColumn
+            } else if (row + dy === 2) selectedIndex = 10
+            else if (row + dy >= 0) selectedIndex += dy * actionColumns
+        } else if (selectedIndex < 10) {
             if (dy < 0) selectedIndex = 8
-            else if (dy > 0) selectedIndex = preferredColumn <= 1 ? 10 : (preferredColumn === 2 ? 11 : 12)
-            else if (dx !== 0) queueLevel("volume", displayVolume + dx * 5)
-            return
-        }
-        if (dx < 0) {
-            if (selectedIndex === 10) {
-                if (!horizontal) railFocusRequested()
-                return
-            }
-            selectedIndex -= 1
-            preferredColumn = selectedIndex === 10 ? 0 : 2
-        } else if (dx > 0 && selectedIndex < 12) {
-            selectedIndex += 1
-            preferredColumn = selectedIndex === 11 ? 2 : 3
+            else if (dy > 0) selectedIndex = selectedIndex === 8 ? 9 : 11
+            else if (selectedIndex === 8) queueLevel("brightness", displayBrightness + dx * 5)
+            else queueLevel("volume", displayVolume + dx * 5)
         } else if (dy < 0) {
-            selectedIndex = 9
+            selectedIndex = selectedIndex === 10 ? actionColumns + preferredColumn : 9
+        } else if (dx !== 0) {
+            selectedIndex = Math.max(10, Math.min(12, selectedIndex + dx))
         }
     }
 
@@ -323,7 +301,7 @@ FocusScope {
     Keys.onSpacePressed: event => { keyboardCursor = true; activate(selectedIndex); event.accepted = true }
     Keys.onEscapePressed: event => {
         if (powerMenuOpen) { closePowerMenu(true); event.accepted = true; return }
-        closeRequested(true)
+        closeRequested()
         event.accepted = true
     }
 
@@ -352,13 +330,12 @@ FocusScope {
         onExited: Audio.refresh()
     }
 
-    Column {
+    Item {
         anchors.fill: parent
-        spacing: root.cellSpacing
 
         Grid {
-            width: parent.width
-            columns: root.columnCount
+            width: root.halfWidth
+            columns: root.actionColumns
             spacing: root.cellSpacing
 
             Repeater {
@@ -375,16 +352,17 @@ FocusScope {
                     focused: cursor
                     onClicked: {
                         root.selectedIndex = index
-                        root.preferredColumn = index % root.columnCount
+                        root.preferredColumn = index % root.actionColumns
                         root.activate(index)
                     }
                 }
             }
         }
 
-        SidebarControlSlider {
+        ControlSlider {
             id: brightnessSlider
-            width: parent.width
+            anchors.right: parent.right
+            width: root.halfWidth
             height: root.cellHeight
             title: "Backlight"
             icon: root.backlightAvailable ? root.brightnessIcon : ""
@@ -399,9 +377,11 @@ FocusScope {
             }
         }
 
-        SidebarControlSlider {
+        ControlSlider {
             id: volumeSlider
-            width: parent.width
+            anchors.right: parent.right
+            y: root.cellHeight + root.cellSpacing
+            width: root.halfWidth
             height: root.cellHeight
             title: "Volume"
             icon: root.volumeIcon
@@ -423,16 +403,17 @@ FocusScope {
 
         Row {
             id: bottomRow
+            anchors.bottom: parent.bottom
             width: parent.width
             height: root.cellHeight
             spacing: root.cellSpacing
 
             Item {
                 id: powerAnchor
-                width: root.cellWidth * 2 + root.cellSpacing
+                width: root.halfWidth
                 height: root.cellHeight
 
-                SidebarMorphButton {
+                Sidebar.SidebarMorphButton {
                     id: powerButton
                     readonly property bool cursor: root.keyboardCursor && root.activeFocus && root.selectedIndex === 10
                     anchors.fill: parent
@@ -488,6 +469,7 @@ FocusScope {
             }
 
             ControlTile {
+                width: root.cellWidth * 2 + root.cellSpacing
                 readonly property bool cursor: root.keyboardCursor && root.activeFocus && root.selectedIndex === 11
                 tileIcon: root.powerProfileIcons[PpdProfile.profile] || ""
                 tileLabel: PpdProfile.profile !== "" ? ("Power Profile: " + root.powerProfileLabel) : "Power Profile"
@@ -502,6 +484,7 @@ FocusScope {
             }
 
             ControlTile {
+                width: root.cellWidth * 2 + root.cellSpacing
                 readonly property bool cursor: root.keyboardCursor && root.activeFocus && root.selectedIndex === 12
                 tileIcon: "󰒓"
                 tileLabel: "Settings"
@@ -526,15 +509,13 @@ FocusScope {
         onClicked: root.closePowerMenu(false)
     }
 
-    // Keep the droplist inside the NavigationLayer visual tree so safe-zone hover stays continuous.
     Rectangle {
         id: powerMenu
         z: 50
         x: bottomRow.x + powerAnchor.x
-        y: bottomRow.y - height - 8
-        width: Math.min(root.width, Math.max(powerAnchor.width, Math.round(root.width * 0.64)))
-        height: Math.min(Math.max(140, root.height - root.cellHeight - 24),
-            root.powerActions.length * 48 + Math.max(0, root.powerActions.length - 1) * 5 + 20)
+        y: bottomRow.y - height - root.cellSpacing
+        width: root.width
+        height: Math.min(Theme.actionLayerPowerHeight, bottomRow.y - root.cellSpacing) * 0.60
         color: Theme.isLight ? Theme.hoverMuted : Theme.surfaceSubtle(1.18)
         radius: Theme.largeRadius
         border.width: 2
@@ -558,7 +539,7 @@ FocusScope {
             }
         }
 
-        // Absorb hover across list margins and row spacing so underlying tiles stay unhovered.
+        // Keep hover off the underlying tiles between power actions.
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
@@ -568,20 +549,24 @@ FocusScope {
 
         ListView {
             id: powerList
+            objectName: "control-center-power-list"
+            orientation: ListView.Horizontal
             z: 1
             anchors {
                 fill: parent
-                margins: 10
+                margins: Theme.spaceSm
             }
             clip: true
             focus: root.powerMenuOpen
-            spacing: 5
+            spacing: Theme.actionLayerPowerSpacing
             model: root.powerActions
             currentIndex: 0
             boundsBehavior: Flickable.StopAtBounds
 
-            Keys.onUpPressed: event => { decrementCurrentIndex(); event.accepted = true }
-            Keys.onDownPressed: event => { incrementCurrentIndex(); event.accepted = true }
+            Keys.onLeftPressed: event => { decrementCurrentIndex(); event.accepted = true }
+            Keys.onRightPressed: event => { incrementCurrentIndex(); event.accepted = true }
+            Keys.onUpPressed: event => { event.accepted = true }
+            Keys.onDownPressed: event => { event.accepted = true }
             Keys.onEscapePressed: event => { root.closePowerMenu(true); event.accepted = true }
             Keys.onReturnPressed: event => { root.triggerPowerIndex(currentIndex); event.accepted = true }
             Keys.onEnterPressed: event => { root.triggerPowerIndex(currentIndex); event.accepted = true }
@@ -597,13 +582,14 @@ FocusScope {
                 z: 0
             }
 
-            delegate: SidebarMorphButton {
+            delegate: Sidebar.SidebarMorphButton {
                 id: powerItem
                 required property var modelData
                 required property int index
                 z: 1
-                width: powerList.width
-                height: 48
+                width: Math.max(1, (powerList.width - (powerList.count - 1) * powerList.spacing) / powerList.count)
+                height: powerList.height
+                Accessible.name: modelData.label
                 radius: Theme.radius
                 selected: powerList.currentIndex === index
                 focused: selected
@@ -624,27 +610,27 @@ FocusScope {
                 onHoveredChanged: if (hovered) powerList.currentIndex = index
                 onClicked: root.triggerPowerIndex(index)
 
-                Row {
-                    anchors {
-                        left: parent.left
-                        leftMargin: 14
-                        right: parent.right
-                        rightMargin: 14
-                        verticalCenter: parent.verticalCenter
-                    }
-                    spacing: 14
+                Column {
+                    anchors.centerIn: parent
+                    width: parent.width
+                    spacing: Theme.actionLayerPowerTileSpacing
+
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.horizontalCenter: parent.horizontalCenter
                         text: powerItem.modelData.icon
                         font.family: Theme.fontFamily
-                        font.pixelSize: Math.max(20, Math.round(Theme.fontSize * 1.5))
+                        font.pixelSize: Theme.fontSize * Theme.actionLayerPowerIconFactor
                         color: powerItem.foreground
                     }
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
                         text: powerItem.modelData.label
                         font.family: Theme.fontFamily
-                        font.pixelSize: Math.max(13, Math.round(Theme.fontSize * 1.05))
+                        font.pixelSize: Theme.fontSize + 1
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: Theme.fontSize - 2
+                        elide: Text.ElideRight
                         font.weight: powerItem.selected ? Font.DemiBold : Font.Normal
                         color: powerItem.foreground
                     }
@@ -653,7 +639,7 @@ FocusScope {
         }
     }
 
-    SidebarControlTooltip {
+    ControlTooltip {
         id: controlTooltip
         boundsItem: root
         target: root.hoveredTooltipTarget

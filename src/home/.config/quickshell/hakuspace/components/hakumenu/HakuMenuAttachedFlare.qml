@@ -31,7 +31,7 @@ Item {
     property var capturedAnchor: null
     // Keep the outgoing profile until its visual close completes.
     property string renderTab: "hakumenu"
-    readonly property bool taskManagerTab: renderTab === "taskManager"
+    readonly property bool embeddedPage: renderTab === "taskManager" || renderTab === "controlCenter"
     readonly property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
     readonly property real controlHeight: bottomAttached ? ScreenGeometry.bottomHostControlHeight : 0
     // Taskbar return input lives below the popup, inside the published center lane.
@@ -48,19 +48,16 @@ Item {
     readonly property real effectiveBottomHostReservation: taskbarRevealed
         ? ScreenGeometry.taskbarHeight : ScreenGeometry.bottomHostReservation()
     readonly property real effectiveLeftInset: leftBarRevealed ? ScreenGeometry.leftBarWidth : ScreenGeometry.leftInset
-    readonly property var taskSize: Geometry.attachedTaskSize(screenWidth, screenHeight,
-        effectiveLeftInset, ScreenGeometry.rightInset,
-        bottomAttached ? effectiveBottomHostReservation + controlHeight : effectiveTopChrome,
-        bottomAttached ? effectiveTopChrome : ScreenGeometry.bottomInset, 0, Theme)
     readonly property real targetMenuWidth: Geometry.targetWidth(screenWidth, renderTab, UiState.hakuMenuMode,
         effectiveLeftInset, ScreenGeometry.rightInset, Theme)
-    readonly property real maxMenuWidth: taskManagerTab ? taskSize.width
+    readonly property real maxMenuWidth: embeddedPage ? targetMenuWidth
         : Math.max(targetMenuWidth, root.screenWidth * Theme.hakuMenuMaxWidthRatio)
     // Grow General editing within the existing top/bottom output reservations.
     readonly property real availableMenuHeight: Math.max(1, screenHeight
         - (bottomAttached ? effectiveBottomHostReservation + controlHeight : effectiveTopChrome)
         - (bottomAttached ? effectiveTopChrome : ScreenGeometry.bottomInset))
-    readonly property real menuHeight: taskManagerTab ? taskSize.height
+    readonly property real menuHeight: embeddedPage
+        ? Geometry.attachedPageHeight(screenHeight, renderTab, availableMenuHeight, Theme)
         : Math.min(Math.max(root.screenHeight * Theme.hakuMenuHeightRatio, Theme.hakuMenuMinHeight || 0, menu.editorHeight), availableMenuHeight)
     readonly property real surfaceHeight: menuHeight + controlHeight
     readonly property real menuTop: bottomAttached ? (screenHeight - effectiveBottomHostReservation) : effectiveTopChrome

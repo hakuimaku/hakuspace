@@ -59,6 +59,7 @@ import "components/actionmenu" as Action''')
         implicitWidth: 640
         implicitHeight: 540
         Menu.HakuMenuRoot {
+            id: menuRoot
             anchors.fill: parent
             screenName: Quickshell.screens[0]?.name ?? ""
             panelOpen: mountMenu
@@ -91,6 +92,23 @@ import "components/actionmenu" as Action''')
             bottomMenu = bottom
             menuFocus = focused
             page = tab
+        }
+        function controlGrid(): string {
+            const grid = menuRoot.controlCenter
+            return JSON.stringify(grid ? [menuRoot.tabIndex, grid.columnCount, grid.rowCount,
+                grid.actions.length, grid.servicesSubscribed, grid.width > grid.height] : [])
+        }
+        function powerRow(open: bool): string {
+            const grid = menuRoot.controlCenter
+            if (open) grid.openPowerMenu()
+            let list
+            for (const child of grid.children) {
+                list = child.children.find(item => item.objectName === "control-center-power-list")
+                if (list) break
+            }
+            const last = list.itemAtIndex(list.count - 1)
+            return JSON.stringify([grid.powerMenuOpen, list.currentIndex, list.activeFocus, list.count,
+                list.parent.width === grid.width, last?.y === 0 && Math.abs(last.x + last.width - list.width) < 1])
         }
         function visualAction(mounted: bool) { mountAction = mounted }
         function visualActionClose() { action.beginCloseAnimation() }
@@ -250,6 +268,35 @@ class SettingsVisualTests(unittest.TestCase):
         rows.append({"host":"dock", "autohide_reveal":shown,"full":full,"intermediate":middle,"rest":zero})
         if path := os.environ.get("VISUAL_DOCK_EVIDENCE"):
             Path(path).write_text(json.dumps(rows, indent=2))
+
+    def test_control_center_tab(self):
+        f = self.fixture()
+        for style, bottom in (("underline", "false"), ("pill", "true")):
+            if style == "pill":
+                f.set_document(chrome={"hakuMenuTabStyle": style})
+            f.call("visualMenu", "true", bottom, "false", "controlCenter")
+            self.assertEqual(json.loads(f.call("controlGrid")), [1, 8, 3, 8, True, True])
+            self.assertEqual(f.effective(TAB, style)["observed"]["consumer"][0]["page"], "controlCenter")
+            f.call("visualMenu", "true", bottom, "false", "taskManager")
+            self.assertEqual(json.loads(f.call("controlGrid")), [])
+            self.assertEqual(f.effective(TAB, style)["observed"]["consumer"][0]["page"], "performance")
+
+    def test_control_center_power_row(self):
+        f = self.fixture()
+        f.call("visualMenu", "true", "false", "true", "controlCenter")
+        keyboard = f.root / "tests/support/fixtures/wayland_keyboard.py"
+        f.call("powerRow", "true")
+
+        def row():
+            return json.loads(f.call("powerRow", "false"))
+
+        f.wait_for(lambda: row() == [True, 0, True, 6, True, True], "six horizontal power actions")
+        with subprocess.Popen([sys.executable, "-B", str(keyboard)], env=f.env,
+                              stdin=subprocess.PIPE, text=True) as keys:
+            for code, expected in ((106, [True, 1]), (105, [True, 0]), (1, [False, 0])):
+                keys.stdin.write(f"key {code}\n")
+                keys.stdin.flush()
+                f.wait_for(lambda: row()[:2] == expected, f"power key {code}")
 
     def test_tab_styles_mount_and_noop(self):
         f = self.fixture()

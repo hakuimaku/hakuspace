@@ -297,8 +297,8 @@ Item {
     readonly property real sidebarToolX: horizontalSidebar ? sidebarBodyX : sidebarBodyWidth + 30
     readonly property real sidebarToolY: Math.max(0, Math.min(horizontalSidebar ? sidebarBodyHeight + 30 : sidebarBodyY + 40,
         modelData.height - sidebarToolPreferredHeight - 12))
-    readonly property real sidebarToolPreferredWidth: renderedSidebarTool === "controlCenter" ? 540 : 460
-    readonly property real sidebarToolPreferredHeight: renderedSidebarTool === "controlCenter" ? 540 : 360
+    readonly property real sidebarToolPreferredWidth: 460
+    readonly property real sidebarToolPreferredHeight: 360
     readonly property real sidebarToolWidth: Math.max(1, Math.min(sidebarToolPreferredWidth,
         modelData.width - sidebarToolX - 12))
     readonly property real sidebarToolHeight: Math.max(1, Math.min(sidebarToolPreferredHeight,
@@ -444,33 +444,6 @@ Item {
     // Activate the rail cursor without changing hover state.
     function activateSidebarSelection() {
         toggleSidebarTool(sidebarSurface.tools[sidebarSelectedIndex].key, true)
-    }
-
-    // Keep dispatch in the parent so closing the tool cannot cancel its command.
-    function runControlCenterAction(key) {
-        if (key === "settings") {
-            if (sidebarToolOpen) closeSidebarTool()
-            if (sidebarExpanded) UiState.cancelNavigationHandoff()
-            UiState.openSettings(modelData.name)
-            return
-        }
-        if (key === "wallpaper") {
-            if (sidebarToolOpen) closeSidebarTool()
-            if (sidebarExpanded) UiState.cancelNavigationHandoff()
-            UiState.openWallpaperWorkspace(modelData.name)
-        }
-    }
-
-    function runPowerAction(id) {
-        if (id === "logout") {
-            if (sidebarToolOpen) closeSidebarTool()
-            if (sidebarExpanded) UiState.cancelNavigationHandoff()
-            UiState.openActionMenu(modelData.name, "exit")
-            return
-        }
-        if (["suspend", "reboot", "poweroff", "hibernate", "lock"].indexOf(id) < 0) return
-        UiState.closeNavigation()
-        Qt.callLater(function() { Quickshell.execDetached([Env.binDir + "/power_ctl.sh", id]) })
     }
 
     function requestClose() {
@@ -1189,13 +1162,10 @@ Item {
             y: root.mapY(root.sidebarToolY, sidebarToolLayer.height)
             targetWidth: root.sidebarToolWidth
             targetHeight: root.sidebarToolHeight
-            title: root.renderedSidebarTool === "controlCenter" ? "Control Center"
-                : root.renderedSidebarTool === "clipboard" ? "Clipboard" : ""
+            title: root.renderedSidebarTool === "clipboard" ? "Clipboard" : ""
             showHeader: root.renderedSidebarTool === "clipboard"
-            icon: root.renderedSidebarTool === "controlCenter" ? "󰀻"
-                : root.renderedSidebarTool === "clipboard" ? "󰅌" : ""
-            toolContent: root.renderedSidebarTool === "controlCenter" ? controlCenterContent
-                : root.renderedSidebarTool === "clipboard" ? clipboardContent : null
+            icon: root.renderedSidebarTool === "clipboard" ? "󰅌" : ""
+            toolContent: root.renderedSidebarTool === "clipboard" ? clipboardContent : null
             focusContent: !root.sidebarKeyboardMode && UiState.ownsInteraction("navigation", root.modelData.name)
             open: root.panelOpen && root.sidebarExpanded && root.sidebarToolOpen && !root.closing && !root.dashboardVisuallyActive
             z: 28
@@ -1221,17 +1191,6 @@ Item {
             z: 100
         }
 
-        Component {
-            id: controlCenterContent
-            Sidebar.SidebarControlCenter {
-                horizontal: root.horizontalSidebar
-                keyboardCursor: root.keyboardLease
-                onRailFocusRequested: root.closeSidebarTool(true)
-                onCloseRequested: keyboard => root.requestClose()
-                onActionRequested: key => root.runControlCenterAction(key)
-                onPowerActionRequested: id => root.runPowerAction(id)
-            }
-        }
         Component {
             id: clipboardContent
             Sidebar.SidebarClipboard {
@@ -1485,7 +1444,7 @@ Item {
             }
             Keys.onEscapePressed: event => {
                 if (root.dashboardExpanded && root.dashboardInputActive) keyHandler.forceActiveFocus()
-                else if (root.sidebarToolOpen && root.activeSidebarTool !== "controlCenter") root.closeSidebarTool(true)
+                else if (root.sidebarToolOpen) root.closeSidebarTool(true)
                 else root.requestClose()
                 event.accepted = true
             }

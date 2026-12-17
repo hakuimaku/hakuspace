@@ -125,41 +125,29 @@ Rectangle {
                 anchors.margins: 8
                 spacing: 5
 
-                // Miniature Menu / Performance tabs.
                 Row {
+                    id: previewTabs
                     width: parent.width
                     spacing: 6
-                    Column {
-                        width: (parent.width - 6) / 2
-                        spacing: 3
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: 24
-                            height: 3
-                            radius: 1.5
-                            color: Theme.accent
-                        }
-                        Rectangle {
-                            width: parent.width
-                            height: 1.5
-                            radius: 0.75
-                            color: Theme.accent
-                        }
-                    }
-                    Column {
-                        width: (parent.width - 6) / 2
-                        spacing: 3
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: 30
-                            height: 3
-                            radius: 1.5
-                            color: Qt.alpha(Theme.fg, 0.32)
-                        }
-                        Rectangle {
-                            width: parent.width
-                            height: 1
-                            color: Qt.alpha(Theme.fg, 0.12)
+                    Repeater {
+                        model: UiState.hakuPanelTabs
+                        Column {
+                            required property int index
+                            width: (previewTabs.width - previewTabs.spacing * (UiState.hakuPanelTabs.length - 1)) / UiState.hakuPanelTabs.length
+                            spacing: 3
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: Math.min(parent.width, parent.index === 0 ? 24 : 30)
+                                height: 3
+                                radius: 1.5
+                                color: parent.index === 0 ? Theme.accent : Qt.alpha(Theme.fg, 0.32)
+                            }
+                            Rectangle {
+                                width: parent.width
+                                height: parent.index === 0 ? 1.5 : 1
+                                radius: 0.75
+                                color: parent.index === 0 ? Theme.accent : Qt.alpha(Theme.fg, 0.12)
+                            }
                         }
                     }
                 }

@@ -229,6 +229,8 @@ QtObject {
     readonly property real hakuMenuThemeWidthRatio: 0.36
     readonly property real hakuMenuMaxWidthRatio: 0.42
     readonly property real hakuMenuHeightRatio: 0.42
+    readonly property real controlCenterWidthRatio: 0.45
+    readonly property real controlCenterHeightRatio: 0.44
     readonly property real taskManagerMiniWidthRatio: 0.43
     readonly property real taskManagerMiniHeightRatio: 0.398
     readonly property real taskManagerMiniLeftColumnRatio: 0.34

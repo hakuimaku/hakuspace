@@ -157,6 +157,7 @@ QtObject {
     property var appMenu: null
     property var notificationPanel: null
     // Select the root page independently of HakuMenu's retained submode.
+    readonly property var hakuPanelTabs: ["hakumenu", "controlCenter", "taskManager"]
     property string hakuPanelTab: "hakumenu"
     onHakuPanelTabChanged: {
         if (activePanel === "hakumenu") SoundEffects.play("tab.switch")
@@ -203,11 +204,12 @@ QtObject {
     signal taskManagerClosing(string screenName)
     signal taskManagerFocusRequested(string screenName)
     readonly property string hakuMenuTabLabel: hakuPanelTab === "taskManager" ? "Performance"
+                                                   : hakuPanelTab === "controlCenter" ? "Hub"
                                                    : hakuMenuMode === "general" ? "General"
                                                    : hakuMenuMode === "drun" ? "Drun"
                                                    : hakuMenuMode === "theme" ? "Theme"
                                                    : ""
-    readonly property string hakuMenuBreadcrumb: hakuPanelTab === "taskManager"
+    readonly property string hakuMenuBreadcrumb: hakuPanelTab !== "hakumenu"
                                                   ? hakuMenuTabLabel
                                                   : (hakuMenuSelectionLabel.length > 0
                                                      ? hakuMenuTabLabel + " → " + hakuMenuSelectionLabel
@@ -420,7 +422,7 @@ QtObject {
 
     // Switch root pages without changing the panel or HakuMenu submode.
     function setHakuPanelTab(tab) {
-        if (tab !== "hakumenu" && tab !== "taskManager") return
+        if (hakuPanelTabs.indexOf(tab) < 0) return
         hakuPanelTab = tab
     }
 

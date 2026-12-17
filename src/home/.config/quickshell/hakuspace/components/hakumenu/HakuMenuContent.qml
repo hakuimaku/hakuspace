@@ -203,7 +203,7 @@ Item {
                 }
                 Keys.onRightPressed: event => {
                     if (event.modifiers & Qt.ControlModifier) {
-                        UiState.setHakuPanelTab("taskManager")
+                        UiState.setHakuPanelTab("controlCenter")
                     } else if (!(event.modifiers & Qt.AltModifier)) {
                         menu.moveTab(1)
                     }
