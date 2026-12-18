@@ -4,13 +4,14 @@ import "../../services"
 
 Item {
     id: root
+    property bool flatEdge: false
     // Small concave feet join the slanted sides to the bottom attachment edge.
-    readonly property real baseFlareRadius: Math.min(Theme.radius / 2, height / 8)
+    readonly property real baseFlareRadius: flatEdge ? 0 : Math.min(Theme.radius / 2, height / 8)
     // Keep the slant and feet inside the existing horizontal safe envelope.
-    readonly property real sideSlope: Math.min(Theme.hugRadius - baseFlareRadius, height / 2)
+    readonly property real sideSlope: flatEdge ? 0 : Math.min(Theme.hugRadius - baseFlareRadius, height / 2)
     readonly property real topInset: sideSlope + baseFlareRadius
     // Round the upper vertices without consuming the straight portions of short sides.
-    readonly property real cornerRadius: Math.min(Theme.radius, height / 4, width / 4)
+    readonly property real cornerRadius: flatEdge ? 0 : Math.min(Theme.radius, height / 4, width / 4)
     // Place curve endpoints equally far along each slanted edge.
     readonly property real sideStepX: cornerRadius * sideSlope / Math.max(1, Math.hypot(sideSlope, height))
     readonly property real sideStepY: cornerRadius * height / Math.max(1, Math.hypot(sideSlope, height))
@@ -19,6 +20,7 @@ Item {
     readonly property color sc: Theme.workareaShadowColor
     readonly property string openContourPath: {
         if (width <= 0.5 || height <= 0.5) return ""
+        if (flatEdge) return "M 0 0 L " + width + " 0"
         var x1 = baseFlareRadius + flareStepX
         var y1 = height - baseFlareRadius
         var x2 = topInset - sideStepX

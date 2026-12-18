@@ -15,17 +15,35 @@ Item {
     readonly property bool enabledDock: !!modelData && ChromeLayout.dockbarActive
     readonly property bool keepMounted: enabledDock || (ChromeLayout.statusBarMode && morph.height > 0)
     readonly property bool always: ShellSettingsStore.dockVisibilityMode === "always"
+    readonly property string activeWorkspaceName: {
+        if (!modelData || !WM.workspaces) return ""
+        var ws = WM.workspaces.find(function(item) { return !item.special && item.active && item.output === modelData.name })
+        return ws ? String(ws.name) : ""
+    }
+    readonly property bool hasMaximized: !!modelData && (
+        ToplevelManager.toplevels.values.some(w =>
+            w.maximized && !w.fullscreen && (w.activated || ToplevelManager.activeToplevel === w)
+            && (w.screens.length === 0 || w.screens.includes(root.modelData) || w.screens.some(s => s.name === root.modelData.name)))
+        || (HyprlandWindowActions.shared && HyprlandWindowActions.windows.some(row =>
+            row.maximized && !row.fullscreen && !row.minimized && !row.special
+            && row.monitor === root.modelData.name
+            && (!root.activeWorkspaceName || String(row.workspace) === root.activeWorkspaceName)))
+    )
+    readonly property bool maximizedExpanded: enabledDock && hasMaximized
     readonly property int iconSize: ShellSettingsStore.dockIconSize
     // Four pixels above the item; indicators keep two pixels below them.
     readonly property real targetHeight: ScreenGeometry.dockbarHeight
     // Follow frame reservations explicitly without consuming the Dock's own zone.
     readonly property real bottomInset: ScreenGeometry.bottomInset
     readonly property real sideInset: ScreenGeometry.leftInset
+    readonly property real dockLeftMargin: maximizedExpanded && ChromeLayout.leftBarMode ? ScreenGeometry.contentLeftEdge : sideInset
+    readonly property real dockRightMargin: sideInset
     readonly property real horizontalPadding: 24
     // A removed output becomes null before its Variants delegate is destroyed.
     readonly property real targetWidth: modelData
-        ? Math.min(Math.max(0, ScreenGeometry.dockWidthLimit(modelData.width)),
-            appContent.contentWidth + horizontalPadding * 2) : 0
+        ? (maximizedExpanded ? Math.max(0, modelData.width - dockLeftMargin - dockRightMargin)
+            : Math.min(Math.max(0, ScreenGeometry.dockWidthLimit(modelData.width)),
+                appContent.contentWidth + horizontalPadding * 2)) : 0
     // Only the owning output hides its Dock while the bottom menu or Agent layer is open.
     readonly property bool menuOwned: enabledDock && UiState.activePanel === "hakumenu"
         && UiState.hakuMenuSource === "dockbar" && UiState.hakuMenuScreenName === modelData.name
@@ -44,8 +62,8 @@ Item {
     property string registeredOutput: ""
     readonly property var triggerRect: Geometry.trigger(dockWindow.width, dockWindow.height)
     readonly property var safeRect: Geometry.envelope(dockWindow.width, dockWindow.height,
-        targetWidth + Theme.hugRadius * 2, targetHeight + bottomInset,
-        morph.width + Theme.hugRadius * 2, morph.height + bottomInset, appContent.headroom)
+        targetWidth + (maximizedExpanded ? 0 : Theme.hugRadius * 2), targetHeight + bottomInset,
+        morph.width + (maximizedExpanded ? 0 : Theme.hugRadius * 2), morph.height + bottomInset, appContent.headroom)
     readonly property var safeZones: shown ? [triggerRect, safeRect] : []
     // Release compact input immediately while its closing frames finish.
     onEnabledDockChanged: {
@@ -186,8 +204,8 @@ Item {
         WlrLayershell.namespace: "hakuspace-dock"
         WlrLayershell.keyboardFocus: root.shown ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
-        margins.left: root.sideInset
-        margins.right: root.sideInset
+        margins.left: root.dockLeftMargin
+        margins.right: root.dockRightMargin
         visible: ChromeLayout.statusBarMode && (root.enabledDock || morph.height > 0)
         color: "transparent"
         implicitHeight: Math.ceil(root.targetHeight + appContent.headroom + 64)
@@ -226,6 +244,7 @@ Item {
         }
         Dock.DockFlareSurface {
             id: surface
+            flatEdge: root.maximizedExpanded
             x: (dockWindow.width - width) / 2
             y: dockWindow.height - root.bottomInset - height
             width: morph.width
@@ -245,11 +264,11 @@ Item {
             enabled: !root.overlayOwned
             opacity: root.menuOwned ? 0 : 1
             bottomInset: root.bottomInset
-            sideInset: root.sideInset
+            sideInset: root.dockLeftMargin
             targetHeight: root.targetHeight
             safeRect: root.safeRect
             visualHeight: morph.height
-            viewportLimit: Math.max(0, morph.width - root.horizontalPadding * 2) + hoverPadding * 2
+            viewportLimit: Math.max(0, (root.maximizedExpanded ? Math.min(morph.width, ScreenGeometry.dockWidthLimit(root.modelData ? root.modelData.width : 0)) : morph.width) - root.horizontalPadding * 2) + hoverPadding * 2
             pointerX: hover.hovered ? hover.point.position.x : NaN
             pointerY: hover.hovered ? hover.point.position.y : NaN
         }
