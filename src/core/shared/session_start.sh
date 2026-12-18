@@ -129,6 +129,9 @@ startup_once() {
     # could restart services that already own desktop resources.
     load_state 9>&- || return 1
     exec >>"$runtime/hakuspace/session-start.log" 2>&1 || return 1
+    if [[ "${wm,,}" == hyprland && -x "$HAKU_BIN_DIR/hyprland_mode_ctl.sh" ]]; then
+        run_optional "$HAKU_BIN_DIR/hyprland_mode_ctl.sh" reconcile 9>&-
+    fi
     printf '%s\n' "$identity" > "$claim" || return 1
 
     # Keep the flock in this shell so the launched services cannot inherit it.

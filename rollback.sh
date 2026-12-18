@@ -96,7 +96,7 @@ clear_managed_destinations() {
                 local target
                 target="$(readlink "$link")"
                 if [[ "$target" == *"/hakuspace/src/"* ]]; then
-                    rm -f "$link"
+                    rm -f "$link" || return 1
                 fi
             done < <(find "$destination" -type l -print0)
 
@@ -106,13 +106,14 @@ clear_managed_destinations() {
             local target
             target="$(readlink "$destination")"
             if [[ "$target" == *"/hakuspace/src/"* ]]; then
-                rm -f "$destination"
+                rm -f "$destination" || return 1
                 continue
             fi
         fi
 
         if [[ -e "$destination" || -L "$destination" ]]; then
-            backup_item "$destination"
+            backup_item "$destination" || return 1
+            [[ ! -e "$destination" && ! -L "$destination" ]] || return 1
         fi
     done
 }
@@ -131,32 +132,32 @@ restore_item() {
         local target
         target="$(readlink "$destination")"
         if [[ "$target" == *"/hakuspace/src/"* ]]; then
-            rm -f "$destination"
+            rm -f "$destination" || return 1
         fi
     fi
 
     if [[ -L "$source_item" ]]; then
-        ensure_dir "$(dirname "$destination")"
-        ln -sfn "$(readlink "$source_item")" "$destination"
+        ensure_dir "$(dirname "$destination")" || return 1
+        ln -sfn "$(readlink "$source_item")" "$destination" || return 1
     elif [[ -d "$source_item" ]]; then
-        ensure_dir "$destination"
+        ensure_dir "$destination" || return 1
         local prev_shopt
         prev_shopt="$(shopt -p dotglob nullglob)"
         shopt -s dotglob nullglob
         for item in "$source_item"/*; do
-            restore_item "$item"
+            restore_item "$item" || { eval "$prev_shopt"; return 1; }
         done
         eval "$prev_shopt"
     else
-        ensure_dir "$(dirname "$destination")"
+        ensure_dir "$(dirname "$destination")" || return 1
         # Force remove if it's still a symlink to prevent cp dereferencing
         if [[ -L "$destination" ]]; then
-            rm -f "$destination"
+            rm -f "$destination" || return 1
         fi
-        cp -f "$source_item" "$destination"
+        cp -f "$source_item" "$destination" || return 1
     fi
 
-    ((restored_count++))
+    ((restored_count+=1))
 }
 
 restore_backup() {
@@ -169,7 +170,7 @@ restore_backup() {
     local restored_count=0
 
     build_managed_destinations
-    clear_managed_destinations
+    clear_managed_destinations || return 1
 
     while IFS= read -r -d '' source_item; do
         relative_path="${source_item#$SELECTED_BACKUP/}"
@@ -182,13 +183,13 @@ restore_backup() {
                 if [[ "$relative_path" == ".config" ]] && is_once_config "$child_item"; then
                     continue
                 fi
-                restore_item "$child_item"
+                restore_item "$child_item" || return 1
             done < <(find "$source_item" -mindepth 1 -maxdepth 1 -print0)
         else
             if [[ "$relative_path" == .config/* ]] && is_once_config "$source_item"; then
                 continue
             fi
-            restore_item "$source_item"
+            restore_item "$source_item" || return 1
         fi
     done < <(find "$SELECTED_BACKUP" -mindepth 1 -maxdepth 1 -print0)
 
@@ -196,6 +197,20 @@ restore_backup() {
         log_backup "Current files saved to $BACKUP_DIR"
     fi
 }
+
+mode_state="$HOME/.local/state/hakuspace/hyprland-mode"
+if [[ ${1:-} == --restore-quiesced ]]; then
+    [[ $# -eq 4 && "$2" == "$HOME/.backup/Backup_"* && "${2#"$HOME/.backup/"}" != */*
+        && -d "$2" && "$3" =~ ^[0-9]+$ && "$4" =~ ^[0-9a-f]{32}$
+        && "/proc/$$/fd/$3" -ef "$mode_state/transition.lock" ]] || exit 1
+    grep -Eq '^lock:[[:space:]]+[0-9]+: FLOCK[[:space:]]+ADVISORY[[:space:]]+WRITE[[:space:]]' \
+        "/proc/$$/fdinfo/$3" || exit 1
+    jq -e --arg token "$4" '.phase == "pending" and .token == $token' \
+        "$mode_state/installation-rollback.json" >/dev/null || exit 1
+    SELECTED_BACKUP=$2
+    restore_backup
+    exit $?
+fi
 
 print_rollback_header
 select_backup_dir
@@ -206,7 +221,14 @@ if ! ask_yes_no "===> Restore this backup now?"; then
     exit 0
 fi
 
-restore_backup
+if [[ -e "$mode_state" || -L "$mode_state" || -e "$DEST_BIN/hyprland_mode_ctl.sh" || -L "$DEST_BIN/hyprland_mode_ctl.sh" ]]; then
+    "$SOURCE_CORE/shared/hyprland_mode_ctl.sh" _rollback-installation "$SELECTED_BACKUP" || {
+        log_error "Rollback stopped. Resolve the Window Mode error and retry."
+        exit 1
+    }
+else
+    restore_backup || exit 1
+fi
 
 echo ""
 print_divider

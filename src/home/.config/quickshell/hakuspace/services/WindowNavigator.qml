@@ -11,8 +11,12 @@ QtObject {
     readonly property bool supported: WM.backendName === "hyprland"
     readonly property bool available: supported && !LockState.locked
         && ShellTransitionState.chromeEnabled && !ShellTransitionState.active
-    readonly property var windows: supported ? Model.normalize(Hyprland.toplevels.values, DockApps.lookup) : []
+    readonly property var windows: !supported ? [] : HyprlandWindowActions.shared
+        ? Model.normalizeSnapshot(HyprlandWindowActions.windows, Hyprland.toplevels.values, DockApps.lookup)
+        : Model.normalize(Hyprland.toplevels.values, DockApps.lookup)
     readonly property string focusedAddress: supported && Hyprland.activeToplevel ? Hyprland.activeToplevel.address : ""
+    readonly property string focusedKey: HyprlandWindowActions.shared
+        ? windows.find(function(entry) { return entry.active })?.identity || "" : focusedAddress
     property var mruAddresses: []
     // Session order remains independent from subsequent compositor focus changes.
     property bool active: false
@@ -21,9 +25,12 @@ QtObject {
     property var sessionWindows: []
     property int selectedIndex: -1
     readonly property string selectedAddress: sessionWindows[selectedIndex] ? sessionWindows[selectedIndex].address : ""
+    readonly property string selectedKey: sessionWindows[selectedIndex] ? Model.key(sessionWindows[selectedIndex]) : ""
     property string originAddress: ""
+    property string originKey: ""
     property int previewGeneration: 0
     property string pendingAddress: ""
+    property var pendingTarget: null
 
     // A single Wayland event stream prevents fast Alt release from overtaking open.
     property Loader shortcuts: Loader {
@@ -50,17 +57,17 @@ QtObject {
 
     onAvailableChanged: if (!available) cancel()
     onWindowsChanged: refresh()
-    onFocusedAddressChanged: {
-        mruAddresses = Model.mru(mruAddresses, windows, focusedAddress)
-        if (active && mode === "switcher" && focusedAddress && focusedAddress !== originAddress) cancel()
+    onFocusedKeyChanged: {
+        mruAddresses = Model.mru(mruAddresses, windows, focusedKey)
+        if (active && mode === "switcher" && focusedKey && focusedKey !== originKey) cancel()
     }
 
     // Reflect source changes without injecting new windows into an Alt-Tab cycle.
     function refresh() {
-        mruAddresses = Model.mru(mruAddresses, windows, focusedAddress)
+        mruAddresses = Model.mru(mruAddresses, windows, focusedKey)
         if (!active) return
         var ordered = orderedWindows(mode === "overview")
-        var updated = Model.reconcile(sessionWindows, ordered, mode === "overview", selectedAddress, selectedIndex)
+        var updated = Model.reconcile(sessionWindows, ordered, mode === "overview", selectedKey, selectedIndex)
         sessionWindows = updated.windows
         selectedIndex = updated.index
         if (!sessionWindows.length) cancel()
@@ -68,8 +75,9 @@ QtObject {
 
     // Rank normal and special workspaces around the focused output.
     function orderedWindows(overview) {
+        var workspace = Hyprland.focusedWorkspace
         return Model.ordered(windows, mruAddresses, overview,
-            Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 0, screenName)
+            workspace ? (HyprlandWindowActions.shared ? workspace.name : workspace.id) : 0, screenName)
     }
 
     // Assign one output, preferring the focused monitor over the active window.
@@ -87,11 +95,13 @@ QtObject {
         var screen = ownerScreen()
         if (!screen) return
         pendingAddress = ""
+        pendingTarget = null
         screenName = screen.name
-        originAddress = focusedAddress || mruAddresses[0] || ""
-        mruAddresses = Model.mru(mruAddresses, windows, originAddress)
+        originKey = focusedKey || mruAddresses[0] || ""
+        originAddress = windows.find(function(entry) { return Model.key(entry) === originKey })?.address || ""
+        mruAddresses = Model.mru(mruAddresses, windows, originKey)
         sessionWindows = orderedWindows(requestedMode === "overview")
-        selectedIndex = Math.max(0, sessionWindows.findIndex(function(entry) { return entry.address === originAddress }))
+        selectedIndex = Math.max(0, sessionWindows.findIndex(function(entry) { return Model.key(entry) === originKey }))
         if (requestedMode === "switcher") selectedIndex = Model.cycle(selectedIndex, delta, sessionWindows.length)
         mode = requestedMode
         previewGeneration++
@@ -114,23 +124,33 @@ QtObject {
     function commit() {
         if (!active) return
         var address = selectedAddress
+        var entry = sessionWindows[selectedIndex]
+        var target = entry && entry.stableId ? {epoch: entry.epoch, stableId: entry.stableId} : null
         cancel()
         pendingAddress = address
+        pendingTarget = target
     }
 
     // Hyprland rejects activation until the compositor releases the exclusive layer.
     function activatePending() {
         if (!available || active || !pendingAddress) return
         var address = pendingAddress
+        var target = pendingTarget
         pendingAddress = ""
+        pendingTarget = null
+        if (target) {
+            HyprlandWindowActions.dispatch("activate", target)
+            return
+        }
+        if (!HyprlandWindowActions.nativeAllowed) return
         var entry = windows.find(function(window) { return window.address === address })
         if (!entry) return
         if (entry.waylandToplevel) {
             entry.waylandToplevel.minimized = false
             entry.waylandToplevel.activate()
         } else if (/^(0x)?[0-9a-f]+$/i.test(address)) {
-            var target = "address:0x" + address.replace(/^0x/, "")
-            Hyprland.dispatch(Hyprland.usingLua ? 'hl.dsp.focus({window = "' + target + '"})' : "focuswindow " + target)
+            var selector = "address:0x" + address.replace(/^0x/, "")
+            Hyprland.dispatch(Hyprland.usingLua ? 'hl.dsp.focus({window = "' + selector + '"})' : "focuswindow " + selector)
         }
     }
 
@@ -141,6 +161,7 @@ QtObject {
     function cancel() {
         active = false
         pendingAddress = ""
+        pendingTarget = null
         mode = "closed"
         if (UiState.activePanel === "windowNavigator") UiState.activePanel = ""
     }
@@ -151,6 +172,7 @@ QtObject {
         sessionWindows = []
         selectedIndex = -1
         originAddress = ""
+        originKey = ""
         screenName = ""
     }
 

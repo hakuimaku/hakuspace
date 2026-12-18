@@ -508,6 +508,11 @@ for renderer in "${RENDERERS[@]}"; do
     "render_${renderer}"
 done
 
+if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" && -x "$HAKU_BIN_DIR/hyprland_mode_ctl.sh" ]]; then
+    "$HAKU_BIN_DIR/hyprland_mode_ctl.sh" _publish-titlebar-if-active ||
+        printf '%s\n' 'Titlebar style publication did not complete' >&2
+fi
+
 echo "Generated theme files in: $THEME_RENDER_DIR"
 echo "ACCENT_COLOR=$ACCENT_COLOR"
 echo "FONT_FAMILY=$FONT_FAMILY"

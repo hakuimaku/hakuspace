@@ -613,6 +613,26 @@ def next_window_to_activate(windows, previous_handle=None):
     return windows[(active_idx + 1) % len(windows)]
 
 
+@dataclass(frozen=True)
+class HyprlandAppWindow:
+    handle_id: str
+    epoch: str
+    stable_id: str
+    app_id: str
+    title: str
+    activated: bool
+    minimized: bool
+    minimizable: bool
+
+    @classmethod
+    def from_snapshot(cls, row, epoch):
+        stable = row["stableId"]
+        if not re.fullmatch(r"[0-9a-f]{1,16}", stable):
+            raise ValueError("Invalid Hyprland stable ID")
+        return cls(f"{epoch}:{stable}", epoch, stable, row["appId"], row["title"],
+                   row["activated"], row["minimized"], row["minimizable"])
+
+
 class AppBarController:
     """Own Wayland connection, pin sync, CSS theme, and per-monitor LayerShell windows."""
 
@@ -628,6 +648,14 @@ class AppBarController:
         self.armed_key = None
         self._arm_timer_id = 0
         self._pin_reload_timer = 0
+        self._hypr_timer = 0
+        self._hypr_request = None
+        self._hypr_snapshot = None
+        self._hypr_rows = []
+        self._hypr_signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+        desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":")
+        controller = Path(os.environ.get("HAKU_BIN_DIR", str(Path.home() / ".local/bin"))) / "hyprland_mode_ctl.sh"
+        self._hypr_ctl = str(controller) if self._hypr_signature and (desktop == [""] or "hyprland" in desktop) and os.access(controller, os.X_OK) else None
         self._windows = {}
         self._pixbuf_cache = {}
         self._css_provider = Gtk.CssProvider()
@@ -646,6 +674,57 @@ class AppBarController:
         self._load_pins_sync()
         self._setup_monitors()
         self.rebuild_ui()
+        if self._hypr_ctl:
+            self._hypr_timer = GLib.timeout_add(700, self._poll_hyprland)
+            self._poll_hyprland()
+
+    def _poll_hyprland(self):
+        if self._hypr_request is None:
+            try:
+                self._hypr_request = Gio.Subprocess.new([self._hypr_ctl, "list"], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
+                self._hypr_request.communicate_utf8_async(None, None, self._read_hyprland)
+            except GLib.Error:
+                self._hypr_request = None
+        return GLib.SOURCE_CONTINUE
+
+    def _read_hyprland(self, request, result):
+        self._hypr_request = None
+        try:
+            ok, stdout, _ = request.communicate_utf8_finish(result)
+            if not ok or not request.get_successful():
+                return
+            data = json.loads(stdout)
+            epoch = data["epoch"]
+            if (data["schema"] != 1 or data["session"] != self._hypr_signature
+                    or data["phase"] not in {"inactive", "active", "recovering"}
+                    or epoch != self._hypr_signature and not re.fullmatch(r"[a-f0-9]{32}", epoch)
+                    or data == self._hypr_snapshot):
+                return
+            rows = [HyprlandAppWindow.from_snapshot(row, epoch) for row in data["windows"]]
+        except (GLib.Error, KeyError, TypeError, ValueError):
+            return
+        self._hypr_snapshot = data
+        self._hypr_rows = rows
+        self.rebuild_ui()
+
+    def _toplevels(self):
+        return self._hypr_rows if self._hypr_ctl else self.wlr.list_toplevels()
+
+    def _window_action(self, action, window):
+        if isinstance(window, HyprlandAppWindow):
+            if not self._hypr_snapshot or self._hypr_snapshot["epoch"] != window.epoch:
+                return
+            try:
+                Gio.Subprocess.new([self._hypr_ctl, action, window.epoch, window.stable_id], Gio.SubprocessFlags.NONE)
+            except GLib.Error as error:
+                print(f"[appbar-layer] Hyprland window action: {error}", file=sys.stderr)
+        elif not self._hypr_ctl:
+            if action == "activate":
+                self.wlr.activate(window.handle_id)
+            elif action == "close":
+                self.wlr.close(window.handle_id)
+            else:
+                self.wlr.set_minimized(window.handle_id, action == "minimize")
 
     def _setup_theme_watchers(self):
         self.icon_theme = Gtk.IconTheme.get_default()
@@ -1047,7 +1126,7 @@ class AppBarController:
         return btn
 
     def rebuild_ui(self):
-        toplevels = self.wlr.list_toplevels()
+        toplevels = self._toplevels()
         pinned_slots, unpinned_slots, menu_slot = merge_apps(self.pins, toplevels, self.catalog)
 
         # Keep last focused handle per app and clear stale close arming if app vanished.
@@ -1127,7 +1206,7 @@ class AppBarController:
         win = next_window_to_activate(slot.windows, self.focused_handles.get(slot.key))
         if win is not None:
             self.focused_handles[slot.key] = win.handle_id
-            self.wlr.activate(win.handle_id)
+            self._window_action("activate", win)
 
     def _on_list_drag_motion(self, widget, context, _x, _y, time):
         widget.get_style_context().add_class("is-drop-pin")
@@ -1291,22 +1370,26 @@ class AppBarController:
         _step(0)
 
     def toggle_show_desktop(self):
-        toplevels = self.wlr.list_toplevels()
+        toplevels = self._desktop_toplevels()
         minimize_now, targets = compute_show_desktop_plan(toplevels, self._show_desktop_handles)
         if not targets:
             self._show_desktop_handles.clear()
             return False
-        for hid in targets:
-            self.wlr.set_minimized(hid, minimize_now)
+        for window in toplevels:
+            if window.handle_id in targets:
+                self._window_action("minimize" if minimize_now else "restore", window)
         if minimize_now:
             self._show_desktop_handles = set(targets)
         else:
             self._show_desktop_handles.clear()
         return True
 
+    def _desktop_toplevels(self):
+        return [w for w in self._toplevels() if not isinstance(w, HyprlandAppWindow) or w.minimized or w.minimizable]
+
     def _append_desktop_actions(self, menu):
         minimize_now, targets = compute_show_desktop_plan(
-            self.wlr.list_toplevels(), self._show_desktop_handles
+            self._desktop_toplevels(), self._show_desktop_handles
         )
         sd_label = "Show Desktop" if minimize_now or not targets else "Restore Windows"
         sd_item = Gtk.MenuItem(label=sd_label)
@@ -1364,7 +1447,7 @@ class AppBarController:
         if self.armed_key == slot.key:
             self.disarm_close(rebuild=False)
             for win in slot.windows:
-                self.wlr.close(win.handle_id)
+                self._window_action("close", win)
             self.rebuild_ui()
             return
         self.arm_close(slot.key)
@@ -1416,7 +1499,7 @@ class AppBarController:
                     title = title[:39] + "..."
                 prefix = "▶ " if win.activated else "   "
                 win_item = Gtk.MenuItem(label=f"{prefix}{title}")
-                win_item.connect("activate", lambda _w, hid=win.handle_id: self.wlr.activate(hid))
+                win_item.connect("activate", lambda _w, window=win: self._window_action("activate", window))
                 menu.append(win_item)
 
             if slot.windows:
@@ -1453,7 +1536,7 @@ class AppBarController:
                 close_item = Gtk.MenuItem(label=close_label)
                 close_item.connect(
                     "activate",
-                    lambda _w, wins=list(slot.windows): [self.wlr.close(w.handle_id) for w in wins],
+                    lambda _w, wins=list(slot.windows): [self._window_action("close", w) for w in wins],
                 )
                 menu.append(close_item)
 
@@ -1473,6 +1556,9 @@ class AppBarController:
         if self._pin_reload_timer:
             GLib.source_remove(self._pin_reload_timer)
             self._pin_reload_timer = 0
+        if self._hypr_timer:
+            GLib.source_remove(self._hypr_timer)
+            self._hypr_timer = 0
         for win_info in self._windows.values():
             win_info["window"].destroy()
         self._windows.clear()

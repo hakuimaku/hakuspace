@@ -63,9 +63,9 @@ function merge(pins, groups, lookup) {
 }
 
 // Advance relative to the active window; an inactive group starts with its first window.
-function nextWindow(windows, previous) {
+function nextWindow(windows, previous, identity) {
     if (!windows.length) return null
     var active = windows.findIndex(function(window) { return window.activated })
-    if (active < 0) active = windows.indexOf(previous)
+    if (active < 0) active = identity ? windows.findIndex(function(window) { return identity(window) === previous }) : windows.indexOf(previous)
     return windows[(active + 1) % windows.length]
 }

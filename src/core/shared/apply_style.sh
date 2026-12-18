@@ -26,7 +26,14 @@ fi
 # fi
 
 if haku_backend_is "classic"; then
-    swaync-client --reload-config --reload-css >/dev/null 2>&1 || true
+    # The Classic daemon reads the generated files when it starts. A reload
+    # before it owns the control-center name would request D-Bus activation.
+    if [[ $(timeout -k 1s 2s gdbus call --session --timeout 1 \
+        --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.NameHasOwner org.erikreider.swaync.cc \
+        2>/dev/null) == '(true,)' ]]; then
+        timeout -k 1s 2s swaync-client --reload-config --reload-css >/dev/null 2>&1 || true
+    fi
     if [[ -x "$HAKU_BIN_DIR/appbar_ctl.sh" ]]; then
         "$HAKU_BIN_DIR/appbar_ctl.sh" reload-style >/dev/null 2>&1 || true
     fi

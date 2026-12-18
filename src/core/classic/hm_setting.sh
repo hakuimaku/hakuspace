@@ -14,6 +14,12 @@ spawn() {
 # shellcheck source=/dev/null
 source "${HAKU_BIN_DIR:-$HOME/.local/bin}/haku_theme.sh" || exit 1
 
+desktop=${XDG_CURRENT_DESKTOP:-}
+window_mode_supported=false
+if [[ ${HYPRLAND_INSTANCE_SIGNATURE:-} =~ ^[a-f0-9]{40}_[0-9]+_[0-9]+$ && ( -z $desktop || :${desktop,,}: == *:hyprland:* ) ]]; then
+    window_mode_supported=true
+fi
+
 if [[ $# -eq 0 ]]; then
     cat <<INNEREOF
   Change Shell
@@ -25,6 +31,7 @@ if [[ $# -eq 0 ]]; then
 󰃢  Storage Manager
   Audio Control
 INNEREOF
+    if $window_mode_supported; then printf '%s\n' '  Window Mode'; fi
     exit 0
 fi
 
@@ -38,6 +45,7 @@ case "$chosen" in
     *"Disk Manager"*) spawn gparted ;;
     *"Storage Manager"*) spawn kitty --class ncdu -e sudo ncdu / ;;
     *"Audio Control"*) spawn pavucontrol ;;
+    '  Window Mode') if $window_mode_supported; then spawn "$HAKU_BIN_DIR/window_mode_settings.py"; fi ;;
 esac
 
 exit 0

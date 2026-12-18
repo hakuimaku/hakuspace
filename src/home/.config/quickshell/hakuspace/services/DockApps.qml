@@ -9,18 +9,24 @@ import "DockAppModel.js" as Model
 QtObject {
     id: root
     // Binding evaluation observes membership, app identity and per-window focus changes.
-    readonly property var runningGroups: Model.group(ToplevelManager.toplevels.values, lookup)
+    readonly property var runningGroups: Model.group(
+        HyprlandWindowActions.shared ? HyprlandWindowActions.windows : ToplevelManager.toplevels.values, lookup)
     readonly property var renderedApps: Model.merge(TaskbarPins.pins, runningGroups, lookup)
     readonly property var entries: DesktopEntries.applications.values
     // Layer-shell clicks can clear activation before the click handler executes.
     property var focusedWindows: ({})
     onRunningGroupsChanged: {
         var focused = {}
-        for (var app of runningGroups)
-            focused[app.key] = app.windows.find(function(window) { return window.activated })
-                || (app.windows.indexOf(focusedWindows[app.key]) >= 0 ? focusedWindows[app.key] : null)
+        for (var app of runningGroups) {
+            var active = app.windows.find(function(window) { return window.activated })
+            var previous = focusedWindows[app.key]
+            focused[app.key] = active ? identity(active)
+                : (app.windows.some(function(window) { return identity(window) === previous }) ? previous : null)
+        }
         focusedWindows = focused
     }
+
+    function identity(window) { return window.identity || window }
 
     // Keep resolver policy separate from compositor workspace backends.
     function lookup(id) {
@@ -31,11 +37,14 @@ QtObject {
     }
     // A user click supplies the seat context required by Toplevel.activate().
     function activate(app) {
-        var window = Model.nextWindow(app.windows, focusedWindows[app.key])
+        var window = Model.nextWindow(app.windows, focusedWindows[app.key], identity)
         if (window) {
-            focusedWindows[app.key] = window
-            window.minimized = false
-            window.activate()
+            focusedWindows[app.key] = identity(window)
+            if (window.stableId) HyprlandWindowActions.dispatch("activate", window)
+            else if (HyprlandWindowActions.nativeAllowed) {
+                window.minimized = false
+                window.activate()
+            }
         }
         else if (app.entry) app.entry.execute()
         else if (app.command) Quickshell.execDetached(["sh", "-c", app.command])

@@ -33,6 +33,8 @@ singleton ConfigEditorStore 1.0 ConfigEditorStore.qml
 singleton InfoStore 1.0 InfoStore.qml
 singleton TaskbarPins 1.0 TaskbarPins.qml
 singleton DockApps 1.0 DockApps.qml
+singleton HyprlandWindowActions 1.0 HyprlandWindowActions.qml
+singleton WindowModeSettings 1.0 WindowModeSettings.qml
 singleton WindowNavigator 1.0 WindowNavigator.qml
 singleton ChromeLayout 1.0 ChromeLayout.qml
 singleton BarTransitionState 1.0 BarTransitionState.qml
