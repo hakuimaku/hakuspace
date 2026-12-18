@@ -15,8 +15,16 @@ QtObject {
         ? Model.normalizeSnapshot(HyprlandWindowActions.windows, Hyprland.toplevels.values, DockApps.lookup)
         : Model.normalize(Hyprland.toplevels.values, DockApps.lookup)
     readonly property string focusedAddress: supported && Hyprland.activeToplevel ? Hyprland.activeToplevel.address : ""
-    readonly property string focusedKey: HyprlandWindowActions.shared
-        ? windows.find(function(entry) { return entry.active })?.identity || "" : focusedAddress
+    readonly property string focusedKey: {
+        if (focusedAddress) {
+            var live = windows.find(function(entry) { return entry.address === focusedAddress })
+            if (live) return Model.key(live)
+            return focusedAddress
+        }
+        var activeEntry = HyprlandWindowActions.shared
+            ? windows.find(function(entry) { return entry.active }) : null
+        return activeEntry ? (activeEntry.identity || "") : ""
+    }
     property var mruAddresses: []
     // Session order remains independent from subsequent compositor focus changes.
     property bool active: false
@@ -31,6 +39,7 @@ QtObject {
     property int previewGeneration: 0
     property string pendingAddress: ""
     property var pendingTarget: null
+    property bool pendingMinimized: false
 
     // A single Wayland event stream prevents fast Alt release from overtaking open.
     property Loader shortcuts: Loader {
@@ -59,7 +68,7 @@ QtObject {
     onWindowsChanged: refresh()
     onFocusedKeyChanged: {
         mruAddresses = Model.mru(mruAddresses, windows, focusedKey)
-        if (active && mode === "switcher" && focusedKey && focusedKey !== originKey) cancel()
+        if (active && mode === "switcher" && focusedAddress && originAddress && focusedAddress !== originAddress) cancel()
     }
 
     // Reflect source changes without injecting new windows into an Alt-Tab cycle.
@@ -98,7 +107,8 @@ QtObject {
         pendingTarget = null
         screenName = screen.name
         originKey = focusedKey || mruAddresses[0] || ""
-        originAddress = windows.find(function(entry) { return Model.key(entry) === originKey })?.address || ""
+        var originEntry = windows.find(function(entry) { return Model.key(entry) === originKey })
+        originAddress = originEntry ? (originEntry.address || "") : ""
         mruAddresses = Model.mru(mruAddresses, windows, originKey)
         sessionWindows = orderedWindows(requestedMode === "overview")
         selectedIndex = Math.max(0, sessionWindows.findIndex(function(entry) { return Model.key(entry) === originKey }))
@@ -126,9 +136,13 @@ QtObject {
         var address = selectedAddress
         var entry = sessionWindows[selectedIndex]
         var target = entry && entry.stableId ? {epoch: entry.epoch, stableId: entry.stableId} : null
+        var minimized = !!(entry && entry.minimized)
+        var key = selectedKey
+        if (key) mruAddresses = Model.mru(mruAddresses, windows, key)
         cancel()
         pendingAddress = address
         pendingTarget = target
+        pendingMinimized = minimized
     }
 
     // Hyprland rejects activation until the compositor releases the exclusive layer.
@@ -136,21 +150,24 @@ QtObject {
         if (!available || active || !pendingAddress) return
         var address = pendingAddress
         var target = pendingTarget
+        var minimized = pendingMinimized
         pendingAddress = ""
         pendingTarget = null
-        if (target) {
+        pendingMinimized = false
+        if (target && minimized) {
             HyprlandWindowActions.dispatch("activate", target)
+            return
+        }
+        if (/^(0x)?[0-9a-f]+$/i.test(address)) {
+            var selector = "address:0x" + address.replace(/^0x/, "")
+            Hyprland.dispatch(Hyprland.usingLua ? 'hl.dsp.focus({window = "' + selector + '"})' : "focuswindow " + selector)
             return
         }
         if (!HyprlandWindowActions.nativeAllowed) return
         var entry = windows.find(function(window) { return window.address === address })
-        if (!entry) return
-        if (entry.waylandToplevel) {
+        if (entry && entry.waylandToplevel) {
             entry.waylandToplevel.minimized = false
             entry.waylandToplevel.activate()
-        } else if (/^(0x)?[0-9a-f]+$/i.test(address)) {
-            var selector = "address:0x" + address.replace(/^0x/, "")
-            Hyprland.dispatch(Hyprland.usingLua ? 'hl.dsp.focus({window = "' + selector + '"})' : "focuswindow " + selector)
         }
     }
 
@@ -162,6 +179,7 @@ QtObject {
         active = false
         pendingAddress = ""
         pendingTarget = null
+        pendingMinimized = false
         mode = "closed"
         if (UiState.activePanel === "windowNavigator") UiState.activePanel = ""
     }
@@ -216,7 +234,7 @@ QtObject {
     property Connections compositorChanges: Connections {
         target: root.supported ? Hyprland : null
         function onRawEvent(event) {
-            if (/^(openwindow|closewindow|movewindow|windowtitle|urgent|workspace|createworkspace|destroyworkspace|activespecial)/.test(event.name))
+            if (/^(activewindow|activewindowv2|openwindow|closewindow|movewindow|windowtitle|urgent|workspace|createworkspace|destroyworkspace|activespecial)/.test(event.name))
                 Qt.callLater(root.refreshSource)
         }
     }
