@@ -73,6 +73,8 @@ FIELDS = {
         'Surface tone', 'Choose the background tone used by shell panels.', aliases=('surface',)),
     'shell.appearance.colorMode': Scalar('colorMode', 'dark', ('dark', 'light'),
         'Theme Mode', 'Use a dark or light appearance for shell panels and controls.', aliases=('colorMode',)),
+    'shell.appearance.workareaEdgeEmphasis': Scalar('shell.appearance.workareaEdgeEmphasis', True, (),
+        'Shell edge border & shadow', 'Draw a subtle border and drop shadow where the shell meets the workarea.'),
     'shell.sound.enabled': Scalar('shell.sound.enabled', True, (),
         'Sound effects', 'Play futuristic audio feedback for shell interactions and system events.'),
     'shell.sound.volume': Scalar('shell.sound.volume', 70, (0, 100, 1),
@@ -154,7 +156,7 @@ FIELDS = {
 
 # Preserve the historical document key order as well as the values.
 def schema_defaults():
-    values = {"version": 16, "chrome": {"statusEdge": "top"}}
+    values = {"version": 17, "chrome": {"statusEdge": "top"}}
     for setting_id, field in FIELDS.items():
         _, section, key = setting_id.split(".")
         values.setdefault(section, {})[key] = field.default
@@ -256,7 +258,7 @@ def validate(values, partial=False):
         raise ValueError("expected a shell settings object with known fields")
     if not partial and set(values) != set(DEFAULTS):
         raise ValueError("missing shell settings fields")
-    if "version" in values and (type(values["version"]) is not int or values["version"] != 16):
+    if "version" in values and (type(values["version"]) is not int or values["version"] != 17):
         raise ValueError("unsupported schema version")
     for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"):
         if section not in values:
@@ -430,6 +432,14 @@ def migrate(values):
             if "agentOpenTrigger" not in values["chrome"] or type(current) is not str or current not in CHROME_ALLOWED["agentOpenTrigger"]:
                 values["chrome"]["agentOpenTrigger"] = DEFAULTS["chrome"]["agentOpenTrigger"]
         values["version"] = 16
+        return migrate(values)[0], True
+    if type(original_version) is int and original_version == 16:
+        values = copy.deepcopy(values)
+        if type(values.get("appearance")) is dict:
+            current = values["appearance"].get("workareaEdgeEmphasis")
+            if "workareaEdgeEmphasis" not in values["appearance"] or type(current) is not bool:
+                values["appearance"]["workareaEdgeEmphasis"] = DEFAULTS["appearance"]["workareaEdgeEmphasis"]
+        values["version"] = 17
         return validate(values), True
     return validate(values), False
 

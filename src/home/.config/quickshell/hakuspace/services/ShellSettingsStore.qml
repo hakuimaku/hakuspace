@@ -48,6 +48,7 @@ QtObject {
     // Hikai mode previews with the appearance draft.
     readonly property string colorMode: values.appearance.colorMode
     readonly property string surfaceTone: values.appearance.surfaceTone
+    readonly property bool workareaEdgeEmphasis: values.appearance.workareaEdgeEmphasis !== false
     readonly property int roundedScreenRadius: values.roundedScreen.radius
     readonly property int roundedScreenBorderThickness: values.roundedScreen.borderThickness
     readonly property bool showWorkspaces: values.topbar.workspaces
@@ -124,6 +125,7 @@ QtObject {
                 if (key === "baseRadius" && (!Number.isInteger(value) || value < 0 || value > 24)) return false
                 if (key === "colorMode" && ["dark", "light"].indexOf(value) < 0) return false
                 if (key === "surfaceTone" && ["ink", "dark", "soft"].indexOf(value) < 0) return false
+                if (key === "workareaEdgeEmphasis" && typeof value !== "boolean") return false
                 if (section === "sound") {
                     if (key === "volume") { if (!Number.isInteger(value) || value < 0 || value > 100) return false }
                     else if (typeof value !== "boolean") return false

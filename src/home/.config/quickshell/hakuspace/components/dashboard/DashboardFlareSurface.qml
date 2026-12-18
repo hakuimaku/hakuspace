@@ -98,5 +98,14 @@ Item {
                 path: "M 0 0 L " + (root.bottomFlareReach + 1) + " 0 A " + (root.bottomFlareReach + 1) + " " + (root.bottomFlareReach + 1) + " 0 0 0 0 " + (root.bottomFlareReach + 1) + " Z"
             }
         }
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: Theme.workareaEdgeEnabled && Theme.workareaBorderWidth > 0 ? Theme.workareaBorderColor : "transparent"
+            strokeWidth: Theme.workareaBorderWidth
+            capStyle: ShapePath.FlatCap
+            PathSvg {
+                path: "M " + (root.bottomFlareReach + 1) + " 0 A " + (root.bottomFlareReach + 1) + " " + (root.bottomFlareReach + 1) + " 0 0 0 0 " + (root.bottomFlareReach + 1)
+            }
+        }
     }
 }

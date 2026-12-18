@@ -59,6 +59,18 @@ QtObject {
                                          : (isLight ? Design.hoverDefaultLight : Design.hoverDefaultDark)
     // Neutral overlays reverse polarity with the surface.
     readonly property color overlayInk: isLight ? Design.overlayInkLight : Design.overlayInkDark
+    readonly property bool workareaEdgeEnabled: ShellSettingsStore.workareaEdgeEmphasis
+    readonly property int workareaBorderWidth: workareaEdgeEnabled ? Design.workareaBorderWidth : 0
+    readonly property color workareaBorderColor: workareaEdgeEnabled
+        ? Qt.alpha(overlayInk, isLight ? Design.workareaBorderLightOpacity : Design.workareaBorderDarkOpacity)
+        : "transparent"
+    readonly property color workareaShadowColor: workareaEdgeEnabled
+        ? Qt.alpha(isLight ? Design.workareaShadowColorLight : Design.workareaShadowColorDark,
+            isLight ? Design.workareaShadowLightOpacity : Design.workareaShadowDarkOpacity)
+        : "transparent"
+    readonly property real workareaShadowDepth: workareaEdgeEnabled ? Design.workareaShadowDepth : 0
+    readonly property real workareaShadowBlur: Design.workareaShadowBlur
+    readonly property int workareaShadowMargin: workareaEdgeEnabled ? Design.workareaShadowMargin : 0
     readonly property color scrollbarIdle: Qt.alpha(overlayInk, Design.scrollbarIdleOpacity)
     readonly property color scrollbarHover: Qt.alpha(overlayInk, Design.scrollbarHoverOpacity)
     readonly property color guideNavigation: isLight ? Design.guideNavigationLight : Design.guideNavigationDark

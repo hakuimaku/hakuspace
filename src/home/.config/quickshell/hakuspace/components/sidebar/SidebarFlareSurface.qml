@@ -1,5 +1,7 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Shapes
+import "../../services"
 
 Item {
     id: root
@@ -15,6 +17,65 @@ Item {
     required property real earRadius
     required property real cornerRadius
     required property color surfaceColor
+    readonly property real shadowPad: Theme.workareaEdgeEnabled ? Theme.workareaShadowMargin : 0
+
+    // Open workarea-edge stroke path for the vertical sidebar (top-right ear -> right edge -> bottom-right corner -> bottom edge -> bottom-left foot).
+    readonly property string verticalStrokePath: {
+        if (horizontal || currentHeight <= 0.5 || bodyWidth <= 0.5) return ""
+        var cr = Math.max(0, Math.min(cornerRadius, currentHeight, bodyWidth - sideInset))
+        var showEar = morphProgress > 0.05 && earWidth > 0.5 && earRadius > 0.5
+        var showFoot = rf > 0.5 && morphProgress > 0.10
+        var footR = showFoot ? Math.min(rf, Math.max(0, bodyWidth - cr - sideInset)) : 0
+        var earTopY = 20 + topFlareY
+        var bodyBottomY = 20 + currentHeight
+        var parts = []
+        if (showEar) {
+            parts.push("M " + (bodyWidth + earWidth) + " " + earTopY)
+            parts.push("A " + earWidth + " " + earRadius + " 0 0 0 " + bodyWidth + " " + (earTopY + earRadius))
+        } else {
+            parts.push("M " + bodyWidth + " " + earTopY)
+        }
+        parts.push("L " + bodyWidth + " " + (bodyBottomY - cr))
+        if (cr > 0.1) {
+            parts.push("A " + cr + " " + cr + " 0 0 1 " + (bodyWidth - cr) + " " + bodyBottomY)
+        }
+        if (footR > 0.1) {
+            parts.push("L " + (sideInset + footR) + " " + bodyBottomY)
+            parts.push("A " + footR + " " + footR + " 0 0 0 " + sideInset + " " + (bodyBottomY + footR))
+        } else {
+            parts.push("L " + sideInset + " " + bodyBottomY)
+        }
+        return parts.join(" ")
+    }
+
+    // Open workarea-edge stroke path for the horizontal sidebar (bottom-left ear -> bottom edge -> bottom-right corner -> right edge -> top-right foot).
+    readonly property string horizontalStrokePath: {
+        if (!horizontal || currentHeight <= 0.5 || bodyHeight <= 0.5) return ""
+        var cr = Math.max(0, Math.min(cornerRadius, currentHeight, bodyHeight - sideInset))
+        var showEar = morphProgress > 0.05 && earWidth > 0.5 && earRadius > 0.5
+        var showFoot = rf > 0.5 && morphProgress > 0.10
+        var footR = showFoot ? Math.min(rf, Math.max(0, bodyHeight - cr - sideInset)) : 0
+        var earLeftX = 24 + topFlareY
+        var bodyRightX = 24 + currentHeight
+        var parts = []
+        if (showEar) {
+            parts.push("M " + earLeftX + " " + (bodyHeight + earWidth))
+            parts.push("A " + earRadius + " " + earWidth + " 0 0 1 " + (earLeftX + earRadius) + " " + bodyHeight)
+        } else {
+            parts.push("M " + earLeftX + " " + bodyHeight)
+        }
+        parts.push("L " + (bodyRightX - cr) + " " + bodyHeight)
+        if (cr > 0.1) {
+            parts.push("A " + cr + " " + cr + " 0 0 0 " + bodyRightX + " " + (bodyHeight - cr))
+        }
+        if (footR > 0.1) {
+            parts.push("L " + bodyRightX + " " + (sideInset + footR))
+            parts.push("A " + footR + " " + footR + " 0 0 1 " + (bodyRightX + footR) + " " + sideInset)
+        } else {
+            parts.push("L " + bodyRightX + " " + sideInset)
+        }
+        return parts.join(" ")
+    }
 
     // --- Vertical Sidebar (Topbar mode) ---
     Item {
@@ -22,9 +83,40 @@ Item {
         visible: !root.horizontal
         x: 0
         y: -20
-        width: root.bodyWidth + root.earWidth + 4
-        height: root.currentHeight + root.rf + 20
+        width: root.bodyWidth + root.earWidth + 4 + root.shadowPad
+        height: root.currentHeight + root.rf + 20 + root.shadowPad
         clip: true
+
+        // Local drop shadow under the vertical sidebar silhouette.
+        Loader {
+            active: Theme.workareaEdgeEnabled && !root.horizontal && root.currentHeight > 0.5 && root.bodyWidth > 0.5
+            anchors.fill: parent
+            sourceComponent: Item {
+                anchors.fill: parent
+                Item {
+                    id: vShadowSource
+                    anchors.fill: parent
+                    visible: false
+                    Rectangle {
+                        x: 0; y: 20
+                        width: root.bodyWidth
+                        height: root.currentHeight
+                        color: root.surfaceColor
+                        bottomRightRadius: root.cornerRadius
+                    }
+                }
+                MultiEffect {
+                    anchors.fill: parent
+                    source: vShadowSource
+                    autoPaddingEnabled: false
+                    shadowEnabled: true
+                    shadowColor: Theme.workareaShadowColor
+                    shadowBlur: Theme.workareaShadowBlur
+                    shadowHorizontalOffset: 2
+                    shadowVerticalOffset: 2
+                }
+            }
+        }
 
         // Top extension behind circular shell to guarantee zero hairline gap
         Rectangle {
@@ -100,6 +192,21 @@ Item {
                 }
             }
         }
+
+        // Open workarea-edge hairline stroke for vertical sidebar.
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            visible: Theme.workareaEdgeEnabled && Theme.workareaBorderWidth > 0 && root.verticalStrokePath !== ""
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: Theme.workareaBorderColor
+                strokeWidth: Theme.workareaBorderWidth
+                capStyle: ShapePath.FlatCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: root.verticalStrokePath }
+            }
+        }
     }
 
     // --- Horizontal Sidebar (Leftbar mode) ---
@@ -108,9 +215,40 @@ Item {
         visible: root.horizontal
         x: -24
         y: 0
-        width: root.currentHeight + root.rf + 28
-        height: root.bodyHeight + root.earWidth + 24
+        width: root.currentHeight + root.rf + 28 + root.shadowPad
+        height: root.bodyHeight + root.earWidth + 24 + root.shadowPad
         clip: true
+
+        // Local drop shadow under the horizontal sidebar silhouette.
+        Loader {
+            active: Theme.workareaEdgeEnabled && root.horizontal && root.currentHeight > 0.5 && root.bodyHeight > 0.5
+            anchors.fill: parent
+            sourceComponent: Item {
+                anchors.fill: parent
+                Item {
+                    id: hShadowSource
+                    anchors.fill: parent
+                    visible: false
+                    Rectangle {
+                        x: 24; y: 0
+                        width: root.currentHeight
+                        height: root.bodyHeight
+                        color: root.surfaceColor
+                        bottomRightRadius: root.cornerRadius
+                    }
+                }
+                MultiEffect {
+                    anchors.fill: parent
+                    source: hShadowSource
+                    autoPaddingEnabled: false
+                    shadowEnabled: true
+                    shadowColor: Theme.workareaShadowColor
+                    shadowBlur: Theme.workareaShadowBlur
+                    shadowHorizontalOffset: 2
+                    shadowVerticalOffset: 2
+                }
+            }
+        }
 
         // Left extension behind circular shell to guarantee zero hairline gap
         Rectangle {
@@ -184,6 +322,21 @@ Item {
                 PathSvg {
                     path: "M 0 0 L " + (root.earRadius + 1) + " 0 A " + (root.earRadius + 1) + " " + (root.earWidth + 1) + " 0 0 0 0 " + (root.earWidth + 1) + " Z"
                 }
+            }
+        }
+
+        // Open workarea-edge hairline stroke for horizontal sidebar.
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            visible: Theme.workareaEdgeEnabled && Theme.workareaBorderWidth > 0 && root.horizontalStrokePath !== ""
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: Theme.workareaBorderColor
+                strokeWidth: Theme.workareaBorderWidth
+                capStyle: ShapePath.FlatCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: root.horizontalStrokePath }
             }
         }
     }
