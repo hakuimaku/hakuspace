@@ -290,10 +290,7 @@ class WindowPolicy:
             f"['{stable}']=true" for stable, record in self.data["windows"].items() if record["stage"] != "override"
         )
         event = f"hl.dispatch(hl.dsp.event('{barrier}'))" if barrier else ""
-        minimize = shlex.join([
-            str(Path(__file__).with_name("hyprland_mode_ctl.sh").resolve()),
-            "_minimize-button", self.data["epoch"], "%WINDOW%",
-        ])
+        ctl_cmd = shlex.quote(str(Path(__file__).with_name("hyprland_mode_ctl.sh").resolve()))
         # Record manual unfloat synchronously, before the worker can process its queued event.
         self.mutate(f"""
 local old=_G.hakuspace_window_policy
@@ -344,14 +341,13 @@ if not old then
     if not btn then return 'missing titlebar interface' end
     local prefix='hyprctl -i {self.session.signature} dispatch '
     local maximize= 'hyprctl -i {self.session.signature} repl "local s=_G.hakuspace_window_policy; if s and s.toggle_maximize then s.toggle_maximize(\\'address:%WINDOW%\\') end"'
+    local minimize= 'hyprctl -i {self.session.signature} repl "local s=_G.hakuspace_window_policy; if s and s.minimize_window then s.minimize_window(\\'address:%WINDOW%\\') end"'
     local close= [[']] .. [[hl.dsp.window.close({{window="address:%WINDOW%"}})]] .. [[']]
     btn({{bg_color='{color("button_close")}',fg_color='{color("button_glyph")}',size={style["button_size"]},icon='',shape='',action=prefix..close}})
     btn({{bg_color='{color("button_maximize")}',fg_color='{color("button_glyph")}',size={style["button_size"]},icon='',shape='',action=maximize}})
-    btn({{bg_color='{color("button_minimize")}',fg_color='{color("button_glyph")}',size={style["button_size"]},icon='',shape='',action={lua_string(minimize)}}})
+    btn({{bg_color='{color("button_minimize")}',fg_color='{color("button_glyph")}',size={style["button_size"]},icon='',shape='',action=minimize}})
     local scoped={{tag='{self.tag}'}}
     current.frame=hl.window_rule({{name='{self.tag}-frame',match=scoped,border_size={style["border"]}}})
-    current.csd=hl.window_rule({{name='{self.tag}-csd',match={{tag='{self.tag}',xwayland=false}},["hyprbars:no_bar"]='csd'}})
-    current.thunar=hl.window_rule({{name='{self.tag}-thunar',match={{tag='{self.tag}',class='^(thunar|Thunar)$',modal=false}},["hyprbars:no_bar"]='false'}})
     current.active=hl.window_rule({{name='{self.tag}-active',match={{tag='{self.tag}',focus=true}},border_color='{color("frame_active")}',["hyprbars:title_color"]='{color("title_active")}'}})
     current.inactive=hl.window_rule({{name='{self.tag}-inactive',match={{tag='{self.tag}',focus=false}},border_color='{color("frame_inactive")}',["hyprbars:title_color"]='{color("title_inactive")}'}})
     hl.config({{plugin={{hyprbars={{on_double_click=maximize}}}}}})
@@ -423,6 +419,13 @@ if not old then
     current.toggle_maximize=function(selector)
         local w=selector and hl.get_window(selector) or hl.get_active_window()
         set_maximize(w, 'toggle')
+    end
+    local ctl_bin={lua_string(ctl_cmd)}
+    current.minimize_window=function(selector)
+        local w=selector and hl.get_window(selector) or hl.get_active_window()
+        if w and w.mapped and w.stable_id and w.stable_id:match('^[0-9a-f]+$') then
+            hl.exec_cmd(ctl_bin .. ' minimize {self.data["epoch"]} ' .. w.stable_id)
+        end
     end
     local function snap_window(dir)
         local w=hl.get_active_window()
@@ -555,7 +558,7 @@ if scope then
     scope.observer:remove()
     if scope.raise_observer then scope.raise_observer:remove() end
     if scope.close_observer then scope.close_observer:remove() end
-    for _,rule in pairs({{scope.modal,scope.frame,scope.csd,scope.thunar,scope.active,scope.inactive}}) do rule:set_enabled(false) end
+    for _,rule in pairs({{scope.modal,scope.frame,scope.active,scope.inactive}}) do rule:set_enabled(false) end
     for _,d in ipairs({{'left','right','up','down'}}) do
         hl.unbind('SUPER + '..d)
         hl.bind('SUPER + '..d, hl.dsp.focus({{direction=d}}))

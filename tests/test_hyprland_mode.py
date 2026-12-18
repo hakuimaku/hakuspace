@@ -223,7 +223,7 @@ class WindowPolicyTests(unittest.TestCase):
         self.assertEqual(events, [("changefloatingmode", "123,0")])
         self.assertEqual(stream.take(), [("openwindow", "456,1,foot,T")])
 
-    def test_arm_and_disarm_include_thunar_titlebar_exception(self):
+    def test_arm_and_disarm_floating_policy_rules_and_binds(self):
         store, session = Mock(), Mock()
         session.signature = "sig"
         session.record = {"runtime": "/tmp/isolated"}
@@ -234,12 +234,11 @@ class WindowPolicyTests(unittest.TestCase):
         with patch.object(policy, "mutate", return_value="done") as mutate, patch.object(policy, "verify_scope"):
             policy.arm(style)
             arm_script = mutate.call_args.args[0]
-            self.assertIn(f"name='{policy.tag}-thunar'", arm_script)
+            self.assertNotIn("hyprbars:no_bar", arm_script)
             self.assertIn(f"name='{policy.tag}-frame',match=scoped,border_size=", arm_script)
             self.assertIn("icon='',shape='',action=prefix..close", arm_script)
-            self.assertIn("class='^(thunar|Thunar)$'", arm_script)
-            self.assertIn("modal=false", arm_script)
-            self.assertIn('["hyprbars:no_bar"]=\'false\'', arm_script)
+            self.assertIn(r"s.minimize_window(\'address:%WINDOW%\')", arm_script)
+            self.assertIn("current.minimize_window=function(selector)", arm_script)
             self.assertIn("hl.bind('SUPER + '..d, function() snap_window(d) end)", arm_script)
             self.assertIn("hl.bind('SUPER + F', function() set_maximize(hl.get_active_window(), 'toggle') end)", arm_script)
             self.assertIn("tag='+{0}'".format("hakuspace-maximized"), arm_script)
@@ -255,7 +254,6 @@ class WindowPolicyTests(unittest.TestCase):
             self.assertNotIn("zorder=", arm_script)
             policy.disarm(True)
             disarm_script = mutate.call_args.args[0]
-            self.assertIn("scope.thunar", disarm_script)
             self.assertIn("scope.raise_observer:remove()", disarm_script)
             self.assertIn("scope.close_observer:remove()", disarm_script)
             self.assertIn("hl.bind('SUPER + '..d, hl.dsp.focus({direction=d}))", disarm_script)
