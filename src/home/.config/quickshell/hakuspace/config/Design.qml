@@ -322,4 +322,8 @@ QtObject {
     readonly property real agentPanelHeightRatio: 0.55
     readonly property real agentPanelMinWidth: 540
     readonly property real agentPanelMinHeight: 380
+    // Window titlebar traffic-light button colors (Kitty Gruvbox palette).
+    readonly property color windowCloseColor: "#fb4934"
+    readonly property color windowMinimizeColor: "#fabd2f"
+    readonly property color windowMaximizeColor: "#b8bb26"
 }
