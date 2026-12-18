@@ -48,11 +48,17 @@ hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("$HOME/.local/bin/taskbar_manager.sh 
 hl.bind(mainMod .. " + CTRL + Z", hl.dsp.exec_cmd("$HOME/.local/bin/statusbar_manager.sh --toggle"))
 
 -- Native Hikai navigation preserves compositor event order without shell processes.
+local cached_backend = nil
+local cached_backend_at = -1
 local function windowNavigator(action)
-    local state = io.open(os.getenv("HOME") .. "/.local/state/hakuspace/state/[shell].backend", "r")
-    local backend = state and state:read("*l")
-    if state then state:close() end
-    if backend == "hikai" then
+    local now = os.time()
+    if not cached_backend or (now - cached_backend_at) >= 1 then
+        local state = io.open(os.getenv("HOME") .. "/.local/state/hakuspace/state/[shell].backend", "r")
+        cached_backend = state and state:read("*l") or ""
+        if state then state:close() end
+        cached_backend_at = now
+    end
+    if cached_backend == "hikai" then
         hl.dispatch(hl.dsp.global("hakuspace:window-navigator-" .. action))
     else
         hl.dispatch(hl.dsp.exec_cmd("$HOME/.local/bin/window_navigator.sh " .. action))
