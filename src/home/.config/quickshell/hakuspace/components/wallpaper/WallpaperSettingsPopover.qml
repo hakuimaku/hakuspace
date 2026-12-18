@@ -121,7 +121,7 @@ Item {
             spacing: 16
             Text {
                 Layout.fillWidth: true
-                text: SettingsCoordinator.error || WallpaperService.error || (SettingsCoordinator.busy ? "Saving…" : "")
+                text: SettingsCoordinator.error || WallpaperService.error
                 elide: Text.ElideRight
                 color: Theme.fgDescription
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 2

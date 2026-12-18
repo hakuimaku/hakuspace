@@ -19,7 +19,6 @@ Item {
     readonly property bool footerDirty: SettingsStore.dirty || ShellSettingsStore.dirty || ShellSettingsStore.migrationPending
     readonly property bool footerError: !!(SettingsStore.error || ShellSettingsStore.error || actionError)
     readonly property string footerStatus: actionError || ShellSettingsStore.error || SettingsStore.error
-        || (footerDirty ? "Unsaved changes · Apply to save" : "All preferences saved")
     // Descriptor keys also serve as stable search targets.
     readonly property var controls: [
         {key: "enabled", label: "Enable idle management", hint: "Manage inactivity in Hikai."},

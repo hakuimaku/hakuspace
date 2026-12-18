@@ -97,7 +97,7 @@ QtObject {
     function saveFontsOrFinish() {
         if (writingFontKeys.length) { fontWrite.command = themeCommand("write"); fontWrite.running = true; return }
         saving = false
-        statusMessage = "Preferences saved."
+        statusMessage = ""
     }
 
     // Mirror backend validation before Apply becomes available.
@@ -219,7 +219,7 @@ QtObject {
         onExited: code => {
             root.saving = false
             if (code !== 0) { root.error = fontWriteErr.text.trim() || "Could not save font settings"; return }
-            try { root.acceptFonts(fontWriteOut.text, true); root.statusMessage = "Preferences saved." }
+            try { root.acceptFonts(fontWriteOut.text, true); root.statusMessage = "" }
             catch (error) { root.error = "Could not confirm saved font settings" }
         }
     }

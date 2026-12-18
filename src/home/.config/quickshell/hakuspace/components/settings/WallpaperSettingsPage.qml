@@ -111,7 +111,7 @@ Item {
         footer: Item {
             implicitHeight: Theme.comfortableControlHeight + Theme.spaceXl
             Rectangle { x: cacheDialog.padding; width: parent.width - x * 2; height: 1; color: Theme.hoverMuted }
-            Text { x: cacheDialog.padding; y: Theme.spaceMd; width: parent.width - x * 2 - cacheClose.width - Theme.spaceMd; text: SettingsCoordinator.error || (SettingsCoordinator.busy ? "Saving…" : "Changes save automatically"); color: Theme.fgDescription; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 2; wrapMode: Text.Wrap }
+            Text { x: cacheDialog.padding; y: Theme.spaceMd; width: parent.width - x * 2 - cacheClose.width - Theme.spaceMd; text: SettingsCoordinator.error; color: Theme.fgDescription; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 2; wrapMode: Text.Wrap }
             SettingsActionButton {
                 id: cacheClose
                 x: parent.width - width - cacheDialog.padding; y: Theme.spaceMd

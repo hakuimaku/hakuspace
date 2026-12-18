@@ -15,8 +15,8 @@ Item {
     readonly property string activeSection: category
     readonly property var actionLabels: ["Reload", "Apply"]
     readonly property var actionHints: ({Reload: "Read saved preferences.", Apply: "Save your preferences."})
-    readonly property string footerStatus: SettingsStore.error || SettingsStore.statusMessage
-        || (SettingsStore.loading ? "Loading…" : SettingsStore.saving ? "Saving…" : SettingsStore.dirty ? "Unsaved changes" : "All preferences saved")
+    readonly property string footerStatus: SettingsStore.error
+        || (SettingsStore.loading ? "Loading…" : "")
     readonly property bool footerDirty: SettingsStore.dirty
     readonly property bool footerError: !!SettingsStore.error
 
