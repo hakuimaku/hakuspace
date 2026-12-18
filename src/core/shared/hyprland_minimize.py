@@ -4,7 +4,7 @@
 
 import sys
 
-from hyprland_window_policy import ADDRESS, WINDOW_ID, Failure, eligible, has_tag, lua_string, session_clients
+from hyprland_window_policy import ADDRESS, MAXIMIZED, WINDOW_ID, Failure, eligible, has_tag, lua_string, session_clients
 
 
 def window_snapshot(session, phase, epoch, policy=None):
@@ -15,7 +15,7 @@ def window_snapshot(session, phase, epoch, policy=None):
     managed = policy.data["windows"] if policy else {}
     rows = []
     for stable, client in clients.items():
-        if not client["mapped"] or not client["acceptsInput"]:
+        if not client["mapped"] or (not client["acceptsInput"] and client["xwayland"] and not client["class"] and not client["title"]):
             continue
         entry = parked.get(stable)
         record = managed.get(stable)
@@ -26,7 +26,7 @@ def window_snapshot(session, phase, epoch, policy=None):
             "workspace": entry["workspace"] if entry else client["workspace"]["address"],
             "monitor": entry["monitor"] if entry else monitors.get(client["monitor"], ""),
             "special": not entry and client["workspace"]["type"] == "special",
-            "maximized": client["fullscreen"] == 1, "fullscreen": client["fullscreen"] == 2,
+            "maximized": client["fullscreen"] == 1 or has_tag(client, MAXIMIZED), "fullscreen": client["fullscreen"] == 2,
             "xwayland": client["xwayland"],
         })
     return {"schema": 1, "phase": phase, "session": session.signature, "epoch": epoch, "windows": rows}

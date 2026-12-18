@@ -3,6 +3,7 @@
 # HAKU-TAGS: hyprland, window-mode, placement
 
 from contextlib import contextmanager
+import json
 import math
 import os
 from pathlib import Path
@@ -16,10 +17,12 @@ from hyprland_titlebar_style import revision
 
 OPT_OUT = "hakuspace-keep-tiled"
 MODAL = "hakuspace-floating-modal"
+MAXIMIZED = "hakuspace-maximized"
 TOKEN_PATTERN = re.compile(r"[a-f0-9]{32}")
 WINDOW_ID = re.compile(r"[a-f0-9]{1,16}")
 ADDRESS = re.compile(r"0x[a-f0-9]{1,16}")
 FIRST_ADDRESSES_LIMIT = 16384
+GEOMETRY_LIMIT = 128
 BAR_HEIGHT = 30
 BORDER_MARGIN = 4
 EXCEPTION_CLASSES = {
@@ -130,6 +133,34 @@ def preferred_size(work, client, minimum, maximum):
     return size
 
 
+def clamped_size(work, requested, minimum, maximum):
+    size = []
+    for req, available, low, high in zip(requested, work, minimum, maximum):
+        ceiling = math.floor(high) if high is not None else available
+        size.append(max(1, math.ceil(low), min(req, available, ceiling)))
+    return size
+
+
+def valid_geometry_entry(item):
+    return (isinstance(item, dict)
+            and item.keys() == {"at", "size", "maximized", "monitor", "updated"}
+            and integer_pair(item["at"]) and integer_pair(item["size"]) and min(item["size"]) > 0
+            and isinstance(item["maximized"], bool)
+            and isinstance(item["monitor"], str)
+            and type(item["updated"]) is int)
+
+
+def geometry_eligible(client):
+    return (client["mapped"] and not client["hidden"] and client["acceptsInput"]
+            and not client["pinned"] and not client["pinFullscreened"]
+            and client["fullscreen"] in (0, 1) and client["fullscreenClient"] == 0
+            and client["workspace"]["type"] in {"normal", "named"}
+            and not client["grouped"] and client["swallowing"] == "0x0"
+            and client["class"].casefold() not in EXCEPTION_CLASSES
+            and all(client[name].casefold() != "picture-in-picture" for name in ("initialTitle", "title"))
+            and not has_tag(client, MODAL) and not has_tag(client, OPT_OUT))
+
+
 def session_clients(session):
     reply = session.json_ipc("clients")
     if not isinstance(reply, list) or len(reply) > 2048:
@@ -154,8 +185,47 @@ class WindowPolicy:
                           / self.data["epoch"])
         self.token = self.directory / "permit"
         self.style_path = self.directory / "titlebar-style.json"
+        store_dir = getattr(store, "directory", None)
+        self.geometry_path = (store_dir / "window-geometry.json") if isinstance(store_dir, Path) else None
         self.tag = "hakuspace-floating-" + self.data["epoch"]
         self.holding = "special:hakuspace-minimized-" + self.data["epoch"]
+
+    def load_geometry(self):
+        if self.geometry_path is None:
+            return {}
+        try:
+            info = self.geometry_path.lstat()
+        except FileNotFoundError:
+            return {}
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size > 262144:
+            return {}
+        try:
+            data = json.loads(self.geometry_path.read_text())
+        except (OSError, ValueError):
+            return {}
+        if not isinstance(data, dict) or data.get("schema") != 1 or not isinstance(data.get("classes"), dict):
+            return {}
+        valid = {k: v for k, v in data["classes"].items() if isinstance(k, str) and k and valid_geometry_entry(v)}
+        if len(valid) > GEOMETRY_LIMIT:
+            top = sorted(valid.items(), key=lambda pair: pair[1]["updated"], reverse=True)[:GEOMETRY_LIMIT]
+            valid = dict(top)
+        return valid
+
+    def save_geometry(self, classes):
+        if self.geometry_path is None:
+            return
+        if len(classes) > GEOMETRY_LIMIT:
+            classes = dict(sorted(classes.items(), key=lambda pair: pair[1]["updated"], reverse=True)[:GEOMETRY_LIMIT])
+        self.geometry_path.parent.mkdir(parents=True, exist_ok=True)
+        temp = self.geometry_path.with_name(f".{self.geometry_path.name}.{uuid.uuid4().hex}")
+        descriptor = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        try:
+            with os.fdopen(descriptor, "w") as stream:
+                json.dump({"schema": 1, "classes": classes}, stream, sort_keys=True)
+            os.replace(temp, self.geometry_path)
+        except Exception:
+            temp.unlink(missing_ok=True)
+            raise
 
     def save(self):
         self.store.write(self.state)
@@ -230,31 +300,182 @@ local old=_G.hakuspace_window_policy
 if old and old.epoch~='{self.data['epoch']}' then return 'foreign scope' end
 if old and old.style~='{style_revision}' then return 'reload required before changing button records' end
 if not old then
-    local current={{epoch='{self.data['epoch']}', tracked={{{tracking}}}, overrides={{}}}}
+    local current={{epoch='{self.data['epoch']}', tracked={{{tracking}}}, overrides={{}}, snapped={{}}, closed_geom={{}}}}
     current.modal=hl.window_rule({{name='{self.tag}-modal',match={{modal=true}},tag='+{MODAL}'}})
     current.observer=hl.on('window.update_state', function(w,s)
         local id=w.stable_id
         if id and s.float==false and current.tracked[id] and id~=current.applying then
             current.overrides[id]=true
+            current.snapped[id]=nil
             local file=io.open({lua_string(self.directory)} .. '/override-' .. id,'w')
             if file then file:close() end
         end
+    end)
+    current.raise_observer=hl.on('window.active', function(w)
+        if w and w.mapped and w.floating and not w.hidden and not w.pinned and w.stable_id then
+            hl.dispatch(hl.dsp.window.alter_zorder({{mode='top',window='stableid:'..w.stable_id}}))
+        end
+    end)
+    current.close_observer=hl.on('window.close', function(w)
+        local id=w and w.stable_id
+        if not id or not current.tracked[id] or not w.floating or w.fullscreen==2 then return end
+        local cls=w.class
+        if not cls or cls=='' then return end
+        cls=cls:gsub('[\\t\\r\\n]', '')
+        local prev=current.snapped[id]
+        current.snapped[id]=nil
+        local ax=prev and prev.x or math.floor(w.at.x)
+        local ay=prev and prev.y or math.floor(w.at.y)
+        local aw=prev and prev.w or math.floor(w.size.x)
+        local ah=prev and prev.h or math.floor(w.size.y)
+        if aw<=0 or ah<=0 then return end
+        local mon=(w.monitor and w.monitor.name or ''):gsub('[\\t\\r\\n]', '')
+        local is_max=(w.fullscreen==1)
+        if not is_max then
+            for _,name in ipairs(w.tags) do
+                if name=='{MAXIMIZED}' or name=='{MAXIMIZED}*' then is_max=true; break end
+            end
+        end
+        local maxd=is_max and '1' or '0'
+        current.closed_geom[#current.closed_geom+1]=table.concat({{cls,ax,ay,aw,ah,maxd,mon}}, '\\t')
     end)
     _G.hakuspace_window_policy=current
     local btn=hl.plugin and hl.plugin.hyprbars and hl.plugin.hyprbars.add_button
     if not btn then return 'missing titlebar interface' end
     local prefix='hyprctl -i {self.session.signature} dispatch '
-    local maximize= [[']] .. [[hl.dsp.window.fullscreen({{window="address:%WINDOW%", mode="maximized",action="toggle"}})]] .. [[']]
+    local maximize= 'hyprctl -i {self.session.signature} repl "local s=_G.hakuspace_window_policy; if s and s.toggle_maximize then s.toggle_maximize(\\'address:%WINDOW%\\') end"'
     local close= [[']] .. [[hl.dsp.window.close({{window="address:%WINDOW%"}})]] .. [[']]
-    btn({{bg_color='{color("button")}',fg_color='{color("button_glyph")}',size={style["button_size"]},icon='×',shape='close',action=prefix..close}})
-    btn({{bg_color='{color("button")}',fg_color='{color("button_glyph")}',size={style["button_size"]},icon='□',shape='maximize',action=prefix..maximize}})
-    btn({{bg_color='{color("button")}',fg_color='{color("button_glyph")}',size={style["button_size"]},icon='−',shape='minimize',action={lua_string(minimize)}}})
+    btn({{bg_color='{color("button_close")}',fg_color='{color("button_glyph")}',size={style["button_size"]},icon='',shape='',action=prefix..close}})
+    btn({{bg_color='{color("button_maximize")}',fg_color='{color("button_glyph")}',size={style["button_size"]},icon='',shape='',action=maximize}})
+    btn({{bg_color='{color("button_minimize")}',fg_color='{color("button_glyph")}',size={style["button_size"]},icon='',shape='',action={lua_string(minimize)}}})
     local scoped={{tag='{self.tag}'}}
-    current.frame=hl.window_rule({{name='{self.tag}-frame',match=scoped,rounding={style["radius"]},border_size={style["border"]}}})
+    current.frame=hl.window_rule({{name='{self.tag}-frame',match=scoped,border_size={style["border"]}}})
     current.csd=hl.window_rule({{name='{self.tag}-csd',match={{tag='{self.tag}',xwayland=false}},["hyprbars:no_bar"]='csd'}})
+    current.thunar=hl.window_rule({{name='{self.tag}-thunar',match={{tag='{self.tag}',class='^(thunar|Thunar)$',modal=false}},["hyprbars:no_bar"]='false'}})
     current.active=hl.window_rule({{name='{self.tag}-active',match={{tag='{self.tag}',focus=true}},border_color='{color("frame_active")}',["hyprbars:title_color"]='{color("title_active")}'}})
     current.inactive=hl.window_rule({{name='{self.tag}-inactive',match={{tag='{self.tag}',focus=false}},border_color='{color("frame_inactive")}',["hyprbars:title_color"]='{color("title_inactive")}'}})
-    hl.config({{plugin={{hyprbars={{on_double_click=prefix..maximize}}}}}})
+    hl.config({{plugin={{hyprbars={{on_double_click=maximize}}}}}})
+    local function has_snap_tag(w, value)
+        for _,name in ipairs(w.tags) do if name==value or name==value..'*' then return true end end
+        return false
+    end
+    local function workarea_of(m)
+        if not m then return nil end
+        local scale=(m.scale and m.scale>0) and m.scale or 1
+        local mw,mh=m.width,m.height
+        local tr=m.transform
+        if tr==1 or tr==3 or tr==5 or tr==7 then mw,mh=mh,mw end
+        local res=m.reserved
+        local border={style["border"]}
+        local bar={style["height"]}
+        local ax=math.floor(m.x+res.left+border)
+        local ay=math.floor(m.y+res.top+bar+border)
+        local aw=math.floor(mw/scale)-math.floor(res.left)-math.floor(res.right)-2*border
+        local ah=math.floor(mh/scale)-math.floor(res.top)-math.floor(res.bottom)-bar-2*border
+        if aw<=0 or ah<=0 then return nil end
+        return ax,ay,aw,ah
+    end
+    local function set_maximize(w, mode)
+        local id=w and w.stable_id
+        if not w or not w.mapped or not id or not w.floating or not has_snap_tag(w,'{self.tag}')
+            or w.hidden or not w.workspace or w.workspace.special
+            or w.pinned or w.pin_fullscreened or w.group or w.swallowing
+            or has_snap_tag(w,'{OPT_OUT}') or has_snap_tag(w,'{MODAL}') or not w.monitor then
+            if w and w.address then
+                hl.dispatch(hl.dsp.window.fullscreen({{window='address:'..w.address,mode='maximized',action=mode}}))
+            else
+                hl.dispatch(hl.dsp.window.fullscreen({{mode='maximized',action=mode}}))
+            end
+            return
+        end
+        if w.fullscreen==2 then return end
+        local sel='stableid:'..id
+        local is_max=has_snap_tag(w,'{MAXIMIZED}') or w.fullscreen==1
+        local want_max=(mode=='set') or (mode=='toggle' and not is_max)
+        if want_max then
+            if w.fullscreen==1 then
+                hl.dispatch(hl.dsp.window.fullscreen({{window=sel,mode='maximized',action='unset'}}))
+            end
+            if not current.snapped[id] then
+                current.snapped[id]={{x=w.at.x,y=w.at.y,w=w.size.x,h=w.size.y}}
+            end
+            local ax,ay,aw,ah=workarea_of(w.monitor)
+            if not ax then return end
+            hl.dispatch(hl.dsp.window.tag({{window=sel,tag='+{MAXIMIZED}'}}))
+            hl.dispatch(hl.dsp.window.resize({{window=sel,x=aw,y=ah}}))
+            hl.dispatch(hl.dsp.window.move({{window=sel,x=ax,y=ay}}))
+            hl.dispatch(hl.dsp.window.alter_zorder({{mode='top',window=sel}}))
+        else
+            if w.fullscreen==1 then
+                hl.dispatch(hl.dsp.window.fullscreen({{window=sel,mode='maximized',action='unset'}}))
+            end
+            if has_snap_tag(w,'{MAXIMIZED}') then
+                hl.dispatch(hl.dsp.window.tag({{window=sel,tag='-{MAXIMIZED}'}}))
+            end
+            local prev=current.snapped[id]
+            if prev then
+                current.snapped[id]=nil
+                hl.dispatch(hl.dsp.window.resize({{window=sel,x=prev.w,y=prev.h}}))
+                hl.dispatch(hl.dsp.window.move({{window=sel,x=prev.x,y=prev.y}}))
+            end
+        end
+    end
+    current.toggle_maximize=function(selector)
+        local w=selector and hl.get_window(selector) or hl.get_active_window()
+        set_maximize(w, 'toggle')
+    end
+    local function snap_window(dir)
+        local w=hl.get_active_window()
+        local id=w and w.stable_id
+        if not w or not w.mapped or not id or not w.floating or not has_snap_tag(w,'{self.tag}')
+            or w.hidden or not w.workspace or w.workspace.special
+            or w.pinned or w.pin_fullscreened or w.group or w.swallowing
+            or has_snap_tag(w,'{OPT_OUT}') or has_snap_tag(w,'{MODAL}') or not w.monitor then
+            hl.dispatch(hl.dsp.focus({{direction=dir}}))
+            return
+        end
+        if dir~='down' and w.fullscreen==2 then
+            hl.dispatch(hl.dsp.focus({{direction=dir}}))
+            return
+        end
+        local is_max=has_snap_tag(w,'{MAXIMIZED}') or w.fullscreen==1
+        if dir=='down' and not is_max and not current.snapped[id] then
+            hl.dispatch(hl.dsp.focus({{direction=dir}}))
+            return
+        end
+        local sel='stableid:'..id
+        if dir=='down' then
+            set_maximize(w, 'unset')
+            return
+        end
+        if dir=='up' then
+            set_maximize(w, 'set')
+            return
+        end
+        if not current.snapped[id] then
+            current.snapped[id]={{x=w.at.x,y=w.at.y,w=w.size.x,h=w.size.y}}
+        end
+        if w.fullscreen==1 then
+            hl.dispatch(hl.dsp.window.fullscreen({{window=sel,mode='maximized',action='unset'}}))
+        end
+        if has_snap_tag(w,'{MAXIMIZED}') then
+            hl.dispatch(hl.dsp.window.tag({{window=sel,tag='-{MAXIMIZED}'}}))
+        end
+        local ax,ay,aw,ah=workarea_of(w.monitor)
+        if not ax then return end
+        local half=math.floor(aw/2)
+        local tw=(dir=='left') and half or (aw-half)
+        hl.dispatch(hl.dsp.window.resize({{window=sel,x=tw,y=ah}}))
+        local actual_w=w.size.x
+        local tx=(dir=='left') and ax or math.max(ax,ax+aw-actual_w)
+        hl.dispatch(hl.dsp.window.move({{window=sel,x=tx,y=ay}}))
+    end
+    for _,d in ipairs({{'left','right','up','down'}}) do
+        hl.unbind('SUPER + '..d)
+        hl.bind('SUPER + '..d, function() snap_window(d) end)
+    end
+    hl.unbind('SUPER + F')
+    hl.bind('SUPER + F', function() set_maximize(hl.get_active_window(), 'toggle') end)
     current.style='{style_revision}'
 end
 hl.config({{plugin={{hyprbars={{
@@ -332,7 +553,15 @@ local scope=_G.hakuspace_window_policy
 if scope and scope.epoch~='{self.data['epoch']}' then return 'foreign scope' end
 if scope then
     scope.observer:remove()
-    for _,rule in pairs({{scope.modal,scope.frame,scope.csd,scope.active,scope.inactive}}) do rule:set_enabled(false) end
+    if scope.raise_observer then scope.raise_observer:remove() end
+    if scope.close_observer then scope.close_observer:remove() end
+    for _,rule in pairs({{scope.modal,scope.frame,scope.csd,scope.thunar,scope.active,scope.inactive}}) do rule:set_enabled(false) end
+    for _,d in ipairs({{'left','right','up','down'}}) do
+        hl.unbind('SUPER + '..d)
+        hl.bind('SUPER + '..d, hl.dsp.focus({{direction=d}}))
+    end
+    hl.unbind('SUPER + F')
+    hl.bind('SUPER + F', hl.dsp.window.fullscreen({{mode='maximized',action='toggle'}}))
     _G.hakuspace_window_policy=nil
 end
 {plugin}
@@ -370,6 +599,83 @@ local function unsafe()
 end
 """
 
+    def drain_scope_geometry(self, drain_closed=True):
+        reply = self.session.ipc(
+            "repl",
+            f"local s=_G.hakuspace_window_policy; if not s or s.epoch~='{self.data['epoch']}' then return '' end; "
+            "local out={}; "
+            + ("for _,line in ipairs(s.closed_geom or {}) do out[#out+1]='C\\t'..line end; s.closed_geom={}; " if drain_closed else "")
+            + "for id,r in pairs(s.snapped or {}) do out[#out+1]=table.concat({'S',id,math.floor(r.x),math.floor(r.y),math.floor(r.w),math.floor(r.h)}, '\\t') end; "
+            "return table.concat(out, '\\n')",
+        )
+        closed = []
+        snapped = {}
+        if not isinstance(reply, str) or not reply:
+            return closed, snapped
+        for line in reply.splitlines():
+            parts = line.split("\t")
+            if parts[0] == "C" and len(parts) == 8:
+                try:
+                    x, y, w, h = int(parts[2]), int(parts[3]), int(parts[4]), int(parts[5])
+                except ValueError:
+                    continue
+                if w > 0 and h > 0 and parts[1]:
+                    closed.append((parts[1], x, y, w, h, parts[6] == "1", parts[7]))
+            elif parts[0] == "S" and len(parts) == 6 and WINDOW_ID.fullmatch(parts[1]):
+                try:
+                    x, y, w, h = int(parts[2]), int(parts[3]), int(parts[4]), int(parts[5])
+                except ValueError:
+                    continue
+                if w > 0 and h > 0:
+                    snapped[parts[1]] = {"at": [x, y], "size": [w, h]}
+        return closed, snapped
+
+    def record_geometries(self, clients=None, drain_closed=True):
+        if self.geometry_path is None:
+            return
+        clients = clients if clients is not None else self.clients()
+        classes = self.load_geometry()
+        changed = False
+        now = int(time.time())
+        closed_rows, snapped = self.drain_scope_geometry(drain_closed=drain_closed)
+        for cls, x, y, w, h, maximized, monitor in closed_rows:
+            cls_key = cls.casefold()
+            if cls_key not in EXCEPTION_CLASSES:
+                entry = {"at": [x, y], "size": [w, h], "maximized": maximized, "monitor": monitor, "updated": now}
+                prev_entry = classes.get(cls_key)
+                if not prev_entry or any(prev_entry[k] != entry[k] for k in ("at", "size", "maximized", "monitor")):
+                    classes[cls_key] = entry
+                    changed = True
+        for stable, record in self.data["windows"].items():
+            if record["stage"] != "managed":
+                continue
+            client = clients.get(stable)
+            if not client or not client["floating"] or not geometry_eligible(client):
+                continue
+            cls_key = client["class"].casefold()
+            if not cls_key:
+                continue
+            prev = snapped.get(stable)
+            maximized = client["fullscreen"] == 1 or has_tag(client, MAXIMIZED)
+            if prev:
+                at, size = prev["at"], prev["size"]
+            elif maximized:
+                existing = classes.get(cls_key)
+                at = existing["at"] if existing else [int(client["at"][0]), int(client["at"][1])]
+                size = existing["size"] if existing else [int(client["size"][0]), int(client["size"][1])]
+            else:
+                at = [int(client["at"][0]), int(client["at"][1])]
+                size = [int(client["size"][0]), int(client["size"][1])]
+            if min(size) <= 0:
+                continue
+            entry = {"at": at, "size": size, "maximized": maximized, "monitor": str(client.get("monitor", "")), "updated": now}
+            prev_entry = classes.get(cls_key)
+            if not prev_entry or any(prev_entry[k] != entry[k] for k in ("at", "size", "maximized", "monitor")):
+                classes[cls_key] = entry
+                changed = True
+        if changed:
+            self.save_geometry(classes)
+
     def admit(self, style):
         clients = self.clients()
         seen = set(self.data["seen"]) & clients.keys()
@@ -382,6 +688,12 @@ end
         self.save()
         if not to_convert:
             return
+        saved_geometries = self.load_geometry()
+        occupied = {}
+        for other in clients.values():
+            if other["floating"] and other["fullscreen"] != 1:
+                key = (other["workspace"]["address"], other["class"].casefold())
+                occupied.setdefault(key, []).append(tuple(other["at"]))
         monitors = {monitor["id"]: monitor for monitor in self.session.json_ipc("monitors")}
         for client in to_convert:
             stable = client["stableId"]
@@ -391,7 +703,30 @@ end
             minimum = self.session.json_ipc("getprop", f"stableid:{stable}", "min_size")["min_size"]
             maximum = self.session.json_ipc("getprop", f"stableid:{stable}", "max_size")["max_size"]
             x, y, area_width, area_height = workarea(monitor, style["height"], style["border"])
-            width, height = preferred_size((area_width, area_height), client, minimum, maximum)
+            cls_key = client["class"].casefold()
+            saved = saved_geometries.get(cls_key)
+            restore_maximized = bool(saved and saved.get("maximized"))
+            if saved:
+                width, height = clamped_size((area_width, area_height), saved["size"], minimum, maximum)
+                max_x = x + max(0, area_width - width)
+                max_y = y + max(0, area_height - height)
+                target_x = max(x, min(saved["at"][0], max_x))
+                target_y = max(y, min(saved["at"][1], max_y))
+                ws_occ = occupied.setdefault((client["workspace"]["address"], cls_key), [])
+                for _ in range(8):
+                    if any(abs(ox - target_x) < 12 and abs(oy - target_y) < 12 for ox, oy in ws_occ):
+                        next_x = min(target_x + 28, max_x)
+                        next_y = min(target_y + 28, max_y)
+                        if next_x == target_x and next_y == target_y:
+                            break
+                        target_x, target_y = next_x, next_y
+                    else:
+                        break
+                ws_occ.append((target_x, target_y))
+            else:
+                width, height = preferred_size((area_width, area_height), client, minimum, maximum)
+                target_x = None
+                target_y = None
             record = {"address": client["address"], "workspace": client["workspace"]["address"], "stage": "intent"}
             self.data["windows"][stable] = record
             address = record["address"]
@@ -403,6 +738,34 @@ end
                 first[address] = stable
             self.data["seen"].append(stable)
             self.save()
+            if saved:
+                if restore_maximized:
+                    place_lua = f"""
+local tx={target_x}
+local ty={target_y}
+scope.snapped['{stable}']={{x=tx,y=ty,w=size.x,h=size.y}}
+act('tag',{{tag='+{MAXIMIZED}'}})
+act('resize',{{x={area_width},y={area_height}}})
+act('move',{{x={x},y={y}}})
+if not tag('{self.tag}') or not w.floating or w.workspace.addressable_name~={lua_string(record['workspace'])} then return 'placement unverified' end"""
+                else:
+                    place_lua = f"""
+local x={target_x}
+local y={target_y}
+act('move',{{x=x,y=y}})
+if math.abs(w.at.x-x)>2 or math.abs(w.at.y-y)>2 or not tag('{self.tag}')
+    or w.workspace.addressable_name~={lua_string(record['workspace'])}
+    or (size.x<={area_width} and w.at.x+w.size.x>{x + area_width + 2})
+    or (size.y<={area_height} and w.at.y+w.size.y>{y + area_height + 2}) then return 'placement unverified' end"""
+            else:
+                place_lua = f"""
+local x={x}+math.max(0, math.floor(({area_width}-size.x)/2))
+local y={y}+math.max(0, math.floor(({area_height}-size.y)/2))
+act('move',{{x=x,y=y}})
+if math.abs(w.at.x-x)>2 or math.abs(w.at.y-y)>2 or not tag('{self.tag}')
+    or w.workspace.addressable_name~={lua_string(record['workspace'])}
+    or (size.x<={area_width} and w.at.x+w.size.x>{x + area_width + 2})
+    or (size.y<={area_height} and w.at.y+w.size.y>{y + area_height + 2}) then return 'placement unverified' end"""
             result = self.mutate(self.window_guard(stable, record) + f"""
 if unsafe() or w.floating or not w.accepts_input or w.workspace.addressable_name~={lua_string(record['workspace'])} then return 'skip' end
 if tag('{self.tag}') then return 'foreign window tag' end
@@ -411,14 +774,7 @@ act('tag',{{tag='+{self.tag}'}})
 act('float',{{action='enable'}})
 if not w.floating then return 'float failed' end
 act('resize',{{x={width},y={height}}})
-local size=w.size
-local x={x}+math.max(0, math.floor(({area_width}-size.x)/2))
-local y={y}+math.max(0, math.floor(({area_height}-size.y)/2))
-act('move',{{x=x,y=y}})
-if math.abs(w.at.x-x)>2 or math.abs(w.at.y-y)>2 or not tag('{self.tag}')
-    or w.workspace.addressable_name~={lua_string(record['workspace'])}
-    or (size.x<={area_width} and w.at.x+w.size.x>{x + area_width + 2})
-    or (size.y<={area_height} and w.at.y+w.size.y>{y + area_height + 2}) then return 'placement unverified' end
+local size=w.size{place_lua}
 return 'done'
 """, allow_skip=True)
             if result == "skip":
@@ -454,6 +810,8 @@ return 'done'
         if inset > previous_inset:
             self.keep_titlebars_reachable(previous_inset, inset)
         if reload_seen or events:
+            if events:
+                self.record_geometries()
             self.admit(style)
 
     def keep_titlebars_reachable(self, previous_inset, inset):
@@ -483,6 +841,7 @@ return 'done'
     def remove_tag(self, stable, record, require_scope=True):
         self.mutate(self.window_guard(stable, record, require_scope=require_scope) + f"""
 if tag('{self.tag}') then act('tag',{{tag='-{self.tag}'}}) end
+if tag('{MAXIMIZED}') then act('tag',{{tag='-{MAXIMIZED}'}}) end
 if scope then scope.tracked['{stable}']=nil end
 if tag('{self.tag}') then return 'tag removal failed' end
 return 'done'
@@ -493,6 +852,8 @@ return 'done'
         self.revoke()
         clients = self.clients()
         trusted_scope = self.scope_live()
+        if trusted_scope:
+            self.record_geometries(clients, drain_closed=True)
         first_error = None
         for stable, record in list(self.data["windows"].items()):
             client = clients.get(stable)
@@ -537,6 +898,7 @@ if not override and w.floating then
     if w.floating then return 'retile failed' end
 end
 if tag('{self.tag}') then act('tag',{{tag='-{self.tag}'}}) end
+if tag('{MAXIMIZED}') then act('tag',{{tag='-{MAXIMIZED}'}}) end
 scope.tracked['{stable}']=nil
 if tag('{self.tag}') then return 'tag removal failed' end
 return 'done'

@@ -25,7 +25,8 @@ COLOR = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?")
 THEME_SOURCE = "quickshell/hakuspace/config/Design.qml"
 COLOR_FIELDS = {
     "active", "inactive", "title_active", "title_inactive", "frame_active", "frame_inactive",
-    "button", "button_inactive", "button_glyph", "button_border",
+    "button", "button_close", "button_maximize", "button_minimize",
+    "button_inactive", "button_glyph", "button_border",
 }
 DIMENSIONS = {
     "height": (20, 64), "font_size": (8, 32), "radius": (0, 24), "border": (0, 8),
@@ -113,19 +114,25 @@ def hikai_style(size, accents):
     def dimension(name):
         return int(tokens[name])
 
-    padding = dimension("spaceSm")
-    gap = dimension("spaceXs")
-    bar_height = min(64, max(dimension("controlHeight"), size + 2 * padding))
-    radius = appearance["baseRadius"]
+    v_padding = dimension("spaceSm")
+    padding = dimension("spaceLg")
+    gap = dimension("spaceSm")
+    bar_height = min(64, max(dimension("controlHeight"), size + 2 * v_padding))
+    button_size = bar_height - 2 * v_padding
+    radius = round(appearance["baseRadius"] * 0.65)
     return {
         "profile": f"hikai-{mode}-{appearance['surfaceTone']}",
         "height": bar_height, "radius": radius, "border": dimension("defaultBorderWidth"),
         "active": color("surface" + tone), "inactive": color("hover" + tone),
         "title_active": accents[mode], "title_inactive": color("overlayInk"),
         "frame_active": accents[mode], "frame_inactive": color("hover" + tone),
-        "button": "#00000000", "button_inactive": "#00000000", "button_glyph": color("overlayInk"),
+        "button": "#00000000",
+        "button_close": tokens["windowCloseColor"].strip('"'),
+        "button_maximize": tokens["windowMaximizeColor"].strip('"'),
+        "button_minimize": tokens["windowMinimizeColor"].strip('"'),
+        "button_inactive": "#00000000", "button_glyph": tokens["overlayInkLight"].strip('"'),
         "button_border": color("overlayInk"), "button_outline": 0,
-        "button_size": bar_height - 2 * padding, "button_radius": min(radius, bar_height // 4),
+        "button_size": button_size, "button_radius": button_size // 2,
         "padding": padding, "button_gap": gap,
     }
 
@@ -146,7 +153,11 @@ def classic_style(size, accents):
         "active": tokens["title_bg"], "inactive": tokens["panel_bg"],
         "title_active": tokens["title_fg"], "title_inactive": tokens["text_muted"],
         "frame_active": tokens["select_bg"], "frame_inactive": tokens["window_bg"],
-        "button": tokens["button_bg"], "button_inactive": tokens["panel_bg"], "button_glyph": tokens["button_fg"],
+        "button": tokens["button_bg"],
+        "button_close": tokens["button_bg"],
+        "button_maximize": tokens["button_bg"],
+        "button_minimize": tokens["button_bg"],
+        "button_inactive": tokens["panel_bg"], "button_glyph": tokens["button_fg"],
         "button_border": tokens["border_light"], "button_outline": int(labwc["border.width"]),
         "button_size": button, "button_radius": 0, "padding": int(labwc["window.titlebar.padding.width"]),
         "button_gap": int(labwc["window.button.spacing"]),

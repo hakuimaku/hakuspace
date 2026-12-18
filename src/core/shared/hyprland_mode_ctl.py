@@ -628,7 +628,7 @@ class PolicyEventStream:
         *lines, self.partial = (self.partial + chunk).split(b"\n")
         for line in lines:
             name, _, value = line.partition(b">>")
-            if (name in {b"configreloaded", b"openwindow", b"closewindow", b"changefloatingmode", b"movewindow", b"activespecial"}
+            if (name in {b"configreloaded", b"openwindow", b"closewindow", b"changefloatingmode", b"movewindow", b"activespecial", b"fullscreen"}
                     or name == b"custom" and value.startswith(b"hakuspace-policy-ready-")):
                 self.events.append((name.decode(), value.decode(errors="replace")))
         if len(self.partial) > 65536 or len(self.events) > 16384:
