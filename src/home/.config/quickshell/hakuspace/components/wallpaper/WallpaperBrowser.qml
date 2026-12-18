@@ -376,29 +376,13 @@ FocusScope {
         width: root.workspaceVertical ? root.sideGeometry.mediaRect.width : root.mediaTabWidth
         height: root.workspaceVertical ? root.sideGeometry.mediaRect.height : root.mediaTabHeight
     }
-    Loader {
-        active: root.workspace && !root.workspaceVertical
-        z: 3000
-        y: root.workspaceVertical ? workspaceControls.y + workspaceControls.height : root.topPanelHeight + root.topSlide
-        width: root.width
-        height: root.workspaceVertical ? root.height : 180
-        sourceComponent: Base.TooltipLayer {
-            objectName: "wallpaper-tooltip-layer"
-            tipAreaHeight: 180
-            minimumTooltipWidth: toolbar.titleWidth + 32
-            screenName: root.screenName
-            leftAttached: false
-            sideAttachmentX: root.sideGeometry.infoRect.x + root.sideGeometry.infoRect.width
-            height: root.workspaceVertical ? root.height : tipAreaHeight
-        }
-    }
-    // Leftbar workspace tooltips float beside their targets without flare geometry or morphs.
-    Settings.SettingsTooltip {
+    // Workspace toolbar tooltips use the shared in-layer floating tooltip on every edge.
+    Base.FloatingTooltip {
         id: floatingTooltip
         objectName: "wallpaper-floating-tooltip"
-        target: root.workspaceVertical && TooltipManager.current ? TooltipManager.current.target : null
+        target: TooltipManager.current ? TooltipManager.current.target : null
         text: TooltipManager.current ? TooltipManager.current.text : ""
-        active: root.workspace && root.workspaceVertical && root.visible && root.enabled
+        active: root.workspace && root.visible && root.enabled
             && TooltipManager.shown && TooltipManager.activeBar === root.tooltipHost && !!target
         immediate: true
         fadeDuration: HAnimation.effects
@@ -415,8 +399,8 @@ FocusScope {
             if (!target) return 0
             var point = target.mapToItem(root, 0, 0)
             var bottom = root.height - ScreenGeometry.bottomReservation(root.screenName) - 8
-            return point.y + target.height + height + 6 <= bottom ? target.height + 6
-                : Math.max(ScreenGeometry.topBorderThickness + 8 - point.y, -height - 6)
+            return point.y + target.height + height + Theme.floatingTooltipOffset <= bottom ? target.height + Theme.floatingTooltipOffset
+                : Math.max(ScreenGeometry.topBorderThickness + 8 - point.y, -height - Theme.floatingTooltipOffset)
         }
     }
     WallpaperSettingsPopover {

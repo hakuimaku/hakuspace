@@ -117,6 +117,11 @@ Mọi panel/popup có hiệu ứng Flare (tai thỏ cong kết nối viền `Rou
 - **Layer 2 - Thân thẻ Content (`WlrLayer.Overlay`)**: Vẽ thân thẻ bo góc tự thân (`Rectangle` bo `Theme.hugRadius`), tuyệt đối không vẽ tai thỏ flare. Chứa toàn bộ nội dung, focus và input mask. Khi fullscreen, thân thẻ nổi lên trên window fullscreen như một popup bo góc độc lập, không bị flare lơ lửng ở không khí.
 Component cơ sở dùng chung cho mẫu này là `components/base/FlarePanelWindow.qml` hoặc `components/hakumenu/HakuMenuAttachedFlare.qml`.
 
+### Quy tắc Tooltip
+Hikai chuẩn hóa tooltip thành hai loại dùng chung token tại `config/Design.qml` và `services/Theme.qml`:
+- **Workarea Tooltip (thanh trạng thái)**: Tooltip dạng Flare gắn mép màn hình, được tải theo nhu cầu qua `components/WorkareaTooltipHost.qml` (`WlrLayer.Top`, xuyên chuột, `Base.TooltipLayer`) và điều phối bởi `TooltipManager`. Các thanh bar (`TopBar`, `LeftBar`, `Taskbar`, `DockBar`) chỉ khai báo cạnh neo và offset thay vì dành sẵn vùng headroom trống trong cửa sổ của thanh bar lúc idle.
+- **Floating Tooltip (bên trong layer)**: Khung nổi độc lập (`components/base/FloatingTooltip.qml` và nhóm token `Theme.floatingTooltip*`) dùng cho các control bên trong panel, drawer, dashboard, settings và workspace overlay, không tạo Flare hay surface layer riêng.
+
 ## Tích hợp window manager
 
 Component UI nên đọc model chung hoặc gọi action chung, thay vì tự hiểu protocol của từng compositor.

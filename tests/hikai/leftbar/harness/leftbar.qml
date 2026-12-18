@@ -68,9 +68,9 @@ ShellRoot {
     function checkDrawingSurface(output) {
         var bar = output.bar
         var rail = ScreenGeometry.leftBarWidth
-        var expectedWidth = Math.min(output.modelData.width, Math.ceil(rail + 500 + 2 * ScreenGeometry.borderThickness))
+        var expectedWidth = Math.max(1, Math.ceil(rail))
         root.check(bar.visible && bar.width === expectedWidth && bar.height === output.modelData.height,
-            "drawing surface fits rail and tooltip headroom: " + bar.width + "x" + bar.height + " expected " + expectedWidth + "x" + output.modelData.height)
+            "drawing surface fits rail cleanly while tooltips use WorkareaTooltipHost: " + bar.width + "x" + bar.height + " expected " + expectedWidth + "x" + output.modelData.height)
         root.check(bar.anchors.left && bar.anchors.top && bar.anchors.bottom && !bar.anchors.right
             && bar.exclusionMode === ExclusionMode.Ignore && bar.exclusiveZone === 0,
             "drawing surface is left anchored with no additional workspace reservation")
@@ -414,11 +414,13 @@ ShellRoot {
             property alias tray: tray
             property alias notifications: notifications
             property alias menu: menu
+            property alias tooltipHost: tooltipHost
             TopBar { modelData: output.modelData }
             LeftBar { id: bar; modelData: output.modelData }
             Taskbar { modelData: output.modelData }
             DockBar { id: dock; modelData: output.modelData }
             RoundedScreen { modelData: output.modelData }
+            WorkareaTooltipHost { id: tooltipHost; modelData: output.modelData }
             NavigationPanel { id: navigation; modelData: output.modelData }
             TrayMenuPanel { id: tray; modelData: output.modelData }
             NotificationCenterPanel { id: notifications; modelData: output.modelData }
@@ -493,7 +495,7 @@ ShellRoot {
                 return
             } else if (root.phase === 47) {
                 var current = root.outputs[Math.floor(root.matrixIndex % 4 / 2)]
-                var tip = root.find(current.bar.contentItem, "TooltipLayer")
+                var tip = root.find(current.tooltipHost.contentItem, "TooltipLayer")
                 var flare = root.find(tip, "FlareHost")
                 if (!TooltipManager.shown || Math.abs(flare.currentHeight - flare.naturalDepth) > 1) return
                 console.info("Bell geometry " + JSON.stringify({anchor: flare.localizedAnchorRect,
@@ -618,7 +620,7 @@ ShellRoot {
                 root.phase = 50
                 return
             } else if (root.phase === 50) {
-                var tooltip = root.find(first.bar.contentItem, "TooltipLayer")
+                var tooltip = root.find(first.tooltipHost.contentItem, "TooltipLayer")
                 root.check(tooltip.leftAttached && tooltip.menuHeight > 0, "tooltip opens on left axis")
                 root.checkDrawingSurface(first)
                 var flare = root.find(tooltip, "FlareHost")

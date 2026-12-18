@@ -12,11 +12,14 @@ Item {
     property string screenName: ""
     property real sideAttachmentX: ScreenGeometry.contentLeftEdge
     property bool bottomAttached: false
-    property real tipAreaHeight: 220
+    property bool externalHost: false
+    property bool externalShown: false
+    property var externalAnchorRect: null
+    property real tipAreaHeight: Theme.workareaTooltipAreaHeight
     height: tipAreaHeight
     property real minimumTooltipWidth: 0
-    readonly property real maxTooltipWidth: Math.min(Math.max(500, minimumTooltipWidth), Math.max(0, horizontalBounds.end - horizontalBounds.start - (leftAttached ? sideAttachmentX : 0)))
-    readonly property real horizontalPadding: 22
+    readonly property real maxTooltipWidth: Math.min(Math.max(Theme.workareaTooltipMaxWidth, minimumTooltipWidth), Math.max(0, horizontalBounds.end - horizontalBounds.start - (leftAttached ? sideAttachmentX : 0)))
+    readonly property real horizontalPadding: Theme.workareaTooltipPaddingX
     readonly property real maxTextWidth: Math.max(0, maxTooltipWidth - horizontalPadding * 2)
     // Hug the physical content edges instead of creating a detached inset shelf.
     readonly property var sideBounds: ({start: ScreenGeometry.topBorderThickness,
@@ -39,7 +42,7 @@ Item {
         while(p && p.parent) p = p.parent;
         return p;
     }
-    visible: menuShown || TooltipManager.activeBar === windowRoot
+    visible: externalHost ? (externalShown || flare.currentHeight > 0.1) : (menuShown || TooltipManager.activeBar === windowRoot)
     
     FlareHost {
         id: flare
@@ -47,12 +50,13 @@ Item {
         x: root.leftAttached ? root.sideAttachmentX : 0
         width: root.width - x
         height: root.height
-        anchorItem: root.leftAttached ? null : root.anchorTarget
-        // Mapping the rectangle also handles a rotated wallpaper toolbar exactly once.
-        anchorRect: root.leftAttached && root.anchorTarget ? root.anchorTarget.mapToItem(root, 0, 0, root.anchorTarget.width, root.anchorTarget.height) : null
+        anchorItem: (root.externalHost || root.leftAttached) ? null : root.anchorTarget
+        // Mapping the rectangle also handles a rotated wallpaper toolbar or cross-window host.
+        anchorRect: root.externalHost ? root.externalAnchorRect
+            : (root.leftAttached && root.anchorTarget ? root.anchorTarget.mapToItem(root, 0, 0, root.anchorTarget.width, root.anchorTarget.height) : null)
         hostRect: ({x: 0, y: 0, width: root.width, height: root.height})
         wBounds: root.leftAttached ? root.sideBounds : ScreenGeometry.horizontalBounds(width)
-        shown: root.menuShown || (TooltipManager.shown && root.visible)
+        shown: root.externalHost ? root.externalShown : (root.menuShown || (TooltipManager.shown && root.visible))
         content: root.menuShown ? menuComp : (TooltipManager.current ? (TooltipManager.current.component || textComp) : null)
         contentProps: root.menuShown
             ? ({ menuHandle: root.menuHandle, maxHeight: root.menuMaxHeight })
@@ -61,7 +65,7 @@ Item {
         contentKey: root.menuShown ? root.menuHandle : (TooltipManager.current ? TooltipManager.current.target : null)
         maxWidth: root.menuShown ? 320 : root.maxTooltipWidth
         horizontalPadding: root.horizontalPadding
-        verticalPadding: root.menuShown ? 8 : 12
+        verticalPadding: root.menuShown ? Theme.workareaTooltipMenuPaddingY : Theme.workareaTooltipPaddingY
         contentFadeDuration: 0
     }
 

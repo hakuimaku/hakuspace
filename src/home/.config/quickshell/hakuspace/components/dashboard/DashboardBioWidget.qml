@@ -1,5 +1,6 @@
 import QtQuick
 import "../../services"
+import "../base" as Base
 import "../editor"
 
 Item {
@@ -69,18 +70,6 @@ Item {
             width: 72
             height: 30
 
-            property bool tooltipShown: false
-
-            Timer {
-                id: saveTooltipTimer
-                interval: 350
-                onTriggered: {
-                    if (saveMouseArea.containsMouse) {
-                        saveButtonHost.tooltipShown = true
-                    }
-                }
-            }
-
             Rectangle {
                 id: saveButton
                 anchors.fill: parent
@@ -118,47 +107,16 @@ Item {
                     hoverEnabled: true
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     acceptedButtons: Qt.LeftButton
-                    onEntered: saveTooltipTimer.restart()
-                    onExited: {
-                        saveTooltipTimer.stop()
-                        saveButtonHost.tooltipShown = false
-                    }
                     onClicked: TextStore.saveBio()
                 }
             }
 
-            // Save Tooltip bubble
-            Rectangle {
-                id: saveTooltip
-                visible: saveButtonHost.tooltipShown && opacity > 0.01
-                opacity: saveButtonHost.tooltipShown ? 1.0 : 0.0
-                anchors.bottom: parent.top
-                anchors.bottomMargin: 6
-                anchors.right: parent.right
-                width: saveTooltipText.implicitWidth + 14
-                height: saveTooltipText.implicitHeight + 8
-                radius: Theme.radius
-                color: Theme.surface
-                border.width: 1
-                border.color: Theme.surfaceHighlight(1.45)
-                z: 200
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: HAnimation.slow
-                        easing.bezierCurve: HAnimation.tooltipCurve
-                    }
-                }
-
-                Text {
-                    id: saveTooltipText
-                    anchors.centerIn: parent
-                    text: "Save bio (Ctrl+S)"
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Math.max(10, Theme.fontSize - 3)
-                    font.weight: Font.Medium
-                    color: Theme.fg
-                }
+            Base.FloatingTooltip {
+                target: saveButtonHost
+                text: "Save bio (Ctrl+S)"
+                active: saveMouseArea.containsMouse && saveButton.canSave
+                x: saveButtonHost.width - width
+                y: -height - Theme.floatingTooltipOffset
             }
         }
     }

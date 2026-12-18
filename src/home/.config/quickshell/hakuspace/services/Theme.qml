@@ -71,6 +71,27 @@ QtObject {
     readonly property real workareaShadowDepth: workareaEdgeEnabled ? Design.workareaShadowDepth : 0
     readonly property real workareaShadowBlur: Design.workareaShadowBlur
     readonly property int workareaShadowMargin: workareaEdgeEnabled ? Design.workareaShadowMargin : 0
+
+    // Shared tooltip policy tokens (workarea status-bar flare vs in-layer floating bubble).
+    readonly property int tooltipShowDelayMs: Design.tooltipShowDelayMs
+    readonly property int tooltipGraceDelayMs: Design.tooltipGraceDelayMs
+    readonly property int tooltipWarmDelayMs: Design.tooltipWarmDelayMs
+    readonly property int workareaTooltipAreaHeight: Design.workareaTooltipAreaHeight
+    readonly property int workareaTooltipMaxWidth: Design.workareaTooltipMaxWidth
+    readonly property int workareaTooltipPaddingX: Design.workareaTooltipPaddingX
+    readonly property int workareaTooltipPaddingY: Design.workareaTooltipPaddingY
+    readonly property int workareaTooltipMenuPaddingY: Design.workareaTooltipMenuPaddingY
+    readonly property int floatingTooltipMaxWidth: Design.floatingTooltipMaxWidth
+    readonly property int floatingTooltipMinWidth: Design.floatingTooltipMinWidth
+    readonly property int floatingTooltipPaddingX: Design.floatingTooltipPaddingX
+    readonly property int floatingTooltipPaddingY: Design.floatingTooltipPaddingY
+    readonly property int floatingTooltipOffset: Design.floatingTooltipOffset
+    readonly property int floatingTooltipRadius: radius
+    readonly property color floatingTooltipBg: hoverMuted
+    readonly property color floatingTooltipText: fgDescription
+    readonly property int floatingTooltipBorderWidth: Design.floatingTooltipBorderWidth
+    readonly property color floatingTooltipBorderColor: Qt.alpha(overlayInk,
+        isLight ? Design.floatingTooltipBorderLightOpacity : Design.floatingTooltipBorderDarkOpacity)
     readonly property color scrollbarIdle: Qt.alpha(overlayInk, Design.scrollbarIdleOpacity)
     readonly property color scrollbarHover: Qt.alpha(overlayInk, Design.scrollbarHoverOpacity)
     readonly property color guideNavigation: isLight ? Design.guideNavigationLight : Design.guideNavigationDark

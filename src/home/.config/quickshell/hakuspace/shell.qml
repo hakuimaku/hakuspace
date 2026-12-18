@@ -127,7 +127,12 @@ ShellRoot {
     }
     Variants {
         model: root.hikaiScreenModel
-        DockBar {}
+        LazyLoader {
+            id: dockBarLoader
+            required property var modelData
+            active: ChromeLayout.dockbarActive || (!!item && item.keepMounted)
+            DockBar { modelData: dockBarLoader.modelData }
+        }
     }
 
 

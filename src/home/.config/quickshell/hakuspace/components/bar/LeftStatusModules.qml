@@ -57,7 +57,7 @@ Item {
     readonly property bool navigationWorkspaceHidden: navigationOpen || (navigationVisualActive && !UiState.navigationWorkspaceReturnReady)
     onNavigationVisualActiveChanged: {
         if (!navigationVisualActive) return
-        if (TooltipManager.activeBar === ownerWindow) TooltipManager.dismiss()
+        if (TooltipManager.ownsWindow(ownerWindow)) TooltipManager.dismiss()
         trayController.closeTrayMenu()
         UiState.closeTrayMenuIfScreen(screenName)
     }

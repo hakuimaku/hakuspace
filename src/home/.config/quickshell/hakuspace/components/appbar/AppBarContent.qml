@@ -93,7 +93,7 @@ Item {
         syncStats()
         if (!active) {
             cancelTermination(); cancelReorder(); clearPinFeedback()
-            if (TooltipManager.activeBar === hostWindow) TooltipManager.dismiss()
+            if (TooltipManager.ownsWindow(hostWindow)) TooltipManager.dismiss()
         }
     }
     onShownChanged: if (!shown) { cancelTermination(); cancelReorder(); clearPinFeedback() }
@@ -245,11 +245,6 @@ Item {
     }
 
 
-    Base.TooltipLayer {
-        id: tooltipLayer
-        y: root.height - root.targetHeight
-        bottomAttached: true
-    }
     // Paint transient feedback above the lifted icons without taking pointer input.
     Rectangle {
         objectName: "dock-pin-feedback"

@@ -13,6 +13,7 @@ Item {
     required property var modelData
     // Release input and reservations immediately while preserving closing frames.
     readonly property bool enabledDock: !!modelData && ChromeLayout.dockbarActive
+    readonly property bool keepMounted: enabledDock || (ChromeLayout.statusBarMode && morph.height > 0)
     readonly property bool always: ShellSettingsStore.dockVisibilityMode === "always"
     readonly property int iconSize: ShellSettingsStore.dockIconSize
     // Four pixels above the item; indicators keep two pixels below them.
@@ -177,6 +178,8 @@ Item {
         id: dockWindow
         // ScreenGeometry captures anchors relative to this bounded bottom window.
         readonly property bool bottomChromeHost: true
+        readonly property string tooltipEdge: "bottom"
+        readonly property real tooltipAttachOffset: root.targetHeight
         screen: root.modelData
         anchors { bottom: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Top
@@ -187,7 +190,7 @@ Item {
         margins.right: root.sideInset
         visible: ChromeLayout.statusBarMode && (root.enabledDock || morph.height > 0)
         color: "transparent"
-        implicitHeight: root.targetHeight + 180
+        implicitHeight: Math.ceil(root.targetHeight + appContent.headroom + 64)
         // Keyboard navigation ends when an application or another panel takes focus.
         Connections {
             target: dockWindow.contentItem.Window.window

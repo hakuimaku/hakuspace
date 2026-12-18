@@ -121,7 +121,7 @@ Item {
             UiState.closeTrayMenuIfScreen(root.screenName)
         }
         function onValuesChanged() {
-            if (TooltipManager.activeBar === root.ownerWindow) TooltipManager.dismiss()
+            if (TooltipManager.ownsWindow(root.ownerWindow)) TooltipManager.dismiss()
         }
     }
 

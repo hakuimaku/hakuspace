@@ -32,7 +32,7 @@ Item {
         navigationHold
         || agentHold
         || agentTriggerHold
-        || (TooltipManager.activeBar === taskbarWindow && (TooltipManager.shown || TooltipManager.warm))
+        || (TooltipManager.ownsWindow(taskbarWindow) && (TooltipManager.shown || TooltipManager.warm))
         || (UiState.trayMenu && UiState.trayMenu.screenName === modelData.name)
         || (UiState.activePanel === "appMenu" && UiState.appMenu && UiState.appMenu.screenName === modelData.name)
     )
@@ -132,7 +132,7 @@ Item {
     // Cancel transient feedback without interrupting persisted pin mutations.
     onMenuOwnedChanged: {
         if (!menuOwned) return
-        if (TooltipManager.activeBar === taskbarWindow) TooltipManager.dismiss()
+        if (TooltipManager.ownsWindow(taskbarWindow)) TooltipManager.dismiss()
         appContent.cancelTermination()
         appContent.cancelReorder()
         appContent.clearPinFeedback()
@@ -166,10 +166,12 @@ Item {
     PanelWindow {
         id: taskbarWindow
         readonly property bool bottomChromeHost: true
+        readonly property string tooltipEdge: "bottom"
+        readonly property real tooltipAttachOffset: root.targetHeight
         screen: root.modelData
-        // Bound the bottom drawing plane to bar + tooltip/lift headroom; StatusModules/AppBarContent apply screenOffsetY.
+        // Bound the bottom drawing plane to bar + icon lift/feedback headroom; tooltips live on WorkareaTooltipHost.
         anchors { bottom: true; left: true; right: true }
-        implicitHeight: Math.ceil(root.targetHeight + Math.max(220, appContent.headroom))
+        implicitHeight: Math.ceil(root.targetHeight + appContent.headroom + 64)
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "hakuspace-taskbar"
         WlrLayershell.keyboardFocus: (root.always ? root.active : root.shown) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None

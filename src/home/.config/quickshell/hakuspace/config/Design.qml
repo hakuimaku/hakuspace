@@ -29,6 +29,24 @@ QtObject {
     readonly property real workareaShadowBlur: 0.55
     readonly property int workareaShadowMargin: 16
 
+    // Shared tooltip policy tokens (workarea status-bar flare vs in-layer floating bubble).
+    readonly property int tooltipShowDelayMs: 400
+    readonly property int tooltipGraceDelayMs: 120
+    readonly property int tooltipWarmDelayMs: 300
+    readonly property int workareaTooltipAreaHeight: 220
+    readonly property int workareaTooltipMaxWidth: 500
+    readonly property int workareaTooltipPaddingX: 22
+    readonly property int workareaTooltipPaddingY: 12
+    readonly property int workareaTooltipMenuPaddingY: 8
+    readonly property int floatingTooltipMaxWidth: 400
+    readonly property int floatingTooltipMinWidth: 48
+    readonly property int floatingTooltipPaddingX: 12
+    readonly property int floatingTooltipPaddingY: 8
+    readonly property int floatingTooltipOffset: 6
+    readonly property int floatingTooltipBorderWidth: 1
+    readonly property real floatingTooltipBorderDarkOpacity: 0.14
+    readonly property real floatingTooltipBorderLightOpacity: 0.12
+
     // Fallback gap before generated theme overrides.
     readonly property int defaultGap: 4
 

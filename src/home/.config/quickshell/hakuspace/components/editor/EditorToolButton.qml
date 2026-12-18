@@ -1,5 +1,6 @@
 import QtQuick
 import "../../services"
+import "../base" as Base
 
 Item {
     id: root
@@ -23,18 +24,6 @@ Item {
 
     width: customWidth > 0 ? customWidth : defaultWidth
     height: customHeight > 0 ? customHeight : defaultHeight
-
-    property bool tooltipShown: false
-
-    Timer {
-        id: hoverTimer
-        interval: 350
-        onTriggered: {
-            if (mouseArea.containsMouse && root.tooltipText.length > 0) {
-                root.tooltipShown = true
-            }
-        }
-    }
 
     Rectangle {
         id: buttonBody
@@ -80,47 +69,14 @@ Item {
             hoverEnabled: true
             cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
             acceptedButtons: Qt.LeftButton
-            onEntered: hoverTimer.restart()
-            onExited: {
-                hoverTimer.stop()
-                root.tooltipShown = false
-            }
             onClicked: root.triggered()
         }
     }
 
-    // Tooltip bubble
-    Rectangle {
-        id: tooltipBubble
-        visible: root.tooltipShown && root.tooltipText.length > 0 && opacity > 0.01
-        opacity: (root.tooltipShown && root.tooltipText.length > 0) ? 1.0 : 0.0
-        anchors.top: parent.bottom
-        anchors.topMargin: 6
-        anchors.right: root.tooltipAlignRight ? parent.right : undefined
-        anchors.horizontalCenter: root.tooltipAlignRight ? undefined : parent.horizontalCenter
-        width: tooltipLabel.implicitWidth + 14
-        height: tooltipLabel.implicitHeight + 8
-        radius: Theme.radius
-        color: Theme.surface
-        border.width: 1
-        border.color: Theme.surfaceHighlight(1.45)
-        z: 300
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: HAnimation.slow
-                easing.bezierCurve: HAnimation.tooltipCurve
-            }
-        }
-
-        Text {
-            id: tooltipLabel
-            anchors.centerIn: parent
-            text: root.tooltipText
-            font.family: Theme.fontFamily
-            font.pixelSize: Math.max(10, Theme.fontSize - 3)
-            font.weight: Font.Medium
-            color: Theme.fg
-        }
+    Base.FloatingTooltip {
+        target: root
+        text: root.tooltipText
+        active: mouseArea.containsMouse && root.tooltipText.length > 0
+        x: root.tooltipAlignRight ? (root.width - width) : ((root.width - width) / 2)
     }
 }

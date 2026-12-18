@@ -38,7 +38,7 @@ Item {
     readonly property real navigationClearEdge: navigationDiameter + 8 + Math.ceil(navigationDiameter * 0.12) + Theme.gap
 
     onNavigationVisualActiveChanged: {
-        if (navigationVisualActive && TooltipManager.activeBar === ownerWindow) {
+        if (navigationVisualActive && TooltipManager.ownsWindow(ownerWindow)) {
             TooltipManager.dismiss();
         }
     }

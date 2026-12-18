@@ -30,8 +30,8 @@ QtObject {
         }
     }
 
-    // Run cava while a player is active in either the media center mode (if TopBar Cava is enabled) OR requested by Dashboard.
-    readonly property bool topbarRequested: ShellSettingsStore.showCava && CenterState.baseMode === "media"
+    // Run cava while a player is active in either the TopBar media center mode (if TopBar Cava is enabled) OR requested by Dashboard.
+    readonly property bool topbarRequested: ChromeLayout.topBarMode && ShellSettingsStore.showCava && CenterState.baseMode === "media"
     readonly property bool policyEnabled: available && (ShellSettingsStore.showCava || dashboardRequested)
     readonly property bool shouldRun: Media.playing && Media.title !== "" && available && (topbarRequested || dashboardRequested)
     property bool stoppingForPolicy: false

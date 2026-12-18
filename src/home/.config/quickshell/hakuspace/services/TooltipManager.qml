@@ -10,6 +10,18 @@ Item {
     property bool shown: false
     property bool warm: false
     property var activeBar: null
+    property var activeWindow: null
+    readonly property string activeScreenName: activeWindow && activeWindow.screen ? activeWindow.screen.name : ""
+    readonly property string activeEdge: activeWindow && activeWindow.tooltipEdge ? activeWindow.tooltipEdge : ""
+    readonly property real activeAttachOffset: activeWindow && activeWindow.tooltipAttachOffset !== undefined ? activeWindow.tooltipAttachOffset : 0
+
+    function ownsWindow(win) {
+        return !!win && (activeWindow === win || activeBar === win || (win.contentItem !== undefined && activeBar === win.contentItem))
+    }
+
+    function workareaRequestedFor(screenName) {
+        return !!screenName && activeEdge.length > 0 && activeScreenName === screenName && (shown || warm)
+    }
 
     // Only opted-in workspace controls may show tooltips while wallpaper owns the shell.
     function contextAllowed(target) {
@@ -26,6 +38,7 @@ Item {
         warm = false;
         current = null;
         activeBar = null;
+        activeWindow = null;
     }
 
     // Dismisses active tooltip if it matches the released target.
@@ -62,7 +75,7 @@ Item {
     
     Timer {
         id: showTimer
-        interval: 400
+        interval: Theme.tooltipShowDelayMs
         onTriggered: {
             if (root.current && root.targetVisible(root.current.target) && root.contextAllowed(root.current.target))
                 root.shown = true;
@@ -73,7 +86,7 @@ Item {
     // A short grace period prevents flicker between nearby targets.
     Timer {
         id: graceTimer
-        interval: 120
+        interval: Theme.tooltipGraceDelayMs
         onTriggered: {
             root.shown = false;
             root.warm = true;
@@ -83,7 +96,7 @@ Item {
     
     Timer {
         id: warmTimer
-        interval: 300
+        interval: Theme.tooltipWarmDelayMs
         onTriggered: root.warm = false
     }
     
@@ -106,10 +119,17 @@ Item {
             };
             
             var p = target;
-            while (p && p.parent) {
+            var win = null;
+            while (p) {
+                if (!win) {
+                    if (p.ownerWindow && p.ownerWindow.tooltipEdge) win = p.ownerWindow;
+                    else if (p.hostWindow && p.hostWindow.tooltipEdge) win = p.hostWindow;
+                }
+                if (!p.parent) break;
                 p = p.parent;
             }
             activeBar = p;
+            activeWindow = win;
         }
         
         graceTimer.stop();

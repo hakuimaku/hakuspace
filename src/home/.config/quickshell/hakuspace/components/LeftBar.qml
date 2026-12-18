@@ -9,9 +9,11 @@ PanelWindow {
     id: root
     required property var modelData
     screen: modelData
-    // RoundedScreen owns the only left exclusive zone; bound width to rail + tooltip headroom.
+    // RoundedScreen owns the only left exclusive zone; WorkareaTooltipHost owns left tooltips on demand.
+    readonly property string tooltipEdge: "left"
+    readonly property real tooltipAttachOffset: Math.max(ScreenGeometry.contentLeftEdge, bar.x + bar.width)
     anchors { top: true; bottom: true; left: true }
-    implicitWidth: Math.min(root.modelData ? root.modelData.width : 580, Math.ceil(ScreenGeometry.leftBarWidth + 500 + ScreenGeometry.borderThickness * 2))
+    implicitWidth: Math.max(1, Math.ceil(ScreenGeometry.leftBarWidth))
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
     WlrLayershell.layer: WlrLayer.Top
@@ -27,7 +29,7 @@ PanelWindow {
     )
     readonly property bool externalHold: autoHideActive && !!modelData && (
         navigationHold
-        || (TooltipManager.activeBar === root && (TooltipManager.shown || TooltipManager.warm))
+        || (TooltipManager.ownsWindow(root) && (TooltipManager.shown || TooltipManager.warm))
         || (UiState.trayMenu && UiState.trayMenu.screenName === modelData.name)
     )
     property bool revealed: false
@@ -147,11 +149,5 @@ PanelWindow {
             ownerWindow: root
             opacity: BarTransitionState.hostActive ? BarTransitionState.modulesOpacity : 1
         }
-    }
-    TooltipLayer {
-        anchors.fill: parent
-        leftAttached: true
-        sideAttachmentX: Math.max(ScreenGeometry.contentLeftEdge, bar.x + bar.width)
-        screenName: root.modelData.name
     }
 }

@@ -117,6 +117,11 @@ Any panel, popup, or menu attached to the workarea with a Flare effect (curved e
 - **Layer 2 - Interactive Content Core (`WlrLayer.Overlay`)**: Draws a self-contained rounded body (`Rectangle` with `Theme.hugRadius`), strictly without flare ears. Owns content, keyboard focus, and pointer input. Floats above fullscreen clients cleanly as an independent rounded popup.
 Reusable base references for this contract are `components/base/FlarePanelWindow.qml` and `components/hakumenu/HakuMenuAttachedFlare.qml`.
 
+### Tooltip Policy
+Hikai standardizes tooltips into two kinds backed by shared tokens in `config/Design.qml` and `services/Theme.qml`:
+- **Workarea Tooltip (status-bar chrome)**: Edge-attached Flare tooltip hosted on demand by `components/WorkareaTooltipHost.qml` (`WlrLayer.Top`, click-through, `Base.TooltipLayer`), driven by `TooltipManager`. Status bars (`TopBar`, `LeftBar`, `Taskbar`, `DockBar`) declare their attachment edge and offset instead of reserving idle tooltip headroom inside their own windows.
+- **Floating Tooltip (in-layer UI)**: Self-contained bubble (`components/base/FloatingTooltip.qml` and `Theme.floatingTooltip*` tokens) used inside panels, drawers, dashboards, settings, and workspace overlays without Flare geometry or extra layer surfaces.
+
 ## Window Manager Integration
 
 UI components should ask for a shared model or action instead of interpreting compositor protocols themselves.

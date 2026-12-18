@@ -20,7 +20,7 @@ PanelWindow {
     )
     readonly property bool externalHold: autoHideActive && !!modelData && (
         navigationHold
-        || (TooltipManager.activeBar === root && (TooltipManager.shown || TooltipManager.warm))
+        || (TooltipManager.ownsWindow(root) && (TooltipManager.shown || TooltipManager.warm))
         || (UiState.trayMenu && UiState.trayMenu.screenName === modelData.name)
     )
     property bool revealed: false
@@ -43,12 +43,13 @@ PanelWindow {
     contentItem.visible: root.statusActive
 
     property real barH: Theme.topBarHeight
-    property real tipAreaH: 220
+    readonly property string tooltipEdge: "top"
+    readonly property real tooltipAttachOffset: barBg.y + root.barH
     readonly property real triggerHeight: 4
     readonly property real barOffsetY: -root.barH * (1 - root.revealProgress)
-    // Bound the drawing plane to bar + tooltip/OSD headroom while keeping screen-origin (0, 0).
+    // Keep the top status bar surface tightly bounded; tooltips and OSD live on demand-loaded hosts.
     anchors { top: true; left: true; right: true }
-    implicitHeight: Math.ceil(root.barH + root.tipAreaH)
+    implicitHeight: Math.max(1, Math.ceil(root.barH))
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "hakuspace-bar"
 
@@ -177,25 +178,13 @@ PanelWindow {
         }
     }
 
-    Bar.LevelOsdBridge {
-        id: osdSurface
-        visible: ChromeLayout.topBarReserved && CenterState.osdExpansion > 0 && spanWidth > 0
-        y: ScreenGeometry.chromeAttachmentY(root.modelData.height)
-    }
-
     SafeZoneDebugOverlay {
         anchors.fill: parent
         screenWidth: root.modelData.width
         screenHeight: root.modelData.height
         anchorRect: TooltipManager.current ? ScreenGeometry.itemRect(TooltipManager.current.target) : null
         localizedAnchorRect: anchorRect
-        flareStart: osdSurface.start
-        flareEnd: osdSurface.end
-    }
-
-    TooltipLayer {
-        id: tooltipLayer
-        y: barBg.y + root.barH
-        tipAreaHeight: root.tipAreaH
+        flareStart: 0
+        flareEnd: 0
     }
 }

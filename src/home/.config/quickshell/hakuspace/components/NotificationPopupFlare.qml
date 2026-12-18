@@ -4,7 +4,7 @@ import Quickshell.Wayland
 import "../services"
 import "flare" as Flare
 
-// Keep the empty Top host mapped so popup creation cannot raise it over fullscreen.
+// Map on Top only while a non-fullscreen popup is active so idle costs zero GL surfaces.
 PanelWindow {
     id: root
     required property var modelData
@@ -40,7 +40,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
     color: "transparent"
-    visible: true
+    visible: root.flareActive
     mask: Region {}
 
     Loader {
