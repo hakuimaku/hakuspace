@@ -33,6 +33,7 @@ Item {
         : ScreenGeometry.leftInset
     readonly property real effectiveBottomReserve: openedAtBottom
         ? (ChromeLayout.taskbarMode ? ScreenGeometry.taskbarHeight : ScreenGeometry.dockbarHeight + ScreenGeometry.bottomInset)
+        : openedAtLeft ? ScreenGeometry.bottomInset
         : (ChromeLayout.taskbarMode && (!ChromeLayout.statusBarAutoHide || barHeldOpen) ? ScreenGeometry.taskbarHeight : ScreenGeometry.bottomReservation(outputName))
     readonly property real effectiveAvailableHeight: Math.max(0, height - effectiveTopEdge - effectiveBottomReserve)
     readonly property var horizontalBounds: ({ start: effectiveLeftEdge, end: Math.max(effectiveLeftEdge, width - ScreenGeometry.rightInset) })

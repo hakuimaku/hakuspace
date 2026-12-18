@@ -23,7 +23,7 @@ Item {
     readonly property real maxTextWidth: Math.max(0, maxTooltipWidth - horizontalPadding * 2)
     // Hug the physical content edges instead of creating a detached inset shelf.
     readonly property var sideBounds: ({start: ScreenGeometry.topBorderThickness,
-        end: Math.max(ScreenGeometry.topBorderThickness, height - ScreenGeometry.bottomReservation(screenName))})
+        end: Math.max(ScreenGeometry.topBorderThickness, height - ScreenGeometry.bottomInset)})
     readonly property real maxSideContentHeight: Math.max(1, sideBounds.end - sideBounds.start - 24)
     readonly property Item anchorTarget: menuShown ? menuAnchor : TooltipManager.current ? TooltipManager.current.target : null
     property bool menuShown: false

@@ -27,7 +27,7 @@ Item {
     readonly property var frameBounds: ScreenGeometry.horizontalBounds(modelData.width)
     readonly property var spanBounds: leftAttached
         ? ({ start: ScreenGeometry.topBorderThickness,
-             end: Math.max(ScreenGeometry.topBorderThickness, modelData.height - ScreenGeometry.bottomReservation(modelData.name)) })
+             end: Math.max(ScreenGeometry.topBorderThickness, modelData.height - ScreenGeometry.bottomInset) })
         : frameBounds
     readonly property real bodyWidth: leftAttached
         ? Math.max(0, Math.min(popupWidth, modelData.width - ScreenGeometry.contentLeftEdge - ScreenGeometry.rightInset - Theme.pad))

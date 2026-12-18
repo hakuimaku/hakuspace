@@ -107,7 +107,7 @@ QtObject {
     }
     // Overlay clearance includes the painted bottom frame; native zones are owned separately.
     function bottomReservation(name) { return Math.max(bottomInset, dockbarReservation(name)) }
-    function leftbarUsableBottom(name) { return screenHeight(name) - bottomReservation(name) }
+    function leftbarUsableBottom(name) { return screenHeight(name) - bottomInset }
     // Keep the Dock centered while applying equal clearance on both sides.
     function dockWidthLimit(screenWidth) { return Math.max(0, screenWidth - 2 * (Math.max(reservedLeft, rightInset) + Theme.hugRadius)) }
     function taskbarReservation() { return ChromeLayout.taskbarReserved ? taskbarHeight : 0 }

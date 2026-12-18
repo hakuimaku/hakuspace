@@ -225,7 +225,7 @@ Item {
     readonly property real surfaceStart: leftAttached ? ScreenGeometry.topBorderThickness : sideInset
     readonly property real surfaceWidth: Math.max(0, surfaceEnd - surfaceStart)
     readonly property real surfaceHeight: circularShellDiameter + flareExtraBottom
-    readonly property real surfaceEnd: leftAttached ? Math.min(modelData.height - ScreenGeometry.bottomReservation(modelData.name), surfaceHeight)
+    readonly property real surfaceEnd: leftAttached ? Math.min(modelData.height - ScreenGeometry.bottomInset, surfaceHeight)
         : Math.min(horizontalBounds.end, circularShellDiameter + flareExtraBottom)
     readonly property real flareTargetHeight: leftAttached ? Math.max(0, surfaceHeight - leftSeam) : Math.max(1, surfaceHeight - logicalAttachmentY)
     onFlareTargetHeightChanged: {
@@ -941,7 +941,7 @@ Item {
             end: root.flareEnd
             currentHeight: root.flareHeight
             bounds: root.leftAttached ? ({start: ScreenGeometry.topBorderThickness,
-                end: root.modelData.height - ScreenGeometry.bottomReservation(root.modelData.name)}) : root.horizontalBounds
+                end: root.modelData.height - ScreenGeometry.bottomInset}) : root.horizontalBounds
             // Transpose only the backing silhouette; controller, text and input stay upright.
             transform: Matrix4x4 {
                 matrix: root.leftAttached ? Qt.matrix4x4(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
