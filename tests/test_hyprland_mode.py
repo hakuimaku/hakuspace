@@ -223,6 +223,140 @@ class WindowPolicyTests(unittest.TestCase):
         self.assertEqual(events, [("changefloatingmode", "123,0")])
         self.assertEqual(stream.take(), [("openwindow", "456,1,foot,T")])
 
+    def test_arm_and_disarm_include_thunar_titlebar_exception(self):
+        store, session = Mock(), Mock()
+        session.signature = "sig"
+        session.record = {"runtime": "/tmp/isolated"}
+        state = {"policy": {"session": session.record, "epoch": "a" * 32, "seen": [], "windows": {}}}
+        policy = WindowPolicy(store, session, state)
+        with patch.object(mode.titlebar, "read_input", return_value=None):
+            style = mode.titlebar.project()
+        with patch.object(policy, "mutate", return_value="done") as mutate, patch.object(policy, "verify_scope"):
+            policy.arm(style)
+            arm_script = mutate.call_args.args[0]
+            self.assertIn(f"name='{policy.tag}-thunar'", arm_script)
+            self.assertIn(f"name='{policy.tag}-frame',match=scoped,border_size=", arm_script)
+            self.assertIn("icon='',shape='',action=prefix..close", arm_script)
+            self.assertIn("class='^(thunar|Thunar)$'", arm_script)
+            self.assertIn("modal=false", arm_script)
+            self.assertIn('["hyprbars:no_bar"]=\'false\'', arm_script)
+            self.assertIn("hl.bind('SUPER + '..d, function() snap_window(d) end)", arm_script)
+            self.assertIn("hl.bind('SUPER + F', function() set_maximize(hl.get_active_window(), 'toggle') end)", arm_script)
+            self.assertIn("tag='+{0}'".format("hakuspace-maximized"), arm_script)
+            self.assertIn("action='unset'", arm_script)
+            self.assertNotIn("action='enable'", arm_script)
+            self.assertNotIn("action='disable'", arm_script)
+            self.assertIn("hl.on('window.active'", arm_script)
+            self.assertIn("hl.on('window.close'", arm_script)
+            self.assertIn("'[\\t\\r\\n]'", arm_script)
+            self.assertIn("'\\t'", arm_script)
+            self.assertNotIn("\r", arm_script)
+            self.assertIn("hl.dsp.window.alter_zorder({mode='top'", arm_script)
+            self.assertNotIn("zorder=", arm_script)
+            policy.disarm(True)
+            disarm_script = mutate.call_args.args[0]
+            self.assertIn("scope.thunar", disarm_script)
+            self.assertIn("scope.raise_observer:remove()", disarm_script)
+            self.assertIn("scope.close_observer:remove()", disarm_script)
+            self.assertIn("hl.bind('SUPER + '..d, hl.dsp.focus({direction=d}))", disarm_script)
+            self.assertIn("hl.bind('SUPER + F', hl.dsp.window.fullscreen({mode='maximized',action='toggle'}))", disarm_script)
+
+    def test_geometry_store_save_load_and_lru_pruning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, session = Mock(), Mock()
+            store.directory = Path(tmp)
+            session.record = {"runtime": tmp}
+            state = {"policy": {"session": session.record, "epoch": "a" * 32, "seen": [], "windows": {}, "parked": {}, "first_addresses": {}}}
+            policy = WindowPolicy(store, session, state)
+            entries = {
+                f"app-{idx}": {"at": [10 + idx, 20], "size": [600, 400], "maximized": idx % 2 == 0, "monitor": "eDP-1", "updated": idx}
+                for idx in range(135)
+            }
+            policy.save_geometry(entries)
+            loaded = policy.load_geometry()
+            self.assertEqual(len(loaded), 128)
+            self.assertNotIn("app-0", loaded)
+            self.assertIn("app-134", loaded)
+            self.assertTrue(loaded["app-134"]["maximized"])
+
+    def test_record_and_admit_restores_geometry_cascade_and_maximize(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, session = Mock(), Mock()
+            store.directory = Path(tmp)
+            session.record = {"runtime": tmp}
+            state = {"policy": {"session": session.record, "epoch": "a" * 32, "seen": [], "windows": {}, "parked": {}, "first_addresses": {}}}
+            policy = WindowPolicy(store, session, state)
+            session.ipc.return_value = "C\tthunar\t120\t90\t900\t650\t1\teDP-1"
+            policy.record_geometries(clients={})
+            saved = policy.load_geometry()["thunar"]
+            self.assertEqual(saved["at"], [120, 90])
+            self.assertEqual(saved["size"], [900, 650])
+            self.assertTrue(saved["maximized"])
+
+            # Existing floating window of same class at same coords triggers cascade for non-maximized window
+            policy.save_geometry({
+                "foot": {"at": [100, 80], "size": [800, 500], "maximized": False, "monitor": "eDP-1", "updated": 100},
+                "thunar": {"at": [120, 90], "size": [900, 650], "maximized": True, "monitor": "eDP-1", "updated": 101},
+            })
+            existing = {**self.ordinary_client(), "stableId": "18000001", "address": "0x200", "monitor": 0, "floating": True, "at": [100, 80], "workspace": {"type": "normal", "address": "1"}}
+            new_foot = {**self.ordinary_client(), "stableId": "18000002", "address": "0x201", "monitor": 0, "floating": False, "at": [0, 0], "workspace": {"type": "normal", "address": "1"}}
+            new_thunar = {**self.ordinary_client(), "stableId": "18000003", "address": "0x202", "monitor": 0, "class": "Thunar", "floating": False, "at": [0, 0], "workspace": {"type": "normal", "address": "1"}}
+            monitor = {"id": 0, "x": 0, "y": 0, "width": 1920, "height": 1080, "scale": 1, "transform": 0, "reserved": [46, 4, 4, 53]}
+            session.json_ipc.side_effect = [
+                [existing, new_foot, new_thunar],
+                [monitor],
+                {"min_size": [100, 100]}, {"max_size": [None, None]},
+                {"min_size": [100, 100]}, {"max_size": [None, None]},
+            ]
+            with patch.object(mode.titlebar, "read_input", return_value=None):
+                style = mode.titlebar.project()
+            with patch.object(policy, "mutate", return_value="done") as mutate:
+                policy.admit(style)
+            scripts = [call_args.args[0] for call_args in mutate.call_args_list]
+            self.assertEqual(len(scripts), 2)
+            # Foot collided at [100, 80], so cascaded by (+28, +28) -> (128, 108)
+            self.assertIn("local x=128", scripts[0])
+            self.assertIn("local y=108", scripts[0])
+            self.assertIn("act('resize',{x=800,y=500})", scripts[0])
+            # Thunar restored floating-maximized and primed scope.snapped
+            self.assertIn("local tx=120", scripts[1])
+            self.assertIn("local ty=90", scripts[1])
+            self.assertIn("scope.snapped['18000003']={x=tx,y=ty,w=size.x,h=size.y}", scripts[1])
+            self.assertIn("act('tag',{tag='+hakuspace-maximized'})", scripts[1])
+
+    def test_window_snapshot_retains_windows_under_maximized_and_tags_floating_maximize(self):
+        from hyprland_minimize import window_snapshot
+        from hyprland_window_policy import MAXIMIZED
+        session = Mock()
+        session.signature = "sig"
+        under_max = {
+            **self.ordinary_client(), "stableId": "1800006e", "address": "0x101", "class": "kitty",
+            "floating": True, "acceptsInput": False, "xwayland": False, "monitor": 0,
+            "workspace": {"type": "normal", "address": "2"},
+        }
+        float_max = {
+            **self.ordinary_client(), "stableId": "1800006f", "address": "0x102", "class": "kitty",
+            "floating": True, "acceptsInput": True, "xwayland": False, "monitor": 0,
+            "tags": [MAXIMIZED], "workspace": {"type": "normal", "address": "2"},
+        }
+        ghost = {
+            **self.ordinary_client(), "stableId": "18000070", "address": "0x103", "class": "", "title": "",
+            "floating": True, "acceptsInput": False, "xwayland": True, "monitor": 0,
+            "workspace": {"type": "normal", "address": "2"},
+        }
+        session.json_ipc.side_effect = [
+            [under_max, float_max, ghost],
+            {"stableId": "1800006f"},
+            [{"id": 0, "name": "eDP-1"}],
+        ]
+        snap = window_snapshot(session, "active", "a" * 32)
+        by_id = {row["stableId"]: row for row in snap["windows"]}
+        self.assertIn("1800006e", by_id)
+        self.assertIn("1800006f", by_id)
+        self.assertNotIn("18000070", by_id)
+        self.assertTrue(by_id["1800006f"]["maximized"])
+        self.assertFalse(by_id["1800006e"]["maximized"])
+
 
 class MinimizeTests(unittest.TestCase):
     def setUp(self):
@@ -299,6 +433,18 @@ class TitlebarStyleTests(unittest.TestCase):
             with self.assertRaises(mode.ThemeInputsChanged):
                 mode.publish_titlebar(self.policy)
         self.assertEqual(self.policy.style_path.read_bytes(), original)
+
+    def test_hikai_titlebar_style_uses_spacelg_padding_and_traffic_light_buttons(self):
+        with (patch.object(mode.titlebar, "read_input", return_value="hikai"),
+              patch.object(mode.titlebar, "theme_values", return_value=("sans-serif", 14, {"seed": "#ffffff", "dark": "#ffffff", "light": "#414141"})),
+              patch.object(mode.titlebar, "hikai_preferences", return_value=(None, {"appearance": {"surfaceTone": "dark", "colorMode": "dark", "baseRadius": 12}}, None, None))):
+            style = mode.titlebar.project()
+        self.assertEqual(style["padding"], 16)
+        self.assertEqual(style["button_radius"], style["button_size"] // 2)
+        self.assertEqual(style["button_close"], "#fb4934")
+        self.assertEqual(style["button_minimize"], "#fabd2f")
+        self.assertEqual(style["button_maximize"], "#b8bb26")
+        self.assertEqual(style["radius"], 8)
 
 
 if __name__ == "__main__":
