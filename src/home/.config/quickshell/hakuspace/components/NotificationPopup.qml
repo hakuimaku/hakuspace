@@ -12,6 +12,9 @@ Item {
     readonly property bool releaseReady: !hasLivePopups && displayPopups.length === 0 && !revealAnim.running && !leftSpanAnim.running
     required property var modelData
 
+    readonly property bool hasFullscreen: ToplevelManager.toplevels.values.some(w =>
+        w.fullscreen && (w.activated || ToplevelManager.activeToplevel === w)
+        && (!root.modelData || w.screens.length === 0 || w.screens.includes(root.modelData) || w.screens.some(s => s.name === root.modelData.name)))
     readonly property int maxVisible: 3
     readonly property real popupWidth: 450
     readonly property real gap: Theme.spaceSm
@@ -222,7 +225,11 @@ Item {
             y: root.leftAttached ? root.popupStart : root.bottomAttached ? root.attachmentY - height : root.attachmentY
             width: root.leftAttached ? root.revealHeight : Math.max(0, root.popupEnd - root.popupStart)
             height: root.leftAttached ? Math.max(0, root.popupEnd - root.popupStart) : root.revealHeight
-            radius: (Theme.largeRadius + 4)
+            readonly property real cornerR: Theme.largeRadius + 4
+            topLeftRadius: !root.hasFullscreen && !root.bottomAttached ? 0 : cornerR
+            topRightRadius: !root.hasFullscreen && !root.bottomAttached && !root.leftAttached ? 0 : cornerR
+            bottomLeftRadius: !root.hasFullscreen && (root.bottomAttached || root.leftAttached) ? 0 : cornerR
+            bottomRightRadius: !root.hasFullscreen && root.bottomAttached ? 0 : cornerR
             color: Theme.surface
             clip: true
             visible: width > 0 && height > 0

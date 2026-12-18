@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Shapes
 import "../../services"
 
@@ -17,7 +16,8 @@ Item {
     required property real earRadius
     required property real cornerRadius
     required property color surfaceColor
-    readonly property real shadowPad: Theme.workareaEdgeEnabled ? Theme.workareaShadowMargin : 0
+    readonly property real shadowPad: Theme.workareaEdgeEnabled ? 10 : 0
+    readonly property color sc: Theme.workareaShadowColor
 
     // Open workarea-edge stroke path for the vertical sidebar (top-right ear -> right edge -> bottom-right corner -> bottom edge -> bottom-left foot).
     readonly property string verticalStrokePath: {
@@ -87,34 +87,34 @@ Item {
         height: root.currentHeight + root.rf + 20 + root.shadowPad
         clip: true
 
-        // Local drop shadow under the vertical sidebar silhouette.
-        Loader {
-            active: Theme.workareaEdgeEnabled && !root.horizontal && root.currentHeight > 0.5 && root.bodyWidth > 0.5
+        // Zero-FBO layered vector shadow under the vertical sidebar contour.
+        Shape {
             anchors.fill: parent
-            sourceComponent: Item {
-                anchors.fill: parent
-                Item {
-                    id: vShadowSource
-                    anchors.fill: parent
-                    visible: false
-                    Rectangle {
-                        x: 0; y: 20
-                        width: root.bodyWidth
-                        height: root.currentHeight
-                        color: root.surfaceColor
-                        bottomRightRadius: root.cornerRadius
-                    }
-                }
-                MultiEffect {
-                    anchors.fill: parent
-                    source: vShadowSource
-                    autoPaddingEnabled: false
-                    shadowEnabled: true
-                    shadowColor: Theme.workareaShadowColor
-                    shadowBlur: Theme.workareaShadowBlur
-                    shadowHorizontalOffset: 2
-                    shadowVerticalOffset: 2
-                }
+            preferredRendererType: Shape.CurveRenderer
+            visible: Theme.workareaEdgeEnabled && !root.horizontal && root.verticalStrokePath !== ""
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: Qt.alpha(root.sc, root.sc.a * 0.14)
+                strokeWidth: 16
+                capStyle: ShapePath.FlatCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: root.verticalStrokePath }
+            }
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: Qt.alpha(root.sc, root.sc.a * 0.24)
+                strokeWidth: 9
+                capStyle: ShapePath.FlatCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: root.verticalStrokePath }
+            }
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: Qt.alpha(root.sc, root.sc.a * 0.36)
+                strokeWidth: 4
+                capStyle: ShapePath.FlatCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: root.verticalStrokePath }
             }
         }
 
@@ -219,34 +219,34 @@ Item {
         height: root.bodyHeight + root.earWidth + 24 + root.shadowPad
         clip: true
 
-        // Local drop shadow under the horizontal sidebar silhouette.
-        Loader {
-            active: Theme.workareaEdgeEnabled && root.horizontal && root.currentHeight > 0.5 && root.bodyHeight > 0.5
+        // Zero-FBO layered vector shadow under the horizontal sidebar contour.
+        Shape {
             anchors.fill: parent
-            sourceComponent: Item {
-                anchors.fill: parent
-                Item {
-                    id: hShadowSource
-                    anchors.fill: parent
-                    visible: false
-                    Rectangle {
-                        x: 24; y: 0
-                        width: root.currentHeight
-                        height: root.bodyHeight
-                        color: root.surfaceColor
-                        bottomRightRadius: root.cornerRadius
-                    }
-                }
-                MultiEffect {
-                    anchors.fill: parent
-                    source: hShadowSource
-                    autoPaddingEnabled: false
-                    shadowEnabled: true
-                    shadowColor: Theme.workareaShadowColor
-                    shadowBlur: Theme.workareaShadowBlur
-                    shadowHorizontalOffset: 2
-                    shadowVerticalOffset: 2
-                }
+            preferredRendererType: Shape.CurveRenderer
+            visible: Theme.workareaEdgeEnabled && root.horizontal && root.horizontalStrokePath !== ""
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: Qt.alpha(root.sc, root.sc.a * 0.14)
+                strokeWidth: 16
+                capStyle: ShapePath.FlatCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: root.horizontalStrokePath }
+            }
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: Qt.alpha(root.sc, root.sc.a * 0.24)
+                strokeWidth: 9
+                capStyle: ShapePath.FlatCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: root.horizontalStrokePath }
+            }
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: Qt.alpha(root.sc, root.sc.a * 0.36)
+                strokeWidth: 4
+                capStyle: ShapePath.FlatCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: root.horizontalStrokePath }
             }
         }
 

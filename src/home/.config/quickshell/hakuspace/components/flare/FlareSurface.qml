@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Shapes
 import "../../services"
 import "FlareGeometry.js" as FG
@@ -51,10 +50,12 @@ Item {
     readonly property real footStartRadius: rf * p.footStart.scale
     readonly property real footEndRadius: rf * p.footEnd.scale
     readonly property real maxFoot: Math.max(footStartRadius, footEndRadius)
-    readonly property real shadowPad: edgeEmphasis ? Theme.workareaShadowMargin : 0
+    readonly property real shadowPad: edgeEmphasis ? 10 : 0
     readonly property real localOriginX: start - earStartRadius - shadowPad
     readonly property real localBoxW: Math.max(0, (end - start) + earStartRadius + earEndRadius + shadowPad * 2)
     readonly property real localBoxH: Math.max(0, currentHeight + maxFoot + shadowPad)
+    readonly property color sc: Theme.workareaShadowColor
+    readonly property bool showEdge: edgeEmphasis && paths.strokePath !== ""
     readonly property var paths: FG.buildPaths({
         start: start,
         end: end,
@@ -69,49 +70,51 @@ Item {
         offsetX: localOriginX
     })
 
-    // Unified silhouette fill and locally bounded shadow, mirrored around the attachment edge.
+    // Unified silhouette fill with zero-FBO layered vector shadow, mirrored around the attachment edge.
     Item {
         z: 0
         transform: Scale { yScale: root.bottomAttached ? -1 : 1 }
 
-        // Local drop shadow clipped at y = 0 so it never bleeds backward onto the attached bar.
-        Loader {
-            id: shadowLoader
-            active: root.edgeEmphasis && root.paths.fillPath !== "" && root.localBoxW > 0 && root.localBoxH > 0
+        // Clipped at y = 0 so outer shadow strokes never bleed backward onto the attached bar.
+        Item {
+            visible: root.showEdge && root.localBoxW > 0 && root.localBoxH > 0
             x: root.localOriginX
             y: 0
             width: root.localBoxW
             height: root.localBoxH
-            sourceComponent: Item {
+            clip: true
+
+            Shape {
                 anchors.fill: parent
-                clip: true
-
-                Shape {
-                    id: shadowSource
-                    anchors.fill: parent
-                    visible: false
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        fillColor: root.surfaceColor
-                        strokeColor: "transparent"
-                        PathSvg { path: root.paths.fillPath }
-                    }
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: "transparent"
+                    strokeColor: Qt.alpha(root.sc, root.sc.a * 0.14)
+                    strokeWidth: 16
+                    capStyle: ShapePath.FlatCap
+                    joinStyle: ShapePath.RoundJoin
+                    PathSvg { path: root.paths.strokePath }
                 }
-
-                MultiEffect {
-                    anchors.fill: parent
-                    source: shadowSource
-                    autoPaddingEnabled: false
-                    shadowEnabled: true
-                    shadowColor: Theme.workareaShadowColor
-                    shadowBlur: Theme.workareaShadowBlur
-                    shadowHorizontalOffset: 0
-                    shadowVerticalOffset: 2
+                ShapePath {
+                    fillColor: "transparent"
+                    strokeColor: Qt.alpha(root.sc, root.sc.a * 0.24)
+                    strokeWidth: 9
+                    capStyle: ShapePath.FlatCap
+                    joinStyle: ShapePath.RoundJoin
+                    PathSvg { path: root.paths.strokePath }
+                }
+                ShapePath {
+                    fillColor: "transparent"
+                    strokeColor: Qt.alpha(root.sc, root.sc.a * 0.36)
+                    strokeWidth: 4
+                    capStyle: ShapePath.FlatCap
+                    joinStyle: ShapePath.RoundJoin
+                    PathSvg { path: root.paths.strokePath }
                 }
             }
         }
 
-        // Crisp vector fill rendered directly at native DPR without FBO softening.
+        // Opaque vector fill covers the inner half of the shadow strokes cleanly.
         Shape {
             x: root.localOriginX
             y: 0
@@ -147,7 +150,7 @@ Item {
     Item {
         z: 2
         transform: Scale { yScale: root.bottomAttached ? -1 : 1 }
-        visible: root.edgeEmphasis && Theme.workareaBorderWidth > 0 && root.paths.strokePath !== ""
+        visible: root.showEdge && Theme.workareaBorderWidth > 0
 
         Shape {
             x: root.localOriginX

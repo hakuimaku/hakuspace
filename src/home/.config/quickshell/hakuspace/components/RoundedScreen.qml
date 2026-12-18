@@ -148,51 +148,63 @@ Item {
 
             Repeater {
                 model: 4
-                delegate: Shape {
+                delegate: Item {
                     required property int index
                     readonly property real r: frame.r
-                    readonly property real ri: Math.max(0, r - frame.sd)
-                    readonly property real sr: Math.max(0.5, r - frame.bw * 0.5)
                     width: r; height: r
                     x: index === 1 || index === 2 ? frame.width - frame.t - width : frame.leftRail
                     y: index >= 2 ? frame.height - frame.bottomInset - height : frame.topInset
                     rotation: index * 90
                     transformOrigin: Item.Center
                     visible: r > 0
-                    preferredRendererType: Shape.CurveRenderer
-                    // Corner inner shadow ring matching straight edge gradients pixel-for-pixel.
-                    ShapePath {
-                        strokeColor: "transparent"
-                        fillColor: "transparent"
-                        fillGradient: RadialGradient {
-                            centerX: r; centerY: r
-                            focalX: r; focalY: r
-                            centerRadius: Math.max(1, r)
-                            GradientStop { position: Math.max(0, 1.0 - frame.sd / Math.max(1, r)); color: "transparent" }
-                            GradientStop { position: Math.max(0, 1.0 - (frame.sd * 0.55) / Math.max(1, r)); color: frame.edgeActive && frame.sd > 0 ? frame.scMid : "transparent" }
-                            GradientStop { position: 1.0; color: frame.edgeActive && frame.sd > 0 ? frame.sc : "transparent" }
+
+                    // Destroy corner shadow/border ShapePaths completely when edge emphasis is disabled.
+                    Loader {
+                        active: frame.edgeActive && r > 0
+                        anchors.fill: parent
+                        sourceComponent: Shape {
+                            anchors.fill: parent
+                            preferredRendererType: Shape.CurveRenderer
+                            readonly property real ri: Math.max(0, r - frame.sd)
+                            readonly property real sr: Math.max(0.5, r - frame.bw * 0.5)
+                            ShapePath {
+                                strokeColor: "transparent"
+                                fillColor: "transparent"
+                                fillGradient: RadialGradient {
+                                    centerX: r; centerY: r
+                                    focalX: r; focalY: r
+                                    centerRadius: Math.max(1, r)
+                                    GradientStop { position: Math.max(0, 1.0 - frame.sd / Math.max(1, r)); color: "transparent" }
+                                    GradientStop { position: Math.max(0, 1.0 - (frame.sd * 0.55) / Math.max(1, r)); color: frame.scMid }
+                                    GradientStop { position: 1.0; color: frame.sc }
+                                }
+                                startX: r; startY: 0
+                                PathArc { x: 0; y: r; radiusX: r; radiusY: r; direction: PathArc.Counterclockwise }
+                                PathLine { x: r - ri; y: r }
+                                PathArc { x: r; y: r - ri; radiusX: Math.max(0.01, ri); radiusY: Math.max(0.01, ri); direction: PathArc.Clockwise }
+                                PathLine { x: r; y: 0 }
+                            }
+                            ShapePath {
+                                fillColor: "transparent"
+                                strokeColor: frame.bw > 0 ? Theme.workareaBorderColor : "transparent"
+                                strokeWidth: frame.bw
+                                capStyle: ShapePath.FlatCap
+                                startX: r; startY: frame.bw * 0.5
+                                PathArc { x: frame.bw * 0.5; y: r; radiusX: sr; radiusY: sr; direction: PathArc.Counterclockwise }
+                            }
                         }
-                        startX: r; startY: 0
-                        PathArc { x: 0; y: r; radiusX: r; radiusY: r; direction: PathArc.Counterclockwise }
-                        PathLine { x: r - ri; y: r }
-                        PathArc { x: r; y: r - ri; radiusX: Math.max(0.01, ri); radiusY: Math.max(0.01, ri); direction: PathArc.Clockwise }
-                        PathLine { x: r; y: 0 }
                     }
-                    ShapePath {
-                        fillColor: rootItem.frameColor; strokeColor: "transparent"
-                        startX: 0; startY: 0
-                        PathLine { x: r; y: 0 }
-                        PathArc { x: 0; y: r; radiusX: r; radiusY: r; direction: PathArc.Counterclockwise }
-                        PathLine { x: 0; y: 0 }
-                    }
-                    // Hairline stroke along the concave workarea arc only.
-                    ShapePath {
-                        fillColor: "transparent"
-                        strokeColor: frame.edgeActive && frame.bw > 0 ? Theme.workareaBorderColor : "transparent"
-                        strokeWidth: frame.bw
-                        capStyle: ShapePath.FlatCap
-                        startX: r; startY: frame.bw * 0.5
-                        PathArc { x: frame.bw * 0.5; y: r; radiusX: sr; radiusY: sr; direction: PathArc.Counterclockwise }
+
+                    Shape {
+                        anchors.fill: parent
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            fillColor: rootItem.frameColor; strokeColor: "transparent"
+                            startX: 0; startY: 0
+                            PathLine { x: r; y: 0 }
+                            PathArc { x: 0; y: r; radiusX: r; radiusY: r; direction: PathArc.Counterclockwise }
+                            PathLine { x: 0; y: 0 }
+                        }
                     }
                 }
             }
