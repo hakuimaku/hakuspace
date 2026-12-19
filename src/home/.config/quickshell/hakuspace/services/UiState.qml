@@ -804,6 +804,37 @@ QtObject {
         }
     }
 
+    // Compositor-neutral state for suppressing edge triggers during active window drags.
+    property bool windowDragActive: false
+    property bool _edgeTriggerCooldown: false
+    readonly property bool edgeTriggerSuppressed: windowDragActive || _edgeTriggerCooldown
+    property Timer _windowDragWatchdog: Timer {
+        interval: 30000
+        repeat: false
+        onTriggered: root.setWindowDragActive(false)
+    }
+    property Timer _edgeTriggerCooldownTimer: Timer {
+        interval: 450
+        repeat: false
+        onTriggered: root._edgeTriggerCooldown = false
+    }
+
+    function setWindowDragActive(active: bool) {
+        if (active) {
+            _edgeTriggerCooldownTimer.stop()
+            _edgeTriggerCooldown = false
+            windowDragActive = true
+            _windowDragWatchdog.restart()
+        } else {
+            _windowDragWatchdog.stop()
+            if (windowDragActive) {
+                windowDragActive = false
+                _edgeTriggerCooldown = true
+                _edgeTriggerCooldownTimer.restart()
+            }
+        }
+    }
+
     // One panel name is active at a time; toggling it closes the panel.
     function toggle(panel: string) {
         if (activePanel === panel) {

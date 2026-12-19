@@ -85,12 +85,18 @@ Item {
         function onFocusedWorkspaceChanged() { _update() }
         function onActiveToplevelChanged() { _update() }
         // These events do not reliably update workspace properties directly.
-        function onRawEvent(eventName) {
-            if (eventName === "openwindow" || eventName === "closewindow" || eventName === "movewindow" || eventName === "urgent") {
+        function onRawEvent(event) {
+            var evName = (typeof event === "string") ? event : (event && event.name ? event.name : "");
+            var evData = (event && event.data !== undefined) ? String(event.data) : "";
+            if (evName === "openwindow" || evName === "closewindow" || evName === "movewindow" || evName === "urgent") {
                 Hyprland.refreshWorkspaces();
+            } else if (evName === "custom") {
+                if (evData === "hakuspace-drag-start") UiState.setWindowDragActive(true);
+                else if (evData === "hakuspace-drag-end") UiState.setWindowDragActive(false);
             }
         }
     }
+    Component.onDestruction: UiState.setWindowDragActive(false)
     Connections {
         target: Hyprland.activeToplevel || null
         function onTitleChanged() { _update() }
