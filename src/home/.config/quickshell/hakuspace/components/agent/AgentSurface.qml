@@ -117,7 +117,7 @@ FocusScope {
 
     function finishPathDialog(lease, urls) {
         if (!lease || UiState.nativeDialogOwner !== "agent" || UiState.nativeDialogSerial !== lease) return
-        if (UiState.activePanel === "agent" && !UiState.agentCloseRequested) {
+        if (UiState.agentOpen && !UiState.agentCloseRequested) {
             const paths = Array.from(urls, ChatText.pathReference).filter(path => path.length > 0)
             if (paths.length) {
                 const draft = promptInput.text

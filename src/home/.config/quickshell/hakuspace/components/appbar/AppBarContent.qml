@@ -372,7 +372,7 @@ Item {
                                 var previewAllowed = root.active && root.shown && !root.reorderKey && !root.pinMessage
                                     && !(UiState.activePanel === "appMenu" && !!UiState.appMenu && UiState.appMenu.screenName === root.screenName)
                                     && !(UiState.activePanel === "hakumenu" && UiState.hakuMenuScreenName === root.screenName)
-                                    && !(UiState.activePanel === "agent" && UiState.agentScreenName === root.screenName)
+                                    && !(UiState.agentOpen && UiState.agentScreenName === root.screenName)
                                 if (previewAllowed && appSlot.app.runningCount > 0) {
                                     root.hoveredPreviewIcon = appIcon
                                     AppBarPreviewService.requestOpen(appSlot.app, root.screenName, root.menuAnchor(appIcon))

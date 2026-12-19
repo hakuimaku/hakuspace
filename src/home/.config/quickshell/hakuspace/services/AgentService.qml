@@ -860,7 +860,7 @@ QtObject {
 
     property Loader metricsLoader: Loader {
         active: !!root.repoPath && !AgentSettingsStore.repoBusy
-            && UiState.activePanel === "agent" && !UiState.agentCloseRequested
+            && UiState.agentOpen && !UiState.agentCloseRequested
         onActiveChanged: if (!active) root.liveMetrics = null
         sourceComponent: Process {
             Component.onCompleted: SysStats.acquire()

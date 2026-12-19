@@ -24,7 +24,7 @@ PanelWindow {
         && (!root.modelData || w.screens.length === 0 || w.screens.includes(root.modelData)
             || w.screens.some(s => s.name === root.modelData.name)))
     readonly property bool agentActiveHere: !!modelData
-        && UiState.activePanel === "agent"
+        && UiState.agentOpen
         && UiState.agentScreenName === modelData.name
     readonly property bool clickToOpen: ShellSettingsStore.agentOpenTrigger === "click"
     readonly property bool triggerEnabled: !!modelData

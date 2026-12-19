@@ -71,7 +71,7 @@ Item {
     }
     Base.LifecycleLoader {
         id: settings
-        requested: UiState.activePanel === "settings" && UiState.settingsScreenName === root.modelData.name
+        requested: UiState.settingsOpen && UiState.settingsScreenName === root.modelData.name
         SettingsPanel {
             modelData: root.modelData
             Component.onCompleted: selectCategory(root.settingsCategory)
@@ -81,7 +81,7 @@ Item {
     Agent.AgentTrigger { modelData: root.modelData }
     Base.LifecycleLoader {
         id: agent
-        requested: UiState.activePanel === "agent" && UiState.agentScreenName === root.modelData.name
+        requested: UiState.agentOpen && UiState.agentScreenName === root.modelData.name
         AgentPanel { modelData: root.modelData }
     }
     Base.LifecycleLoader {

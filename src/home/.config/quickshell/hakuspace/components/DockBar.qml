@@ -47,7 +47,7 @@ Item {
     // Only the owning output hides its Dock while the bottom menu or Agent layer is open.
     readonly property bool menuOwned: enabledDock && UiState.activePanel === "hakumenu"
         && UiState.hakuMenuSource === "dockbar" && UiState.hakuMenuScreenName === modelData.name
-    readonly property bool agentOwned: enabledDock && UiState.activePanel === "agent"
+    readonly property bool agentOwned: enabledDock && UiState.agentOpen
         && UiState.agentScreenName === modelData.name
     readonly property bool overlayOwned: menuOwned || agentOwned
     readonly property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"

@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 QtObject {
     id: root
@@ -96,9 +97,14 @@ QtObject {
 
     // Suspend the layer's keyboard lease without closing its draft-owning surface.
     function beginNativeDialog(owner) {
-        if (nativeDialogOpen || activePanel !== owner) return 0
+        var isActive = owner === "settings" ? settingsOpen
+            : owner === "agent" ? agentOpen
+            : activePanel === owner
+        if (nativeDialogOpen || !isActive) return 0
         nativeDialogOwner = owner
-        nativeDialogScreenName = interactionScreenName
+        nativeDialogScreenName = owner === "settings" ? settingsScreenName
+            : owner === "agent" ? agentScreenName
+            : interactionScreenName
         ++nativeDialogSerial
         claimInteraction("nativeDialog", nativeDialogScreenName)
         return nativeDialogSerial
@@ -111,8 +117,11 @@ QtObject {
         var screenName = nativeDialogScreenName
         nativeDialogOwner = ""
         nativeDialogScreenName = ""
+        var stillOpen = owner === "settings" ? settingsOpen
+            : owner === "agent" ? agentOpen
+            : activePanel === owner
         if (interactionOwner === "nativeDialog") {
-            if (activePanel === owner) claimInteraction(owner, screenName)
+            if (stillOpen) claimInteraction(owner, screenName)
             else releaseInteraction("nativeDialog", screenName)
         }
         nativeDialogFinished(owner, screenName)
@@ -184,7 +193,12 @@ QtObject {
     property string actionMenuScreenName: ""
     property string actionMenuFlow: ""
     property bool actionMenuCloseRequested: false
+    // Keep Settings independent of mutually exclusive panels so it stays open across outside clicks and other layers.
+    property bool settingsOpen: false
     property string settingsScreenName: ""
+    property string settingsReturnScreenName: ""
+    property string settingsReturnCategory: ""
+    property var settingsPendingExternalCmd: null
     // Keep the pinned note independent of mutually exclusive panels.
     property bool tempNoteOpen: false
     // Assign the shared scratch editor to exactly one output.
@@ -609,17 +623,52 @@ QtObject {
         if (appMenu && appMenu.screenName === screenName) closeAppMenu()
     }
 
-    // Opens centered settings panel on the specified screen.
+    // Opens centered settings panel on the specified screen without closing other layers.
     function openSettings(screenName, category) {
+        settingsPendingExternalCmd = null
+        settingsReturnScreenName = ""
+        settingsReturnCategory = ""
         settingsScreenName = screenName
         if (category) settingsGroup = category
+        settingsOpen = true
         claimInteraction("settings", screenName)
-        activePanel = "settings"
+    }
+
+    // Temporarily closes Settings, waits for full visual release, runs an external tool, then reopens Settings.
+    function runExternalFromSettings(category, command) {
+        if (!settingsOpen || settingsExternalProc.running || !Array.isArray(command) || !command.length) return false
+        settingsReturnScreenName = settingsScreenName
+        settingsReturnCategory = category || ""
+        settingsPendingExternalCmd = command
+        closeSettings()
+        return true
+    }
+
+    // Launches the queued external command once Settings has fully finished closing.
+    function notifySettingsReleased() {
+        if (settingsOpen || !settingsPendingExternalCmd || settingsExternalProc.running) return
+        var cmd = settingsPendingExternalCmd
+        settingsPendingExternalCmd = null
+        settingsExternalProc.command = cmd
+        settingsExternalProc.running = true
+    }
+
+    property Process settingsExternalProc: Process {
+        onExited: {
+            var screenName = root.settingsReturnScreenName
+            var category = root.settingsReturnCategory
+            root.settingsReturnScreenName = ""
+            root.settingsReturnCategory = ""
+            if (!screenName || !Quickshell.screens.length) return
+            var exists = Quickshell.screens.some(function(s) { return s.name === screenName })
+            if (!exists) screenName = Quickshell.screens[0].name
+            root.openSettings(screenName, category)
+        }
     }
 
     // Toggles centered settings panel visibility for the specified screen.
     function toggleSettings(screenName) {
-        if (activePanel === "settings" && (!screenName || settingsScreenName === screenName)) {
+        if (settingsOpen && (!screenName || settingsScreenName === screenName)) {
             closeSettings()
             return
         }
@@ -628,8 +677,11 @@ QtObject {
 
     // Closes centered settings panel.
     function closeSettings() {
-        if (activePanel === "settings") activePanel = ""
+        if (!settingsOpen) return
+        var prevScreen = settingsScreenName
+        settingsOpen = false
         settingsScreenName = ""
+        releaseInteraction("settings", prevScreen)
     }
 
     // Closes settings panel if active on the specified screen.
@@ -637,7 +689,8 @@ QtObject {
         if (settingsScreenName === screenName) closeSettings()
     }
 
-    // Bottom-center Hikai Agent panel lifecycle.
+    // Bottom-center Hikai Agent panel lifecycle (persistent across outside clicks and other layers).
+    property bool agentOpen: false
     property string agentScreenName: ""
     property bool agentCloseRequested: false
     property string agentTriggerScreenName: ""
@@ -659,12 +712,12 @@ QtObject {
         if (!screenName) return
         agentCloseRequested = false
         agentScreenName = screenName
+        agentOpen = true
         claimInteraction("agent", screenName)
-        activePanel = "agent"
     }
 
     function toggleAgent(screenName) {
-        if (activePanel === "agent" && (!screenName || agentScreenName === screenName)) {
+        if (agentOpen && (!screenName || agentScreenName === screenName)) {
             if (agentCloseRequested) {
                 agentCloseRequested = false
                 return
@@ -676,21 +729,23 @@ QtObject {
     }
 
     function closeAgent() {
-        if (activePanel === "agent") agentCloseRequested = true
+        if (agentOpen) agentCloseRequested = true
     }
 
     function finishCloseAgent(screenName) {
-        if (activePanel !== "agent" || agentScreenName !== screenName) return
+        if (!agentOpen || agentScreenName !== screenName) return
         agentCloseRequested = false
-        activePanel = ""
+        agentOpen = false
         agentScreenName = ""
+        releaseInteraction("agent", screenName)
     }
 
     function forceCloseAgentIfScreen(screenName) {
         if (agentScreenName !== screenName) return
         agentCloseRequested = false
-        if (activePanel === "agent") activePanel = ""
+        agentOpen = false
         agentScreenName = ""
+        releaseInteraction("agent", screenName)
     }
 
     function closeAgentIfScreen(screenName) {
@@ -754,8 +809,6 @@ QtObject {
     onActivePanelChanged: {
         var output = activePanel === "navigation" ? navigationScreenName
             : activePanel === "imageEditor" ? imageEditorScreenName
-            : activePanel === "settings" ? settingsScreenName
-            : activePanel === "agent" ? agentScreenName
             : activePanel === "wallpaper" ? wallpaperScreenName
             : activePanel === "actionMenu" ? actionMenuScreenName
             : activePanel === "hakumenu" ? hakuMenuScreenName
@@ -794,13 +847,6 @@ QtObject {
             hakuMenuStyle = "topFlare"
             hakuMenuAnchorRect = null
             hakuMenuSource = ""
-        }
-        if (activePanel !== "settings") {
-            settingsScreenName = ""
-        }
-        if (activePanel !== "agent") {
-            agentScreenName = ""
-            agentCloseRequested = false
         }
     }
 

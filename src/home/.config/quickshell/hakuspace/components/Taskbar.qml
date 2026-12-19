@@ -25,7 +25,7 @@ Item {
         || UiState.navigationVisualScreenName === modelData.name
     )
     readonly property bool agentHold: autoHideActive && !!modelData
-        && UiState.activePanel === "agent" && UiState.agentScreenName === modelData.name
+        && UiState.agentOpen && UiState.agentScreenName === modelData.name
     readonly property bool agentTriggerHold: autoHideActive && !!modelData
         && UiState.agentTriggerScreenName === modelData.name
     readonly property bool externalHold: autoHideActive && !!modelData && (

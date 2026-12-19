@@ -10,7 +10,7 @@ Item {
     required property var modelData
 
     readonly property bool panelOpen: !!modelData
-        && UiState.activePanel === "agent"
+        && UiState.agentOpen
         && UiState.agentScreenName === modelData.name
     readonly property bool panelClosing: panelOpen && UiState.agentCloseRequested
     readonly property bool choosingPath: UiState.nativeDialogOwner === "agent"
@@ -121,22 +121,16 @@ Item {
         anchors { top: true; bottom: true; left: true; right: true }
         WlrLayershell.layer: root.choosingPath ? WlrLayer.Bottom : ShellTransitionState.chromeOverlayLayer
         WlrLayershell.namespace: "hakuspace-agent"
-        WlrLayershell.keyboardFocus: root.panelOpen && !root.panelClosing && UiState.ownsInteraction("agent", root.modelData.name)
-            ? WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: root.panelOpen && !root.panelClosing
+            ? WlrKeyboardFocus.OnDemand
             : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
         color: "transparent"
         visible: !!root.modelData && (root.panelOpen || root.reveal > 0.001)
+        // Only the panel container intercepts pointer input; outside areas pass through without closing Agent.
         mask: Region {
-            width: root.panelOpen && !root.panelClosing && !root.choosingPath ? root.screenWidth : 0
-            height: root.panelOpen && !root.panelClosing && !root.choosingPath ? root.screenHeight : 0
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            enabled: root.panelOpen && !root.panelClosing && !root.choosingPath
-            onClicked: UiState.closeAgent()
+            item: root.panelOpen && !root.panelClosing && !root.choosingPath ? bodyContainer : null
         }
 
         Rectangle {

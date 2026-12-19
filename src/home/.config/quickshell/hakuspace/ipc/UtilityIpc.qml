@@ -94,14 +94,14 @@ Scope {
         }
         function toggle() {
             if (AppState.shellBackend !== "hikai") return
-            if (UiState.activePanel === "agent") UiState.closeAgent()
+            if (UiState.agentOpen) UiState.closeAgent()
             else openDefault()
         }
         function close() { UiState.closeAgent() }
         function verify() { AgentService.verify() }
         function status(): string {
             return JSON.stringify(Object.assign(AgentService.status(), {
-                open: UiState.activePanel === "agent",
+                open: UiState.agentOpen,
                 screen: UiState.agentScreenName
             }))
         }
