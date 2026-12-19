@@ -1,6 +1,8 @@
 from contextlib import nullcontext
 import importlib.util
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -223,6 +225,101 @@ class WindowPolicyTests(unittest.TestCase):
         self.assertEqual(events, [("changefloatingmode", "123,0")])
         self.assertEqual(stream.take(), [("openwindow", "456,1,foot,T")])
 
+    @unittest.skipUnless(shutil.which("lua"), "requires Lua")
+    def test_toggle_bars_geometry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            session = Mock(signature="sig", record={"runtime": tmp})
+            windows = {key: {"stage": "managed"} for key in ("1", "2", "3")}
+            state = {"policy": {"session": session.record, "epoch": "a" * 32, "windows": windows}}
+            policy = WindowPolicy(Mock(), session, state)
+            policy.directory.mkdir(parents=True, mode=0o700)
+            with patch.object(mode.titlebar, "read_input", return_value=None):
+                style = {**mode.titlebar.project(), "height": 37, "border": 4}
+            with patch.object(policy, "mutate") as mutate, patch.object(policy, "verify_scope"):
+                policy.arm(style)
+            script = mutate.call_args.args[0]
+            policy.drain_scope_geometry()
+            drain = session.ipc.call_args.args[1]
+            harness = r"""
+local bindings,events,windows={},{},{}
+local function noop() end
+local function window(id)
+    local w={stable_id=id,class='foot',mapped=true,floating=true,workspace={},tags={'TAG'},
+        fullscreen=0,fullscreen_client=0,at={x=100,y=130},size={x=800,y=600},
+        monitor={x=0,y=0,width=1920,height=1080,scale=1,name='test',reserved={top=10,bottom=10,left=0,right=0}}}
+    windows[#windows+1]=w
+    return w
+end
+local w,limited,full,foreign=window('1'),window('2'),window('3'),window('4')
+limited.limit=612
+full.fullscreen=2
+local enabled
+hl={window_rule=noop,plugin={hyprbars={add_button=noop}},timer=noop,unbind=noop,
+    exec_scheduled_prop_refresh_immediately=noop,get_windows=function() return windows end,
+    get_window=function(sel) return windows[tonumber(sel:match('%d+$'))] end,
+    get_active_window=function() return w end,
+    bind=function(key,fn) bindings[key]=fn end,on=function(name,fn) events[name]=fn end,
+    config=function(c) enabled=c.plugin.hyprbars.enabled end,
+    dsp={window=setmetatable({},{__index=function(_,name)
+        return function(a) a.name=name; return a end end})}}
+function hl.dispatch(a)
+    local client=hl.get_window(a.window)
+    if a.name=='resize' then client.size={x=a.x,y=math.min(a.y,client.limit or a.y)}
+    elseif a.name=='move' then client.at={x=a.x,y=a.y} end
+end
+local function arm()
+ARM
+end
+local function drain()
+DRAIN
+end
+assert(arm()=='done' and enabled)
+local scope=hakuspace_window_policy
+
+for i=1,5 do
+    scope.toggle_bars()
+    assert(not enabled and w.at.y==93 and w.size.y==637 and w.at.x==100 and w.size.x==800)
+    assert(limited.at.y==118 and limited.size.y==612)
+    assert(full.at.y==130 and full.size.y==600 and foreign.size.y==600)
+    assert(drain():find('S\t1\t100\t130\t800\t600',1,true))
+    scope.toggle_bars()
+    assert(enabled and w.at.y==130 and w.size.y==600 and limited.size.y==600)
+end
+scope.toggle_bars()
+local new=window('5')
+scope.tracked['5']=true
+scope.sync_bar(new)
+assert(new.at.y==93 and new.size.y==637)
+full.fullscreen=0
+scope.sync_bars()
+assert(full.at.y==93 and full.size.y==637)
+bindings['SUPER + left']()
+assert(w.at.y==14 and w.size.y==1052)
+scope.toggle_bars()
+assert(w.at.y==51 and w.size.y==1015)
+bindings['SUPER + down']()
+assert(w.at.y==130 and w.size.y==600)
+bindings['SUPER + F']()
+scope.toggle_bars()
+assert(w.at.y==14 and w.size.y==1052)
+bindings['SUPER + down']()
+assert(w.at.y==93 and w.size.y==637)
+hakuspace_window_policy=nil
+assert(arm()=='done' and not enabled)
+scope=hakuspace_window_policy
+scope.toggle_bars()
+assert(limited.at.y==130 and limited.size.y==600 and full.size.y==600)
+scope.toggle_bars()
+events['window.close'](w)
+assert(drain():find('C\tfoot\t100\t130\t800\t600',1,true))
+""".replace("TAG", policy.tag).replace("ARM", script).replace("DRAIN", drain)
+            result = subprocess.run(["lua", "-"], input=harness, capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(policy.bars_hidden())
+            session.json_ipc.side_effect = [{"bool": False}, {"str": policy.tag}]
+            with patch.object(policy, "scope_live", return_value=True):
+                policy.verify_scope()
+
     def test_arm_and_disarm_floating_policy_rules_and_binds(self):
         store, session = Mock(), Mock()
         session.signature = "sig"
@@ -363,6 +460,7 @@ class WindowPolicyTests(unittest.TestCase):
                 policy.admit(style)
             scripts = [call_args.args[0] for call_args in mutate.call_args_list]
             self.assertEqual(len(scripts), 2)
+            self.assertTrue(all("scope.sync_bar(w)" in script for script in scripts))
             # Foot collided at [100, 80], so cascaded by (+28, +28) -> (128, 108)
             self.assertIn("local x=128", scripts[0])
             self.assertIn("local y=108", scripts[0])

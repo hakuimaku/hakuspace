@@ -171,6 +171,7 @@ if w.monitor and w.monitor.name=={lua_string(entry['monitor'])} then
 else
     return 'geometry degraded'
 end
+if scope and scope.sync_bar then scope.sync_bar(w) end
 return 'done'
 """, allow_skip=True, extra_success=("geometry degraded",))
         del self.parked[stable]

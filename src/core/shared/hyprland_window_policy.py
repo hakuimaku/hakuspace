@@ -184,6 +184,7 @@ class WindowPolicy:
         self.directory = (Path(self.data["session"]["runtime"]) / "hakuspace" / "hyprland-titlebars"
                           / self.data["epoch"])
         self.token = self.directory / "permit"
+        self.visibility_path = self.directory / "bars-hidden"
         self.style_path = self.directory / "titlebar-style.json"
         store_dir = getattr(store, "directory", None)
         self.geometry_path = (store_dir / "window-geometry.json") if isinstance(store_dir, Path) else None
@@ -247,7 +248,7 @@ class WindowPolicy:
         if not self.check_directory():
             return
         self.revoke()
-        for name in ("worker.log", "worker-ready", self.style_path.name):
+        for name in ("worker.log", "worker-ready", self.style_path.name, self.visibility_path.name):
             (self.directory / name).unlink(missing_ok=True)
         for file in self.directory.glob("override-*"):
             if WINDOW_ID.fullmatch(file.name.removeprefix("override-")):
@@ -298,10 +299,36 @@ if old and old.epoch~='{self.data['epoch']}' then return 'foreign scope' end
 if old and old.style~='{style_revision}' then return 'reload required before changing button records' end
 if not old then
     local current={{epoch='{self.data['epoch']}', tracked={{{tracking}}}, overrides={{}}, snapped={{}}, closed_geom={{}}, drag_active=true, ignore_drag_ticks=0, drag={{id=nil, x=0, y=0, w=0, h=0, cx=0, cy=0, moving=false, still=0, pre=nil, was_snapped=false, suppressed=false}}}}
+    local visibility_path={lua_string(self.visibility_path)}
+    current.extra={{}}
+    local saved=io.open(visibility_path,'r')
+    current.bars_hidden=saved~=nil and saved:read('*l')=='1'
+    if saved then
+        for line in saved:lines() do
+            local id,gain=line:match('^([0-9a-f]+) (%d+)$')
+            if current.tracked[id] then current.extra[id]=tonumber(gain) end
+        end
+        saved:close()
+    end
+    local function save_visibility()
+        local file=io.open(visibility_path,'w')
+        if not file then return end
+        file:write(current.bars_hidden and '1\\n' or '0\\n')
+        for id,gain in pairs(current.extra) do
+            file:write(id,' ',tostring(math.floor(gain)),'\\n')
+        end
+        file:close()
+    end
+    local function remember_gain(id,gain)
+        if current.extra[id]==gain then return end
+        current.extra[id]=gain
+        if not current.syncing then save_visibility() end
+    end
     current.modal=hl.window_rule({{name='{self.tag}-modal',match={{modal=true}},tag='+{MODAL}'}})
     current.observer=hl.on('window.update_state', function(w,s)
         local id=w.stable_id
         if id and s.float==false and current.tracked[id] and id~=current.applying then
+            remember_gain(id,nil)
             current.overrides[id]=true
             current.snapped[id]=nil
             local file=io.open({lua_string(self.directory)} .. '/override-' .. id,'w')
@@ -315,7 +342,10 @@ if not old then
     end)
     current.close_observer=hl.on('window.close', function(w)
         local id=w and w.stable_id
-        if not id or not current.tracked[id] or not w.floating or w.fullscreen==2 then return end
+        if not id or not current.tracked[id] then return end
+        local extra=current.extra[id] or 0
+        remember_gain(id,nil)
+        if not w.floating or w.fullscreen==2 then return end
         local cls=w.class
         if not cls or cls=='' then return end
         cls=cls:gsub('[\\t\\r\\n]', '')
@@ -325,6 +355,7 @@ if not old then
         local ay=prev and prev.y or math.floor(w.at.y)
         local aw=prev and prev.w or math.floor(w.size.x)
         local ah=prev and prev.h or math.floor(w.size.y)
+        if not prev then ay=ay+extra; ah=ah-extra end
         if aw<=0 or ah<=0 then return end
         local mon=(w.monitor and w.monitor.name or ''):gsub('[\\t\\r\\n]', '')
         local is_max=(w.fullscreen==1)
@@ -363,13 +394,18 @@ if not old then
         if tr==1 or tr==3 or tr==5 or tr==7 then mw,mh=mh,mw end
         local res=m.reserved
         local border={style["border"]}
-        local bar={style["height"]}
+        local bar=current.bars_hidden and 0 or {style["height"]}
         local ax=math.floor(m.x+res.left+border)
         local ay=math.floor(m.y+res.top+bar+border)
         local aw=math.floor(mw/scale)-math.floor(res.left)-math.floor(res.right)-2*border
         local ah=math.floor(mh/scale)-math.floor(res.top)-math.floor(res.bottom)-bar-2*border
         if aw<=0 or ah<=0 then return nil end
         return ax,ay,aw,ah
+    end
+    -- Snap and disk records use content coordinates with the titlebar visible.
+    local function normal_rect(id,x,y,width,height)
+        local extra=current.extra[id] or 0
+        return {{x=x,y=y+extra,w=width,h=math.max(1,height-extra)}}
     end
     local function set_maximize(w, mode, target_monitor)
         local id=w and w.stable_id
@@ -394,11 +430,12 @@ if not old then
                 hl.dispatch(hl.dsp.window.fullscreen({{window=sel,mode='maximized',action='unset'}}))
             end
             if not current.snapped[id] then
-                current.snapped[id]={{x=w.at.x,y=w.at.y,w=w.size.x,h=w.size.y}}
+                current.snapped[id]=normal_rect(id,w.at.x,w.at.y,w.size.x,w.size.y)
             end
             local ax,ay,aw,ah=workarea_of(m)
             if not ax then return end
             hl.dispatch(hl.dsp.window.tag({{window=sel,tag='+{MAXIMIZED}'}}))
+            remember_gain(id,current.bars_hidden and {style["height"]} or nil)
             hl.dispatch(hl.dsp.window.resize({{window=sel,x=aw,y=ah}}))
             hl.dispatch(hl.dsp.window.move({{window=sel,x=ax,y=ay}}))
             hl.dispatch(hl.dsp.window.alter_zorder({{mode='top',window=sel}}))
@@ -415,6 +452,8 @@ if not old then
                 current.snapped[id]=nil
                 hl.dispatch(hl.dsp.window.resize({{window=sel,x=prev.w,y=prev.h}}))
                 hl.dispatch(hl.dsp.window.move({{window=sel,x=prev.x,y=prev.y}}))
+                current.extra[id]=nil
+                current.sync_bar(w)
             end
             current.ignore_drag_ticks=3
         end
@@ -436,7 +475,7 @@ if not old then
         if not id or not m then return end
         local sel='stableid:'..id
         if not current.snapped[id] then
-            current.snapped[id]={{x=w.at.x,y=w.at.y,w=w.size.x,h=w.size.y}}
+            current.snapped[id]=normal_rect(id,w.at.x,w.at.y,w.size.x,w.size.y)
         end
         if w.fullscreen==1 then
             hl.dispatch(hl.dsp.window.fullscreen({{window=sel,mode='maximized',action='unset'}}))
@@ -448,6 +487,7 @@ if not old then
         if not ax then return end
         local half=math.floor(aw/2)
         local tw=(dir=='left') and half or (aw-half)
+        remember_gain(id,current.bars_hidden and {style["height"]} or nil)
         hl.dispatch(hl.dsp.window.resize({{window=sel,x=tw,y=ah}}))
         local actual_w=w.size.x
         local tx=(dir=='left') and ax or math.max(ax,ax+aw-actual_w)
@@ -504,6 +544,40 @@ if not old then
         current.drag.was_snapped=false
         if clear_id then current.drag.id=nil end
     end
+    current.sync_bar=function(w)
+        if not drag_eligible(w) or w.fullscreen_client~=0 then return end
+        local id=w.stable_id
+        if not current.tracked[id] or current.overrides[id] then return end
+        local extra=current.extra[id] or 0
+        local target=current.bars_hidden and {style["height"]} or 0
+        local expanded=current.extra[id]~=nil
+        if current.bars_hidden==expanded then return end
+        local sel='stableid:'..id
+        local x,y,width,height=w.at.x,w.at.y,w.size.x,w.size.y
+        hl.dispatch(hl.dsp.window.resize({{window=sel,x=width,y=math.max(1,height+target-extra)}}))
+        -- Client size limits can reduce the actual gain. Keep the bottom edge fixed.
+        local gain=w.size.y-height
+        if gain~=0 then
+            hl.dispatch(hl.dsp.window.move({{window=sel,x=x,y=y-gain}}))
+        end
+        remember_gain(id,current.bars_hidden and math.max(0,extra+gain) or nil)
+    end
+    current.sync_bars=function()
+        current.syncing=true
+        for _,w in ipairs(hl.get_windows()) do current.sync_bar(w) end
+        current.syncing=false
+        save_visibility()
+    end
+    current.toggle_bars=function()
+        if _G.hakuspace_window_policy~=current then return end
+        local hidden=not current.bars_hidden
+        current.bars_hidden=hidden
+        hl.config({{plugin={{hyprbars={{enabled=not hidden}}}}}})
+        hl.exec_scheduled_prop_refresh_immediately()
+        reset_drag(true)
+        current.ignore_drag_ticks=3
+        current.sync_bars()
+    end
     local function drag_step()
         local drag=current.drag
         local w=hl.get_active_window()
@@ -537,7 +611,7 @@ if not old then
                 drag.moving=true
                 drag.still=0
                 drag.was_snapped=(current.snapped[w.stable_id]~=nil) or has_snap_tag(w,'{MAXIMIZED}')
-                drag.pre=current.snapped[w.stable_id] or {{x=drag.x,y=drag.y,w=drag.w,h=drag.h}}
+                drag.pre=current.snapped[w.stable_id] or normal_rect(w.stable_id,drag.x,drag.y,drag.w,drag.h)
                 if has_snap_tag(w,'{MAXIMIZED}') then
                     hl.dispatch(hl.dsp.window.tag({{window='stableid:'..w.stable_id,tag='-{MAXIMIZED}'}}))
                 end
@@ -584,7 +658,7 @@ if not old then
                         local ax,ay,aw,ah=workarea_of(m)
                         if ax then
                             local rw=math.max(1,math.min(drag.pre.w,aw))
-                            local rh=math.max(1,math.min(drag.pre.h,ah))
+                            local rh=math.max(1,math.min(drag.pre.h+(current.extra[w.stable_id] or 0),ah))
                             local sel='stableid:'..w.stable_id
                             hl.dispatch(hl.dsp.window.resize({{window=sel,x=rw,y=rh}}))
                             local actual_w=w.size.x
@@ -621,7 +695,7 @@ if not old then
     current.style='{style_revision}'
 end
 hl.config({{plugin={{hyprbars={{
-    enabled=true,workspace_tag='{self.tag}',bar_height={style["height"]},
+    enabled=not _G.hakuspace_window_policy.bars_hidden,workspace_tag='{self.tag}',bar_height={style["height"]},
     bar_color='{color("active")}',bar_color_inactive='{color("inactive")}',
     col={{text='{color("title_active")}' }},
     bar_app_icon=true,bar_title_enabled=true,bar_text_align='left',
@@ -648,12 +722,20 @@ return 'done'
             "repl", f"local s=_G.hakuspace_window_policy; return s and s.epoch=='{self.data['epoch']}' and s.observer:is_active() and s.modal:is_enabled()",
         ) == "true"
 
+    def bars_hidden(self):
+        try:
+            with self.visibility_path.open("rb") as file:
+                return file.read(1) == b"1"
+        except FileNotFoundError:
+            return False
+
     def verify_scope(self, style=None):
         if not self.scope_live():
             raise Failure("window_scope_unverified")
         enabled = self.session.json_ipc("getoption", "plugin:hyprbars:enabled")
         tag = self.session.json_ipc("getoption", "plugin:hyprbars:workspace_tag")
-        if enabled.get("bool") is not True or tag.get("str") != self.tag:
+        expected_enabled = not self.bars_hidden()
+        if enabled.get("bool") is not expected_enabled or tag.get("str") != self.tag:
             raise Failure("titlebar_scope_unverified")
         if style is not None:
             height = self.session.json_ipc("getoption", "plugin:hyprbars:bar_height")
@@ -752,6 +834,9 @@ end
             f"local s=_G.hakuspace_window_policy; if not s or s.epoch~='{self.data['epoch']}' then return '' end; "
             "local out={}; "
             + ("for _,line in ipairs(s.closed_geom or {}) do out[#out+1]='C\\t'..line end; s.closed_geom={}; " if drain_closed else "")
+            + "for id,extra in pairs(s.extra or {}) do if not s.snapped[id] then "
+            "local w=hl.get_window('stableid:'..id); if w then "
+            "out[#out+1]=table.concat({'S',id,math.floor(w.at.x),math.floor(w.at.y+extra),math.floor(w.size.x),math.floor(w.size.y-extra)}, '\\t') end end end; "
             + "for id,r in pairs(s.snapped or {}) do out[#out+1]=table.concat({'S',id,math.floor(r.x),math.floor(r.y),math.floor(r.w),math.floor(r.h)}, '\\t') end; "
             "return table.concat(out, '\\n')",
         )
@@ -837,10 +922,11 @@ end
             return
         saved_geometries = self.load_geometry()
         occupied = {}
+        offset = style["height"] if self.bars_hidden() else 0
         for other in clients.values():
             if other["floating"] and other["fullscreen"] != 1:
                 key = (other["workspace"]["address"], other["class"].casefold())
-                occupied.setdefault(key, []).append(tuple(other["at"]))
+                occupied.setdefault(key, []).append((other["at"][0], other["at"][1] + offset))
         monitors = {monitor["id"]: monitor for monitor in self.session.json_ipc("monitors")}
         for client in to_convert:
             stable = client["stableId"]
@@ -922,6 +1008,7 @@ act('float',{{action='enable'}})
 if not w.floating then return 'float failed' end
 act('resize',{{x={width},y={height}}})
 local size=w.size{place_lua}
+scope.sync_bar(w)
 return 'done'
 """, allow_skip=True)
             if result == "skip":
@@ -945,6 +1032,13 @@ return 'done'
             self.arm(style, barrier)
             # Drain float changes from the interval when reload had removed the observer.
             events.extend(stream.until(barrier, self.session.deadline))
+        if ("fullscreen", "0") in events or (reload_seen and self.bars_hidden()):
+            self.mutate(f"""
+local scope=_G.hakuspace_window_policy
+if not scope or scope.epoch~='{self.data["epoch"]}' then return 'missing scope' end
+scope.sync_bars()
+return 'done'
+""")
         last_float = {}
         for name, value in events:
             if name == "changefloatingmode":
@@ -966,7 +1060,7 @@ return 'done'
                         self.save()
         previous_inset = previous_style["height"] + previous_style["border"]
         inset = style["height"] + style["border"]
-        if inset > previous_inset:
+        if inset > previous_inset and not self.bars_hidden():
             self.keep_titlebars_reachable(previous_inset, inset)
         if reload_seen or events:
             if events:
@@ -1013,6 +1107,7 @@ if not tag('{self.tag}') then act('tag',{{tag='+{self.tag}'}}) end
 if not tag('{self.tag}') then return 'tag restore failed' end
 scope.overrides['{stable}']=nil
 scope.tracked['{stable}']=true
+scope.sync_bar(w)
 return 'done'
 """, allow_skip=True)
         if result == "done":

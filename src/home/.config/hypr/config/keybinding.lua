@@ -92,6 +92,8 @@ hl.bind("ALT + ALT_R", function() windowNavigator("commit") end, { release = tru
 -- Window management keybindings
 hl.bind(mainMod .. " + W", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + SHIFT + W", function()
+    local policy = _G.hakuspace_window_policy
+    if policy and policy.toggle_bars then return policy.toggle_bars() end
     local enabled = hl.get_config("plugin.hyprbars.enabled")
     if enabled == nil then return end
     hl.config({ plugin = { hyprbars = { enabled = not enabled } } })
