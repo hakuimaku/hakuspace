@@ -148,7 +148,7 @@ QtObject {
 
     function armPeek(win) {
         peekDwellTimer.stop()
-        if (!hoverPeekEnabled || !win || win.minimized) {
+        if (!hoverPeekEnabled || !win || win.minimized || (originWindow && originWindow.fullscreen)) {
             armedWindow = null
             return
         }

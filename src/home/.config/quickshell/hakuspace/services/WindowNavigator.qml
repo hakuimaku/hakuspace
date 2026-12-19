@@ -40,6 +40,7 @@ QtObject {
     property string pendingAddress: ""
     property var pendingTarget: null
     property bool pendingMinimized: false
+    property var suspendedFullscreenAddresses: ({})
 
     // A single Wayland event stream prevents fast Alt release from overtaking open.
     property Loader shortcuts: Loader {
@@ -70,10 +71,41 @@ QtObject {
         mruAddresses = Model.mru(mruAddresses, windows, focusedKey)
         if (active && mode === "switcher" && focusedAddress && originAddress && focusedAddress !== originAddress) cancel()
     }
+    onFocusedAddressChanged: {
+        if (active || !focusedAddress) return
+        var clean = String(focusedAddress).replace(/^0x/, "")
+        if (!suspendedFullscreenAddresses[clean]) return
+        var live = windows.find(function(entry) {
+            return String(entry.address || "").replace(/^0x/, "") === clean
+        })
+        var updated = Object.assign({}, suspendedFullscreenAddresses)
+        delete updated[clean]
+        suspendedFullscreenAddresses = updated
+        if (live && live.fullscreenClient === 2 && !live.fullscreen && /^[0-9a-f]+$/i.test(clean)) {
+            if (Hyprland.usingLua) {
+                Hyprland.dispatch('hl.dsp.window.fullscreen_state({window = "address:0x' + clean + '", internal = 2, client = 2})')
+            } else {
+                Hyprland.dispatch("fullscreenstate 2 2")
+            }
+        }
+    }
 
     // Reflect source changes without injecting new windows into an Alt-Tab cycle.
     function refresh() {
         mruAddresses = Model.mru(mruAddresses, windows, focusedKey)
+        var tracked = Object.keys(suspendedFullscreenAddresses)
+        if (tracked.length) {
+            var next = {}
+            var changed = false
+            for (var addr of tracked) {
+                var live = windows.find(function(entry) {
+                    return String(entry.address || "").replace(/^0x/, "") === addr
+                })
+                if (live && live.fullscreenClient === 2) next[addr] = true
+                else changed = true
+            }
+            if (changed) suspendedFullscreenAddresses = next
+        }
         if (!active) return
         var ordered = orderedWindows(mode === "overview")
         var updated = Model.reconcile(sessionWindows, ordered, mode === "overview", selectedKey, selectedIndex)
@@ -159,8 +191,46 @@ QtObject {
             return
         }
         if (/^(0x)?[0-9a-f]+$/i.test(address)) {
-            var selector = "address:0x" + address.replace(/^0x/, "")
+            var cleanAddr = address.replace(/^0x/, "")
+            var targetEntry = windows.find(function(window) {
+                return String(window.address || "").replace(/^0x/, "") === cleanAddr
+            })
+            var suspended = Object.assign({}, suspendedFullscreenAddresses)
+            var suspendedChanged = false
+            if (targetEntry) {
+                for (var other of windows) {
+                    var fsAddr = String(other.address || "").replace(/^0x/, "")
+                    if (other.fullscreen === true && fsAddr !== cleanAddr
+                        && String(other.workspaceId) === String(targetEntry.workspaceId)
+                        && /^[0-9a-f]+$/i.test(fsAddr)) {
+                        if (Hyprland.usingLua) {
+                            Hyprland.dispatch('hl.dsp.window.fullscreen_state({window = "address:0x' + fsAddr + '", internal = 0, client = 2})')
+                        } else {
+                            Hyprland.dispatch("focuswindow address:0x" + fsAddr)
+                            Hyprland.dispatch("fullscreenstate 0 2")
+                        }
+                        suspended[fsAddr] = true
+                        suspendedChanged = true
+                    }
+                }
+            }
+            var selector = "address:0x" + cleanAddr
             Hyprland.dispatch(Hyprland.usingLua ? 'hl.dsp.focus({window = "' + selector + '"})' : "focuswindow " + selector)
+            Hyprland.dispatch(Hyprland.usingLua ? "hl.dsp.window.bring_to_top()" : "bringactivetotop")
+            var shouldRestore = (targetEntry && targetEntry.fullscreenClient === 2 && !targetEntry.fullscreen)
+                || !!suspended[cleanAddr]
+            if (shouldRestore) {
+                if (suspended[cleanAddr]) {
+                    delete suspended[cleanAddr]
+                    suspendedChanged = true
+                }
+                if (Hyprland.usingLua) {
+                    Hyprland.dispatch('hl.dsp.window.fullscreen_state({window = "' + selector + '", internal = 2, client = 2})')
+                } else {
+                    Hyprland.dispatch("fullscreenstate 2 2")
+                }
+            }
+            if (suspendedChanged) suspendedFullscreenAddresses = suspended
             return
         }
         if (!HyprlandWindowActions.nativeAllowed) return
