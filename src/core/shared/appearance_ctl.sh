@@ -123,6 +123,31 @@ effective_backend() {
     esac
 }
 
+# Read explicit per-backend visual ecosystem toggle; missing state defaults to enabled.
+visual_ecosystem_enabled() {
+    local backend="${1:-$(effective_backend)}" state_file val settings hikai_ctl
+    if [[ "$backend" == classic ]]; then
+        state_file="$(haku_state_path theme.classic.visual-ecosystem 2>/dev/null)" || return 0
+        if [[ -f "$state_file" ]]; then
+            read -r val < "$state_file" || val=1
+            case "${val,,}" in
+                0|false|off|no) return 1 ;;
+                *) return 0 ;;
+            esac
+        fi
+        return 0
+    fi
+    hikai_ctl="$HAKU_BIN_DIR/hikai_settings_ctl.py"
+    [[ -f "$hikai_ctl" ]] || hikai_ctl="$SCRIPT_DIR/../hikai/hikai_settings_ctl.py"
+    if [[ -f "$hikai_ctl" ]]; then
+        settings="$(python3 "$hikai_ctl" read 2>/dev/null)" || return 0
+        val="$(jq -r 'if (.values.appearance.visualEcosystem | type) == "boolean" then .values.appearance.visualEcosystem else true end' <<< "$settings" 2>/dev/null || echo true)"
+        [[ "$val" != false ]]
+        return $?
+    fi
+    return 0
+}
+
 effective_mode() {
     local backend="" settings
     if [[ -f "$HOME/.local/state/hakuspace/state/[shell].backend" ]]; then
@@ -223,6 +248,11 @@ status() {
     local mode backend
     mode="$(effective_mode)" || return 1
     backend="$(effective_backend)"
+    if visual_ecosystem_enabled "$backend"; then
+        echo visual_ecosystem=on
+    else
+        echo visual_ecosystem=off
+    fi
     printf 'effective_mode=%s\ngtk_theme_effective=%s\nicon_theme_effective=%s\n' \
         "$mode" "$(appearance_gtk_theme_for_mode "$mode" "$backend")" "$(appearance_icon_theme_for_mode "$mode" "$backend")"
     local component
@@ -248,6 +278,10 @@ verify() {
 }
 
 sync_accent() (
+    if ! visual_ecosystem_enabled "$(effective_backend)"; then
+        echo icon_accent_status=disabled
+        return 0
+    fi
     local resolution policy engine accent result path helper lock_root lock_fd permissions
     resolution="$(icon_resolution)" || return 1
     policy="$(jq -r '.policy' <<< "$resolution")"
@@ -317,6 +351,10 @@ apply() {
         else
             backend="$(effective_backend)"
         fi
+    fi
+    if ! visual_ecosystem_enabled "$backend"; then
+        echo appearance_status=disabled
+        return 0
     fi
     [[ -n "$mode" ]] || mode="$(effective_mode)" || return 1
     [[ "$mode" == dark || "$mode" == light ]] || { echo 'appearance: mode must be dark or light' >&2; return 2; }

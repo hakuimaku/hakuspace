@@ -21,6 +21,7 @@ STATE_FILES = {
     'theme.appearance.env': '[theme].appearance.env',
     'theme.classic.palette': '[theme].classic.palette',
     'theme.classic.palette.effective': '[theme].classic.palette.effective',
+    'theme.classic.visual-ecosystem': '[theme].classic.visual-ecosystem',
     'system.visual-sources.json': '[system].visual-sources.json',
     'system.visual-reconcile.pending': '[system].visual-reconcile.pending',
     'system.idle-inhibit.enabled': '[system].idle-inhibit.enabled',

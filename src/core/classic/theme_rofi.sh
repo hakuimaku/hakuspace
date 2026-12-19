@@ -75,12 +75,53 @@ pick_palette() {
     fi
 }
 
+visual_ecosystem_state() {
+    local state_file val=1
+    state_file="$(haku_state_path theme.classic.visual-ecosystem)" || return 1
+    if [[ -f "$state_file" ]]; then
+        read -r val < "$state_file" || val=1
+    fi
+    case "${val,,}" in
+        0|false|off|no) printf 'off\n' ;;
+        *) printf 'on\n' ;;
+    esac
+}
+
+toggle_visual_ecosystem() {
+    local current next state_file tmp
+    current="$(visual_ecosystem_state)" || return 1
+    state_file="$(haku_state_path theme.classic.visual-ecosystem)" || return 1
+    mkdir -p "$(dirname -- "$state_file")" || return 1
+    if [[ "$current" == on ]]; then
+        next=0
+    else
+        next=1
+    fi
+    tmp="$(mktemp "${state_file}.XXXXXX")" || return 1
+    if printf '%s\n' "$next" > "$tmp" && mv -f "$tmp" "$state_file"; then
+        if [[ "$next" == 1 && -f "$HAKU_BIN_DIR/appearance_ctl.sh" ]]; then
+            "$HAKU_BIN_DIR/appearance_ctl.sh" apply-mode light classic || return 1
+            "$HAKU_BIN_DIR/appearance_ctl.sh" sync-accent || true
+        fi
+        return 0
+    fi
+    rm -f "$tmp"
+    return 1
+}
+
 open_menu() {
-    local choice
-    choice="$(cat <<'EOF_MENU' | rofi -dmenu -sync -p "Change Theme" -theme styles/theme.rasi -i
+    local choice eco_state eco_label
+    eco_state="$(visual_ecosystem_state)" || eco_state=on
+    if [[ "$eco_state" == on ]]; then
+        eco_label="Visual Ecosystem: ON"
+    else
+        eco_label="Visual Ecosystem: OFF"
+    fi
+    choice="$(cat <<EOF_MENU | rofi -dmenu -sync -p "Change Theme" -theme styles/theme.rasi -i
   Change Color Scheme
   Change Font
   Change Font Size
+󰏘  ${eco_label}
 EOF_MENU
 )"
     [[ -z "$choice" ]] && return 0
@@ -89,6 +130,7 @@ EOF_MENU
         *"Change Color Scheme"*) pick_palette ;;
         *"Change Font Size"*) pick_font_size ;;
         *"Change Font"*) pick_font ;;
+        *"Visual Ecosystem:"*) toggle_visual_ecosystem ;;
     esac
 }
 
