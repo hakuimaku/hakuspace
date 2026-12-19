@@ -46,3 +46,62 @@ function neighbor(cards, index, direction) {
 
 // Keep the selected capsule readable and let a Flickable contain long ribbons.
 function ribbonWidth(selected, viewport) { return selected ? Math.min(280, viewport * 0.6) : 64 }
+
+// Fit Windows 11-sized 16:10 thumbnail cards into an adaptive multi-row grid.
+function switcherLayout(maxWidth, maxHeight, count, spacing) {
+    maxWidth = Math.max(0, maxWidth)
+    maxHeight = Math.max(0, maxHeight)
+    if (!count || maxWidth <= 0 || maxHeight <= 0) {
+        return {columns: 0, rows: 0, cardWidth: 0, cardHeight: 0, contentWidth: 0, contentHeight: 0, cards: []}
+    }
+    var preferredWidth = 340
+    var minWidth = 220
+    var aspect = 1.6
+    var innerPad = 20
+    var chromeHeight = 56
+    var best = null
+    for (var columns = 1; columns <= count; columns++) {
+        var rows = Math.ceil(count / columns)
+        var availW = (maxWidth - (columns - 1) * spacing) / columns
+        var availH = (maxHeight - (rows - 1) * spacing) / rows
+        var maxWFromH = Math.max(0, (availH - chromeHeight) * aspect + innerPad)
+        var w = Math.min(preferredWidth, availW, maxWFromH)
+        if (w >= minWidth) {
+            if (!best || w > best.width + 0.5 || (Math.abs(w - best.width) <= 0.5 && rows < best.rows)) {
+                best = {columns: columns, rows: rows, width: w}
+            }
+        }
+    }
+    if (!best) {
+        var fw = Math.min(preferredWidth, Math.max(160, Math.min(minWidth, maxWidth)))
+        var fcols = Math.max(1, Math.floor((maxWidth + spacing) / (fw + spacing)))
+        best = {columns: fcols, rows: Math.ceil(count / fcols), width: fw}
+    }
+    var cardWidth = Math.floor(best.width)
+    var cardHeight = Math.round((cardWidth - innerPad) / aspect + chromeHeight)
+    var usedCols = Math.min(count, best.columns)
+    var contentWidth = usedCols * cardWidth + Math.max(0, usedCols - 1) * spacing
+    var contentHeight = best.rows * cardHeight + Math.max(0, best.rows - 1) * spacing
+    var cards = []
+    for (var index = 0; index < count; index++) {
+        var row = Math.floor(index / best.columns)
+        var inRow = Math.min(best.columns, count - row * best.columns)
+        var rowWidth = inRow * cardWidth + Math.max(0, inRow - 1) * spacing
+        var startX = (contentWidth - rowWidth) / 2
+        cards.push({
+            x: startX + (index % best.columns) * (cardWidth + spacing),
+            y: row * (cardHeight + spacing),
+            width: cardWidth,
+            height: cardHeight
+        })
+    }
+    return {
+        columns: best.columns,
+        rows: best.rows,
+        cardWidth: cardWidth,
+        cardHeight: cardHeight,
+        contentWidth: contentWidth,
+        contentHeight: contentHeight,
+        cards: cards
+    }
+}

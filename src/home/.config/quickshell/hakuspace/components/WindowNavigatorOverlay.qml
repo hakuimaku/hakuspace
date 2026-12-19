@@ -117,15 +117,15 @@ PanelWindow {
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) WindowNavigator.commit()
             else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)
                 WindowNavigator.step(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1)
-            else if (root.visualMode === "overview") {
-                if (event.key === Qt.Key_Home) WindowNavigator.select(0)
-                else if (event.key === Qt.Key_End) WindowNavigator.select(WindowNavigator.sessionWindows.length - 1)
-                else if (atlas.item) atlas.item.navigate(event.key)
-            }
+            else if (event.key === Qt.Key_Home) WindowNavigator.select(0)
+            else if (event.key === Qt.Key_End) WindowNavigator.select(WindowNavigator.sessionWindows.length - 1)
+            else if (root.visualMode === "overview" && atlas.item) atlas.item.navigate(event.key)
+            else if (root.visualMode === "switcher" && switcher.item) switcher.item.navigate(event.key)
         }
         Keys.onReleased: event => {
             event.accepted = true
-            if (!event.isAutoRepeat && event.key === Qt.Key_Alt) WindowNavigator.commitSwitcher()
+            if (!event.isAutoRepeat && (event.key === Qt.Key_Alt || event.key === Qt.Key_AltGr || event.key === Qt.Key_Meta))
+                WindowNavigator.commitSwitcher()
         }
         // The full-output backdrop dismisses without leaking clicks or wheel events.
         MouseArea {
@@ -135,6 +135,7 @@ PanelWindow {
             onWheel: wheel => wheel.accepted = true
         }
         Loader {
+            id: switcher
             anchors.fill: parent
             active: root.visible && root.visualMode === "switcher"
             sourceComponent: QuickSwitcher { reveal: root.reveal; pointerNavigation: root.pointerNavigation }
