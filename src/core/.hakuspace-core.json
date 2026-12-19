@@ -3,6 +3,7 @@
   "paths": [
     "classic/appbar_ctl.sh",
     "classic/appbar_layer.py",
+    "classic/appbar_preview.py",
     "classic/backend_rofi.sh",
     "classic/cava_layer.py",
     "classic/classic_palette.py",

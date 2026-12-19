@@ -27,6 +27,8 @@ ZWLR_TOPLEVEL_MANAGER_STOP = 0
 ZWLR_TOPLEVEL_MANAGER_EVT_TOPLEVEL = 0
 ZWLR_TOPLEVEL_MANAGER_EVT_FINISHED = 1
 
+ZWLR_TOPLEVEL_HANDLE_SET_MAXIMIZED = 0
+ZWLR_TOPLEVEL_HANDLE_UNSET_MAXIMIZED = 1
 ZWLR_TOPLEVEL_HANDLE_SET_MINIMIZED = 2
 ZWLR_TOPLEVEL_HANDLE_UNSET_MINIMIZED = 3
 ZWLR_TOPLEVEL_HANDLE_ACTIVATE = 4
@@ -365,6 +367,18 @@ class WlrToplevelClient:
         if info.minimized:
             self._send(handle_id, ZWLR_TOPLEVEL_HANDLE_UNSET_MINIMIZED)
         self._send(handle_id, ZWLR_TOPLEVEL_HANDLE_ACTIVATE, struct.pack("=I", self._seat_id))
+        return True
+
+    def set_maximized(self, handle_id, maximized=True):
+        """Maximize or unmaximize a toplevel window."""
+        if handle_id not in self.toplevels:
+            return False
+        opcode = (
+            ZWLR_TOPLEVEL_HANDLE_SET_MAXIMIZED
+            if maximized
+            else ZWLR_TOPLEVEL_HANDLE_UNSET_MAXIMIZED
+        )
+        self._send(handle_id, opcode)
         return True
 
     def set_minimized(self, handle_id, minimized=True):

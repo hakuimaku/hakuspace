@@ -38,6 +38,7 @@ except (ValueError, ImportError):
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from appbar_preview import AppBarPreviewPopover, POPOVER_CLOSE_DELAY_MS, PeekController
 from wlr_toplevel import WaylandProtocolError, WlrToplevelClient
 
 signal.signal(signal.SIGUSR1, signal.SIG_IGN)
@@ -236,6 +237,101 @@ tooltip {
 
 tooltip label {
     color: @text;
+}
+
+window#appbar-preview-popover {
+    background-color: @panel_bg;
+    color: @text;
+}
+
+#appbar-preview-root {
+    background-color: @panel_bg;
+    border-style: solid;
+    border-width: 2px;
+    border-color: @border_light @border_dark @border_dark @border_light;
+    padding: 6px;
+}
+
+.appbar-preview-header {
+    padding: 2px 2px 4px 2px;
+    border-bottom: 1px solid @border_dark;
+}
+
+.appbar-preview-heading {
+    font-weight: bold;
+    color: @text;
+}
+
+.appbar-preview-count {
+    font-size: 10px;
+    color: @text_muted;
+}
+
+.appbar-preview-card {
+    background-color: @button_bg;
+    color: @button_fg;
+    border-style: solid;
+    border-width: 2px;
+    border-color: @border_light @border_dark @border_dark @border_light;
+}
+
+.appbar-preview-card:hover {
+    background-color: @button_active_bg;
+}
+
+.appbar-preview-card.is-active,
+.appbar-preview-card.is-peeked {
+    background-color: @select_bg;
+    color: @select_fg;
+    border-color: @border_dark @border_light @border_light @border_dark;
+}
+
+.appbar-preview-card.is-minimized {
+    opacity: 0.78;
+}
+
+.appbar-preview-title {
+    font-size: 11px;
+    font-weight: bold;
+    color: @button_fg;
+}
+
+.appbar-preview-card.is-active .appbar-preview-title,
+.appbar-preview-card.is-peeked .appbar-preview-title {
+    color: @select_fg;
+}
+
+.appbar-preview-badge {
+    font-size: 9px;
+    padding: 1px 4px;
+    background-color: @inset_bg;
+    color: @text_muted;
+}
+
+.appbar-preview-badge.is-active {
+    background-color: @title_bg;
+    color: @title_fg;
+}
+
+.appbar-preview-close {
+    min-width: 18px;
+    min-height: 18px;
+    padding: 0 3px;
+    font-weight: bold;
+    color: @button_fg;
+    background-color: transparent;
+    border: 1px solid transparent;
+}
+
+.appbar-preview-card.is-active .appbar-preview-close,
+.appbar-preview-card.is-peeked .appbar-preview-close {
+    color: @select_fg;
+}
+
+.appbar-preview-close:hover {
+    background-color: @urgent_bg;
+    color: @urgent_fg;
+    border-color: @border_dark;
 }
 """
 
@@ -603,14 +699,16 @@ def merge_apps(pins, toplevels, catalog, ignore_ids=IGNORE_APP_IDS):
     return pinned_slots, unpinned_slots, menu_slot
 
 
-def next_window_to_activate(windows, previous_handle=None):
-    """Cycle through windows of an app, matching DockAppModel.nextWindow()."""
+def next_window_to_activate(windows, previous_handle=None, delta=1):
+    """Cycle through windows of an app by delta, matching DockAppModel.nextWindow()."""
     if not windows:
         return None
     active_idx = next((idx for idx, win in enumerate(windows) if win.activated), -1)
     if active_idx < 0 and previous_handle is not None:
         active_idx = next((idx for idx, win in enumerate(windows) if win.handle_id == previous_handle), -1)
-    return windows[(active_idx + 1) % len(windows)]
+    if active_idx < 0:
+        return windows[0 if delta >= 0 else len(windows) - 1]
+    return windows[(active_idx + delta) % len(windows)]
 
 
 @dataclass(frozen=True)
@@ -636,7 +734,7 @@ class HyprlandAppWindow:
 class AppBarController:
     """Own Wayland connection, pin sync, CSS theme, and per-monitor LayerShell windows."""
 
-    def __init__(self, bar_width=BAR_WIDTH, icon_size=ICON_SIZE):
+    def __init__(self, bar_width=BAR_WIDTH, icon_size=ICON_SIZE, hover_peek=None):
         self.bar_width = bar_width
         self.icon_size = icon_size
         self.catalog = DesktopCatalog()
@@ -644,7 +742,15 @@ class AppBarController:
         self.pinned_ctl = resolve_pinned_ctl()
         self.pins = []
         self.focused_handles = {}
+        self._known_handles = set()
         self._show_desktop_handles = set()
+        self._rebuilding = False
+        self._is_niri = bool(os.environ.get("NIRI_SOCKET"))
+        self._hover_peek_enabled = (
+            os.environ.get("HAKUSPACE_APPBAR_HOVER_PEEK", "1") != "0"
+            if hover_peek is None
+            else bool(hover_peek)
+        )
         self.armed_key = None
         self._arm_timer_id = 0
         self._pin_reload_timer = 0
@@ -659,6 +765,19 @@ class AppBarController:
         self._windows = {}
         self._pixbuf_cache = {}
         self._css_provider = Gtk.CssProvider()
+        self._peek = PeekController(
+            on_activate=lambda win: self._window_action("activate", win),
+            enabled=self._hover_peek_enabled,
+        )
+        self._preview = AppBarPreviewPopover(
+            bar_width=self.bar_width,
+            peek_controller=self._peek,
+            on_window_action=self._window_action,
+            on_resolve_pixbuf=self._resolve_pixbuf,
+            on_active_window=self._active_window,
+            on_can_minimize=self._can_minimize,
+            on_can_maximize=self._can_maximize,
+        )
 
         self._setup_theme_watchers()
         self.reload_css()
@@ -710,9 +829,24 @@ class AppBarController:
     def _toplevels(self):
         return self._hypr_rows if self._hypr_ctl else self.wlr.list_toplevels()
 
+    def _active_window(self):
+        return next((w for w in self._toplevels() if getattr(w, "activated", False)), None)
+
+    def _can_minimize(self, window):
+        if self._is_niri:
+            return False
+        if isinstance(window, HyprlandAppWindow):
+            return bool(window.minimizable)
+        return True
+
+    def _can_maximize(self, window):
+        return not isinstance(window, HyprlandAppWindow)
+
     def _window_action(self, action, window):
         if isinstance(window, HyprlandAppWindow):
             if not self._hypr_snapshot or self._hypr_snapshot["epoch"] != window.epoch:
+                return
+            if action not in {"activate", "close", "minimize", "restore"}:
                 return
             try:
                 Gio.Subprocess.new([self._hypr_ctl, action, window.epoch, window.stable_id], Gio.SubprocessFlags.NONE)
@@ -723,6 +857,8 @@ class AppBarController:
                 self.wlr.activate(window.handle_id)
             elif action == "close":
                 self.wlr.close(window.handle_id)
+            elif action in {"maximize", "unmaximize"}:
+                self.wlr.set_maximized(window.handle_id, action == "maximize")
             else:
                 self.wlr.set_minimized(window.handle_id, action == "minimize")
 
@@ -1079,15 +1215,19 @@ class AppBarController:
 
         if armed:
             btn.set_tooltip_text(f"Middle-click again to close {slot.name}")
-        elif len(slot.windows) == 1 and slot.windows[0].title:
-            btn.set_tooltip_text(f"{slot.name} — {slot.windows[0].title}")
-        elif len(slot.windows) > 1:
-            btn.set_tooltip_text(f"{slot.name} ({len(slot.windows)} windows)")
-        else:
+        elif slot.is_system or not slot.windows:
             btn.set_tooltip_text(slot.name)
 
+        btn.add_events(
+            Gdk.EventMask.ENTER_NOTIFY_MASK
+            | Gdk.EventMask.LEAVE_NOTIFY_MASK
+            | Gdk.EventMask.SCROLL_MASK
+        )
         btn.connect("clicked", lambda _w, s=slot: self._on_left_click(s))
         btn.connect("button-press-event", lambda w, ev, s=slot, pc=pinned_count: self._on_button_press(w, ev, s, pc))
+        btn.connect("enter-notify-event", lambda w, ev, s=slot, sc=scale: self._on_slot_enter(w, ev, s, sc))
+        btn.connect("leave-notify-event", lambda _w, ev: self._on_slot_leave(ev))
+        btn.connect("scroll-event", lambda _w, ev, s=slot: self._on_slot_scroll(ev, s))
 
         if not slot.is_system:
             desktop_file = resolve_slot_desktop_file(slot)
@@ -1129,9 +1269,15 @@ class AppBarController:
         toplevels = self._toplevels()
         pinned_slots, unpinned_slots, menu_slot = merge_apps(self.pins, toplevels, self.catalog)
 
-        # Keep last focused handle per app and clear stale close arming if app vanished.
+        # Keep last focused handle per app, prune closed handles from PeekController, and clear stale close arming.
+        live_handles = {w.handle_id for w in toplevels}
+        for closed_handle in self._known_handles - live_handles:
+            self._peek.handle_window_closed(closed_handle)
+        self._known_handles = live_handles
+
         live_keys = set()
-        for slot in (*pinned_slots, *unpinned_slots):
+        all_slots = (*pinned_slots, *unpinned_slots)
+        for slot in all_slots:
             if slot.windows:
                 live_keys.add(slot.key)
                 active_win = next((w for w in slot.windows if w.activated), None)
@@ -1144,34 +1290,43 @@ class AppBarController:
 
         pinned_count = len(pinned_slots)
         show_titles = should_show_titles(pinned_slots, unpinned_slots)
-        for win_info in self._windows.values():
-            scale = win_info["window"].get_scale_factor() or 1
-            list_box = win_info["list_box"]
-            bottom_box = win_info["bottom_box"]
+        # Suppress synthetic leave-notify-event triggered while replacing hovered buttons.
+        self._rebuilding = True
+        try:
+            for win_info in self._windows.values():
+                scale = win_info["window"].get_scale_factor() or 1
+                list_box = win_info["list_box"]
+                bottom_box = win_info["bottom_box"]
 
-            for child in list_box.get_children():
-                list_box.remove(child)
-            for child in bottom_box.get_children():
-                bottom_box.remove(child)
+                for child in list_box.get_children():
+                    list_box.remove(child)
+                for child in bottom_box.get_children():
+                    bottom_box.remove(child)
 
-            for slot in pinned_slots:
-                list_box.pack_start(self._make_button(slot, pinned_count, scale, show_title=show_titles), False, False, 0)
+                for slot in pinned_slots:
+                    list_box.pack_start(self._make_button(slot, pinned_count, scale, show_title=show_titles), False, False, 0)
 
-            if pinned_slots and unpinned_slots:
-                sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
-                sep.get_style_context().add_class("appbar-sep")
-                list_box.pack_start(sep, False, False, 0)
+                if pinned_slots and unpinned_slots:
+                    sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+                    sep.get_style_context().add_class("appbar-sep")
+                    list_box.pack_start(sep, False, False, 0)
 
-            for slot in unpinned_slots:
-                list_box.pack_start(self._make_button(slot, pinned_count, scale, show_title=show_titles), False, False, 0)
+                for slot in unpinned_slots:
+                    list_box.pack_start(self._make_button(slot, pinned_count, scale, show_title=show_titles), False, False, 0)
 
-            sep_bottom = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
-            sep_bottom.get_style_context().add_class("appbar-sep")
-            bottom_box.pack_start(sep_bottom, False, False, 0)
-            bottom_box.pack_start(self._make_button(menu_slot, pinned_count, scale, show_title=False), False, False, 0)
+                sep_bottom = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+                sep_bottom.get_style_context().add_class("appbar-sep")
+                bottom_box.pack_start(sep_bottom, False, False, 0)
+                bottom_box.pack_start(self._make_button(menu_slot, pinned_count, scale, show_title=False), False, False, 0)
 
-            list_box.show_all()
-            bottom_box.show_all()
+                list_box.show_all()
+                bottom_box.show_all()
+        finally:
+            self._rebuilding = False
+
+        if self._preview.is_visible:
+            active_slot = next((s for s in all_slots if s.key == self._preview.slot_key), None)
+            self._preview.update_slot(active_slot)
 
     def _launch_slot(self, slot):
         if slot.is_system:
@@ -1198,10 +1353,62 @@ class AppBarController:
         except GLib.Error as err:
             print(f"[appbar-layer] Spawn error '{command}': {err}", file=sys.stderr)
 
+    def _on_slot_enter(self, widget, event, slot, scale):
+        if event.detail == Gdk.NotifyType.INFERIOR:
+            return False
+        if slot.is_system or not slot.windows:
+            if self._preview.is_visible:
+                self._preview.schedule_close(POPOVER_CLOSE_DELAY_MS)
+            return False
+        toplevel = widget.get_toplevel()
+        monitor = next((m for m, info in self._windows.items() if info["window"] is toplevel), None)
+        coords = widget.translate_coordinates(toplevel, 0, 0) if toplevel is not None else None
+        anchor_y = coords[1] if coords is not None else 0
+        self._preview.schedule_open(slot, monitor, anchor_y, scale=scale)
+        return False
+
+    def _on_slot_leave(self, event):
+        if self._rebuilding or event.detail == Gdk.NotifyType.INFERIOR:
+            return False
+        self._preview.schedule_close(POPOVER_CLOSE_DELAY_MS)
+        return False
+
+    def _on_slot_scroll(self, event, slot):
+        if slot.is_system or not slot.windows:
+            return False
+        direction = event.direction
+        delta = 0
+        if direction == Gdk.ScrollDirection.UP:
+            delta = -1
+        elif direction == Gdk.ScrollDirection.DOWN:
+            delta = 1
+        elif direction == Gdk.ScrollDirection.SMOOTH:
+            ok, _dx, dy = event.get_scroll_deltas()
+            if ok and dy != 0:
+                delta = -1 if dy < 0 else 1
+        if delta == 0:
+            return False
+        win = next_window_to_activate(slot.windows, self.focused_handles.get(slot.key), delta=delta)
+        if win is not None:
+            self.focused_handles[slot.key] = win.handle_id
+            self._preview.close(revert=False)
+            self._window_action("activate", win)
+        return True
+
     def _on_left_click(self, slot):
         self.disarm_close()
+        self._preview.close(revert=False)
         if slot.is_system or not slot.windows:
             self._launch_slot(slot)
+            return
+        ok, state = Gtk.get_current_event_state()
+        if ok and (state & Gdk.ModifierType.SHIFT_MASK):
+            self._launch_slot(slot)
+            return
+        if len(slot.windows) == 1:
+            if not slot.windows[0].activated:
+                self.focused_handles[slot.key] = slot.windows[0].handle_id
+                self._window_action("activate", slot.windows[0])
             return
         win = next_window_to_activate(slot.windows, self.focused_handles.get(slot.key))
         if win is not None:
@@ -1432,9 +1639,11 @@ class AppBarController:
 
     def _on_button_press(self, widget, event, slot, pinned_count):
         if event.button == 2:
+            self._preview.close(revert=False)
             self._on_middle_click(slot)
             return True
         if event.button == 3:
+            self._preview.close(revert=False)
             self.disarm_close()
             self._show_context_menu(widget, event, slot, pinned_count)
             return True
@@ -1531,6 +1740,27 @@ class AppBarController:
                     menu.append(pin_item)
 
             if slot.windows:
+                minimizable_open = [w for w in slot.windows if not getattr(w, "minimized", False) and self._can_minimize(w)]
+                minimized_wins = [w for w in slot.windows if getattr(w, "minimized", False)]
+                if minimizable_open or minimized_wins:
+                    menu.append(Gtk.SeparatorMenuItem())
+                if minimizable_open:
+                    min_label = "Minimize All" if len(slot.windows) > 1 else "Minimize Window"
+                    min_item = Gtk.MenuItem(label=min_label)
+                    min_item.connect(
+                        "activate",
+                        lambda _w, wins=list(minimizable_open): [self._window_action("minimize", w) for w in wins],
+                    )
+                    menu.append(min_item)
+                if minimized_wins:
+                    res_label = "Restore All" if len(slot.windows) > 1 else "Restore Window"
+                    res_item = Gtk.MenuItem(label=res_label)
+                    res_item.connect(
+                        "activate",
+                        lambda _w, wins=list(minimized_wins): [self._window_action("restore", w) for w in wins],
+                    )
+                    menu.append(res_item)
+
                 menu.append(Gtk.SeparatorMenuItem())
                 close_label = "Close All Windows" if len(slot.windows) > 1 else "Close Window"
                 close_item = Gtk.MenuItem(label=close_label)
@@ -1559,6 +1789,7 @@ class AppBarController:
         if self._hypr_timer:
             GLib.source_remove(self._hypr_timer)
             self._hypr_timer = 0
+        self._preview.destroy()
         for win_info in self._windows.values():
             win_info["window"].destroy()
         self._windows.clear()
@@ -1571,6 +1802,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Classic mode vertical left AppBar (GTK3 LayerShell).")
     parser.add_argument("--width", type=int, default=BAR_WIDTH, help=f"Bar width in pixels (default: {BAR_WIDTH})")
     parser.add_argument("--icon-size", type=int, default=ICON_SIZE, help=f"Icon size in pixels (default: {ICON_SIZE})")
+    parser.add_argument("--no-hover-peek", action="store_true", help="Disable temporary window focus while hovering preview cards")
     return parser.parse_args()
 
 
@@ -1583,7 +1815,11 @@ def add_unix_signal(sig, callback):
 
 def main():
     args = parse_args()
-    app = AppBarController(bar_width=args.width, icon_size=args.icon_size)
+    app = AppBarController(
+        bar_width=args.width,
+        icon_size=args.icon_size,
+        hover_peek=False if args.no_hover_peek else None,
+    )
 
     def on_exit_signal(*_args):
         app.cleanup()
