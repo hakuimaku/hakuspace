@@ -56,7 +56,7 @@ class SettingsProtocolTests(unittest.TestCase):
 
     def test_schema_backend_and_ui_parity(self):
         response = self.request("describe", list(PILOT))
-        self.assertEqual(response["preference_schema"], 17)
+        self.assertEqual(response["preference_schema"], 18)
         self.assertEqual(response["provider"], "hakuspace.hikai.shell")
         self.assertEqual(response["request_id"], "fixture")
         self.assertEqual(set(self.request("capabilities")["ids"]), set(PILOT))
