@@ -37,6 +37,7 @@ Wayland dotfiles and desktop shell for Hyprland / Niri / MangoWM / Labwc
 
 - **Dual Shell Modes:** Switch anytime between **Classic** (`Waybar` / `Rofi` / `SwayNC` retro 9-scheme UI) and **Hikai** (`Quickshell` native shell).
 - **Multi-WM Support:** Hyprland, Niri, MangoWM, and Labwc share the same scripts, state, theming, and `~/hakucfg` customization layer.
+- **Hyprland Floating Mode:** Toggleable floating workflow with themed `hyprbars` titlebars (using [omarchy-hyprland-titlebars](https://github.com/omacom/omarchy-hyprland-titlebars) plugin), minimize/restore, keyboard and drag-to-edge snapping (plus top-center maximize), persistent window geometry, and Hikai's adaptive multi-row `Alt + Tab` window switcher.
 - **Arch Linux Focused:** Actively developed and tested on **Arch Linux** (legacy [Fedora](docs/fedora_guide.md) and [NixOS](docs/nixos.md) guides are kept for reference only).
 - **Safe & Modular:** Deep Symlink or Copy deployment, automatic backups before changes, and read-only diagnostics via `./doctor.sh`.
 
@@ -123,7 +124,10 @@ Common hotkeys across compositors (full configs: [Hyprland](src/home/.config/hyp
 
 | WM | Bind | Function |
 |---|---|---|
-| **Hyprland** | `SUPER + D / SHIFT + D` | Scroller Column Resize (`+0.1` / `-0.1`) |
+| **Hyprland** | `SUPER + W / SHIFT + W` | Toggle Float / Toggle Hyprbars Titlebar |
+| | `SUPER + F / Arrows` | Maximize / Snap Left·Right·Up·Down (Floating Mode) |
+| | `ALT + TAB / SHIFT + TAB` | Window Switcher (Hikai) |
+| | `SUPER + D / SHIFT + D` | Scroller Column Resize (`+0.1` / `-0.1`) |
 | | `SUPER + L` / `X` / `F1` | Cycle Layout / Scratchpad / No-gap Mode |
 | | `SUPER + U / = / -` | Cursor Zoom |
 | **Niri** | `SUPER + G` / `M` / `ALT + F` | Overview / Maximize to Edges |
