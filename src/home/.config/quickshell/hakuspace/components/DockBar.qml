@@ -29,7 +29,7 @@ Item {
             && row.monitor === root.modelData.name
             && (!root.activeWorkspaceName || String(row.workspace) === root.activeWorkspaceName)))
     )
-    readonly property bool maximizedExpanded: enabledDock && hasMaximized
+    readonly property bool maximizedExpanded: enabledDock && always && hasMaximized
     readonly property int iconSize: ShellSettingsStore.dockIconSize
     // Four pixels above the item; indicators keep two pixels below them.
     readonly property real targetHeight: ScreenGeometry.dockbarHeight
