@@ -27,21 +27,47 @@ def window_snapshot(session, phase, epoch, policy=None):
             "monitor": entry["monitor"] if entry else monitors.get(client["monitor"], ""),
             "special": not entry and client["workspace"]["type"] == "special",
             "maximized": client["fullscreen"] == 1 or has_tag(client, MAXIMIZED), "fullscreen": client["fullscreen"] == 2,
+            "fullscreenClient": client.get("fullscreenClient", 0),
             "xwayland": client["xwayland"],
         })
     return {"schema": 1, "phase": phase, "session": session.signature, "epoch": epoch, "windows": rows}
+
+
+# Suspend compositor fullscreen while keeping client fullscreen active so switching back restores true fullscreen.
+_SUSPEND_SIBLING_FULLSCREEN_LUA = """
+if w.workspace then
+    for _,other in ipairs(hl.get_windows()) do
+        if other.mapped and other.stable_id~=w.stable_id
+            and other.workspace and other.workspace.addressable_name==w.workspace.addressable_name
+            and other.fullscreen==2 then
+            hl.dispatch(hl.dsp.window.fullscreen_state({window='address:'..other.address,internal=0,client=2}))
+        end
+    end
+end
+"""
+
+_RESTORE_TARGET_FULLSCREEN_LUA = """
+if w.floating then hl.dispatch(hl.dsp.window.bring_to_top()) end
+if w.fullscreen==0 and w.fullscreen_client==2 then
+    hl.dispatch(hl.dsp.window.fullscreen_state({window='address:'..w.address,internal=2,client=2}))
+end
+"""
 
 
 def unmanaged_action(session, stable, action):
     if not WINDOW_ID.fullmatch(stable):
         raise Failure("invalid_window_target")
     dispatch = "hl.dsp.focus" if action == "activate" else "hl.dsp.window.close"
+    suspend_fs = _SUSPEND_SIBLING_FULLSCREEN_LUA if action == "activate" else ""
+    restore_fs = _RESTORE_TARGET_FULLSCREEN_LUA if action == "activate" else ""
     result = session.ipc("repl", f"""
 if _G.hakuspace_window_policy then return 'window policy active' end
 local selected='stableid:{stable}'
 local w=hl.get_window(selected)
 if not w or not w.mapped then return 'window closed' end
+{suspend_fs}
 hl.dispatch({dispatch}({{window=selected}}))
+{restore_fs}
 return 'done'
 """)
     if result != "done":
@@ -159,7 +185,9 @@ return 'done'
         client = self.target(stable)
         self.policy.mutate(self.policy.window_guard(stable, client, require_scope=False) + f"""
 if not w.workspace or w.workspace.addressable_name=={lua_string(self.workspace)} then return 'skip' end
+{_SUSPEND_SIBLING_FULLSCREEN_LUA}
 hl.dispatch(hl.dsp.focus({{window=selected}}))
+{_RESTORE_TARGET_FULLSCREEN_LUA}
 return 'done'
 """)
 
