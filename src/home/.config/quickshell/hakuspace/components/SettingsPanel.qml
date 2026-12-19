@@ -72,7 +72,7 @@ PanelWindow {
         confirmationError = ""
         if (confirmation.length > 0) confirmationDialog.activeConfirmation = confirmation
     }
-    readonly property bool panelOpen: UiState.activePanel === "settings"
+    readonly property bool panelOpen: UiState.settingsOpen
                                       && UiState.settingsScreenName === modelData.name
     // Window shortcuts belong only to the open, interactive Settings surface.
     readonly property var focusedItem: root.contentItem.Window.window ? root.contentItem.Window.window.activeFocusItem : null
@@ -366,38 +366,18 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     WlrLayershell.layer: UiState.nativeDialogOwner === "settings" ? WlrLayer.Bottom : ShellTransitionState.chromeOverlayLayer
     WlrLayershell.namespace: "hakuspace-settings"
-    WlrLayershell.keyboardFocus: panelOpen && UiState.ownsInteraction("settings", modelData.name) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    // Observe presses before delegates handle them, then pass the event through.
-    MouseArea {
-        anchors.fill: parent
-        z: 10000
-        enabled: root.panelOpen && !UiState.nativeDialogOpen
-        acceptedButtons: Qt.AllButtons
-        onPressed: mouse => { UiState.claimInteraction("settings", root.modelData.name); mouse.accepted = false }
-    }
+    WlrLayershell.keyboardFocus: panelOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
     color: "transparent"
     visible: panelOpen || morphAnim.running || morphProgress > 0
-    mask: Region {
-        width: root.visible ? root.modelData.width : 0
-        height: root.visible ? root.modelData.height : 0
-        Region {
-            intersection: Intersection.Subtract
-            x: UiState.tempNoteRect.x; y: UiState.tempNoteRect.y
-            width: UiState.tempNoteScreenName === root.modelData.name ? UiState.tempNoteRect.width : 0
-            height: UiState.tempNoteScreenName === root.modelData.name ? UiState.tempNoteRect.height : 0
-        }
-        Region {
-            intersection: Intersection.Subtract
-            x: UiState.taskManagerRect.x; y: UiState.taskManagerRect.y
-            width: UiState.taskManagerScreenName === root.modelData.name ? UiState.taskManagerRect.width : 0
-            height: UiState.taskManagerScreenName === root.modelData.name ? UiState.taskManagerRect.height : 0
-        }
-        // Settings controls keep precedence where floating utilities are visually covered.
-        Region { x: settingsBody.x; y: settingsBody.y; width: settingsBody.width; height: settingsBody.height }
+    // Only the panel body intercepts pointer input; outside areas pass through cleanly.
+    mask: Region { item: root.panelOpen ? settingsBody : null; radius: settingsBody.radius }
+    onReleaseReadyChanged: if (releaseReady) UiState.notifySettingsReleased()
+    Component.onDestruction: {
+        UiState.closeSettingsIfScreen(modelData.name)
+        UiState.notifySettingsReleased()
     }
-    Component.onDestruction: UiState.closeSettingsIfScreen(modelData.name)
     onPanelOpenChanged: {
         morphAnim.stop()
         morphAnim.to = panelOpen ? 1 : 0
@@ -405,7 +385,7 @@ PanelWindow {
             : HAnimation.sidebarToolCloseDuration) * Math.abs(morphAnim.to - morphProgress))
         morphAnim.easing.bezierCurve = panelOpen ? HAnimation.sidebarToolOpenCurve : HAnimation.sidebarToolCloseCurve
         morphAnim.start()
-        if (!panelOpen) { shortcutHelp.close(); closePending = false }
+        if (!panelOpen) { shortcutHelp.close(); closePending = false; if (BluetoothService.discovering) BluetoothService.stopScan() }
         if (panelOpen) {
             if (UiState.settingsGroup) {
                 var group = UiState.settingsGroup
@@ -434,8 +414,6 @@ PanelWindow {
         Keys.forwardTo: [shortcutKeys]
         Keys.onEscapePressed: event => { root.handleEscape(); event.accepted = true }
     }
-    Rectangle { anchors.fill: parent; color: Theme.surface; opacity: 0.22 * root.revealProgress }
-    MouseArea { anchors.fill: parent; enabled: root.panelOpen; onClicked: root.requestClose() }
 
     // Widen the full diagonal from the chosen attachment point to the stationary panel.
     Shape {
@@ -461,6 +439,17 @@ PanelWindow {
         opacity: Math.min(1, root.revealProgress / 0.12)
         border.width: 0
         clip: root.revealProgress < 0.999
+        // Reclaim interaction and un-yield when clicking inside Settings, without blocking delegates.
+        MouseArea {
+            anchors.fill: parent
+            z: 10000
+            enabled: root.panelOpen && !UiState.nativeDialogOpen
+            acceptedButtons: Qt.AllButtons
+            onPressed: mouse => {
+                UiState.claimInteraction("settings", root.modelData.name)
+                mouse.accepted = false
+            }
+        }
         MouseArea { anchors.fill: parent; onClicked: mouse => mouse.accepted = true }
 
         SettingsPages.SettingsShortcutGuide {
@@ -619,6 +608,10 @@ PanelWindow {
             clip: true
             // Keep page objects alive so navigation never resets a draft or confirmation.
             readonly property var currentPage: (["Look", "Agent", "Power & Session", "Capture"].includes(root.selectedCategory) ? generalPage
+                : root.selectedCategory === "Wi-Fi" ? wifiLoader.item
+                : root.selectedCategory === "Bluetooth" ? bluetoothLoader.item
+                : root.selectedCategory === "Sound" ? soundLoader.item
+                : root.selectedCategory === "Display" ? displayLoader.item
                 : root.selectedCategory === "Shell" ? shellPage : root.selectedCategory === "Wallpaper" ? wallpaperPage
                 : root.selectedCategory === "Advanced" ? configPage : infoPage) || emptyPage
             readonly property bool compact: width < 760
@@ -675,6 +668,42 @@ PanelWindow {
                         readonly property bool footerDirty: false
                         readonly property bool footerError: false
                         function canActivate(label) { return false }
+                    }
+                    Loader {
+                        id: wifiLoader
+                        anchors.fill: parent
+                        active: root.selectedCategory === "Wi-Fi"
+                        sourceComponent: SettingsPages.WifiSettingsPage {
+                            highlightedId: root.highlightedId
+                            shortcutTarget: shortcutKeys
+                        }
+                    }
+                    Loader {
+                        id: bluetoothLoader
+                        anchors.fill: parent
+                        active: root.selectedCategory === "Bluetooth"
+                        sourceComponent: SettingsPages.BluetoothSettingsPage {
+                            highlightedId: root.highlightedId
+                            shortcutTarget: shortcutKeys
+                        }
+                    }
+                    Loader {
+                        id: soundLoader
+                        anchors.fill: parent
+                        active: root.selectedCategory === "Sound"
+                        sourceComponent: SettingsPages.SoundSettingsPage {
+                            highlightedId: root.highlightedId
+                            shortcutTarget: shortcutKeys
+                        }
+                    }
+                    Loader {
+                        id: displayLoader
+                        anchors.fill: parent
+                        active: root.selectedCategory === "Display"
+                        sourceComponent: SettingsPages.DisplaySettingsPage {
+                            highlightedId: root.highlightedId
+                            shortcutTarget: shortcutKeys
+                        }
                     }
                     Loader {
                         id: generalLoader

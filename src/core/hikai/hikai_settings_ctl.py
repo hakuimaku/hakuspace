@@ -75,6 +75,8 @@ FIELDS = {
         'Theme Mode', 'Use a dark or light appearance for shell panels and controls.', aliases=('colorMode',)),
     'shell.appearance.workareaEdgeEmphasis': Scalar('shell.appearance.workareaEdgeEmphasis', True, (),
         'Shell edge border & shadow', 'Draw a subtle border and drop shadow where the shell meets the workarea.'),
+    'shell.appearance.visualEcosystem': Scalar('shell.appearance.visualEcosystem', True, (),
+        'Visual ecosystem', 'Automatically apply HakuSpace GTK, icon, and cursor themes in Hikai.'),
     'shell.sound.enabled': Scalar('shell.sound.enabled', True, (),
         'Sound effects', 'Play futuristic audio feedback for shell interactions and system events.'),
     'shell.sound.volume': Scalar('shell.sound.volume', 70, (0, 100, 1),
@@ -149,14 +151,14 @@ FIELDS = {
         'Suspend after screen off', 'Add this delay to the enabled earlier stages when scheduling suspend.', aliases=('idle-suspendTimeout',), unit='s', ui_step=10, dependencies=(('shell.idle.suspendEnabled', True, 'disable'),)),
     'shell.idle.respectAppInhibitors': Scalar('idle-respectAppInhibitors', True, (),
         'Respect application inhibitors', 'Let applications delay idle actions while they request to stay awake.', aliases=('idle-respectAppInhibitors',)),
-    'shell.idle.inhibitOnAudio': Scalar('idle-inhibitOnAudio', False, (),
+    'shell.idle.inhibitOnAudio': Scalar('idle-inhibitOnAudio', True, (),
         'Keep awake while audio is playing', 'Pause the idle countdown while audio is playing.', aliases=('idle-inhibitOnAudio',)),
 }
 
 
 # Preserve the historical document key order as well as the values.
 def schema_defaults():
-    values = {"version": 17, "chrome": {"statusEdge": "top"}}
+    values = {"version": 18, "chrome": {"statusEdge": "top"}}
     for setting_id, field in FIELDS.items():
         _, section, key = setting_id.split(".")
         values.setdefault(section, {})[key] = field.default
@@ -258,7 +260,7 @@ def validate(values, partial=False):
         raise ValueError("expected a shell settings object with known fields")
     if not partial and set(values) != set(DEFAULTS):
         raise ValueError("missing shell settings fields")
-    if "version" in values and (type(values["version"]) is not int or values["version"] != 17):
+    if "version" in values and (type(values["version"]) is not int or values["version"] != 18):
         raise ValueError("unsupported schema version")
     for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"):
         if section not in values:
@@ -440,6 +442,14 @@ def migrate(values):
             if "workareaEdgeEmphasis" not in values["appearance"] or type(current) is not bool:
                 values["appearance"]["workareaEdgeEmphasis"] = DEFAULTS["appearance"]["workareaEdgeEmphasis"]
         values["version"] = 17
+        return migrate(values)[0], True
+    if type(original_version) is int and original_version == 17:
+        values = copy.deepcopy(values)
+        if type(values.get("appearance")) is dict:
+            current = values["appearance"].get("visualEcosystem")
+            if "visualEcosystem" not in values["appearance"] or type(current) is not bool:
+                values["appearance"]["visualEcosystem"] = DEFAULTS["appearance"]["visualEcosystem"]
+        values["version"] = 18
         return validate(values), True
     return validate(values), False
 

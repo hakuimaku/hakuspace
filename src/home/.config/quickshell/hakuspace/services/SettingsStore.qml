@@ -73,7 +73,7 @@ QtObject {
             && Number.isInteger(draft.size) && draft.size > 0
     }
     function setFontValue(key, value) {
-        if (!fontsReady || loading || !["family", "size"].includes(key)) return
+        if (!fontsReady || !["family", "size"].includes(key)) return
         var draft = Object.assign({}, fontValues)
         draft[key] = value
         if (!validateFonts(draft)) return

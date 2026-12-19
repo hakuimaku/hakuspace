@@ -66,14 +66,46 @@ Column {
                 y: row.hasSidePreview ? Math.max(Theme.spaceMd, Math.round((row.expandedHeight - implicitHeight) / 2)) : Theme.spaceMd
                 width: Math.max(0, parent.width - x * 2 - (row.hasSidePreview ? previewLoader.width + Theme.spaceLg : 0))
                 spacing: Theme.spaceSm
-                Text { width: parent.width; text: row.descriptor.label; color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize + 1; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
+                Row {
+                    width: parent.width
+                    spacing: Theme.spaceSm
+                    Text {
+                        width: Math.max(0, parent.width - (resetButton.visible ? resetButton.width + parent.spacing : 0))
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: row.descriptor.label
+                        color: Theme.fg
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize + 1
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap
+                    }
+                    SettingsActionButton {
+                        id: resetButton
+                        property bool settingsNavItem: visible
+                        visible: row.descriptor.resettable === true && row.state.enabled && SettingsCoordinator.changed(row.descriptor.id)
+                        width: 28
+                        height: 24
+                        text: "\uf01e"
+                        fontSize: Math.max(10, Theme.fontSize - 1)
+                        idleColor: "transparent"
+                        activeFocusOnTab: visible
+                        focused: activeFocus
+                        Accessible.name: "Reset " + row.descriptor.label + " to default"
+                        Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
+                        onClicked: SettingsCoordinator.reset(row.descriptor.id)
+                        Keys.onReturnPressed: clicked()
+                        Keys.onSpacePressed: clicked()
+                        HoverHandler { id: resetHover }
+                        SettingsTooltip { target: resetButton; active: resetHover.hovered || resetButton.activeFocus; text: "Reset to default" }
+                    }
+                }
                 Text { visible: !!text; width: parent.width; text: row.descriptor.summary || ""; color: Theme.fgDescription; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 1; wrapMode: Text.Wrap }
                 Loader {
                     id: control
                     width: parent.width
                     enabled: row.state.enabled
                     opacity: enabled ? 1 : 0.45
-                    sourceComponent: row.descriptor.control === "switch" ? toggle : row.descriptor.control === "choice" ? (row.descriptor.provider !== "theme" && (row.descriptor.options || []).length <= 4 ? segmented : choice)
+                    sourceComponent: row.descriptor.control === "accent" ? accent : row.descriptor.control === "switch" ? toggle : row.descriptor.control === "choice" ? (row.descriptor.provider !== "theme" && (row.descriptor.options || []).length <= 4 ? segmented : choice)
                         : row.descriptor.control === "number" ? number : row.descriptor.control === "integer" ? integerInput : row.descriptor.control === "duration" ? duration
                         : row.descriptor.control === "path" ? path : row.descriptor.control === "list" ? list : input
                 }
@@ -107,6 +139,7 @@ Column {
                         : String(row.value || "expand")
                 }
             }
+            Component { id: accent; SettingsAccentControl { shortcutTarget: root.shortcutTarget } }
             Component { id: toggle; SettingsSwitch { checked: row.value === true; shortcutTarget: root.shortcutTarget; Accessible.name: row.descriptor.label; onToggled: value => row.set(value, false) } }
             Component {
                 id: segmented

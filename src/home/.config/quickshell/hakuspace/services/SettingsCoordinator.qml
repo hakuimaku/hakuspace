@@ -38,6 +38,7 @@ QtObject {
     function read(id, saved) {
         var d = Catalog.descriptor(id)
         if (!d) return undefined
+        if (d.provider === "theme-accent") return Theme.accentSeed
         if (d.provider === "general") return (saved ? SettingsStore.savedValues : SettingsStore.values)[d.key]
         if (d.provider === "theme") return (saved ? SettingsStore.savedFontValues : SettingsStore.fontValues)[d.key]
         if (d.provider === "shell" || d.provider === "wallpaper" || d.provider === "agent") {
@@ -57,9 +58,7 @@ QtObject {
         var d = Catalog.descriptor(id)
         var result = Catalog.dependencyState(d, function(key) { return root.read(key) })
         if (d.provider === "general" && !SettingsStore.isKeyEditable(d.key)) { result.enabled = false; result.reason = SettingsStore.validationMessage(d.key) }
-        if (["general", "theme"].includes(d.provider) && SettingsStore.loading || d.provider === "shell" && ShellSettingsStore.loading || d.provider === "wallpaper" && WallpaperSettingsStore.loading || d.provider === "agent" && AgentSettingsStore.loading) { result.enabled = false; result.reason = "Loading saved preferences…" }
-        if (d.provider === "theme" && !SettingsStore.fontsReady) result.enabled = false
-        if (d.provider === "shell" && !ShellSettingsStore.ready || d.provider === "wallpaper" && !WallpaperSettingsStore.ready || d.provider === "agent" && !AgentSettingsStore.ready) result.enabled = false
+        if (d.provider === "general" && !SettingsStore.ready || d.provider === "theme" && !SettingsStore.fontsReady || d.provider === "shell" && !ShellSettingsStore.ready || d.provider === "wallpaper" && !WallpaperSettingsStore.ready || d.provider === "agent" && !AgentSettingsStore.ready) { result.enabled = false }
         var shell = ShellTransitionState.chromeEnabled ? "hikai" : "classic"
         if (!d.availability.shell.includes(shell)) { result.enabled = false; result.reason = "Available in Hikai shell" }
         if (!d.availability.wm.includes(WM.backendName)) { result.enabled = false; result.reason = "Unsupported by the active compositor" }
@@ -91,7 +90,7 @@ QtObject {
         if (id === "layout" && busy) return false
         var d = Catalog.descriptor(id)
         if (!d || !validValue(d, value) || Catalog.equal(d, read(id), value, Quickshell.env("HOME"))) return false
-        if (["general", "theme"].includes(d.provider) && SettingsStore.loading || d.provider === "shell" && (!ShellSettingsStore.ready || ShellSettingsStore.loading) || d.provider === "wallpaper" && (!WallpaperSettingsStore.ready || WallpaperSettingsStore.loading) || d.provider === "agent" && (!AgentSettingsStore.ready || AgentSettingsStore.loading)) return false
+        if (d.provider === "general" && !SettingsStore.ready || d.provider === "theme" && !SettingsStore.fontsReady || d.provider === "shell" && !ShellSettingsStore.ready || d.provider === "wallpaper" && !WallpaperSettingsStore.ready || d.provider === "agent" && !AgentSettingsStore.ready) return false
         if (id === "layout") runtimeError = ""
         if (d.provider === "general") SettingsStore.setValue(d.key, value)
         else if (d.provider === "theme") SettingsStore.setFontValue(d.key, value)

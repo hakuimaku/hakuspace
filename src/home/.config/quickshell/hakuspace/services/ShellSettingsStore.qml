@@ -49,6 +49,7 @@ QtObject {
     readonly property string colorMode: values.appearance.colorMode
     readonly property string surfaceTone: values.appearance.surfaceTone
     readonly property bool workareaEdgeEmphasis: values.appearance.workareaEdgeEmphasis !== false
+    readonly property bool visualEcosystem: values.appearance.visualEcosystem !== false
     readonly property int roundedScreenRadius: values.roundedScreen.radius
     readonly property int roundedScreenBorderThickness: values.roundedScreen.borderThickness
     readonly property bool showWorkspaces: values.topbar.workspaces
@@ -126,6 +127,7 @@ QtObject {
                 if (key === "colorMode" && ["dark", "light"].indexOf(value) < 0) return false
                 if (key === "surfaceTone" && ["ink", "dark", "soft"].indexOf(value) < 0) return false
                 if (key === "workareaEdgeEmphasis" && typeof value !== "boolean") return false
+                if (key === "visualEcosystem" && typeof value !== "boolean") return false
                 if (section === "sound") {
                     if (key === "volume") { if (!Number.isInteger(value) || value < 0 || value > 100) return false }
                     else if (typeof value !== "boolean") return false
@@ -139,7 +141,7 @@ QtObject {
     }
     // Update a validated draft atomically so Theme and every output react together.
     function setValue(section, key, value) {
-        if (!ready || loading) return
+        if (!ready) return
         const path = section + "." + key
         if (mutationTarget && (path === mutationTarget
                 || (mutationTarget.startsWith("sound.") ? path === "sound.enabled"
@@ -285,12 +287,14 @@ QtObject {
         error = conflictMessage || writeFailure
         ready = true
     }
+    property bool _suppressWatchEcho: false
+    property Timer watchEchoTimer: Timer { interval: 250; onTriggered: root._suppressWatchEcho = false }
     property FileView preferenceWatch: FileView {
         path: Quickshell.env("HAKUSPACE_HIKAI_SETTINGS_FILE") || (Quickshell.env("HOME") + "/hakucfg/hikai/hikai-shell.json")
         watchChanges: true
         printErrors: false
-        onFileChanged: { root.queueReload(); reload() }
-        onTextChanged: root.queueReload()
+        onFileChanged: { if (root._suppressWatchEcho) return; root.queueReload(); reload() }
+        onTextChanged: { if (root._suppressWatchEcho) return; root.queueReload() }
         onLoadFailed: if (root.acceptedObservation && root.acceptedObservation.revision && !root.snapshotInvalid) root.queueReload()
     }
     property Timer reloadTimer: Timer { interval: 40; onTriggered: root.reload() }
@@ -326,6 +330,8 @@ QtObject {
             try {
                 if (code !== 0) throw new Error(writeErr.text.trim() || "Could not save shell settings")
                 root.accept(writeOut.text, root.writingSnapshot, false)
+                root._suppressWatchEcho = true
+                watchEchoTimer.restart()
                 root.statusMessage = "Shell preferences saved."
             } catch (e) {
                 root.writeFailure = e.message || "Invalid shell save response"

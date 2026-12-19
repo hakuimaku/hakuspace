@@ -36,8 +36,15 @@ QtObject {
         var profiles = ["performance", "balanced", "power-saver"]
         var index = profiles.indexOf(profile)
         if (index < 0) return
+        setProfile(profiles[(index + 1) % profiles.length])
+    }
+
+    // Explicitly sets a validated power profile.
+    function setProfile(target) {
+        if (action.running || !["power-saver", "balanced", "performance"].includes(target)) return
+        if (target === profile) return
         _pendingSound = true
-        action.command = ["powerprofilesctl", "set", profiles[(index + 1) % profiles.length]]
+        action.command = ["powerprofilesctl", "set", target]
         action.running = true
     }
 

@@ -9,7 +9,7 @@ Item {
     property Item shortcutTarget: null
     property string settingsNavRole: "control"
     signal toggled(bool value)
-    implicitWidth: 260
+    implicitWidth: text.length > 0 ? 260 : control.width
     implicitHeight: Math.max(44, caption.implicitHeight)
     Text {
         id: caption
