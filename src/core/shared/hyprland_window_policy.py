@@ -297,7 +297,7 @@ local old=_G.hakuspace_window_policy
 if old and old.epoch~='{self.data['epoch']}' then return 'foreign scope' end
 if old and old.style~='{style_revision}' then return 'reload required before changing button records' end
 if not old then
-    local current={{epoch='{self.data['epoch']}', tracked={{{tracking}}}, overrides={{}}, snapped={{}}, closed_geom={{}}}}
+    local current={{epoch='{self.data['epoch']}', tracked={{{tracking}}}, overrides={{}}, snapped={{}}, closed_geom={{}}, drag_active=true, ignore_drag_ticks=0, drag={{id=nil, x=0, y=0, w=0, h=0, cx=0, cy=0, moving=false, still=0, pre=nil, was_snapped=false, suppressed=false}}}}
     current.modal=hl.window_rule({{name='{self.tag}-modal',match={{modal=true}},tag='+{MODAL}'}})
     current.observer=hl.on('window.update_state', function(w,s)
         local id=w.stable_id
@@ -371,12 +371,13 @@ if not old then
         if aw<=0 or ah<=0 then return nil end
         return ax,ay,aw,ah
     end
-    local function set_maximize(w, mode)
+    local function set_maximize(w, mode, target_monitor)
         local id=w and w.stable_id
+        local m=target_monitor or (w and w.monitor)
         if not w or not w.mapped or not id or not w.floating or not has_snap_tag(w,'{self.tag}')
             or w.hidden or not w.workspace or w.workspace.special
             or w.pinned or w.pin_fullscreened or w.group or w.swallowing
-            or has_snap_tag(w,'{OPT_OUT}') or has_snap_tag(w,'{MODAL}') or not w.monitor then
+            or has_snap_tag(w,'{OPT_OUT}') or has_snap_tag(w,'{MODAL}') or not m then
             if w and w.address then
                 hl.dispatch(hl.dsp.window.fullscreen({{window='address:'..w.address,mode='maximized',action=mode}}))
             else
@@ -395,12 +396,13 @@ if not old then
             if not current.snapped[id] then
                 current.snapped[id]={{x=w.at.x,y=w.at.y,w=w.size.x,h=w.size.y}}
             end
-            local ax,ay,aw,ah=workarea_of(w.monitor)
+            local ax,ay,aw,ah=workarea_of(m)
             if not ax then return end
             hl.dispatch(hl.dsp.window.tag({{window=sel,tag='+{MAXIMIZED}'}}))
             hl.dispatch(hl.dsp.window.resize({{window=sel,x=aw,y=ah}}))
             hl.dispatch(hl.dsp.window.move({{window=sel,x=ax,y=ay}}))
             hl.dispatch(hl.dsp.window.alter_zorder({{mode='top',window=sel}}))
+            current.ignore_drag_ticks=3
         else
             if w.fullscreen==1 then
                 hl.dispatch(hl.dsp.window.fullscreen({{window=sel,mode='maximized',action='unset'}}))
@@ -414,6 +416,7 @@ if not old then
                 hl.dispatch(hl.dsp.window.resize({{window=sel,x=prev.w,y=prev.h}}))
                 hl.dispatch(hl.dsp.window.move({{window=sel,x=prev.x,y=prev.y}}))
             end
+            current.ignore_drag_ticks=3
         end
     end
     current.toggle_maximize=function(selector)
@@ -426,6 +429,30 @@ if not old then
         if w and w.mapped and w.stable_id and w.stable_id:match('^[0-9a-f]+$') then
             hl.exec_cmd(ctl_bin .. ' minimize {self.data["epoch"]} ' .. w.stable_id)
         end
+    end
+    local function snap_to_side(w, dir, target_monitor)
+        local id=w and w.stable_id
+        local m=target_monitor or (w and w.monitor)
+        if not id or not m then return end
+        local sel='stableid:'..id
+        if not current.snapped[id] then
+            current.snapped[id]={{x=w.at.x,y=w.at.y,w=w.size.x,h=w.size.y}}
+        end
+        if w.fullscreen==1 then
+            hl.dispatch(hl.dsp.window.fullscreen({{window=sel,mode='maximized',action='unset'}}))
+        end
+        if has_snap_tag(w,'{MAXIMIZED}') then
+            hl.dispatch(hl.dsp.window.tag({{window=sel,tag='-{MAXIMIZED}'}}))
+        end
+        local ax,ay,aw,ah=workarea_of(m)
+        if not ax then return end
+        local half=math.floor(aw/2)
+        local tw=(dir=='left') and half or (aw-half)
+        hl.dispatch(hl.dsp.window.resize({{window=sel,x=tw,y=ah}}))
+        local actual_w=w.size.x
+        local tx=(dir=='left') and ax or math.max(ax,ax+aw-actual_w)
+        hl.dispatch(hl.dsp.window.move({{window=sel,x=tx,y=ay}}))
+        current.ignore_drag_ticks=3
     end
     local function snap_window(dir)
         local w=hl.get_active_window()
@@ -446,7 +473,6 @@ if not old then
             hl.dispatch(hl.dsp.focus({{direction=dir}}))
             return
         end
-        local sel='stableid:'..id
         if dir=='down' then
             set_maximize(w, 'unset')
             return
@@ -455,24 +481,137 @@ if not old then
             set_maximize(w, 'set')
             return
         end
-        if not current.snapped[id] then
-            current.snapped[id]={{x=w.at.x,y=w.at.y,w=w.size.x,h=w.size.y}}
-        end
-        if w.fullscreen==1 then
-            hl.dispatch(hl.dsp.window.fullscreen({{window=sel,mode='maximized',action='unset'}}))
-        end
-        if has_snap_tag(w,'{MAXIMIZED}') then
-            hl.dispatch(hl.dsp.window.tag({{window=sel,tag='-{MAXIMIZED}'}}))
-        end
-        local ax,ay,aw,ah=workarea_of(w.monitor)
-        if not ax then return end
-        local half=math.floor(aw/2)
-        local tw=(dir=='left') and half or (aw-half)
-        hl.dispatch(hl.dsp.window.resize({{window=sel,x=tw,y=ah}}))
-        local actual_w=w.size.x
-        local tx=(dir=='left') and ax or math.max(ax,ax+aw-actual_w)
-        hl.dispatch(hl.dsp.window.move({{window=sel,x=tx,y=ay}}))
+        snap_to_side(w, dir, w.monitor)
     end
+    local function drag_eligible(w)
+        return w and w.mapped and w.stable_id and w.floating and has_snap_tag(w,'{self.tag}')
+            and not w.hidden and w.workspace and not w.workspace.special
+            and not w.pinned and not w.pin_fullscreened and w.fullscreen==0
+            and not w.group and not w.swallowing
+            and not has_snap_tag(w,'{OPT_OUT}') and not has_snap_tag(w,'{MODAL}') and w.monitor
+    end
+    local function end_drag_suppression()
+        if current.drag.suppressed then
+            current.drag.suppressed=false
+            hl.dispatch(hl.dsp.event('hakuspace-drag-end'))
+        end
+    end
+    local function reset_drag(clear_id)
+        end_drag_suppression()
+        current.drag.moving=false
+        current.drag.still=0
+        current.drag.pre=nil
+        current.drag.was_snapped=false
+        if clear_id then current.drag.id=nil end
+    end
+    local function drag_step()
+        local drag=current.drag
+        local w=hl.get_active_window()
+        local c=hl.get_cursor_pos()
+        if not drag_eligible(w) or not c then
+            reset_drag(true)
+            return
+        end
+        if drag.id~=w.stable_id or current.ignore_drag_ticks>0 then
+            if current.ignore_drag_ticks>0 then
+                current.ignore_drag_ticks=current.ignore_drag_ticks-1
+            end
+            if drag.id~=w.stable_id then
+                reset_drag(false)
+            end
+            drag.id=w.stable_id
+            drag.x=w.at.x; drag.y=w.at.y
+            drag.w=w.size.x; drag.h=w.size.y
+            drag.cx=c.x; drag.cy=c.y
+            drag.moving=false; drag.still=0; drag.pre=nil; drag.was_snapped=false
+            return
+        end
+        local dx=math.abs(w.at.x-drag.x)
+        local dy=math.abs(w.at.y-drag.y)
+        local dw=math.abs(w.size.x-drag.w)
+        local dh=math.abs(w.size.y-drag.h)
+        local dcx=math.abs(c.x-drag.cx)
+        local dcy=math.abs(c.y-drag.cy)
+        if dx+dy>=3 and dw+dh<=1 then
+            if not drag.moving then
+                drag.moving=true
+                drag.still=0
+                drag.was_snapped=(current.snapped[w.stable_id]~=nil) or has_snap_tag(w,'{MAXIMIZED}')
+                drag.pre=current.snapped[w.stable_id] or {{x=drag.x,y=drag.y,w=drag.w,h=drag.h}}
+                if has_snap_tag(w,'{MAXIMIZED}') then
+                    hl.dispatch(hl.dsp.window.tag({{window='stableid:'..w.stable_id,tag='-{MAXIMIZED}'}}))
+                end
+                if not drag.suppressed then
+                    drag.suppressed=true
+                    hl.dispatch(hl.dsp.event('hakuspace-drag-start'))
+                end
+            else
+                drag.still=0
+            end
+        elseif drag.moving then
+            if dw+dh>1 then
+                reset_drag(false)
+            else
+                if dcx+dcy>=2 then
+                    drag.still=99
+                else
+                    drag.still=drag.still+1
+                end
+                if drag.still>=3 then
+                    local m=hl.get_monitor_at_cursor() or w.monitor
+                    local scale=(m.scale and m.scale>0) and m.scale or 1
+                    local mw,mh=m.width,m.height
+                    local tr=m.transform
+                    if tr==1 or tr==3 or tr==5 or tr==7 then mw,mh=mh,mw end
+                    local lw=math.floor(mw/scale)
+                    local res=m.reserved
+                    local left_edge=m.x+res.left
+                    local right_edge=m.x+lw-res.right
+                    local top_edge=m.y+res.top
+                    local edge_px=18
+                    local corner_px=80
+                    if c.x<=left_edge+edge_px then
+                        current.snapped[w.stable_id]=drag.pre
+                        snap_to_side(w,'left',m)
+                    elseif c.x>=right_edge-edge_px then
+                        current.snapped[w.stable_id]=drag.pre
+                        snap_to_side(w,'right',m)
+                    elseif c.y<=top_edge+edge_px and c.x>left_edge+corner_px and c.x<right_edge-corner_px then
+                        current.snapped[w.stable_id]=drag.pre
+                        set_maximize(w,'set',m)
+                    elseif drag.was_snapped and drag.pre then
+                        current.snapped[w.stable_id]=nil
+                        local ax,ay,aw,ah=workarea_of(m)
+                        if ax then
+                            local rw=math.max(1,math.min(drag.pre.w,aw))
+                            local rh=math.max(1,math.min(drag.pre.h,ah))
+                            local sel='stableid:'..w.stable_id
+                            hl.dispatch(hl.dsp.window.resize({{window=sel,x=rw,y=rh}}))
+                            local actual_w=w.size.x
+                            local actual_h=w.size.y
+                            local nx=math.floor(c.x-actual_w/2)
+                            nx=math.max(ax,math.min(nx,ax+aw-actual_w))
+                            local ny=math.max(ay,math.min(math.floor(w.at.y),ay+ah-actual_h))
+                            hl.dispatch(hl.dsp.window.move({{window=sel,x=nx,y=ny}}))
+                            current.ignore_drag_ticks=3
+                        end
+                    end
+                    reset_drag(false)
+                end
+            end
+        end
+        drag.x=w.at.x; drag.y=w.at.y
+        drag.w=w.size.x; drag.h=w.size.y
+        drag.cx=c.x; drag.cy=c.y
+    end
+    local function drag_tick()
+        if not current.drag_active or _G.hakuspace_window_policy~=current then return end
+        drag_step()
+        if current.drag_active and _G.hakuspace_window_policy==current then
+            hl.timer(drag_tick, {{timeout=60, type='oneshot'}})
+        end
+    end
+    hl.timer(drag_tick, {{timeout=60, type='oneshot'}})
     for _,d in ipairs({{'left','right','up','down'}}) do
         hl.unbind('SUPER + '..d)
         hl.bind('SUPER + '..d, function() snap_window(d) end)
@@ -555,6 +694,11 @@ return 'done'
 local scope=_G.hakuspace_window_policy
 if scope and scope.epoch~='{self.data['epoch']}' then return 'foreign scope' end
 if scope then
+    scope.drag_active=false
+    if scope.drag and scope.drag.suppressed then
+        scope.drag.suppressed=false
+        hl.dispatch(hl.dsp.event('hakuspace-drag-end'))
+    end
     scope.observer:remove()
     if scope.raise_observer then scope.raise_observer:remove() end
     if scope.close_observer then scope.close_observer:remove() end
@@ -801,13 +945,25 @@ return 'done'
             self.arm(style, barrier)
             # Drain float changes from the interval when reload had removed the observer.
             events.extend(stream.until(barrier, self.session.deadline))
-        overrides = {"0x" + value.partition(",")[0] for name, value in events
-                     if name == "changefloatingmode" and value.endswith(",0")}
+        last_float = {}
+        for name, value in events:
+            if name == "changefloatingmode":
+                addr, sep, flag = value.partition(",")
+                if sep and flag in ("0", "1"):
+                    last_float["0x" + addr] = flag
         for stable, record in self.data["windows"].items():
-            if record["address"] in overrides and record["stage"] == "managed":
+            mode = last_float.get(record["address"])
+            if mode == "0" and record["stage"] == "managed":
                 record["stage"] = "override"
                 self.save()
                 self.remove_tag(stable, record)
+            elif mode == "1" and record["stage"] in ("managed", "override"):
+                if (record["stage"] == "override"
+                        or (self.directory / f"override-{stable}").exists()):
+                    restored = self.restore_tag(stable, record)
+                    if restored == "done" and record["stage"] != "managed":
+                        record["stage"] = "managed"
+                        self.save()
         previous_inset = previous_style["height"] + previous_style["border"]
         inset = style["height"] + style["border"]
         if inset > previous_inset:
@@ -849,6 +1005,21 @@ if scope then scope.tracked['{stable}']=nil end
 if tag('{self.tag}') then return 'tag removal failed' end
 return 'done'
 """, allow_skip=True)
+
+    def restore_tag(self, stable, record):
+        result = self.mutate(self.window_guard(stable, record) + f"""
+if unsafe() or not w.floating or not w.accepts_input then return 'skip' end
+if not tag('{self.tag}') then act('tag',{{tag='+{self.tag}'}}) end
+if not tag('{self.tag}') then return 'tag restore failed' end
+scope.overrides['{stable}']=nil
+scope.tracked['{stable}']=true
+return 'done'
+""", allow_skip=True)
+        if result == "done":
+            override_file = self.directory / f"override-{stable}"
+            if override_file.exists():
+                override_file.unlink()
+        return result
 
 
     def rollback(self):

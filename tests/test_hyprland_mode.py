@@ -252,12 +252,63 @@ class WindowPolicyTests(unittest.TestCase):
             self.assertNotIn("\r", arm_script)
             self.assertIn("hl.dsp.window.alter_zorder({mode='top'", arm_script)
             self.assertNotIn("zorder=", arm_script)
+            self.assertIn("hl.timer(drag_tick, {timeout=60, type='oneshot'})", arm_script)
+            self.assertIn("type='oneshot'", arm_script)
+            self.assertIn("hakuspace-drag-start", arm_script)
+            self.assertIn("hakuspace-drag-end", arm_script)
+            self.assertIn("ignore_drag_ticks", arm_script)
+            self.assertIn("hl.get_monitor_at_cursor()", arm_script)
             policy.disarm(True)
             disarm_script = mutate.call_args.args[0]
+            self.assertIn("scope.drag_active=false", disarm_script)
+            self.assertIn("hakuspace-drag-end", disarm_script)
             self.assertIn("scope.raise_observer:remove()", disarm_script)
             self.assertIn("scope.close_observer:remove()", disarm_script)
             self.assertIn("hl.bind('SUPER + '..d, hl.dsp.focus({direction=d}))", disarm_script)
             self.assertIn("hl.bind('SUPER + F', hl.dsp.window.fullscreen({mode='maximized',action='toggle'}))", disarm_script)
+
+    def test_observe_events_restores_tag_after_refloat(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, session = Mock(), Mock()
+            state = {
+                "policy": {
+                    "session": {"runtime": tmp},
+                    "epoch": "a" * 32,
+                    "seen": ["1"],
+                    "windows": {"1": {"address": "0xabc", "workspace": "1", "stage": "managed"}},
+                    "parked": {},
+                    "first_addresses": {},
+                }
+            }
+            policy = WindowPolicy(store, session, state)
+            policy.directory.mkdir(parents=True, exist_ok=True)
+            with patch.object(mode.titlebar, "read_input", return_value=None):
+                style = mode.titlebar.project()
+            stream = Mock()
+            with (patch.object(policy, "save"),
+                  patch.object(policy, "record_geometries"),
+                  patch.object(policy, "admit"),
+                  patch.object(policy, "mutate", return_value="done") as mutate):
+                policy.observe_events([("changefloatingmode", "abc,0")], stream, style, style)
+                self.assertEqual(state["policy"]["windows"]["1"]["stage"], "override")
+                self.assertIn(f"tag='-{policy.tag}'", mutate.call_args.args[0])
+
+                (policy.directory / "override-1").write_text("")
+                policy.observe_events([("changefloatingmode", "abc,1")], stream, style, style)
+                self.assertEqual(state["policy"]["windows"]["1"]["stage"], "managed")
+                restore_script = mutate.call_args.args[0]
+                self.assertIn(f"tag='+{policy.tag}'", restore_script)
+                self.assertIn("scope.overrides['1']=nil", restore_script)
+                self.assertIn("scope.tracked['1']=true", restore_script)
+                self.assertFalse((policy.directory / "override-1").exists())
+
+                (policy.directory / "override-1").write_text("")
+                policy.observe_events(
+                    [("changefloatingmode", "abc,0"), ("changefloatingmode", "abc,1")],
+                    stream, style, style,
+                )
+                self.assertEqual(state["policy"]["windows"]["1"]["stage"], "managed")
+                self.assertFalse((policy.directory / "override-1").exists())
 
     def test_geometry_store_save_load_and_lru_pruning(self):
         with tempfile.TemporaryDirectory() as tmp:
