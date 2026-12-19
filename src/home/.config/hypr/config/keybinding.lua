@@ -50,7 +50,21 @@ hl.bind(mainMod .. " + CTRL + Z", hl.dsp.exec_cmd("$HOME/.local/bin/statusbar_ma
 -- Native Hikai navigation preserves compositor event order without shell processes.
 local cached_backend = nil
 local cached_backend_at = -1
-local function windowNavigator(action)
+local nav_watch_gen = 0
+local windowNavigator
+local function watchNavigatorAltRelease(gen)
+    if gen ~= nav_watch_gen then return end
+    if not hl.is_key_down("Alt_L") and not hl.is_key_down("Alt_R") then
+        nav_watch_gen = nav_watch_gen + 1
+        windowNavigator("commit")
+        return
+    end
+    hl.timer(function() watchNavigatorAltRelease(gen) end, { timeout = 35, type = "oneshot" })
+end
+windowNavigator = function(action)
+    if action == "commit" then
+        nav_watch_gen = nav_watch_gen + 1
+    end
     local now = os.time()
     if not cached_backend or (now - cached_backend_at) >= 1 then
         local state = io.open(os.getenv("HOME") .. "/.local/state/hakuspace/state/[shell].backend", "r")
@@ -63,6 +77,11 @@ local function windowNavigator(action)
     else
         hl.dispatch(hl.dsp.exec_cmd("$HOME/.local/bin/window_navigator.sh " .. action))
     end
+    if action == "next" or action == "previous" then
+        nav_watch_gen = nav_watch_gen + 1
+        local gen = nav_watch_gen
+        hl.timer(function() watchNavigatorAltRelease(gen) end, { timeout = 35, type = "oneshot" })
+    end
 end
 hl.bind("ALT + TAB", function() windowNavigator("next") end)
 hl.bind("ALT + SHIFT + TAB", function() windowNavigator("previous") end)
@@ -72,6 +91,12 @@ hl.bind("ALT + ALT_R", function() windowNavigator("commit") end, { release = tru
 
 -- Window management keybindings
 hl.bind(mainMod .. " + W", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + SHIFT + W", function()
+    local enabled = hl.get_config("plugin.hyprbars.enabled")
+    if enabled == nil then return end
+    hl.config({ plugin = { hyprbars = { enabled = not enabled } } })
+    hl.exec_scheduled_prop_refresh_immediately()
+end)
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 
