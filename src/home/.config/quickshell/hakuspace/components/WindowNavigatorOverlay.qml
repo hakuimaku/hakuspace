@@ -7,8 +7,9 @@ import "windownav"
 
 PanelWindow {
     id: root
-    // Release only after the surface has finished its visual close.
-    readonly property bool releaseReady: !ownsSession && reveal === 0 && !WindowNavigator.pendingAddress
+    // Release only after the surface has finished its visual close and flushed dmabuf textures.
+    property bool texturesFlushed: true
+    readonly property bool releaseReady: !ownsSession && reveal === 0 && !WindowNavigator.pendingAddress && texturesFlushed
     required property var modelData
     // One logical session owns one visible surface and one keyboard grab.
     readonly property bool ownsSession: WindowNavigator.active && WindowNavigator.screenName === modelData.name
@@ -25,8 +26,17 @@ PanelWindow {
     WlrLayershell.namespace: "hakuspace-window-navigator"
     WlrLayershell.layer: ShellTransitionState.chromeOverlayLayer
     WlrLayershell.keyboardFocus: ownsSession ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    visible: ownsSession || reveal > 0
+    visible: ownsSession || reveal > 0 || !texturesFlushed
     mask: Region { item: root.ownsSession ? inputSurface : null }
+
+    // Keep the window mapped briefly after ScreencopyView unloads so Qt releases
+    // dmabuf scene-graph textures while its OpenGL context is still current.
+    Timer {
+        id: flushTimer
+        interval: 120
+        repeat: false
+        onTriggered: root.texturesFlushed = true
+    }
 
     Timer {
         id: activateFallback
@@ -38,6 +48,8 @@ PanelWindow {
     // Reverse the fade continuously when reopening during dismissal.
     onOwnsSessionChanged: {
         if (ownsSession) {
+            flushTimer.stop()
+            texturesFlushed = false
             activateFallback.stop()
             pointerNavigation = false
             lastPointer = Qt.point(-1, -1)
@@ -45,6 +57,7 @@ PanelWindow {
             reveal = 1
             inputSurface.forceActiveFocus()
         } else {
+            flushTimer.restart()
             reveal = 0
             if (WindowNavigator.pendingAddress) {
                 var win = root.contentItem.Window.window
