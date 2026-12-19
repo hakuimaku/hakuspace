@@ -8,8 +8,12 @@ import "SafeZoneGeometry.js" as SafeZoneGeometry
 
 Item {
     id: root
-    // The Flare settled callback releases the retained close envelope.
-    readonly property bool releaseReady: !panelOpen && !closing
+    // Release only after close animation finishes and any texture flush completes.
+    property bool takeKeyboardFocus: true
+    property bool holdRelease: false
+    property bool maskAnchorZone: true
+    property bool autoDismissOnPointerExit: true
+    readonly property bool releaseReady: !panelOpen && !closing && !holdRelease
     readonly property bool hasFullscreen: ToplevelManager.toplevels.values.some(w =>
         w.fullscreen && (w.activated || ToplevelManager.activeToplevel === w)
         && (!root.modelData || w.screens.length === 0 || w.screens.includes(root.modelData) || w.screens.some(s => s.name === root.modelData.name)))
@@ -52,9 +56,11 @@ Item {
     property Component panelComponent: null
     property var panelProps: ({})
     property var panelKey: null
+    property real maxPanelWidth: 400
     property real maxPanelContentHeight: Math.max(0, root.effectiveAvailableHeight
         - Theme.hugRadius - 16 - Theme.pad)
     signal dismissed()
+    signal overlayHoverChanged(bool hovered)
     readonly property var liveSafeZones: {
         var empty = SafeZoneGeometry.rect(0, 0, 0, 0)
         var anchorVisual = localAnchorRect
@@ -111,6 +117,7 @@ Item {
         id: lifetime
         active: root.panelOpen
         closing: root.closing
+        closeOnPointerExit: root.autoDismissOnPointerExit
         containsPoint: function(x, y) { return SafeZoneGeometry.containsAny(root.safeZones, x, y) }
         onCloseRequested: root.dismissed()
     }
@@ -122,7 +129,7 @@ Item {
             openedWithHeldBar = ChromeLayout.statusBarAutoHide && !forceBottomAttached
                 && (UiState.activePanel === "tray" || ScreenGeometry.isStatusBarRevealed(ChromeLayout.statusEdge, outputName))
             closing = false
-            Qt.callLater(function() { if (root && root.panelOpen) keyHandler.forceActiveFocus() })
+            if (root.takeKeyboardFocus) Qt.callLater(function() { if (root && root.panelOpen) keyHandler.forceActiveFocus() })
         } else if (flare.currentHeight > 0) {
             closing = true
         } else {
@@ -180,17 +187,17 @@ Item {
         anchors { top: true; bottom: true; left: true; right: true }
         WlrLayershell.layer: ShellTransitionState.chromeOverlayLayer
         WlrLayershell.namespace: "hakuspace-flare-panel"
-        WlrLayershell.keyboardFocus: root.panelOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: root.panelOpen && root.takeKeyboardFocus ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
         color: "transparent"
         visible: !!root.modelData && (root.forceBottomAttached || root.openedAtBottom === ScreenGeometry.bottomAttached && root.openedAtLeft === ChromeLayout.leftBarMode)
-            && (root.panelOpen || root.closing)
+            && (root.panelOpen || root.closing || root.holdRelease)
         mask: Region {
             Region {
                 x: root.safeZone(0).x; y: root.safeZone(0).y
-                width: root.panelOpen || root.closing ? root.safeZone(0).width : 0
-                height: root.panelOpen || root.closing ? root.safeZone(0).height : 0
+                width: root.maskAnchorZone && (root.panelOpen || root.closing) ? root.safeZone(0).width : 0
+                height: root.maskAnchorZone && (root.panelOpen || root.closing) ? root.safeZone(0).height : 0
             }
             Region {
                 x: root.safeZone(1).x; y: root.safeZone(1).y
@@ -228,8 +235,9 @@ Item {
                 if (!hovered) lifetime.pointerExited()
                 else {
                     lifetime.pointerEntered(point.position.x, point.position.y)
-                    keyHandler.forceActiveFocus()
+                    if (root.takeKeyboardFocus) keyHandler.forceActiveFocus()
                 }
+                root.overlayHoverChanged(hovered)
             }
             onPointChanged: lifetime.pointerMoved(point.position.x, point.position.y)
         }
@@ -237,8 +245,8 @@ Item {
         MouseArea {
             x: root.safeZone(0).x
             y: root.safeZone(0).y
-            width: root.panelOpen ? root.safeZone(0).width : 0
-            height: root.panelOpen ? root.safeZone(0).height : 0
+            width: root.maskAnchorZone && root.panelOpen ? root.safeZone(0).width : 0
+            height: root.maskAnchorZone && root.panelOpen ? root.safeZone(0).height : 0
             onClicked: root.dismissed()
         }
 
@@ -288,7 +296,7 @@ Item {
                     contentLayer.height - root.effectiveTopEdge - root.effectiveBottomReserve - verticalPadding * 2))
             }) : root.panelProps
             contentKey: root.panelKey
-            maxWidth: Math.min(400, Math.max(0, root.horizontalBounds.end - root.horizontalBounds.start))
+            maxWidth: Math.min(root.maxPanelWidth, Math.max(0, root.horizontalBounds.end - root.horizontalBounds.start))
             horizontalPadding: 22
             wBounds: root.openedAtLeft ? ({start: root.effectiveTopEdge,
                 end: Math.max(root.effectiveTopEdge, contentLayer.height - root.effectiveBottomReserve)})

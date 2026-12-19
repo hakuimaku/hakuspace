@@ -109,6 +109,11 @@ Item {
         AppBarMenuPanel { modelData: root.modelData }
     }
     Base.LifecycleLoader {
+        id: appPreview
+        requested: !!root.modelData && AppBarPreviewService.open && AppBarPreviewService.screenName === root.modelData.name
+        AppBarPreviewPanel { modelData: root.modelData }
+    }
+    Base.LifecycleLoader {
         id: center
         requested: UiState.activePanel === "notifications" && !!UiState.notificationPanel
             && UiState.notificationPanel.screenName === root.modelData.name

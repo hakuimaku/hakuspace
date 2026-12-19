@@ -45,6 +45,7 @@ Item {
     property string pinMessage: ""
     // Keep the shared pin order unchanged until a valid drop commits one move.
     property string reorderKey: ""
+    property Item hoveredPreviewIcon: null
     property string reorderPin: ""
     property string reorderTarget: ""
     property real reorderPointerX: 0
@@ -94,9 +95,17 @@ Item {
         if (!active) {
             cancelTermination(); cancelReorder(); clearPinFeedback()
             if (TooltipManager.ownsWindow(hostWindow)) TooltipManager.dismiss()
+            if (AppBarPreviewService.screenName === screenName) AppBarPreviewService.dismiss(false)
         }
     }
-    onShownChanged: if (!shown) { cancelTermination(); cancelReorder(); clearPinFeedback() }
+    onShownChanged: if (!shown) {
+        cancelTermination(); cancelReorder(); clearPinFeedback()
+        if (AppBarPreviewService.ownsOrPending(screenName)) AppBarPreviewService.dismiss(false)
+    }
+    onPointerXChanged: {
+        if (isNaN(pointerX) && AppBarPreviewService.ownsOrPending(screenName))
+            AppBarPreviewService.scheduleClose(screenName, "")
+    }
     Component.onCompleted: {
         syncStats()
         chromeRegistration = ChromeSettingsState.attach(root)
@@ -111,10 +120,9 @@ Item {
         return {policy: devicesPolicy, visible: deviceRepeater.count > 0 && shown,
                 available: true, count: deviceRepeater.count, eligible: eligiblePlaces.length}
     }
-    // Only actual key or pointer input changes the tooltip's interaction mode.
+    // AppBar never acquires keyboard leases; keep interaction in pointer mode.
     function setInputMode(keyboard) {
-        if (keyboard) root.inputLifetime.beginKeyboardLease()
-        else root.inputLifetime.forcePointerMode()
+        root.inputLifetime.forcePointerMode()
     }
     // Translate the real scrolled icon from the bounded bottom window into output-local coordinates.
     function menuAnchor(item) {
@@ -160,6 +168,7 @@ Item {
     // Hold the autohide lease while a grabbed icon can leave the input envelope.
     function beginReorder(app, item, x, y) {
         if (!shown || !app || TaskbarPins.busy || (!app.pinned && app.type !== "system")) return
+        if (AppBarPreviewService.screenName === screenName) AppBarPreviewService.dismiss(false)
         clearPinFeedback()
         cancelTermination()
         reorderSnapshot = TaskbarPins.pins.map(function(pin) { return pin.id })
@@ -231,6 +240,13 @@ Item {
         }
     }
     Timer { id: pinFeedbackTimer; interval: 2000; onTriggered: root.clearPinFeedback() }
+    Connections {
+        target: root.hoveredPreviewIcon
+        function onIconRectChanged() {
+            if (root.hoveredPreviewIcon)
+                AppBarPreviewService.updateAnchorRect(root.menuAnchor(root.hoveredPreviewIcon))
+        }
+    }
     Connections {
         target: DockApps
         function onTerminationFinished(key, result) {
@@ -350,9 +366,41 @@ Item {
                         onRunningCountChanged: if (!runningCount && root.terminationKey === appSlot.modelData) root.cancelTermination()
                         onHoveredChanged: if (!hovered && root.terminationKey === appSlot.modelData) root.cancelTermination()
                         onDismissRequested: root.cancelTermination()
+                        onPreviewHoverChanged: hovered => {
+                            if (!appSlot.app || appSlot.app.type !== "app") return
+                            if (hovered) {
+                                var previewAllowed = root.active && root.shown && !root.reorderKey && !root.pinMessage
+                                    && !(UiState.activePanel === "appMenu" && !!UiState.appMenu && UiState.appMenu.screenName === root.screenName)
+                                    && !(UiState.activePanel === "hakumenu" && UiState.hakuMenuScreenName === root.screenName)
+                                    && !(UiState.activePanel === "agent" && UiState.agentScreenName === root.screenName)
+                                if (previewAllowed && appSlot.app.runningCount > 0) {
+                                    root.hoveredPreviewIcon = appIcon
+                                    AppBarPreviewService.requestOpen(appSlot.app, root.screenName, root.menuAnchor(appIcon))
+                                } else {
+                                    if (root.hoveredPreviewIcon === appIcon) root.hoveredPreviewIcon = null
+                                    AppBarPreviewService.scheduleClose(root.screenName, appSlot.app.key)
+                                }
+                            } else {
+                                if (root.hoveredPreviewIcon === appIcon) root.hoveredPreviewIcon = null
+                                AppBarPreviewService.scheduleClose(root.screenName, appSlot.app.key)
+                            }
+                        }
+                        onWheelCycled: delta => {
+                            if (!appSlot.app || !root.active || appSlot.app.type !== "app" || !appSlot.app.runningCount) return
+                            root.cancelTermination()
+                            if (AppBarPreviewService.screenName === root.screenName) AppBarPreviewService.dismiss(true)
+                            DockApps.cycleWindow(appSlot.app, delta)
+                        }
+                        onNewInstanceRequested: {
+                            if (!appSlot.app || !root.active || appSlot.app.type !== "app") return
+                            root.cancelTermination()
+                            if (AppBarPreviewService.screenName === root.screenName) AppBarPreviewService.dismiss(false)
+                            DockApps.launchNewInstance(appSlot.app)
+                        }
                         onActivated: {
                             if (!appSlot.app || !root.active) return
                             root.cancelTermination()
+                            if (AppBarPreviewService.screenName === root.screenName) AppBarPreviewService.dismiss(true)
                             if (appSlot.app.type === "system") UiState.toggleHakuMenu(root.modelData.name, "drun", root.activationSource,
                                 root.menuAnchor(appIcon))
                             else DockApps.activate(appSlot.app)
@@ -360,10 +408,14 @@ Item {
                         onContextMenuRequested: {
                             if (!appSlot.app || !root.active) return
                             root.cancelTermination()
+                            if (AppBarPreviewService.screenName === root.screenName) AppBarPreviewService.dismiss(false)
                             UiState.openAppMenu(appSlot.app, root.modelData.name, root.menuAnchor(appIcon))
                         }
                         onPinRequested: root.togglePin(appSlot.app)
-                        onTerminateRequested: root.terminate(appSlot.app)
+                        onTerminateRequested: {
+                            if (AppBarPreviewService.screenName === root.screenName) AppBarPreviewService.dismiss(false)
+                            root.terminate(appSlot.app)
+                        }
                     }
                     Rectangle {
                         width: 1

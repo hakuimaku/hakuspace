@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import "."
@@ -9,8 +10,10 @@ import "DockAppModel.js" as Model
 QtObject {
     id: root
     // Binding evaluation observes membership, app identity and per-window focus changes.
-    readonly property var runningGroups: Model.group(
-        HyprlandWindowActions.shared ? HyprlandWindowActions.windows : ToplevelManager.toplevels.values, lookup)
+    readonly property var normalizedWindows: HyprlandWindowActions.shared
+        ? enrichHyprlandWindows(HyprlandWindowActions.windows, WM.backendName === "hyprland" ? Hyprland.toplevels.values : [])
+        : ToplevelManager.toplevels.values
+    readonly property var runningGroups: Model.group(normalizedWindows, lookup)
     readonly property var renderedApps: Model.merge(TaskbarPins.pins, runningGroups, lookup)
     readonly property var entries: DesktopEntries.applications.values
     // Layer-shell clicks can clear activation before the click handler executes.
@@ -26,7 +29,95 @@ QtObject {
         focusedWindows = focused
     }
 
-    function identity(window) { return window.identity || window }
+    function identity(window) { return window ? (window.identity || window) : null }
+
+    function enrichHyprlandWindows(rows, nativeToplevels) {
+        return rows.map(function(row) {
+            var addr = String(row.address || "").replace(/^0x/, "")
+            var match = nativeToplevels.find(function(win) {
+                return win.lastIpcObject && win.lastIpcObject.stableId === row.stableId && win.address === addr
+            })
+            var wayland = match && !row.minimized ? match.wayland : null
+            return Object.assign({}, row, {
+                waylandToplevel: wayland,
+                workspaceName: String(row.workspace || ""),
+                monitorName: String(row.monitor || "")
+            })
+        })
+    }
+
+    function captureSource(window) {
+        if (!window) return null
+        return window.stableId ? (window.waylandToplevel || null) : window
+    }
+
+    function activeWindow() {
+        for (var group of runningGroups) {
+            var found = group.windows.find(function(window) { return !!window.activated })
+            if (found) return found
+        }
+        return null
+    }
+
+    function canMinimize(window) {
+        return !!window && WM.backendName !== "niri" && (!window.stableId || !!window.minimizable)
+    }
+
+    function canMaximize(window) {
+        return !!window && !window.stableId
+    }
+
+    function activateWindow(window) {
+        if (!window) return
+        if (window.stableId) HyprlandWindowActions.dispatch("activate", window)
+        else if (HyprlandWindowActions.nativeAllowed) {
+            window.minimized = false
+            window.activate()
+        }
+    }
+
+    function minimizeWindow(window) {
+        if (!canMinimize(window)) return
+        if (window.stableId) HyprlandWindowActions.dispatch("minimize", window)
+        else if (HyprlandWindowActions.nativeAllowed) window.minimized = true
+    }
+
+    function restoreWindow(window) {
+        if (!window) return
+        if (window.stableId) HyprlandWindowActions.dispatch("restore", window)
+        else if (HyprlandWindowActions.nativeAllowed) window.minimized = false
+    }
+
+    function toggleMinimizeWindow(window) {
+        if (!window) return
+        if (window.minimized) restoreWindow(window)
+        else minimizeWindow(window)
+    }
+
+    function maximizeWindow(window, maximized) {
+        if (!canMaximize(window) || !HyprlandWindowActions.nativeAllowed) return
+        window.maximized = !!maximized
+    }
+
+    function closeWindow(window) {
+        if (!window) return
+        if (window.stableId) HyprlandWindowActions.dispatch("close", window)
+        else if (typeof window.close === "function") window.close()
+    }
+
+    function launchNewInstance(app) {
+        if (!app) return
+        if (app.entry) app.entry.execute()
+        else if (app.command) Quickshell.execDetached(["sh", "-c", app.command])
+    }
+
+    function cycleWindow(app, delta) {
+        if (!app || !app.windows || !app.windows.length) return
+        var window = Model.stepWindow(app.windows, focusedWindows[app.key], delta, identity)
+        if (!window) return
+        focusedWindows[app.key] = identity(window)
+        activateWindow(window)
+    }
 
     // Keep resolver policy separate from compositor workspace backends.
     function lookup(id) {
@@ -37,17 +128,19 @@ QtObject {
     }
     // A user click supplies the seat context required by Toplevel.activate().
     function activate(app) {
+        if (app.windows.length === 1) {
+            if (!app.windows[0].activated) {
+                focusedWindows[app.key] = identity(app.windows[0])
+                activateWindow(app.windows[0])
+            }
+            return
+        }
         var window = Model.nextWindow(app.windows, focusedWindows[app.key], identity)
         if (window) {
             focusedWindows[app.key] = identity(window)
-            if (window.stableId) HyprlandWindowActions.dispatch("activate", window)
-            else if (HyprlandWindowActions.nativeAllowed) {
-                window.minimized = false
-                window.activate()
-            }
+            activateWindow(window)
         }
-        else if (app.entry) app.entry.execute()
-        else if (app.command) Quickshell.execDetached(["sh", "-c", app.command])
+        else launchNewInstance(app)
     }
     // One event-driven icon stream avoids stale Qt theme pixmaps on every output.
     property var iconSources: ({})

@@ -64,8 +64,15 @@ function merge(pins, groups, lookup) {
 
 // Advance relative to the active window; an inactive group starts with its first window.
 function nextWindow(windows, previous, identity) {
+    return stepWindow(windows, previous, 1, identity)
+}
+
+// Step through windows relative to the active window by delta (+1 or -1).
+function stepWindow(windows, previous, delta, identity) {
     if (!windows.length) return null
+    var step = delta < 0 ? -1 : 1
     var active = windows.findIndex(function(window) { return window.activated })
     if (active < 0) active = identity ? windows.findIndex(function(window) { return identity(window) === previous }) : windows.indexOf(previous)
-    return windows[(active + 1) % windows.length]
+    if (active < 0) return windows[step >= 0 ? 0 : windows.length - 1]
+    return windows[((active + step) % windows.length + windows.length) % windows.length]
 }

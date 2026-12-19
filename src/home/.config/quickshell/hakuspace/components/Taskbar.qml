@@ -35,6 +35,7 @@ Item {
         || (TooltipManager.ownsWindow(taskbarWindow) && (TooltipManager.shown || TooltipManager.warm))
         || (UiState.trayMenu && UiState.trayMenu.screenName === modelData.name)
         || (UiState.activePanel === "appMenu" && UiState.appMenu && UiState.appMenu.screenName === modelData.name)
+        || (AppBarPreviewService.open && AppBarPreviewService.screenName === modelData.name)
     )
     property bool revealed: false
     readonly property bool shown: active && (always || revealed || externalHold)
@@ -174,7 +175,7 @@ Item {
         implicitHeight: Math.ceil(root.targetHeight + appContent.headroom + 64)
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "hakuspace-taskbar"
-        WlrLayershell.keyboardFocus: (root.always ? root.active : root.shown) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         visible: !!root.modelData && BarTransitionState.bottomWindowMapped
         contentItem.visible: root.visualActive

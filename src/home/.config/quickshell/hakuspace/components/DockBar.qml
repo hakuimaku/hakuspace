@@ -55,9 +55,11 @@ Item {
     property bool menuGeometrySuspended: false
     readonly property bool appMenuDockLease: !!modelData && UiState.activePanel === "appMenu"
         && UiState.appMenu && UiState.appMenu.screenName === modelData.name
+    readonly property bool appPreviewDockLease: !!modelData && AppBarPreviewService.open
+        && AppBarPreviewService.screenName === modelData.name
     readonly property bool agentTriggerHold: enabledDock && !overlayOwned && !suppressRevealAfterAgent && !!modelData
         && UiState.agentTriggerScreenName === modelData.name
-    readonly property bool shown: enabledDock && !overlayOwned && (always || revealed || appMenuDockLease || agentTriggerHold)
+    readonly property bool shown: enabledDock && !overlayOwned && (always || revealed || appMenuDockLease || appPreviewDockLease || agentTriggerHold)
     property bool revealed: false
     property string registeredOutput: ""
     readonly property var triggerRect: Geometry.trigger(dockWindow.width, dockWindow.height)
@@ -202,7 +204,7 @@ Item {
         anchors { bottom: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "hakuspace-dock"
-        WlrLayershell.keyboardFocus: root.shown ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
         margins.left: root.dockLeftMargin
         margins.right: root.dockRightMargin
@@ -260,7 +262,7 @@ Item {
             activationSource: "dockbar"
             active: root.enabledDock
             shown: root.shown
-            suppressTooltips: root.overlayOwned || root.appMenuDockLease
+            suppressTooltips: root.overlayOwned || root.appMenuDockLease || root.appPreviewDockLease
             enabled: !root.overlayOwned
             opacity: root.menuOwned ? 0 : 1
             bottomInset: root.bottomInset

@@ -10,6 +10,8 @@ Item {
     property string screenName: ""
     readonly property real rowHeight: Math.max(30, Math.round(Theme.fontSize * 2.1))
     readonly property bool isRunning: !!root.app && root.app.runningCount > 0
+    readonly property var minimizableOpen: (root.app && root.app.windows) ? root.app.windows.filter(function(w) { return !w.minimized && DockApps.canMinimize(w) }) : []
+    readonly property var minimizedWindows: (root.app && root.app.windows) ? root.app.windows.filter(function(w) { return !!w.minimized }) : []
     implicitWidth: Math.min(260, Math.max(200, Math.round(Theme.fontSize * 15)))
     implicitHeight: layout.implicitHeight + 8
     clip: true
@@ -82,7 +84,150 @@ Item {
             }
         }
 
-        // Action 1: End task (Đóng app) - Only visible and takes space when app is running
+        // Action 1: New Window / Launch
+        Item {
+            width: parent.width
+            height: visible ? root.rowHeight : 0
+            visible: !!root.app && root.app.type === "app" && (!!root.app.entry || !!root.app.command)
+
+            Motion.MorphButton {
+                id: newWinBtn
+                anchors.fill: parent
+                anchors.leftMargin: 4
+                anchors.rightMargin: 4
+                radius: Theme.radius
+                enabled: parent.visible
+                idleColor: Theme.surface
+                hoverColor: Theme.surfaceHi
+                pressedColor: Theme.surfaceHi
+                foregroundColor: Theme.fg
+                hoverForegroundColor: Theme.onAccentColor
+                onClicked: {
+                    DockApps.launchNewInstance(root.app)
+                    root.dismissed()
+                }
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.pad
+                    anchors.rightMargin: Theme.pad
+                    spacing: Theme.gap
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "󰏌"
+                        color: newWinBtn.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.isRunning ? "New Window" : "Launch"
+                        color: newWinBtn.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                    }
+                }
+            }
+        }
+
+        // Action 1b: Minimize All / Restore All when supported
+        Item {
+            width: parent.width
+            height: visible ? root.rowHeight : 0
+            visible: root.minimizableOpen.length > 0
+
+            Motion.MorphButton {
+                id: minAllBtn
+                anchors.fill: parent
+                anchors.leftMargin: 4
+                anchors.rightMargin: 4
+                radius: Theme.radius
+                enabled: parent.visible
+                idleColor: Theme.surface
+                hoverColor: Theme.surfaceHi
+                pressedColor: Theme.surfaceHi
+                foregroundColor: Theme.fg
+                hoverForegroundColor: Theme.onAccentColor
+                onClicked: {
+                    for (var w of root.minimizableOpen) DockApps.minimizeWindow(w)
+                    root.dismissed()
+                }
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.pad
+                    anchors.rightMargin: Theme.pad
+                    spacing: Theme.gap
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "󰖰"
+                        color: minAllBtn.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.minimizableOpen.length > 1 ? "Minimize All" : "Minimize Window"
+                        color: minAllBtn.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                    }
+                }
+            }
+        }
+
+        Item {
+            width: parent.width
+            height: visible ? root.rowHeight : 0
+            visible: root.minimizedWindows.length > 0
+
+            Motion.MorphButton {
+                id: resAllBtn
+                anchors.fill: parent
+                anchors.leftMargin: 4
+                anchors.rightMargin: 4
+                radius: Theme.radius
+                enabled: parent.visible
+                idleColor: Theme.surface
+                hoverColor: Theme.surfaceHi
+                pressedColor: Theme.surfaceHi
+                foregroundColor: Theme.fg
+                hoverForegroundColor: Theme.onAccentColor
+                onClicked: {
+                    for (var w of root.minimizedWindows) DockApps.restoreWindow(w)
+                    root.dismissed()
+                }
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.pad
+                    anchors.rightMargin: Theme.pad
+                    spacing: Theme.gap
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "󰖯"
+                        color: resAllBtn.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.minimizedWindows.length > 1 ? "Restore All" : "Restore Window"
+                        color: resAllBtn.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                    }
+                }
+            }
+        }
+
+        // Action 2: End task (Đóng app) - Only visible and takes space when app is running
         Item {
             id: endTaskRow
             width: parent.width

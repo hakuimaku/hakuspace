@@ -23,7 +23,6 @@ Item {
     transform: Translate { x: root.reorderOffset }
     onReorderingChanged: if (reordering) {
         tooltipDismissed = true
-        forceActiveFocus(Qt.MouseFocusReason)
     }
     // Window focus restoration does not count as keyboard navigation.
     property bool keyboardMode: false
@@ -67,6 +66,9 @@ Item {
     signal terminateRequested()
     signal dismissRequested()
     signal inputModeRequested(bool keyboard)
+    signal wheelCycled(int delta)
+    signal newInstanceRequested()
+    signal previewHoverChanged(bool hovered)
     signal reorderStarted(real x, real y)
     signal reorderMoved(real x, real y)
     signal reorderFinished(real x, real y)
@@ -74,26 +76,9 @@ Item {
     width: iconSize + 16
     // Keep artwork fixed with a two-pixel gap above and below the dots.
     height: iconSize + 13
-    activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: label
     Accessible.onPressAction: if (!reordering) activated()
-    Keys.onPressed: event => { inputModeRequested(true); event.accepted = false }
-    Keys.onReturnPressed: if (!reordering) { inputModeRequested(true); activated() }
-    Keys.onSpacePressed: if (!reordering) { inputModeRequested(true); activated() }
-    Keys.onMenuPressed: if (appActions && !reordering) { inputModeRequested(true); contextMenuRequested() }
-    Keys.onDeletePressed: {
-        if (appActions && runningCount && !reordering) {
-            inputModeRequested(true)
-            tooltipDismissed = false
-            terminateRequested()
-        }
-    }
-    Keys.onEscapePressed: {
-        if (reordering) reorderCanceled()
-        tooltipDismissed = true
-        dismissRequested()
-    }
 
     IconImage {
         id: image
@@ -170,14 +155,26 @@ Item {
             root.reorderFinished(point.x, point.y)
         }
         onCanceled: if (root.reordering) root.reorderCanceled()
-        onEntered: root.tooltipDismissed = false
-        onExited: root.tooltipDismissed = false
+        onEntered: {
+            root.tooltipDismissed = false
+            if (root.appActions && root.runningCount > 0) root.previewHoverChanged(true)
+        }
+        onExited: {
+            root.tooltipDismissed = false
+            if (root.appActions) root.previewHoverChanged(false)
+        }
+        onWheel: wheel => {
+            if (root.appActions && root.runningCount > 0 && wheel.angleDelta.y !== 0) {
+                wheel.accepted = true
+                root.wheelCycled(wheel.angleDelta.y > 0 ? -1 : 1)
+            }
+        }
         onClicked: mouse => {
             if (held || root.reordering) return
             root.tooltipDismissed = false
-            root.forceActiveFocus(Qt.MouseFocusReason)
             if (mouse.button === Qt.RightButton && root.appActions) root.contextMenuRequested()
             else if (mouse.button === Qt.MiddleButton && root.appActions && root.runningCount) root.terminateRequested()
+            else if (mouse.button === Qt.LeftButton && (mouse.modifiers & Qt.ShiftModifier) && root.appActions) root.newInstanceRequested()
             else if (mouse.button === Qt.LeftButton) root.activated()
         }
         // Treat rapid repeated clicks as separate activation requests.
@@ -187,8 +184,8 @@ Item {
         target: root
         immediate: true
         active: root.visible && root.enabled && root.tooltipEnabled && !root.tooltipDismissed
-            && (root.keyboardMode ? root.activeFocus && root.Window.active
-                : root.hovered && root.hoverX >= 0 && root.hoverX < root.width)
+            && (!!root.actionMessage || !root.appActions || root.runningCount === 0)
+            && root.hovered && root.hoverX >= 0 && root.hoverX < root.width
         text: root.actionMessage || root.label
         y: -height - 10 - root.iconLift - root.iconSize * (root.iconScale - 1)
     }
