@@ -8,7 +8,7 @@ Motion.MorphButton {
     property bool settingsNavItem: true
     property string settingsNavRole: "control"
     property Item settingsNavGroup: null
-    property bool showFocusUnderline: true
+    property bool showFocusUnderline: false
     // Moderate corners and quiet tonal fills keep small actions distinct from pills.
     radius: Math.min(10, height / 3)
     idleColor: Qt.tint(Theme.surface, Qt.alpha(Theme.overlayInk, 0.06))

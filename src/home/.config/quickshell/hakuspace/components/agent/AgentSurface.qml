@@ -518,10 +518,6 @@ FocusScope {
                         triggerIconPixelSize: Theme.fontSize + Theme.spaceMd
                         triggerTitlePixelSize: Theme.fontSize + 2
                         triggerArrowColor: activeFocus ? Theme.accent : root.secondaryText
-                        triggerArrowText: modelChoice.triggerArrowText
-                        triggerArrowFontFamily: modelChoice.triggerArrowFontFamily
-                        triggerArrowPixelSize: modelChoice.triggerArrowPixelSize
-                        triggerArrowRotation: 180
                         popupBackgroundColor: root.composerFill
                         enabled: AgentService.canSwitchMode && !UiState.nativeDialogOpen
                         value: AgentService.mode
@@ -2079,9 +2075,6 @@ FocusScope {
                                 showFocusUnderline: false
                                 optionTitleWidth: Theme.controlHeight * 2.25
                                 triggerIconColor: Theme.accent
-                                triggerArrowText: ""
-                                triggerArrowFontFamily: Theme.iconFontFamily
-                                triggerArrowPixelSize: Theme.fontSize + Theme.spaceXs
                                 opensAbove: true
                                 popupFadeOnly: true
                                 popupWidth: Math.min(root.width, Theme.comfortableControlHeight * 9)

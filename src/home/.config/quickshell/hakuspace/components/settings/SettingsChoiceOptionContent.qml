@@ -17,6 +17,7 @@ RowLayout {
     property color iconColor: titleColor
     property int iconPixelSize: Theme.fontSize + 2
     property int titlePixelSize: richLayout ? Theme.fontSize : Theme.fontSize - 1
+    property bool centerTitle: false
     spacing: Theme.spaceMd
 
     Text {
@@ -40,6 +41,7 @@ RowLayout {
             ? (rowContent.fixedTitleWidth || Math.max(0, rowContent.width * 0.65))
             : rowContent.width
         text: rowContent.titleText
+        horizontalAlignment: rowContent.centerTitle && !subtitleItem.visible ? Text.AlignHCenter : Text.AlignLeft
         color: rowContent.titleColor
         font.family: Theme.fontFamily
         font.pixelSize: rowContent.titlePixelSize

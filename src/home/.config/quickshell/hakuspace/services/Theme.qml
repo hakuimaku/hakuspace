@@ -92,6 +92,11 @@ QtObject {
     readonly property int floatingTooltipBorderWidth: Design.floatingTooltipBorderWidth
     readonly property color floatingTooltipBorderColor: Qt.alpha(overlayInk,
         isLight ? Design.floatingTooltipBorderLightOpacity : Design.floatingTooltipBorderDarkOpacity)
+
+    // Shared dropdown indicator policy tokens.
+    readonly property string dropdownArrowIcon: Design.dropdownArrowIcon
+    readonly property string dropdownArrowFontFamily: iconFontFamily
+    readonly property int dropdownArrowPixelSize: fontSize + Design.dropdownArrowSizeDelta
     readonly property color scrollbarIdle: Qt.alpha(overlayInk, Design.scrollbarIdleOpacity)
     readonly property color scrollbarHover: Qt.alpha(overlayInk, Design.scrollbarHoverOpacity)
     readonly property color guideNavigation: isLight ? Design.guideNavigationLight : Design.guideNavigationDark

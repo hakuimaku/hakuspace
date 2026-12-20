@@ -50,6 +50,9 @@ QtObject {
     readonly property string surfaceTone: values.appearance.surfaceTone
     readonly property bool workareaEdgeEmphasis: values.appearance.workareaEdgeEmphasis !== false
     readonly property bool visualEcosystem: values.appearance.visualEcosystem !== false
+    readonly property bool visualEcosystemGtk: values.appearance.visualEcosystemGtk !== false
+    readonly property bool visualEcosystemIcons: values.appearance.visualEcosystemIcons !== false
+    readonly property bool visualEcosystemCursor: values.appearance.visualEcosystemCursor !== false
     readonly property int roundedScreenRadius: values.roundedScreen.radius
     readonly property int roundedScreenBorderThickness: values.roundedScreen.borderThickness
     readonly property bool showWorkspaces: values.topbar.workspaces
@@ -127,7 +130,7 @@ QtObject {
                 if (key === "colorMode" && ["dark", "light"].indexOf(value) < 0) return false
                 if (key === "surfaceTone" && ["ink", "dark", "soft"].indexOf(value) < 0) return false
                 if (key === "workareaEdgeEmphasis" && typeof value !== "boolean") return false
-                if (key === "visualEcosystem" && typeof value !== "boolean") return false
+                if (["visualEcosystem", "visualEcosystemGtk", "visualEcosystemIcons", "visualEcosystemCursor"].indexOf(key) >= 0 && typeof value !== "boolean") return false
                 if (section === "sound") {
                     if (key === "volume") { if (!Number.isInteger(value) || value < 0 || value > 100) return false }
                     else if (typeof value !== "boolean") return false

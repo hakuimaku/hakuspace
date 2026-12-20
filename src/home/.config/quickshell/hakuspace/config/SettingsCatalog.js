@@ -1,11 +1,11 @@
 .pragma library
 
 // Presentation metadata leaves persistence and validation with the existing stores.
-var categories = ["Wi-Fi", "Bluetooth", "Sound", "Display", "Power & Session", "Look", "Wallpaper", "Shell", "Capture", "Agent", "Advanced", "About"]
+var categories = ["Wi-Fi", "Bluetooth", "Sound", "Display", "Power & Session", "Look", "Ecosystem", "Wallpaper", "Shell", "WM", "Capture", "Agent", "Advanced", "About"]
 var categoryGroups = [
     {label: "Connectivity", items: ["Wi-Fi", "Bluetooth"]},
     {label: "System", items: ["Sound", "Display", "Power & Session"]},
-    {label: "Personalization", items: ["Look", "Wallpaper", "Shell"]},
+    {label: "Personalization", items: ["Look", "Ecosystem", "Wallpaper", "Shell", "WM"]},
     {label: "Tools", items: ["Capture", "Agent", "Advanced", "About"]}
 ]
 var general = [
@@ -59,7 +59,14 @@ var preferences = [
     {"id": "colorMode", "provider": "shell", "section": "appearance", "key": "colorMode", "category": "Look", "group": "Theme", "label": "Theme Mode", "summary": "Use a dark or light appearance for shell panels and controls.", "defaultValue": "dark", "control": "choice", "options": [{"value": "dark", "label": "Dark"}, {"value": "light", "label": "Light"}]},
     {"id": "surface", "provider": "shell", "section": "appearance", "key": "surfaceTone", "category": "Look", "group": "Theme", "label": "Surface tone", "summary": "Choose the background tone used by shell panels.", "defaultValue": "dark", "control": "choice", "options": [{"value": "ink", "label": "Ink / Pure white"}, {"value": "dark", "label": "Dark / White"}, {"value": "soft", "label": "Soft / Gray white"}]},
     {"id": "shell.appearance.workareaEdgeEmphasis", "provider": "shell", "section": "appearance", "key": "workareaEdgeEmphasis", "category": "Look", "group": "Theme", "label": "Shell edge border & shadow", "summary": "Draw a subtle border and drop shadow where the shell meets the workarea.", "defaultValue": true, "control": "switch"},
-    {"id": "shell.appearance.visualEcosystem", "provider": "shell", "section": "appearance", "key": "visualEcosystem", "category": "Look", "group": "Theme", "label": "Visual ecosystem", "summary": "Automatically apply HakuSpace GTK, icon, and cursor themes in Hikai.", "keywords": ["gtk", "icons", "cursor", "theme", "ecosystem"], "defaultValue": true, "control": "switch"},
+    {"id": "shell.appearance.visualEcosystem", "provider": "shell", "section": "appearance", "key": "visualEcosystem", "category": "Ecosystem", "group": "Visual Ecosystem", "label": "Visual ecosystem", "summary": "Auto-sync HakuSpace themes.", "keywords": ["gtk", "icons", "cursor", "theme", "ecosystem", "auto"], "defaultValue": true, "control": "switch"},
+    {"id": "shell.appearance.visualEcosystemGtk", "provider": "shell", "section": "appearance", "key": "visualEcosystemGtk", "category": "Ecosystem", "group": "Visual Ecosystem", "label": "GTK", "summary": "Sync Hikaide GTK.", "keywords": ["gtk", "theme", "ecosystem", "hikaide"], "defaultValue": true, "control": "switch", "dependsOn": [{"id": "shell.appearance.visualEcosystem", "equals": true, "behavior": "collapse"}]},
+    {"id": "shell.appearance.visualEcosystemIcons", "provider": "shell", "section": "appearance", "key": "visualEcosystemIcons", "category": "Ecosystem", "group": "Visual Ecosystem", "label": "Icons", "summary": "Sync Hikaide-Symbols & accent.", "keywords": ["icons", "icon", "theme", "ecosystem", "hikaide", "accent"], "defaultValue": true, "control": "switch", "dependsOn": [{"id": "shell.appearance.visualEcosystem", "equals": true, "behavior": "collapse"}]},
+    {"id": "shell.appearance.visualEcosystemCursor", "provider": "shell", "section": "appearance", "key": "visualEcosystemCursor", "category": "Ecosystem", "group": "Visual Ecosystem", "label": "Cursor", "summary": "Sync Haku cursor.", "keywords": ["cursor", "mouse", "pointer", "theme", "ecosystem", "haku"], "defaultValue": true, "control": "switch", "dependsOn": [{"id": "shell.appearance.visualEcosystem", "equals": true, "behavior": "collapse"}]},
+    {"id": "system.appearance.gtkTheme", "provider": "system-appearance", "key": "gtkTheme", "category": "Ecosystem", "group": "GTK & Icons", "label": "GTK theme", "summary": "", "keywords": ["gtk", "theme", "nwg-look", "appearance", "manual"], "control": "choice", "resettable": false, "defaultValue": ""},
+    {"id": "system.appearance.iconTheme", "provider": "system-appearance", "key": "iconTheme", "category": "Ecosystem", "group": "GTK & Icons", "label": "Icon theme", "summary": "", "keywords": ["icons", "icon", "theme", "nwg-look", "appearance", "manual"], "control": "choice", "resettable": false, "defaultValue": ""},
+    {"id": "system.appearance.cursorTheme", "provider": "system-appearance", "key": "cursorTheme", "category": "Ecosystem", "group": "GTK & Icons", "label": "Cursor theme", "summary": "", "keywords": ["cursor", "mouse", "pointer", "theme", "nwg-look", "appearance", "manual"], "control": "choice", "resettable": false, "defaultValue": ""},
+    {"id": "system.appearance.cursorSize", "provider": "system-appearance", "key": "cursorSize", "category": "Ecosystem", "group": "GTK & Icons", "label": "Cursor size", "summary": "", "keywords": ["cursor", "mouse", "pointer", "size", "nwg-look"], "defaultValue": 24, "control": "number", "min": 16, "max": 64, "step": 4, "unit": "px", "resettable": true},
     {"id": "theme.accent", "provider": "theme-accent", "category": "Look", "group": "Theme", "label": "Accent color", "summary": "Pick a preset accent color, enter a hex value, or sample from screen. Disables wallpaper accent automatically.", "keywords": ["accent", "color", "hex", "highlight", "picker", "palette"], "control": "accent", "resettable": false, "defaultValue": ""},
     {"id": "radius", "provider": "shell", "section": "appearance", "key": "baseRadius", "category": "Look", "group": "Shape", "label": "Shell radius", "summary": "Round the corners of shell panels and controls.", "defaultValue": 12, "control": "number", "min": 0, "max": 24, "unit": "px"},
     {"id": "shell.roundedScreen.radius", "provider": "shell", "section": "roundedScreen", "key": "radius", "category": "Look", "group": "Rounded Screen", "label": "Screen corner radius", "summary": "Round the outer corners of the desktop frame.", "defaultValue": 20, "control": "number", "min": 0, "max": 24, "unit": "px"},
@@ -271,7 +278,7 @@ general.forEach(function(item) {
     else if (item.category === "Advanced") item.group = "Extra arguments"
 })
 // Theme Mode leads Look, followed by visual ecosystem, accent color, wallpaper accent and surface tone.
-var lookOrder = ["colorMode", "shell.appearance.visualEcosystem", "theme.accent", "ACCENT_COLOR_BASED_ON_WALLPAPER", "ACCENT_COLOR_MODE", "surface"]
+var lookOrder = ["colorMode", "theme.accent", "ACCENT_COLOR_BASED_ON_WALLPAPER", "ACCENT_COLOR_MODE", "surface"]
 // Preserve declared row order even on JavaScript engines with an unstable sort.
 var declaredOrder = descriptors.map(function(item) { return item.id })
 descriptors.sort(function(a, b) {
@@ -282,7 +289,7 @@ descriptors.sort(function(a, b) {
 // Order presentation groups independently of provider dispatch.
 function groups(category) {
     var names = descriptors.filter(function(d) { return d.category === category }).map(function(d) { return d.group }).filter(function(v, i, a) { return a.indexOf(v) === i })
-    var preferred = ({Look: ["Theme", "Shape", "Rounded Screen", "Typography"], Sound: ["Sound Effects"], Display: ["Night Light"], Shell: ["Layout", "Top Bar", "Notifications", "Navigation", "HakuMenu", "Action Layer", "App Bar", "Dockbar", "Cava Underbar", "Startup"], Agent: ["Trigger", "Repository", "LLM Storage", "Defaults", "GPU Offload", "Server & Hardware Guard"], Wallpaper: ["Folders & rotation", "Video playback", "Video preparation", "Browser"], "Power & Session": ["Keep Awake", "Idle timeline", "Idle policy", "Session Exit"], Capture: ["Folders", "Recorder"]})[category] || names
+    var preferred = ({Look: ["Theme", "Shape", "Rounded Screen", "Typography"], Ecosystem: ["Visual Ecosystem", "GTK & Icons"], Sound: ["Sound Effects"], Display: ["Night Light"], Shell: ["Layout", "Top Bar", "Notifications", "Navigation", "HakuMenu", "Action Layer", "App Bar", "Dockbar", "Cava Underbar", "Startup"], Agent: ["Trigger", "Repository", "LLM Storage", "Defaults", "GPU Offload", "Server & Hardware Guard"], Wallpaper: ["Folders & rotation", "Video playback", "Video preparation", "Browser"], "Power & Session": ["Keep Awake", "Idle timeline", "Idle policy", "Session Exit"], Capture: ["Folders", "Recorder"]})[category] || names
     return preferred.filter(function(name) { return names.includes(name) }).concat(names.filter(function(name) { return !preferred.includes(name) }))
 }
 

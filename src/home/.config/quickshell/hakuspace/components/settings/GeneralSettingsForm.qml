@@ -19,7 +19,12 @@ Column {
     spacing: Theme.spaceLg
     // Fontconfig stays demand-driven and uses the existing theme controller.
     function refreshFonts() { if (!fontList.running) { fontListError = ""; fontList.command = SettingsStore.themeCommand("list-fonts"); fontList.running = true } }
-    Component.onCompleted: if (descriptors.some(function(d) { return d.store === "theme" })) refreshFonts()
+    function refreshNeeded() {
+        if (descriptors.some(function(d) { return d.store === "theme" })) refreshFonts()
+        if (descriptors.some(function(d) { return d.provider === "system-appearance" })) SystemAppearanceStore.refresh()
+    }
+    Component.onCompleted: refreshNeeded()
+    onCategoryChanged: refreshNeeded()
     Process {
         id: fontList
         stdout: StdioCollector { id: fontOut }
@@ -50,28 +55,43 @@ Column {
             readonly property bool hasActionLayerPreview: descriptor.id === "shell.chrome.actionLayerAnimation"
             readonly property bool hasHakuMenuPreview: descriptor.id === "shell.chrome.hakuMenuAnimation"
             readonly property bool hasSidePreview: hasActionLayerPreview || hasHakuMenuPreview
+            readonly property bool isSwitch: descriptor.control === "switch"
+            readonly property bool highlighted: root.highlightedId === descriptor.id
             property alias control: control
             expanded: state.visible
             width: root.width
-            expandedHeight: Math.max(body.implicitHeight, previewLoader.active ? previewLoader.height : 0) + Theme.spaceMd * 2
-            radius: Theme.radius
-            color: root.highlightedId === descriptor.id ? Theme.hoverMuted : "transparent"
-            border.width: root.highlightedId === descriptor.id ? 1 : 0
-            border.color: Theme.accent
+            expandedHeight: Math.max(body.implicitHeight, previewLoader.active ? previewLoader.height : 0)
+            color: "transparent"
+            border.width: 0
             // Sliders debounce persistence; discrete controls commit immediately.
             function set(value, deferred) { SettingsCoordinator.set(descriptor.id, value, deferred) }
-            Column {
+            Rectangle {
+                visible: row.highlighted
+                anchors.fill: parent
+                anchors.margins: -Theme.spaceSm
+                radius: Theme.radius
+                color: Theme.hoverMuted
+                border.width: 1
+                border.color: Theme.accent
+            }
+            Item {
                 id: body
-                x: Theme.spaceMd
-                y: row.hasSidePreview ? Math.max(Theme.spaceMd, Math.round((row.expandedHeight - implicitHeight) / 2)) : Theme.spaceMd
-                width: Math.max(0, parent.width - x * 2 - (row.hasSidePreview ? previewLoader.width + Theme.spaceLg : 0))
-                spacing: Theme.spaceSm
-                Row {
-                    width: parent.width
-                    spacing: Theme.spaceSm
+                readonly property real resetSlotWidth: resetButton.visible ? resetButton.width + Theme.spaceSm : 0
+                readonly property real mainHeight: row.isSwitch
+                    ? Math.max(textColumn.implicitHeight, control.implicitHeight)
+                    : textColumn.implicitHeight + Theme.spaceSm + control.implicitHeight
+                x: 0
+                y: row.hasSidePreview ? Math.max(0, Math.round((row.expandedHeight - implicitHeight) / 2)) : 0
+                width: Math.max(0, parent.width - (row.hasSidePreview ? previewLoader.width + Theme.spaceLg : 0))
+                implicitHeight: mainHeight + (extraColumn.visible ? Theme.spaceSm + extraColumn.implicitHeight : 0)
+                Column {
+                    id: textColumn
+                    y: row.isSwitch ? Math.round((body.mainHeight - implicitHeight) / 2) : 0
+                    width: row.isSwitch ? Math.max(0, parent.width - control.width - Theme.spaceMd - body.resetSlotWidth) : parent.width
+                    spacing: row.isSwitch ? 2 : Theme.spaceSm
                     Text {
-                        width: Math.max(0, parent.width - (resetButton.visible ? resetButton.width + parent.spacing : 0))
-                        anchors.verticalCenter: parent.verticalCenter
+                        id: labelText
+                        width: row.isSwitch ? parent.width : Math.max(0, parent.width - body.resetSlotWidth)
                         text: row.descriptor.label
                         color: Theme.fg
                         font.family: Theme.fontFamily
@@ -79,45 +99,56 @@ Column {
                         font.weight: Font.DemiBold
                         wrapMode: Text.Wrap
                     }
-                    SettingsActionButton {
-                        id: resetButton
-                        property bool settingsNavItem: visible
-                        visible: row.descriptor.resettable === true && row.state.enabled && SettingsCoordinator.changed(row.descriptor.id)
-                        width: 28
-                        height: 24
-                        text: "\uf01e"
-                        fontSize: Math.max(10, Theme.fontSize - 1)
-                        idleColor: "transparent"
-                        activeFocusOnTab: visible
-                        focused: activeFocus
-                        Accessible.name: "Reset " + row.descriptor.label + " to default"
-                        Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
-                        onClicked: SettingsCoordinator.reset(row.descriptor.id)
-                        Keys.onReturnPressed: clicked()
-                        Keys.onSpacePressed: clicked()
-                        HoverHandler { id: resetHover }
-                        SettingsTooltip { target: resetButton; active: resetHover.hovered || resetButton.activeFocus; text: "Reset to default" }
-                    }
+                    Text { visible: !!text; width: parent.width; text: row.descriptor.summary || ""; color: Theme.fgDescription; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 1; wrapMode: Text.Wrap }
                 }
-                Text { visible: !!text; width: parent.width; text: row.descriptor.summary || ""; color: Theme.fgDescription; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 1; wrapMode: Text.Wrap }
+                SettingsActionButton {
+                    id: resetButton
+                    property bool settingsNavItem: visible
+                    visible: row.descriptor.resettable === true && row.state.enabled && SettingsCoordinator.changed(row.descriptor.id)
+                    x: row.isSwitch ? control.x - width - Theme.spaceSm : parent.width - width
+                    y: row.isSwitch ? Math.round((body.mainHeight - height) / 2) : Math.round((labelText.implicitHeight - height) / 2)
+                    width: 28
+                    height: 24
+                    text: "\uf01e"
+                    fontSize: Math.max(10, Theme.fontSize - 1)
+                    idleColor: "transparent"
+                    activeFocusOnTab: visible
+                    focused: activeFocus
+                    Accessible.name: "Reset " + row.descriptor.label + " to default"
+                    Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
+                    onClicked: SettingsCoordinator.reset(row.descriptor.id)
+                    Keys.onReturnPressed: clicked()
+                    Keys.onSpacePressed: clicked()
+                    HoverHandler { id: resetHover }
+                    SettingsTooltip { target: resetButton; active: resetHover.hovered || resetButton.activeFocus; text: "Reset to default" }
+                }
                 Loader {
                     id: control
-                    width: parent.width
+                    x: row.isSwitch ? parent.width - width : 0
+                    y: row.isSwitch ? Math.round((body.mainHeight - implicitHeight) / 2) : textColumn.implicitHeight + Theme.spaceSm
+                    width: row.isSwitch ? 64 : parent.width
                     enabled: row.state.enabled
                     opacity: enabled ? 1 : 0.45
-                    sourceComponent: row.descriptor.control === "accent" ? accent : row.descriptor.control === "switch" ? toggle : row.descriptor.control === "choice" ? (row.descriptor.provider !== "theme" && (row.descriptor.options || []).length <= 4 ? segmented : choice)
+                    sourceComponent: row.descriptor.control === "accent" ? accent : row.descriptor.control === "switch" ? toggle : row.descriptor.control === "choice" ? (row.descriptor.provider !== "theme" && row.descriptor.provider !== "system-appearance" && (row.descriptor.options || []).length <= 4 ? segmented : choice)
                         : row.descriptor.control === "number" ? number : row.descriptor.control === "integer" ? integerInput : row.descriptor.control === "duration" ? duration
                         : row.descriptor.control === "path" ? path : row.descriptor.control === "list" ? list : input
                 }
-                Text { visible: !!text; width: parent.width; text: row.state.reason; color: Theme.fgDescription; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 2; wrapMode: Text.Wrap }
-                SettingsActionButton { visible: row.state.action === "layout"; width: 190; height: 32; text: "Switch to Top Bar"; activeFocusOnTab: true; focused: activeFocus; onClicked: SettingsCoordinator.set("layout", "topbar"); Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked() }
+                Column {
+                    id: extraColumn
+                    visible: reasonText.visible || layoutButton.visible
+                    y: body.mainHeight + Theme.spaceSm
+                    width: parent.width
+                    spacing: Theme.spaceSm
+                    Text { id: reasonText; visible: !!text; width: parent.width; text: row.state.reason; color: Theme.fgDescription; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 2; wrapMode: Text.Wrap }
+                    SettingsActionButton { id: layoutButton; visible: row.state.action === "layout"; width: 190; height: 32; text: "Switch to Top Bar"; activeFocusOnTab: true; focused: activeFocus; onClicked: SettingsCoordinator.set("layout", "topbar"); Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked() }
+                }
             }
             Loader {
                 id: previewLoader
                 active: row.hasSidePreview && row.expanded
                 visible: active
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.spaceMd
+                anchors.rightMargin: 0
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(240, Math.max(176, Math.round(parent.width * 0.36)))
                 height: 124
@@ -152,12 +183,18 @@ Column {
             Component {
                 id: choice
                 SettingsChoiceRow {
-                    options: row.descriptor.provider === "theme" ? root.fontOptions : row.descriptor.options || []
+                    readonly property bool isFont: row.descriptor.provider === "theme"
+                    readonly property bool isSystemAppearance: row.descriptor.provider === "system-appearance"
+                    options: isFont ? root.fontOptions : isSystemAppearance ? SystemAppearanceStore.optionsFor(row.descriptor.key) : row.descriptor.options || []
                     value: row.value; shortcutTarget: root.shortcutTarget
-                    searchable: row.descriptor.provider === "theme"; loading: searchable && fontList.running
-                    statusMessage: searchable ? root.fontListError : ""
+                    searchable: isFont || isSystemAppearance
+                    loading: isFont ? fontList.running : isSystemAppearance ? SystemAppearanceStore.loading : false
+                    statusMessage: isFont ? root.fontListError : isSystemAppearance ? SystemAppearanceStore.listError : ""
                     Accessible.name: row.descriptor.label
-                    onRefreshRequested: root.refreshFonts()
+                    onRefreshRequested: {
+                        if (isFont) root.refreshFonts()
+                        else if (isSystemAppearance) SystemAppearanceStore.refresh()
+                    }
                     onChosen: value => row.set(value, false)
                 }
             }

@@ -47,6 +47,10 @@ QtObject {
     readonly property real floatingTooltipBorderDarkOpacity: 0.14
     readonly property real floatingTooltipBorderLightOpacity: 0.12
 
+    // Shared dropdown indicator policy tokens.
+    readonly property string dropdownArrowIcon: "\uf47e"
+    readonly property int dropdownArrowSizeDelta: 4
+
     // Fallback gap before generated theme overrides.
     readonly property int defaultGap: 4
 

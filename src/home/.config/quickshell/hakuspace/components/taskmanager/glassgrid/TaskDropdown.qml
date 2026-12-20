@@ -103,8 +103,10 @@ ComboBox {
     indicator: Label {
         x: root.width - width - root.padX + 2
         y: (root.height - height) / 2
-        text: root.popupOpen ? "▴" : "▾"
-        font.pixelSize: Theme.fontSize - 1
+        text: Theme.dropdownArrowIcon
+        font.family: Theme.dropdownArrowFontFamily
+        font.pixelSize: Theme.dropdownArrowPixelSize
+        rotation: root.popupOpen ? 0 : 180
         color: root.popupOpen ? Theme.accent : Theme.fgMuted
     }
 

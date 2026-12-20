@@ -79,13 +79,17 @@ PanelWindow {
     // Remember the content control when crossing back through the sidebar.
     property Item lastContentFocus: null
     property var contentFocus: ({})
+    property bool keyboardFocusPending: false
     onFocusedItemChanged: {
         var target = Navigation.owner(focusedItem)
         if (focusZoneIndex() === 2 && target) {
             lastContentFocus = target
             contentFocus[selectedCategory + "|" + Navigation.section(target, interior.currentPage)] = target
         }
-        revealFocus()
+        if (keyboardFocusPending) {
+            keyboardFocusPending = false
+            revealFocus()
+        }
     }
     readonly property bool navigationEnabled: panelOpen && interior.enabled && !confirmation && !confirmationDialog.visible && !shortcutHelp.visible && !sidebar.popupOpen && !(selectedCategory === "Advanced" && configPage && configPage.popupOpen)
         && !(focusedItem && focusedItem.inputMethodComposing === true)
@@ -150,6 +154,10 @@ PanelWindow {
             else if (modifiers === Qt.ControlModifier && [Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right].includes(event.key))
                 focusZone(event.key === Qt.Key_Up ? 0 : event.key === Qt.Key_Left ? 1 : 2)
             else if (modifiers === Qt.NoModifier && handleArrowNavigation(event)) return true
+            else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+                keyboardFocusPending = true
+                return false
+            }
             else if (modifiers === Qt.ControlModifier && event.key === Qt.Key_Tab)
                 selectDomain(sidebar.categories.indexOf(selectedCategory) + 1)
             else if (modifiers === (Qt.ControlModifier | Qt.ShiftModifier)
@@ -201,6 +209,7 @@ PanelWindow {
     // Focus movement is separate from activation and never dispatches page actions.
     function focusItem(item) {
         if (!item || !item.visible || !item.enabled || item.width <= 0 || item.height <= 0) return false
+        keyboardFocusPending = true
         item.forceActiveFocus(Qt.ShortcutFocusReason)
         return true
     }
@@ -607,7 +616,7 @@ PanelWindow {
             height: Math.max(0, root.targetBodyHeight - y)
             clip: true
             // Keep page objects alive so navigation never resets a draft or confirmation.
-            readonly property var currentPage: (["Look", "Agent", "Power & Session", "Capture"].includes(root.selectedCategory) ? generalPage
+            readonly property var currentPage: (["Look", "Ecosystem", "WM", "Agent", "Power & Session", "Capture"].includes(root.selectedCategory) ? generalPage
                 : root.selectedCategory === "Wi-Fi" ? wifiLoader.item
                 : root.selectedCategory === "Bluetooth" ? bluetoothLoader.item
                 : root.selectedCategory === "Sound" ? soundLoader.item
@@ -708,10 +717,18 @@ PanelWindow {
                     Loader {
                         id: generalLoader
                         anchors.fill: parent
-                        active: ["Look", "Agent", "Power & Session", "Capture"].includes(root.selectedCategory)
+                        active: ["Look", "Ecosystem", "WM", "Agent", "Power & Session", "Capture"].includes(root.selectedCategory)
                         sourceComponent: root.selectedCategory === "Agent" ? agentPageComponent
                             : root.selectedCategory === "Power & Session" ? sessionPageComponent
+                            : root.selectedCategory === "WM" ? wmPageComponent
                             : root.selectedCategory === "Capture" ? capturePageComponent : generalPageComponent
+                    }
+                    Component {
+                        id: wmPageComponent
+                        SettingsPages.WmSettingsPage {
+                            highlightedId: root.highlightedId
+                            shortcutTarget: shortcutKeys
+                        }
                     }
                     Component {
                         id: agentPageComponent

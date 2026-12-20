@@ -24,6 +24,7 @@ SettingsActionButton {
     property alias triggerIconColor: triggerContent.iconColor
     property alias triggerIconPixelSize: triggerContent.iconPixelSize
     property alias triggerTitlePixelSize: triggerContent.titlePixelSize
+    property alias triggerCenterTitle: triggerContent.centerTitle
     property alias triggerArrowColor: arrow.color
     property alias triggerArrowText: arrow.text
     property alias triggerArrowFontFamily: arrow.font.family
@@ -60,6 +61,9 @@ SettingsActionButton {
         return h
     }
     readonly property real maxPopupHeight: root.Window.window ? Math.min(320, Math.max(200, root.Window.window.height - Theme.spaceMd * 2)) : 320
+    property bool autoOpenAbove: false
+    property real availablePopupHeight: maxPopupHeight
+    readonly property bool effectiveOpensAbove: opensAbove || autoOpenAbove
     readonly property string previewValue: menu.opened && choices.currentIndex >= 0 && choices.currentIndex < visibleOptions.length
         ? String(visibleOptions[choices.currentIndex].value)
         : String(value !== undefined && value !== null ? value : "")
@@ -119,10 +123,42 @@ SettingsActionButton {
         }
         height: root.compactTrigger ? root.height : implicitHeight
         verticalAlignment: Text.AlignVCenter
-        text: "⌄"
+        text: Theme.dropdownArrowIcon
         color: Theme.fgDim
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSize - 1
+        font.family: Theme.dropdownArrowFontFamily
+        font.pixelSize: Theme.dropdownArrowPixelSize
+        rotation: root.opensAbove ? 0 : 180
+    }
+    function updatePopupPlacement() {
+        var desired = Math.max(root.optionRowHeight, root.visibleOptions.length * (root.optionRowHeight + choices.spacing) - choices.spacing + root.groupHeadersHeight)
+            + (root.searchable ? search.height + Theme.spaceSm : 0) + menu.padding * 2
+        var container = null
+        for (var p = root.parent; p; p = p.parent) {
+            if (p.contentY !== undefined && p.height > 0) {
+                container = p
+                break
+            }
+        }
+        if (!container && root.Window.window) container = root.Window.window.contentItem
+        if (!container) {
+            autoOpenAbove = false
+            availablePopupHeight = maxPopupHeight
+            return
+        }
+        var pt = root.mapToItem(container, 0, 0)
+        var margin = Theme.spaceSm + Theme.spaceMd
+        var spaceBelow = container.height - (pt.y + root.height) - margin
+        var spaceAbove = pt.y - margin
+        if (!root.opensAbove && spaceBelow < Math.min(root.maxPopupHeight, desired) && spaceAbove > spaceBelow) {
+            autoOpenAbove = true
+            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceAbove))
+        } else if (root.opensAbove) {
+            autoOpenAbove = false
+            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceAbove > 0 ? spaceAbove : root.maxPopupHeight))
+        } else {
+            autoOpenAbove = false
+            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceBelow > 0 ? spaceBelow : root.maxPopupHeight))
+        }
     }
     Popup {
         id: menu
@@ -130,7 +166,7 @@ SettingsActionButton {
         parent: root.popupParent || root
         x: 0
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-        transformOrigin: root.opensAbove ? Item.BottomLeft : Item.TopLeft
+        transformOrigin: root.effectiveOpensAbove ? Item.BottomLeft : Item.TopLeft
         enter: Transition {
             ParallelAnimation {
                 NumberAnimation { property: "opacity"; from: 0; to: 1; duration: HAnimation.fast; easing.type: Easing.OutCubic }
@@ -143,9 +179,9 @@ SettingsActionButton {
                 NumberAnimation { property: "scale"; to: root.popupFadeOnly ? 1 : 0.98; duration: root.popupFadeOnly ? 0 : 120; easing.type: Easing.OutCubic }
             }
         }
-        y: root.opensAbove ? -height - Theme.spaceSm : root.height + Theme.spaceSm
+        y: root.effectiveOpensAbove ? -height - Theme.spaceSm : root.height + Theme.spaceSm
         width: root.popupWidth
-        height: Math.min(root.maxPopupHeight, Math.max(root.optionRowHeight, root.visibleOptions.length * (root.optionRowHeight + choices.spacing) - choices.spacing + root.groupHeadersHeight)
+        height: Math.min(root.availablePopupHeight, Math.max(root.optionRowHeight, root.visibleOptions.length * (root.optionRowHeight + choices.spacing) - choices.spacing + root.groupHeadersHeight)
             + (root.searchable ? search.height + Theme.spaceSm : 0) + padding * 2)
         padding: Theme.spaceMd
         margins: Theme.spaceMd
@@ -154,6 +190,7 @@ SettingsActionButton {
         onAboutToShow: {
             hoverReady = false
             search.text = ""
+            root.updatePopupPlacement()
             root.refreshRequested()
             root.syncChoices()
         }
