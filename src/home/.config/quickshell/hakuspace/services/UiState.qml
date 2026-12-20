@@ -181,6 +181,7 @@ QtObject {
     signal hakuMenuReturnRequested(string screenName)
     property string hakuMenuQuery: ""
     property string hakuMenuSelectionLabel: ""
+    property bool hakuMenuPerformancePinned: false
     // Carry the requested domain until its Settings panel can select it.
     property string settingsGroup: ""
     // Wallpaper presentation shares one interaction owner and output.
@@ -476,6 +477,11 @@ QtObject {
         closeHakuMenu()
     }
 
+    // Toggle pin state for keeping HakuMenu open on the Performance tab when the pointer exits.
+    function toggleHakuMenuPerformancePinned() {
+        hakuMenuPerformancePinned = !hakuMenuPerformancePinned
+    }
+
     // Closes HakuMenu panel and resets query and selection state.
     function closeHakuMenu() {
         if (activePanel === "hakumenu") activePanel = ""
@@ -484,6 +490,7 @@ QtObject {
         hakuMenuScreenName = ""
         hakuMenuQuery = ""
         hakuMenuSelectionLabel = ""
+        hakuMenuPerformancePinned = false
         hakuMenuStyle = "topFlare"
         hakuMenuAnchorRect = null
         hakuMenuSource = ""
@@ -844,6 +851,7 @@ QtObject {
             hakuMenuScreenName = ""
             hakuMenuQuery = ""
             hakuMenuSelectionLabel = ""
+            hakuMenuPerformancePinned = false
             hakuMenuStyle = "topFlare"
             hakuMenuAnchorRect = null
             hakuMenuSource = ""

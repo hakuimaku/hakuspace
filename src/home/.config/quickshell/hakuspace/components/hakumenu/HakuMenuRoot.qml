@@ -315,7 +315,16 @@ FocusScope {
 
     Loader {
         id: controlLoader
-        anchors.fill: miniLoader
+        anchors {
+            top: tabs.bottom
+            left: parent.left
+            right: parent.right
+            bottom: parent.bottom
+            leftMargin: Theme.hakuMenuLeftPadding
+            rightMargin: Theme.hakuMenuRightPadding
+            bottomMargin: Theme.hakuMenuBottomPadding
+            topMargin: Theme.spaceSm + 8
+        }
         opacity: active ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: root.switchDuration; easing.bezierCurve: HAnimation.hakuMenuResizeCurve } }
         active: root.panelOpen && root.controlTab

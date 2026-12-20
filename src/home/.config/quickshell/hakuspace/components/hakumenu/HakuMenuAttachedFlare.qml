@@ -21,6 +21,7 @@ Item {
     property bool bottomAttached: false
     readonly property bool available: bottomAttached ? ScreenGeometry.bottomHostAvailable : ChromeLayout.statusBarMode
     readonly property string presentation: bottomAttached ? "bottomFlare" : "topFlare"
+    readonly property bool performancePinned: renderTab === "taskManager" && UiState.hakuMenuPerformancePinned
     readonly property real screenWidth: modelData ? modelData.width : 0
     readonly property real screenHeight: modelData ? modelData.height : 0
     readonly property bool panelOpen: !!modelData && available && UiState.activePanel === "hakumenu"
@@ -127,6 +128,7 @@ Item {
     Base.SafeZoneController {
         id: lifetime
         active: root.panelOpen
+        closeOnPointerExit: !root.performancePinned
         containsPoint: function(x, y) { return SafeZoneGeometry.containsAny(root.safeZones, x, y)
             || SafeZoneGeometry.contains(root.taskbarReturnRect, x, y) }
         onCloseRequested: UiState.closeHakuMenu()
@@ -203,7 +205,9 @@ Item {
         anchors { top: true; bottom: true; left: true; right: true }
         WlrLayershell.layer: ShellTransitionState.chromeOverlayLayer
         WlrLayershell.namespace: "hakuspace-hakumenu-content"
-        WlrLayershell.keyboardFocus: root.panelOpen && UiState.ownsInteraction("hakumenu", root.modelData.name) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: !root.panelOpen || !UiState.ownsInteraction("hakumenu", root.modelData.name)
+            ? WlrKeyboardFocus.None
+            : root.performancePinned ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
         exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
         color: "transparent"

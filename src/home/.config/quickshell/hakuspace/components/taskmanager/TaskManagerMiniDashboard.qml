@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import "../../services"
+import "../motion" as Motion
 import "glassgrid" as Glass
 import "TaskManagerLogic.js" as Logic
 import "TaskManagerGridGeometry.js" as GridGeometry
@@ -224,6 +225,52 @@ FocusScope {
 
             readonly property int slotSpacing: Theme.spaceMd
             readonly property real pillHeight: Math.max(36, (height - slotSpacing * 3) / 4)
+
+            Motion.MorphButton {
+                id: performancePinButton
+                objectName: "hakumenu-performance-pin-button"
+                z: 2
+                anchors {
+                    left: parent.left
+                    verticalCenter: leftHeaderLabel.verticalCenter
+                }
+                width: Math.min(28, Math.max(24, leftColumnHost.pillHeight - 6))
+                height: width
+                radius: height / 2
+                selected: UiState.hakuMenuPerformancePinned
+                idleColor: Theme.surfaceSubtle(1.75)
+                hoverColor: Theme.surfaceSubtle(1.35)
+                pressedColor: Theme.surfaceSubtle(1.2)
+                selectedColor: Theme.accent
+                foregroundColor: Theme.fgMuted
+                hoverForegroundColor: Theme.fg
+                pressedForegroundColor: Theme.fg
+                selectedForegroundColor: Theme.onAccentColor
+                hoverScaleDelta: 0.05
+                hoverXScaleDelta: 0
+                pressScaleDelta: 0.018
+                activeFocusOnTab: true
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: UiState.hakuMenuPerformancePinned ? "Unpin HakuMenu" : "Pin HakuMenu"
+                Accessible.checked: UiState.hakuMenuPerformancePinned
+                onClicked: UiState.toggleHakuMenuPerformancePinned()
+                Keys.onReturnPressed: clicked()
+                Keys.onSpacePressed: clicked()
+
+                Text {
+                    anchors.centerIn: parent
+                    text: Catalog.taskManagerIcons.pin
+                    color: performancePinButton.foreground
+                    font.family: Theme.iconFontFamily
+                    font.pixelSize: Theme.fontSize
+                    rotation: UiState.hakuMenuPerformancePinned ? 0 : 45
+                    Behavior on rotation {
+                        enabled: !root.reducedMotion
+                        NumberAnimation { duration: HAnimation.fast; easing.type: Easing.OutCubic }
+                    }
+                    Accessible.ignored: true
+                }
+            }
 
             Text {
                 id: leftHeaderLabel
