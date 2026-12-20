@@ -25,10 +25,11 @@ def contrast(first, second):
 
 
 def derive(seed):
-    """Preserve seed hue and saturation, adjusting only the required lightness."""
+    """Preserve seed hue and chroma, adjusting only the required lightness."""
     seed = seed.lower() if re.fullmatch(r"#[0-9a-fA-F]{6}", seed) else "#ffffff"
-    hue, lightness, saturation = colorsys.rgb_to_hls(
-        *(int(seed[index:index + 2], 16) / 255 for index in (1, 3, 5)))
+    channels = tuple(int(seed[index:index + 2], 16) / 255 for index in (1, 3, 5))
+    hue, lightness, saturation = colorsys.rgb_to_hls(*channels)
+    chroma = max(channels) - min(channels)
 
     def variant(surface, endpoint, minimum):
         """Find the closest passing lightness, including quantized RGB contrast."""
@@ -38,8 +39,11 @@ def derive(seed):
         result = "#ffffff" if endpoint else "#000000"
         for _ in range(24):
             candidate = (failing + passing) / 2
+            # Cap HLS saturation by original RGB chroma so near-black/near-white seeds do not gain vivid hue.
+            span = 1.0 - abs(2.0 * candidate - 1.0)
+            candidate_saturation = min(saturation, chroma / span) if span > 0 else 0.0
             color = "#%02x%02x%02x" % tuple(
-                round(value * 255) for value in colorsys.hls_to_rgb(hue, candidate, saturation))
+                round(value * 255) for value in colorsys.hls_to_rgb(hue, candidate, candidate_saturation))
             if contrast(color, surface) >= minimum:
                 passing, result = candidate, color
             else:
