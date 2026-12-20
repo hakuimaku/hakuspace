@@ -155,6 +155,7 @@ Full technical and developer documentation lives in `docs/` (Vietnamese translat
 ## Troubleshooting
 
 - **Hikai fails to start:** Check `~/.local/bin/haku_backend.sh --verify` or recover to Classic with `~/.local/bin/haku_backend.sh --recover`. Runtime logs are under `${XDG_RUNTIME_DIR}/hakuspace/`; install/update transcripts are under `log/`.
+- **Dark band on top edge when dragging Hyprland windows:** Caused by enabling `decoration.motion_blur` and `decoration.wobble` in [config.lua](src/home/.config/hypr/config/config.lua). Set both `enabled = false` to avoid it.
 - **Broken links or config issues:** Run `./doctor.sh` (read-only diagnostics) or `./rollback.sh` to restore a backup.
 - **Need help?** Open a GitHub issue or join [Discord](https://discord.gg/Juuun8sXsN).
 
