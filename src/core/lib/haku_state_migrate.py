@@ -49,6 +49,10 @@ RETIRED_FILES = (
     "[screen].rounded.enabled",
     "[screen].rounded.dynamic",
     "[theme].opaque.enabled",
+    "[theme].classic.visual-ecosystem",
+    "[theme].classic.visual-ecosystem-gtk",
+    "[theme].classic.visual-ecosystem-icons",
+    "[theme].classic.visual-ecosystem-cursor",
 )
 # Required user preferences once stored alongside disposable generated data.
 CACHED_STATE_KEYS = (("current_wallpaper", "desktop.wallpaper.current.json"),

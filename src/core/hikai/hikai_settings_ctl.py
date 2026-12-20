@@ -76,7 +76,7 @@ FIELDS = {
     'shell.appearance.workareaEdgeEmphasis': Scalar('shell.appearance.workareaEdgeEmphasis', True, (),
         'Shell edge border & shadow', 'Draw a subtle border and drop shadow where the shell meets the workarea.'),
     'shell.appearance.visualEcosystem': Scalar('shell.appearance.visualEcosystem', True, (),
-        'Visual ecosystem', 'Automatically apply HakuSpace GTK, icon, and cursor themes in Hikai.'),
+        'Visual ecosystem', 'Automatically apply HakuSpace GTK, icon, and cursor themes across Hikai and Classic.'),
     'shell.appearance.visualEcosystemGtk': Scalar('shell.appearance.visualEcosystemGtk', True, (),
         'Sync GTK theme', 'Automatically apply Hikaide GTK theme for Dark and Light mode.',
         dependencies=(('shell.appearance.visualEcosystem', True, 'collapse'),)),

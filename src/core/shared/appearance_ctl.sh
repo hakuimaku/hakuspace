@@ -138,20 +138,9 @@ load_hikai_settings_cache() {
     fi
 }
 
-# Read explicit per-backend visual ecosystem toggle; missing state defaults to enabled.
+# Read shared visual ecosystem toggle; missing state defaults to enabled.
 visual_ecosystem_enabled() {
-    local backend="${1:-$(effective_backend)}" state_file val
-    if [[ "$backend" == classic ]]; then
-        state_file="$(haku_state_path theme.classic.visual-ecosystem 2>/dev/null)" || return 0
-        if [[ -f "$state_file" ]]; then
-            read -r val < "$state_file" || val=1
-            case "${val,,}" in
-                0|false|off|no) return 1 ;;
-                *) return 0 ;;
-            esac
-        fi
-        return 0
-    fi
+    local val
     load_hikai_settings_cache
     if [[ -n "$_HIKAI_SETTINGS_CACHE" ]]; then
         val="$(jq -r 'if (.values.appearance.visualEcosystem | type) == "boolean" then .values.appearance.visualEcosystem else true end' <<< "$_HIKAI_SETTINGS_CACHE" 2>/dev/null || echo true)"
@@ -162,24 +151,9 @@ visual_ecosystem_enabled() {
 }
 
 visual_ecosystem_component_enabled() {
-    local component="$1" backend="${2:-$(effective_backend)}" state_file val key
-    if ! visual_ecosystem_enabled "$backend"; then
+    local component="$1" val key
+    if ! visual_ecosystem_enabled; then
         return 1
-    fi
-    if [[ "$backend" == classic ]]; then
-        case "$component" in
-            gtk|icons|cursor) key="theme.classic.visual-ecosystem-${component}" ;;
-            *) return 1 ;;
-        esac
-        state_file="$(haku_state_path "$key" 2>/dev/null)" || return 0
-        if [[ -f "$state_file" ]]; then
-            read -r val < "$state_file" || val=1
-            case "${val,,}" in
-                0|false|off|no) return 1 ;;
-                *) return 0 ;;
-            esac
-        fi
-        return 0
     fi
     case "$component" in
         gtk) key=visualEcosystemGtk ;;

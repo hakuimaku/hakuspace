@@ -7,8 +7,11 @@
 # all canonical theme mutation to the headless theme_ctl.sh backend.
 
 # shellcheck source=/dev/null
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "${HAKU_BIN_DIR:-$HOME/.local/bin}/haku_state.sh" || exit 1
 THEME_CTL="$HAKU_BIN_DIR/theme_ctl.sh"
+HIKAI_SETTINGS_CTL="$HAKU_BIN_DIR/hikai_settings_ctl.py"
+[[ -f "$HIKAI_SETTINGS_CTL" ]] || HIKAI_SETTINGS_CTL="$SCRIPT_DIR/../hikai/hikai_settings_ctl.py"
 
 pick_font_size() {
     local current choice size
@@ -75,74 +78,76 @@ pick_palette() {
     fi
 }
 
-visual_ecosystem_component_state() {
-    local component="$1" state_file val=1
-    state_file="$(haku_state_path "theme.classic.visual-ecosystem-${component}")" || return 1
-    if [[ -f "$state_file" ]]; then
-        read -r val < "$state_file" || val=1
-    fi
-    case "${val,,}" in
-        0|false|off|no) printf 'off\n' ;;
-        *) printf 'on\n' ;;
+visual_ecosystem_key() {
+    case "${1:-}" in
+        ""|master) printf 'visualEcosystem\n' ;;
+        gtk) printf 'visualEcosystemGtk\n' ;;
+        icons) printf 'visualEcosystemIcons\n' ;;
+        cursor) printf 'visualEcosystemCursor\n' ;;
+        *) return 1 ;;
     esac
+}
+
+read_visual_ecosystem_key() {
+    local key="$1" val=true
+    if [[ -f "$HIKAI_SETTINGS_CTL" ]]; then
+        val="$(python3 "$HIKAI_SETTINGS_CTL" read 2>/dev/null | jq -r --arg k "$key" 'if (.values.appearance[$k] | type) == "boolean" then .values.appearance[$k] else true end' 2>/dev/null || echo true)"
+    fi
+    if [[ "$val" == false ]]; then
+        printf 'off\n'
+    else
+        printf 'on\n'
+    fi
+}
+
+write_visual_ecosystem_key() {
+    local key="$1" next_bool="$2"
+    [[ -f "$HIKAI_SETTINGS_CTL" ]] || return 1
+    HAKUSPACE_HIKAI_SETTINGS_JSON="{\"appearance\":{\"${key}\":${next_bool}}}" \
+        python3 "$HIKAI_SETTINGS_CTL" write >/dev/null
+}
+
+visual_ecosystem_component_state() {
+    local key
+    key="$(visual_ecosystem_key "$1")" || return 1
+    read_visual_ecosystem_key "$key"
 }
 
 visual_ecosystem_state() {
-    local state_file val=1
-    state_file="$(haku_state_path theme.classic.visual-ecosystem)" || return 1
-    if [[ -f "$state_file" ]]; then
-        read -r val < "$state_file" || val=1
-    fi
-    case "${val,,}" in
-        0|false|off|no) printf 'off\n' ;;
-        *) printf 'on\n' ;;
-    esac
+    read_visual_ecosystem_key visualEcosystem
 }
 
 toggle_visual_ecosystem() {
-    local current next state_file tmp
+    local current next_bool
     current="$(visual_ecosystem_state)" || return 1
-    state_file="$(haku_state_path theme.classic.visual-ecosystem)" || return 1
-    mkdir -p "$(dirname -- "$state_file")" || return 1
     if [[ "$current" == on ]]; then
-        next=0
+        next_bool=false
     else
-        next=1
+        next_bool=true
     fi
-    tmp="$(mktemp "${state_file}.XXXXXX")" || return 1
-    if printf '%s\n' "$next" > "$tmp" && mv -f "$tmp" "$state_file"; then
-        if [[ "$next" == 1 && -f "$HAKU_BIN_DIR/appearance_ctl.sh" ]]; then
-            "$HAKU_BIN_DIR/appearance_ctl.sh" apply-mode light classic --force-managed || return 1
-            "$HAKU_BIN_DIR/appearance_ctl.sh" sync-accent || true
-        fi
-        return 0
+    write_visual_ecosystem_key visualEcosystem "$next_bool" || return 1
+    if [[ "$next_bool" == true && -f "$HAKU_BIN_DIR/appearance_ctl.sh" ]]; then
+        "$HAKU_BIN_DIR/appearance_ctl.sh" apply-mode light classic --force-managed || return 1
+        "$HAKU_BIN_DIR/appearance_ctl.sh" sync-accent || true
     fi
-    rm -f "$tmp"
-    return 1
 }
 
 toggle_visual_ecosystem_component() {
-    local component="$1" current next state_file tmp
-    current="$(visual_ecosystem_component_state "$component")" || return 1
-    state_file="$(haku_state_path "theme.classic.visual-ecosystem-${component}")" || return 1
-    mkdir -p "$(dirname -- "$state_file")" || return 1
+    local component="$1" key current next_bool
+    key="$(visual_ecosystem_key "$component")" || return 1
+    current="$(read_visual_ecosystem_key "$key")" || return 1
     if [[ "$current" == on ]]; then
-        next=0
+        next_bool=false
     else
-        next=1
+        next_bool=true
     fi
-    tmp="$(mktemp "${state_file}.XXXXXX")" || return 1
-    if printf '%s\n' "$next" > "$tmp" && mv -f "$tmp" "$state_file"; then
-        if [[ "$next" == 1 && "$(visual_ecosystem_state)" == on && -f "$HAKU_BIN_DIR/appearance_ctl.sh" ]]; then
-            "$HAKU_BIN_DIR/appearance_ctl.sh" apply-mode light classic --force-managed || return 1
-            if [[ "$component" == icons ]]; then
-                "$HAKU_BIN_DIR/appearance_ctl.sh" sync-accent || true
-            fi
+    write_visual_ecosystem_key "$key" "$next_bool" || return 1
+    if [[ "$next_bool" == true && "$(visual_ecosystem_state)" == on && -f "$HAKU_BIN_DIR/appearance_ctl.sh" ]]; then
+        "$HAKU_BIN_DIR/appearance_ctl.sh" apply-mode light classic --force-managed || return 1
+        if [[ "$component" == icons ]]; then
+            "$HAKU_BIN_DIR/appearance_ctl.sh" sync-accent || true
         fi
-        return 0
     fi
-    rm -f "$tmp"
-    return 1
 }
 
 pick_visual_ecosystem() {

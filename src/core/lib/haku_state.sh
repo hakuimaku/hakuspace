@@ -27,10 +27,6 @@ haku_state_path() {
         theme.appearance.env) name='[theme].appearance.env' ;;
         theme.classic.palette) name='[theme].classic.palette' ;;
         theme.classic.palette.effective) name='[theme].classic.palette.effective' ;;
-        theme.classic.visual-ecosystem) name='[theme].classic.visual-ecosystem' ;;
-        theme.classic.visual-ecosystem-gtk) name='[theme].classic.visual-ecosystem-gtk' ;;
-        theme.classic.visual-ecosystem-icons) name='[theme].classic.visual-ecosystem-icons' ;;
-        theme.classic.visual-ecosystem-cursor) name='[theme].classic.visual-ecosystem-cursor' ;;
         system.visual-sources.json) name='[system].visual-sources.json' ;;
         system.visual-reconcile.pending) name='[system].visual-reconcile.pending' ;;
         system.idle-inhibit.enabled) name='[system].idle-inhibit.enabled' ;;
