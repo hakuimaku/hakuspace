@@ -62,7 +62,7 @@ QtObject {
     readonly property bool workareaEdgeEnabled: ShellSettingsStore.workareaEdgeEmphasis
     readonly property int workareaBorderWidth: workareaEdgeEnabled ? Design.workareaBorderWidth : 0
     readonly property color workareaBorderColor: workareaEdgeEnabled
-        ? Qt.alpha(overlayInk, isLight ? Design.workareaBorderLightOpacity : Design.workareaBorderDarkOpacity)
+        ? (isLight ? Design.workareaBorderColorLight : Design.workareaBorderColorDark)
         : "transparent"
     readonly property color workareaShadowColor: workareaEdgeEnabled
         ? Qt.alpha(isLight ? Design.workareaShadowColorLight : Design.workareaShadowColorDark,
