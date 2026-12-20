@@ -86,6 +86,11 @@ FIELDS = {
     'shell.appearance.visualEcosystemCursor': Scalar('shell.appearance.visualEcosystemCursor', True, (),
         'Sync cursor theme', 'Automatically apply Haku cursor theme for Dark and Light mode.',
         dependencies=(('shell.appearance.visualEcosystem', True, 'collapse'),)),
+    'shell.appearance.hyprbarFollowColorMode': Scalar('shell.appearance.hyprbarFollowColorMode', True, (),
+        'Follow theme mode', 'Match Hyprbar colors to the active light or dark theme mode.'),
+    'shell.appearance.hyprbarColorMode': Scalar('shell.appearance.hyprbarColorMode', 'dark', ('dark', 'light'),
+        'Hyprbar color mode', 'Choose whether Hyprbar uses dark or light colors when not following theme mode.',
+        dependencies=(('shell.appearance.hyprbarFollowColorMode', False, 'collapse'),)),
     'shell.sound.enabled': Scalar('shell.sound.enabled', True, (),
         'Sound effects', 'Play futuristic audio feedback for shell interactions and system events.'),
     'shell.sound.volume': Scalar('shell.sound.volume', 70, (0, 100, 1),
@@ -167,7 +172,7 @@ FIELDS = {
 
 # Preserve the historical document key order as well as the values.
 def schema_defaults():
-    values = {"version": 19, "chrome": {"statusEdge": "top"}}
+    values = {"version": 20, "chrome": {"statusEdge": "top"}}
     for setting_id, field in FIELDS.items():
         _, section, key = setting_id.split(".")
         values.setdefault(section, {})[key] = field.default
@@ -269,7 +274,7 @@ def validate(values, partial=False):
         raise ValueError("expected a shell settings object with known fields")
     if not partial and set(values) != set(DEFAULTS):
         raise ValueError("missing shell settings fields")
-    if "version" in values and (type(values["version"]) is not int or values["version"] != 19):
+    if "version" in values and (type(values["version"]) is not int or values["version"] != 20):
         raise ValueError("unsupported schema version")
     for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"):
         if section not in values:
@@ -468,6 +473,17 @@ def migrate(values):
                 if key not in values["appearance"] or type(current) is not bool:
                     values["appearance"][key] = DEFAULTS["appearance"][key]
         values["version"] = 19
+        return migrate(values)[0], True
+    if type(original_version) is int and original_version == 19:
+        values = copy.deepcopy(values)
+        if type(values.get("appearance")) is dict:
+            follow = values["appearance"].get("hyprbarFollowColorMode")
+            if "hyprbarFollowColorMode" not in values["appearance"] or type(follow) is not bool:
+                values["appearance"]["hyprbarFollowColorMode"] = DEFAULTS["appearance"]["hyprbarFollowColorMode"]
+            mode = values["appearance"].get("hyprbarColorMode")
+            if "hyprbarColorMode" not in values["appearance"] or mode not in ("dark", "light"):
+                values["appearance"]["hyprbarColorMode"] = DEFAULTS["appearance"]["hyprbarColorMode"]
+        values["version"] = 20
         return validate(values), True
     return validate(values), False
 
