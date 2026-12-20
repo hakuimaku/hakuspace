@@ -51,8 +51,8 @@ Row {
             anchors.right: parent.right
             anchors.top: parent.top
             width: 6; height: 6; radius: 3
-            color: Theme.onAccentColor
-            visible: root.compact && root.hasNotifications
+            color: Theme.danger
+            visible: root.hasNotifications
         }
         onClicked: {
             if (!NotificationStore._started) return
