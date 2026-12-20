@@ -118,6 +118,172 @@ def apply(gtk_theme, icon_theme, mode, gtk_directory):
                 os.replace(staged, path)
 
 
+def _read_cursor_env(config):
+    """Read XCURSOR_THEME and XCURSOR_SIZE from environment.d fallback."""
+    env_path = config / "environment.d/90-hakuspace-cursor.conf"
+    theme = ""
+    size = None
+    if env_path.is_file() and not env_path.is_symlink():
+        try:
+            for line in env_path.read_text().splitlines():
+                if line.startswith("XCURSOR_THEME="):
+                    val = line.split("=", 1)[1].strip()
+                    if val and "\n" not in val and "\r" not in val:
+                        theme = val
+                elif line.startswith("XCURSOR_SIZE="):
+                    raw = line.split("=", 1)[1].strip()
+                    if re.fullmatch(r"[1-9][0-9]*", raw):
+                        size = int(raw)
+        except OSError:
+            pass
+    return theme, size
+
+
+def _gsettings_get(key):
+    try:
+        output = subprocess.run(
+            ["gsettings", "get", "org.gnome.desktop.interface", key],
+            capture_output=True, text=True, timeout=5, check=True,
+        )
+        return output.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _unique_roots(paths):
+    seen = set()
+    roots = []
+    for path in paths:
+        key = str(path)
+        if key not in seen:
+            seen.add(key)
+            roots.append(path)
+    return roots
+
+
+def list_gtk_themes():
+    xdg_data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    roots = _unique_roots((
+        Path.home() / ".themes",
+        xdg_data / "themes",
+        Path("/usr/local/share/themes"),
+        Path("/usr/share/themes"),
+    ))
+    found = {}
+    for root in roots:
+        if not root.is_dir():
+            continue
+        try:
+            entries = list(root.iterdir())
+        except OSError:
+            continue
+        for entry in entries:
+            name = entry.name
+            if name.startswith(".") or not entry.is_dir():
+                continue
+            if any((entry / marker).exists() for marker in ("gtk-3.0", "gtk-4.0", "index.theme")):
+                found.setdefault(name, name)
+    return sorted(found.values(), key=str.casefold)
+
+
+def _icon_roots():
+    xdg_data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    return _unique_roots((
+        Path.home() / ".icons",
+        xdg_data / "icons",
+        Path("/usr/local/share/icons"),
+        Path("/usr/share/icons"),
+    ))
+
+
+def list_icon_and_cursor_themes():
+    icons = {}
+    cursors = {}
+    for root in _icon_roots():
+        if not root.is_dir():
+            continue
+        try:
+            entries = list(root.iterdir())
+        except OSError:
+            continue
+        for entry in entries:
+            name = entry.name
+            if name.startswith(".") or name == "default" or not entry.is_dir():
+                continue
+            if (entry / "cursors").is_dir():
+                cursors.setdefault(name, name)
+            if name == "hicolor":
+                continue
+            index = entry / "index.theme"
+            if index.is_file():
+                parser = configparser.ConfigParser(interpolation=None)
+                try:
+                    parser.read(index)
+                    dirs = parser.get("Icon Theme", "Directories", fallback="").strip()
+                    if dirs:
+                        icons.setdefault(name, name)
+                except (OSError, configparser.Error):
+                    continue
+    return (
+        sorted(icons.values(), key=str.casefold),
+        sorted(cursors.values(), key=str.casefold),
+    )
+
+
+def inspect_appearance():
+    """Return current and installed GTK, icon, and cursor themes and cursor size."""
+    config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    current = current_themes(strict=False)
+    native = configparser.ConfigParser(interpolation=None)
+    try:
+        native.read(config / "gtk-3.0/settings.ini")
+    except (OSError, configparser.Error):
+        native.clear()
+    env_cursor, env_size = _read_cursor_env(config)
+
+    cursor_theme = ""
+    raw_cursor = _gsettings_get("cursor-theme")
+    if raw_cursor:
+        try:
+            selected = ast.literal_eval(raw_cursor)
+            if isinstance(selected, str) and "\n" not in selected and "\r" not in selected:
+                cursor_theme = selected
+        except (ValueError, SyntaxError):
+            pass
+    if not cursor_theme:
+        ini_cursor = native.get("Settings", "gtk-cursor-theme-name", fallback="")
+        if "\n" not in ini_cursor and "\r" not in ini_cursor:
+            cursor_theme = ini_cursor
+    if not cursor_theme:
+        cursor_theme = env_cursor
+
+    cursor_size = None
+    raw_size = _gsettings_get("cursor-size")
+    if raw_size:
+        match = re.search(r"([1-9][0-9]*)", raw_size)
+        if match:
+            cursor_size = int(match.group(1))
+    if cursor_size is None:
+        raw_ini_size = native.get("Settings", "gtk-cursor-theme-size", fallback="").strip()
+        if re.fullmatch(r"[1-9][0-9]*", raw_ini_size):
+            cursor_size = int(raw_ini_size)
+    if cursor_size is None:
+        cursor_size = env_size if env_size is not None else 24
+
+    current["cursor"] = cursor_theme
+    current["cursorSize"] = cursor_size
+    gtk_list = list_gtk_themes()
+    icon_list, cursor_list = list_icon_and_cursor_themes()
+    return {
+        "current": current,
+        "available": {
+            "gtk": gtk_list,
+            "icons": icon_list,
+            "cursors": cursor_list,
+        },
+    }
+
+
 def apply_cursor(cursor_theme, cursor_size):
     """Update GTK 3/4 cursor theme and size in native settings.ini."""
     if not cursor_theme or "\n" in cursor_theme or "\r" in cursor_theme:
@@ -141,11 +307,13 @@ if __name__ == "__main__":
     try:
         if sys.argv[1:] in (["current"], ["current", "--strict"]):
             print(json.dumps(current_themes(strict=sys.argv[1:] == ["current", "--strict"])))
+        elif sys.argv[1:] == ["inspect"]:
+            print(json.dumps(inspect_appearance()))
         elif len(sys.argv) == 4 and sys.argv[1] == "cursor":
             apply_cursor(sys.argv[2], sys.argv[3])
         elif len(sys.argv) == 5:
             apply(*sys.argv[1:])
         else:
-            raise ValueError("usage: appearance_settings.py current [--strict] | cursor THEME SIZE | GTK_THEME ICON_THEME dark|light GTK_DIRECTORY")
+            raise ValueError("usage: appearance_settings.py current [--strict] | inspect | cursor THEME SIZE | GTK_THEME ICON_THEME dark|light GTK_DIRECTORY")
     except (OSError, ValueError) as error:
         sys.exit(str(error))

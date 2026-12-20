@@ -59,12 +59,13 @@ if [[ -f "$(haku_state_path shell.backend)" ]]; then
 fi
 
 resolve_cursor_for_styles() {
-    local conf="${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/90-hakuspace-cursor.conf" line val=""
+    local conf="${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/90-hakuspace-cursor.conf" line val="" size_val=""
     if [[ -f "$conf" && ! -L "$conf" ]]; then
         while IFS= read -r line; do
             if [[ "$line" == XCURSOR_THEME=* ]]; then
                 val="${line#XCURSOR_THEME=}"
-                break
+            elif [[ "$line" == XCURSOR_SIZE=* ]]; then
+                size_val="${line#XCURSOR_SIZE=}"
             fi
         done < "$conf"
     fi
@@ -78,7 +79,7 @@ resolve_cursor_for_styles() {
     CLASSIC_CURSOR_THEME="$(appearance_cursor_theme_for_mode light classic "$val")"
     [[ "$HIKAI_CURSOR_THEME" =~ ^[a-zA-Z0-9_.-]+$ ]] || HIKAI_CURSOR_THEME="Haku-Dark"
     [[ "$CLASSIC_CURSOR_THEME" =~ ^[a-zA-Z0-9_.-]+$ ]] || CLASSIC_CURSOR_THEME="Cassettsor"
-    CURSOR_SIZE="${HAKU_CURSOR_SIZE:-24}"
+    CURSOR_SIZE="${size_val:-${HAKU_CURSOR_SIZE:-24}}"
     [[ "$CURSOR_SIZE" =~ ^[1-9][0-9]*$ ]] || CURSOR_SIZE=24
 }
 resolve_cursor_for_styles
