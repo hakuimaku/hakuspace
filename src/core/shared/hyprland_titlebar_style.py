@@ -95,7 +95,7 @@ def theme_values():
 def design_tokens(text):
     # Read only literal shared tokens. QML expressions and fonts are never executed or interpolated as code.
     return dict(re.findall(
-        r'^\s*readonly property (?:color|int) (\w+):\s*("(?:#[0-9a-fA-F]{6})"|\d+)\s*$',
+        r'^\s*readonly property (?:color|int) (\w+):\s*("(?:#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?)"|\d+)\s*$',
         text, re.MULTILINE,
     ))
 
@@ -110,7 +110,9 @@ def hikai_style(size, accents):
     tokens = design_tokens(design_path().read_text(encoding="utf-8"))
 
     def color(name):
-        return tokens[name + polarity].strip('"')
+        value = tokens[name + polarity].strip('"')
+        # QML 8-digit hex colors are #AARRGGBB; Hyprland rgba() expects #RRGGBBAA.
+        return f"#{value[3:]}{value[1:3]}" if len(value) == 9 else value
 
     def dimension(name):
         return int(tokens[name])
@@ -125,7 +127,7 @@ def hikai_style(size, accents):
         "profile": f"hikai-{mode}-{appearance['surfaceTone']}",
         "height": bar_height, "radius": radius, "border": dimension("defaultBorderWidth"),
         "active": color("surface" + tone), "inactive": color("hover" + tone),
-        "title_active": accents[mode], "title_inactive": color("overlayInk"),
+        "title_active": color("overlayInk"), "title_inactive": color("fgMuted"),
         "frame_active": accents[mode], "frame_inactive": color("hover" + tone),
         "button": "#00000000",
         "button_close": tokens["windowCloseColor"].strip('"'),
