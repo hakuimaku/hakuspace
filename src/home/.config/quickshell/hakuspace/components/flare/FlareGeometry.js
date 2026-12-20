@@ -112,97 +112,12 @@ function needsRetarget(prev, next, eps) {
     return Math.abs(pStart - nStart) > e || Math.abs(pEnd - nEnd) > e;
 }
 
-function fmt(n) {
-    return String(Math.round(n * 100) / 100);
-}
-
-// Build unified closed fill path and open workarea-edge stroke path for FlareSurface.
-function buildPaths(spec) {
-    if (!spec) return { fillPath: "", strokePath: "" };
-    var start = finite(spec.start, 0);
-    var end = finite(spec.end, start);
-    var w = Math.max(0, end - start);
-    var h = Math.max(0, finite(spec.height, 0));
-    if (w <= 0.01 || h <= 0.01) return { fillPath: "", strokePath: "" };
-
-    var seam = Math.max(0, finite(spec.seamOverlap, 2));
-    var offsetX = finite(spec.offsetX, 0);
-    var sx = start - offsetX;
-    var ex = end - offsetX;
-
-    var eS = clamp(finite(spec.earStart, 0), 0, h);
-    var eE = clamp(finite(spec.earEnd, 0), 0, h);
-    var fS = clamp(finite(spec.footStart, 0), 0, w / 2);
-    var fE = clamp(finite(spec.footEnd, 0), 0, w / 2);
-    var hugLeft = fS > 0.01;
-    var hugRight = fE > 0.01;
-
-    var bS = hugLeft ? 0 : clamp(finite(spec.bottomStart, 0), 0, Math.min(h - eS, w / 2));
-    var bE = hugRight ? 0 : clamp(finite(spec.bottomEnd, 0), 0, Math.min(h - eE, w / 2));
-    var leftInset = hugLeft ? fS : bS;
-    var rightInset = hugRight ? fE : bE;
-    if (leftInset + rightInset > w) {
-        var scale = w / Math.max(0.01, leftInset + rightInset);
-        if (hugLeft) fS *= scale; else bS *= scale;
-        if (hugRight) fE *= scale; else bE *= scale;
-        leftInset *= scale;
-        rightInset *= scale;
-    }
-
-    var strokeStart;
-    var contour = [];
-    if (hugLeft) {
-        strokeStart = fmt(sx) + " " + fmt(h + fS);
-        contour.push("A " + fmt(fS) + " " + fmt(fS) + " 0 0 1 " + fmt(sx + fS) + " " + fmt(h));
-    } else {
-        if (eS > 0.01) {
-            strokeStart = fmt(sx - eS) + " 0";
-            contour.push("A " + fmt(eS) + " " + fmt(eS) + " 0 0 1 " + fmt(sx) + " " + fmt(eS));
-        } else {
-            strokeStart = fmt(sx) + " 0";
-        }
-        contour.push("L " + fmt(sx) + " " + fmt(h - bS));
-        if (bS > 0.01) {
-            contour.push("A " + fmt(bS) + " " + fmt(bS) + " 0 0 0 " + fmt(sx + bS) + " " + fmt(h));
-        }
-    }
-
-    contour.push("L " + fmt(ex - rightInset) + " " + fmt(h));
-
-    if (hugRight) {
-        contour.push("A " + fmt(fE) + " " + fmt(fE) + " 0 0 1 " + fmt(ex) + " " + fmt(h + fE));
-    } else {
-        if (bE > 0.01) {
-            contour.push("A " + fmt(bE) + " " + fmt(bE) + " 0 0 0 " + fmt(ex) + " " + fmt(h - bE));
-        }
-        contour.push("L " + fmt(ex) + " " + fmt(eE));
-        if (eE > 0.01) {
-            contour.push("A " + fmt(eE) + " " + fmt(eE) + " 0 0 1 " + fmt(ex + eE) + " 0");
-        }
-    }
-
-    var contourStr = contour.join(" ");
-    var strokePath = "M " + strokeStart + " " + contourStr;
-
-    var yTop = -seam;
-    var fillPrefix = hugLeft
-        ? "M " + fmt(sx - seam) + " " + fmt(yTop) + " L " + fmt(sx - seam) + " " + fmt(h + fS) + " L " + strokeStart
-        : "M " + fmt(sx - eS) + " " + fmt(yTop) + " L " + strokeStart;
-    var fillSuffix = hugRight
-        ? " L " + fmt(ex + seam) + " " + fmt(h + fE) + " L " + fmt(ex + seam) + " " + fmt(yTop) + " Z"
-        : " L " + fmt(ex + eE) + " " + fmt(yTop) + " Z";
-    var fillPath = fillPrefix + " " + contourStr + fillSuffix;
-
-    return { fillPath: fillPath, strokePath: strokePath };
-}
-
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         resolveSpan: resolveSpan,
         hugFactors: hugFactors,
         pieces: pieces,
         durations: durations,
-        needsRetarget: needsRetarget,
-        buildPaths: buildPaths
+        needsRetarget: needsRetarget
     };
 }

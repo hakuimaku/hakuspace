@@ -18,7 +18,6 @@ Item {
     property real bottomStartRadiusOverride: -1
     property real bottomEndRadiusOverride: -1
     property color surfaceColor: Theme.surface
-    property bool edgeEmphasis: Theme.workareaEdgeEnabled
     // Cover the antialiased join at fractional body coordinates without moving the outer curve.
     readonly property real seamOverlap: 2
 
@@ -47,98 +46,15 @@ Item {
 
     property var factors: FG.hugFactors(start, end, {bounds: bounds, rf: rf})
     property var p: FG.pieces({start: start, end: end, height: currentHeight, kS: factors.kS, kE: factors.kE}, {r: r, rf: rf})
-    readonly property real footStartRadius: rf * p.footStart.scale
-    readonly property real footEndRadius: rf * p.footEnd.scale
-    readonly property real maxFoot: Math.max(footStartRadius, footEndRadius)
-    readonly property real shadowPad: edgeEmphasis ? 10 : 0
-    readonly property real localOriginX: start - earStartRadius - shadowPad
-    readonly property real localBoxW: Math.max(0, (end - start) + earStartRadius + earEndRadius + shadowPad * 2)
-    readonly property real localBoxH: Math.max(0, currentHeight + maxFoot + shadowPad)
-    readonly property color sc: Theme.workareaShadowColor
-    readonly property bool showEdge: edgeEmphasis && paths.strokePath !== ""
-    readonly property var paths: FG.buildPaths({
-        start: start,
-        end: end,
-        height: currentHeight,
-        earStart: earStartRadius,
-        earEnd: earEndRadius,
-        bottomStart: bottomStartRadius,
-        bottomEnd: bottomEndRadius,
-        footStart: footStartRadius,
-        footEnd: footEndRadius,
-        seamOverlap: seamOverlap,
-        offsetX: localOriginX
-    })
-
-    // Unified silhouette fill with zero-FBO layered vector shadow, mirrored around the attachment edge.
-    Item {
-        z: 0
-        transform: Scale { yScale: root.bottomAttached ? -1 : 1 }
-
-        // Clipped at y = 0 so outer shadow strokes never bleed backward onto the attached bar.
-        Item {
-            visible: root.showEdge && root.localBoxW > 0 && root.localBoxH > 0
-            x: root.localOriginX
-            y: 0
-            width: root.localBoxW
-            height: root.localBoxH
-            clip: true
-
-            Shape {
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    fillColor: "transparent"
-                    strokeColor: Qt.alpha(root.sc, root.sc.a * 0.14)
-                    strokeWidth: 16
-                    capStyle: ShapePath.FlatCap
-                    joinStyle: ShapePath.RoundJoin
-                    PathSvg { path: root.paths.strokePath }
-                }
-                ShapePath {
-                    fillColor: "transparent"
-                    strokeColor: Qt.alpha(root.sc, root.sc.a * 0.24)
-                    strokeWidth: 9
-                    capStyle: ShapePath.FlatCap
-                    joinStyle: ShapePath.RoundJoin
-                    PathSvg { path: root.paths.strokePath }
-                }
-                ShapePath {
-                    fillColor: "transparent"
-                    strokeColor: Qt.alpha(root.sc, root.sc.a * 0.36)
-                    strokeWidth: 4
-                    capStyle: ShapePath.FlatCap
-                    joinStyle: ShapePath.RoundJoin
-                    PathSvg { path: root.paths.strokePath }
-                }
-            }
-        }
-
-        // Opaque vector fill covers the inner half of the shadow strokes cleanly.
-        Shape {
-            x: root.localOriginX
-            y: 0
-            width: root.localBoxW
-            height: Math.max(0, root.currentHeight + root.maxFoot)
-            preferredRendererType: Shape.CurveRenderer
-            visible: root.paths.fillPath !== ""
-            ShapePath {
-                fillColor: root.surfaceColor
-                strokeColor: "transparent"
-                PathSvg { path: root.paths.fillPath }
-            }
-        }
-    }
 
     // Central chassis container clipping hosted content and rounding bottom corners.
     Rectangle {
         id: body
-        z: 1
         x: root.start
         y: root.bottomAttached ? -root.currentHeight : 0
         width: Math.max(0, root.end - root.start)
         height: root.currentHeight
-        color: "transparent"
+        color: root.surfaceColor
         topLeftRadius: root.bottomAttached ? root.bottomStartRadius : 0
         topRightRadius: root.bottomAttached ? root.bottomEndRadius : 0
         bottomLeftRadius: root.bottomAttached ? 0 : root.bottomStartRadius
@@ -146,26 +62,84 @@ Item {
         clip: true
     }
 
-    // Open hairline stroke tracing only the contour that touches the workarea.
+    // Reflect only the seam, ears and feet around the attachment edge.
     Item {
-        z: 2
         transform: Scale { yScale: root.bottomAttached ? -1 : 1 }
-        visible: root.showEdge && Theme.workareaBorderWidth > 0
+        // Overdraw only the attachment edge to close antialiased seams between layer surfaces.
+        Rectangle {
+            x: root.start
+            y: -root.seamOverlap
+            width: Math.max(0, root.end - root.start)
+            height: root.seamOverlap + Math.min(root.seamOverlap, root.currentHeight)
+            color: root.surfaceColor
+            visible: root.currentHeight > 0
+        }
 
+        // Left flare ear curve smoothly joining chassis top edge to the ceiling bar.
         Shape {
-            x: root.localOriginX
+            id: leftEar
+            readonly property real er: root.earStartRadius
+            x: root.start - er
             y: 0
-            width: root.localBoxW
-            height: Math.max(0, root.currentHeight + root.maxFoot)
+            width: er + root.seamOverlap
+            height: er
             preferredRendererType: Shape.CurveRenderer
+            visible: er > 0.01
             ShapePath {
-                fillColor: "transparent"
-                strokeColor: Theme.workareaBorderColor
-                strokeWidth: Theme.workareaBorderWidth
-                capStyle: ShapePath.FlatCap
-                joinStyle: ShapePath.RoundJoin
-                PathSvg { path: root.paths.strokePath }
+                fillColor: root.surfaceColor
+                strokeColor: "transparent"
+                PathSvg {
+                    path: "M 0 " + (-root.seamOverlap) + " L " + (leftEar.er + root.seamOverlap) + " " + (-root.seamOverlap) + " "
+                          + "L " + (leftEar.er + root.seamOverlap) + " " + leftEar.er + " "
+                          + "L " + leftEar.er + " " + leftEar.er + " "
+                          + "A " + leftEar.er + " " + leftEar.er + " 0 0 0 0 0 Z"
+                }
             }
+        }
+
+        // Right flare ear curve smoothly joining chassis top edge to the ceiling bar.
+        Shape {
+            id: rightEar
+            readonly property real er: root.earEndRadius
+            x: root.end - root.seamOverlap
+            y: 0
+            width: er + root.seamOverlap
+            height: er
+            preferredRendererType: Shape.CurveRenderer
+            visible: er > 0.01
+            ShapePath {
+                fillColor: root.surfaceColor
+                strokeColor: "transparent"
+                PathSvg {
+                    path: "M 0 " + (-root.seamOverlap) + " L " + (rightEar.er + root.seamOverlap) + " " + (-root.seamOverlap) + " "
+                          + "L " + (rightEar.er + root.seamOverlap) + " 0 "
+                          + "A " + rightEar.er + " " + rightEar.er + " 0 0 0 "
+                          + root.seamOverlap + " " + rightEar.er + " "
+                          + "L 0 " + rightEar.er + " Z"
+                }
+            }
+        }
+
+        // Left foot flare curve rounding into the chassis bottom corner.
+        Shape {
+            x: p.footStart.u; y: p.footStart.v
+            width: rf; height: rf
+            preferredRendererType: Shape.CurveRenderer
+            transformOrigin: Item.TopLeft
+            scale: p.footStart.scale
+            visible: scale > 0
+            ShapePath { fillColor: root.surfaceColor; strokeColor: "transparent"; PathSvg { path: "M 0 0 L " + rf + " 0 A " + rf + " " + rf + " 0 0 0 0 " + rf + " Z" } }
+        }
+
+        // Right foot flare curve rounding into the chassis bottom corner.
+        Shape {
+            x: p.footEnd.u; y: p.footEnd.v
+            width: rf; height: rf
+            preferredRendererType: Shape.CurveRenderer
+            transformOrigin: Item.TopRight
+            scale: p.footEnd.scale
+            visible: scale > 0
+            ShapePath { fillColor: root.surfaceColor; strokeColor: "transparent"; PathSvg { path: "M 0 0 L " + rf + " 0 L " + rf + " " + rf + " A " + rf + " " + rf + " 0 0 0 0 0 Z" } }
         }
     }
 }
