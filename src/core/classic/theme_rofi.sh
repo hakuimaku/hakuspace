@@ -75,6 +75,18 @@ pick_palette() {
     fi
 }
 
+visual_ecosystem_component_state() {
+    local component="$1" state_file val=1
+    state_file="$(haku_state_path "theme.classic.visual-ecosystem-${component}")" || return 1
+    if [[ -f "$state_file" ]]; then
+        read -r val < "$state_file" || val=1
+    fi
+    case "${val,,}" in
+        0|false|off|no) printf 'off\n' ;;
+        *) printf 'on\n' ;;
+    esac
+}
+
 visual_ecosystem_state() {
     local state_file val=1
     state_file="$(haku_state_path theme.classic.visual-ecosystem)" || return 1
@@ -100,13 +112,62 @@ toggle_visual_ecosystem() {
     tmp="$(mktemp "${state_file}.XXXXXX")" || return 1
     if printf '%s\n' "$next" > "$tmp" && mv -f "$tmp" "$state_file"; then
         if [[ "$next" == 1 && -f "$HAKU_BIN_DIR/appearance_ctl.sh" ]]; then
-            "$HAKU_BIN_DIR/appearance_ctl.sh" apply-mode light classic || return 1
+            "$HAKU_BIN_DIR/appearance_ctl.sh" apply-mode light classic --force-managed || return 1
             "$HAKU_BIN_DIR/appearance_ctl.sh" sync-accent || true
         fi
         return 0
     fi
     rm -f "$tmp"
     return 1
+}
+
+toggle_visual_ecosystem_component() {
+    local component="$1" current next state_file tmp
+    current="$(visual_ecosystem_component_state "$component")" || return 1
+    state_file="$(haku_state_path "theme.classic.visual-ecosystem-${component}")" || return 1
+    mkdir -p "$(dirname -- "$state_file")" || return 1
+    if [[ "$current" == on ]]; then
+        next=0
+    else
+        next=1
+    fi
+    tmp="$(mktemp "${state_file}.XXXXXX")" || return 1
+    if printf '%s\n' "$next" > "$tmp" && mv -f "$tmp" "$state_file"; then
+        if [[ "$next" == 1 && "$(visual_ecosystem_state)" == on && -f "$HAKU_BIN_DIR/appearance_ctl.sh" ]]; then
+            "$HAKU_BIN_DIR/appearance_ctl.sh" apply-mode light classic --force-managed || return 1
+            if [[ "$component" == icons ]]; then
+                "$HAKU_BIN_DIR/appearance_ctl.sh" sync-accent || true
+            fi
+        fi
+        return 0
+    fi
+    rm -f "$tmp"
+    return 1
+}
+
+pick_visual_ecosystem() {
+    local eco_state gtk_state icons_state cursor_state choice menu_text
+    while true; do
+        eco_state="$(visual_ecosystem_state)" || eco_state=on
+        menu_text="󰏘  Visual Ecosystem: ${eco_state^^}"
+        if [[ "$eco_state" == on ]]; then
+            gtk_state="$(visual_ecosystem_component_state gtk)" || gtk_state=on
+            icons_state="$(visual_ecosystem_component_state icons)" || icons_state=on
+            cursor_state="$(visual_ecosystem_component_state cursor)" || cursor_state=on
+            menu_text+=$'\n'"  GTK: ${gtk_state^^}"
+            menu_text+=$'\n'"󰀻  Icons: ${icons_state^^}"
+            menu_text+=$'\n'"󰇀  Cursor: ${cursor_state^^}"
+        fi
+        choice="$(printf '%s\n' "$menu_text" | rofi -dmenu -sync -p "Visual Ecosystem" -theme styles/theme.rasi -i)" || return 0
+        [[ -z "$choice" ]] && return 0
+        case "$choice" in
+            *"Visual Ecosystem:"*) toggle_visual_ecosystem ;;
+            *"GTK:"*) toggle_visual_ecosystem_component gtk ;;
+            *"Icons:"*) toggle_visual_ecosystem_component icons ;;
+            *"Cursor:"*) toggle_visual_ecosystem_component cursor ;;
+            *) return 0 ;;
+        esac
+    done
 }
 
 open_menu() {
@@ -130,7 +191,7 @@ EOF_MENU
         *"Change Color Scheme"*) pick_palette ;;
         *"Change Font Size"*) pick_font_size ;;
         *"Change Font"*) pick_font ;;
-        *"Visual Ecosystem:"*) toggle_visual_ecosystem ;;
+        *"Visual Ecosystem:"*) pick_visual_ecosystem ;;
     esac
 }
 
