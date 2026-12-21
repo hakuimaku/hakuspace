@@ -82,9 +82,7 @@ SettingsCategoryPage {
                 height: Theme.controlHeight
                 verticalAlignment: Text.AlignVCenter
                 text: AgentService.unavailable ? "" : AgentSettingsStore.error || AgentSettingsStore.notice
-                    || (AgentSettingsStore.loading ? "Loading…" : AgentSettingsStore.restartFields.length
-                        ? "Restart after applying " + AgentSettingsStore.restartFields.join(", ")
-                        : AgentSettingsStore.dirty ? "Unsaved changes" : "")
+                    || (AgentSettingsStore.loading ? "Loading…" : "")
                 color: AgentSettingsStore.error ? Theme.danger : Theme.fg
                 HoverHandler { id: statusHover }
                 SettingsTooltip { target: status; active: statusHover.hovered && status.truncated; text: status.text }

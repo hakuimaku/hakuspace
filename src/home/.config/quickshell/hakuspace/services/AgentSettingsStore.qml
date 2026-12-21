@@ -12,7 +12,9 @@ QtObject {
     property var sliderMaxima: ({})
     property string revision: ""
     property string error: ""
-    property string notice: ""
+    property bool saved: false
+    readonly property string notice: dirty ? "Unsaved changes" : !saved ? ""
+        : AgentService.runtime.state === "restart required" ? "Saved. Restart required." : "Saved."
     property bool conflict: false
     property bool loading: false
     property bool saving: false
@@ -24,13 +26,6 @@ QtObject {
     readonly property bool ready: revision !== "" && !loading && !AgentService.unavailable
     readonly property bool dirty: Object.keys(changes).length > 0
     readonly property bool valid: ready && !conflict
-    readonly property var restartFields: {
-        const pending = []
-        for (const section in changes)
-            for (const key in changes[section])
-                if (fields[section][key].restart_required) pending.push(section + "." + key)
-        return pending
-    }
 
     function checkout(action) {
         if (anyBusy || AgentService.busy || dirty || (action === "reclone" && !canReclone)) return
@@ -102,7 +97,7 @@ QtObject {
         if (discardDraft) changes = ({})
         loading = true
         error = ""
-        notice = ""
+        saved = false
         AgentService.request(["config", "schema"], "", (schema, issue) => {
             if (issue || !schema.fields || !Object.keys(schema.fields).length) {
                 problem(issue || {message: "Missing configuration schema."})
@@ -121,7 +116,7 @@ QtObject {
         if (anyBusy) return
         changes = ({})
         error = ""
-        notice = ""
+        saved = false
         if (conflict) reload()
     }
 
@@ -139,7 +134,7 @@ QtObject {
         else delete next[section]
         changes = next
         if (!conflict) error = ""
-        notice = ""
+        saved = false
     }
 
     // Preserve the original JSON numeric literal, including 64-bit integer input.
@@ -170,13 +165,6 @@ QtObject {
         save(payload(changes))
     }
 
-    function saveQuick(section, key, value) {
-        const field = fields[section]?.[key]
-        if (!valid || anyBusy || dirty || AgentService.busy || !field
-                || String(values[section]?.[key]) === String(value)) return
-        save(payload({[section]: {[key]: value}}))
-    }
-
     function quickSliderLimit(section, key) {
         const field = fields[section]?.[key]
         if (!field) return 1
@@ -197,7 +185,9 @@ QtObject {
             AgentService.request(["config", "set", "--stdin"], input, (data, failure) => {
                 if (failure) { problem(failure); return }
                 if (!accept(data)) return
-                notice = data.restart_required ? "Saved. Restart the runtime to apply " + data.restart_fields.join(", ") : "Saved."
+                // config set reports changes to startup settings. Only status checks the live server.
+                if (data.restart_required) AgentService.refreshStatus()
+                saved = true
                 saving = false
             })
         })

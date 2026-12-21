@@ -19,12 +19,20 @@ ShellRoot {
         return null
     }
 
+    function collect(item: var, name: string): var {
+        const items = []
+        if (item.visible && item.objectName === name) items.push(item)
+        for (const child of item.children) items.push(...collect(child, name))
+        return items
+    }
+
     Shell.AgentPanel { id: panel; modelData: Quickshell.screens[0] }
 
     FloatingWindow {
         visible: true
         implicitWidth: 1280
         implicitHeight: 790
+        TextEdit { id: pasteTarget; visible: false; textFormat: TextEdit.PlainText }
         Agent.AgentSurface { id: surface; width: 510; height: 760; panelActive: true }
         Settings.AgentSettingsPage { id: page; x: 530; width: 725; height: 760 }
     }
@@ -51,6 +59,50 @@ ShellRoot {
             }
             return "ok"
         }
+        function seedMarkdown(markdown: string) {
+            AgentService.select(null, "", [{user: "Markdown", assistant: markdown}])
+        }
+        function responseItem(streaming: bool): var {
+            const view = root.find(surface, "agent-transcript")
+            return streaming ? view.footerItem : view.itemAtIndex(view.count - 1)
+        }
+        function markdownPreview(streaming: bool): string {
+            const item = responseItem(streaming)
+            if (!item) return ""
+            const prose = root.collect(item, "agentMarkdownAnswer")
+            const copies = root.collect(item, "agentCopyCode")
+            const notices = root.collect(item, "agentTurnNotice")
+            if (!prose.length && !copies.length && !notices.length) return ""
+            return JSON.stringify({plain: prose.map(p => p.getText(0, p.length)).join("\n"),
+                markdown: prose.map(p => p.getFormattedText(0, p.length)).join("\n"),
+                blocks: copies.map(c => c.payload), notices: notices.map(n => n.text),
+                promptPlaceholder: root.find(surface, "agentPrompt").placeholderText})
+        }
+        function copyResponse(streaming: bool, block: int): string {
+            const item = responseItem(streaming)
+            if (!item) return ""
+            const button = block < 0 ? root.find(item, "agentCopyMessage") : root.collect(item, "agentCopyCode")[block]
+            if (!button?.visible || !button.enabled) return ""
+            button.clicked()
+            pasteTarget.clear()
+            pasteTarget.paste()
+            return JSON.stringify(pasteTarget.text)
+        }
+        function seedTranscript() {
+            AgentService.select(null, "", [{user: "Hello", assistant: "Hi. How can I help?"}])
+        }
+        function transcriptLayout(): string {
+            const view = root.find(surface, "agent-transcript")
+            const prompt = view.itemAtIndex(0)
+            const response = view.itemAtIndex(1)
+            if (!prompt || !response) return ""
+            const bubble = root.find(prompt, "agentUserBubble")
+            const body = root.find(response, "agentAssistantBody")
+            const avatar = root.find(response, "agentTranscriptAvatar")
+            return JSON.stringify({bubbleWidth: bubble.width, rowWidth: prompt.width,
+                rightGap: prompt.width - (bubble.x + bubble.width), avatarVisible: avatar?.visible === true,
+                responseX: body.x, footerVisible: view.footerItem.visible})
+        }
         function quickPanelSize(width: int, height: int) {
             page.visible = false
             surface.width = width
@@ -60,7 +112,7 @@ ShellRoot {
             const popup = quickPopup()
             const first = root.find(popup.contentItem, "quick-card-threads")
             const second = root.find(popup.contentItem, "quick-card-gpu_layers")
-            const bottom = root.find(popup.contentItem, "quick-reasoning")
+            const bottom = root.find(popup.contentItem, "quickApply")
             return JSON.stringify({columns: second.x > first.x ? 2 : 1,
                 firstSlider: root.find(first, "controlSlider").width,
                 bottom: bottom.mapToItem(surface, 0, bottom.height).y,
@@ -96,10 +148,23 @@ ShellRoot {
             if (!control || !control.enabled) return false
             if (control.chosen) control.chosen(value)
             else {
-                control.text = value
-                control.editingFinished()
+                control.forceActiveFocus()
+                control.remove(0, control.length)
+                control.insert(0, value)
             }
             return true
+        }
+        function quickState(key: string): string {
+            const menu = quickPopup().contentItem
+            const control = root.find(menu, "quick-" + key)
+            const apply = root.find(menu, "quickApply")
+            return JSON.stringify({value: control.chosen ? control.value : control.text,
+                enabled: control.enabled, apply: apply.enabled, label: apply.text})
+        }
+        function quickApply(): bool {
+            const apply = root.find(quickPopup().contentItem, "quickApply")
+            return apply.visible && apply.enabled
+                && events.mouseClick(apply, apply.width / 2, apply.height / 2, Qt.LeftButton, 0, 1)
         }
         function hover(name: string): bool {
             const button = root.find(surface, name)
@@ -161,6 +226,24 @@ ShellRoot {
         function records(payload: string) {
             const args = JSON.parse(payload).args
             AgentService.records(args[0], args[1], args[2], args[3])
+        }
+        function compose(text: string) {
+            const input = root.find(surface, "agentPrompt")
+            input.forceActiveFocus()
+            input.text = text
+            input.cursorPosition = text.length
+            events.keyClick(Qt.Key_Return, Qt.ShiftModifier, 1)
+            events.keyClick(Qt.Key_X, Qt.NoModifier, 1)
+        }
+        function composerLayout(): string {
+            const box = root.find(surface, "agentComposer")
+            const input = root.find(box, "agentPrompt")
+            const scroll = root.find(box, "agentPromptScroll")
+            const send = root.find(box, "agentSend")
+            return JSON.stringify({height: box.height, width: box.width, left: box.x,
+                text: input.text, scrollY: scroll.contentItem.contentY,
+                rowGap: send.y - scroll.y - scroll.height, right: box.width - send.x - send.width,
+                bottom: box.height - send.y - send.height, transcriptHeight: root.find(surface, "agent-transcript").height})
         }
         function send(text: string) {
             const input = root.find(surface, "agentPrompt")

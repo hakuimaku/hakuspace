@@ -19,8 +19,7 @@ FocusScope {
     readonly property bool setup: AgentService.unavailable
     readonly property bool greeting: setup || (!drawer && !AgentService.messages.count && !AgentService.asking)
     readonly property bool compact: body.width < Theme.controlHeight * 14
-    readonly property real panelInset: width >= Theme.controlHeight * 18 && height >= Theme.controlHeight * 12
-        ? Theme.panelPadding + Theme.cardPadding : Theme.panelPadding
+    readonly property int chatFontSize: Theme.fontSize + 2
     readonly property color primaryText: Theme.fg
     readonly property color secondaryText: Theme.fgDescription
     readonly property color mutedText: Theme.fgMuted
@@ -41,23 +40,39 @@ FocusScope {
     }
 
     property string drawer: ""
-    property var editing: null
-    property bool deleting: false
     readonly property bool records: drawer === "conversation" || drawer === "memory"
 
     function openDrawer(name) {
-        editing = null
-        deleting = false
         drawer = drawer === name ? "" : name
         if (records) AgentService.records(drawer, "list")
         if (drawer === "runtime") AgentService.manage("status")
         if (!drawer) focusInput()
     }
 
+    onDrawerChanged: {
+        recordForm.dismiss(true)
+        screenSlide.stop()
+        screenOffset.x = 0
+        if (panelActive && !background.reducedMotion) {
+            screenSlide.from = drawer ? Theme.spaceMd : -Theme.spaceMd
+            screenSlide.start()
+        }
+    }
+
+    NumberAnimation {
+        id: screenSlide
+        target: screenOffset
+        property: "x"
+        to: 0
+        duration: HAnimation.dashboardWidgetSwitchDuration
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: HAnimation.dashboardWidgetSwitchCurve
+    }
+
     function submit() {
         if (AgentService.sendPrompt(promptInput.text)) {
             promptInput.clear()
-            transcript.followLatest = true
+            transcript.scrollToLatest()
         }
     }
 
@@ -154,29 +169,47 @@ FocusScope {
     component MessageContent: Column {
         id: messageContent
         required property string message
-        readonly property var parts: ChatText.splitFences(message)
+        property bool markdown: false
+        property bool streaming: false
+        property string preview: ""
+        readonly property var parts: ChatText.splitFences(streaming ? preview : message, markdown)
         readonly property bool hasCode: parts.some(part => part.code)
         spacing: Theme.spaceSm
 
+        Component.onCompleted: if (streaming) preview = message
+        onMessageChanged: if (streaming && !refresh.running) refresh.start()
+        Timer {
+            id: refresh
+            interval: 60
+            onTriggered: messageContent.preview = messageContent.message
+        }
+
+        // Keep existing blocks and their selection alive as the last block grows.
         Repeater {
-            model: messageContent.parts
+            model: messageContent.parts.length
             delegate: Loader {
                 id: part
-                required property var modelData
+                required property int index
+                readonly property var segment: messageContent.parts[index]
                 width: messageContent.width
-                sourceComponent: modelData.code ? codeBlock : prose
+                sourceComponent: segment?.code ? codeBlock : prose
 
                 Component {
                     id: prose
                     TextEdit {
-                        text: part.modelData.text
-                        textFormat: TextEdit.PlainText
+                        objectName: messageContent.markdown ? "agentMarkdownAnswer" : ""
+                        text: part.segment?.text ?? ""
+                        textFormat: messageContent.markdown ? TextEdit.MarkdownText : TextEdit.PlainText
+                        clip: true
+                        onLinkActivated: link => {
+                            if (/^https?:\/\//i.test(link)) Qt.openUrlExternally(link)
+                        }
                         wrapMode: TextEdit.Wrap
                         readOnly: true
                         selectByMouse: true
                         activeFocusOnTab: true
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize
+                        font.pixelSize: root.chatFontSize
                         color: root.primaryText
                         selectionColor: Theme.accent
                         selectedTextColor: Theme.onAccentColor
@@ -186,16 +219,16 @@ FocusScope {
                 Component {
                     id: codeBlock
                     Rectangle {
-                        implicitHeight: codeColumn.implicitHeight + Theme.spaceSm * 2
+                        implicitHeight: codeColumn.implicitHeight + Theme.cardPadding * 2
                         color: root.composerFill
                         radius: Theme.radius
 
                         Column {
                             id: codeColumn
-                            width: parent.width - Theme.spaceSm * 2
-                            x: Theme.spaceSm
-                            y: Theme.spaceSm
-                            spacing: Theme.spaceXs
+                            width: parent.width - Theme.cardPadding * 2
+                            x: Theme.cardPadding
+                            y: Theme.cardPadding
+                            spacing: Theme.spaceSm
 
                             Item {
                                 width: parent.width
@@ -206,32 +239,33 @@ FocusScope {
                                     anchors.right: copyCode.left
                                     anchors.rightMargin: Theme.spaceSm
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: part.modelData.label || "Code"
+                                    text: part.segment?.label || "Code"
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     color: root.secondaryText
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSize - 2
+                                    font.pixelSize: Theme.fontSize - 1
                                 }
 
                                 CopyAction {
                                     id: copyCode
                                     anchors.right: parent.right
-                                    payload: part.modelData.text
+                                    objectName: "agentCopyCode"
+                                    payload: part.segment?.text ?? ""
                                     description: "Copy code block"
                                 }
                             }
 
                             TextEdit {
                                 width: parent.width
-                                text: part.modelData.text.replace(/\r?\n$/, "")
+                                text: (part.segment?.text ?? "").replace(/\r?\n$/, "")
                                 textFormat: TextEdit.PlainText
                                 wrapMode: TextEdit.Wrap
                                 readOnly: true
                                 selectByMouse: true
                                 activeFocusOnTab: true
                                 font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSize
+                                font.pixelSize: root.chatFontSize
                                 color: root.primaryText
                                 selectionColor: Theme.accent
                                 selectedTextColor: Theme.onAccentColor
@@ -262,7 +296,7 @@ FocusScope {
         Text {
             anchors.centerIn: parent
             font.family: Theme.iconFontFamily
-            font.pixelSize: Theme.fontSize + 3
+            font.pixelSize: button.fontSize || Theme.fontSize + 3
             color: button.foreground
             text: button.glyph
         }
@@ -286,8 +320,9 @@ FocusScope {
     AgentBackground {
         id: background
         anchors.fill: body
-        compact: root.compact
-        anchors.topMargin: root.greeting && root.compact ? greeting.y + greeting.height + Theme.spaceMd : 0
+        anchors.bottomMargin: root.greeting && !root.setup ? -Theme.spaceLg : 0
+        compact: greeting.stacked
+        anchors.topMargin: root.greeting && greeting.stacked ? greeting.y + greeting.height + Theme.spaceMd : 0
         visible: root.setup || !root.drawer
         readonly property bool canRest: root.panelActive && active && !AgentService.busy && AgentService.messages.count > 0
         scene: root.greeting ? "welcome" : AgentService.asking ? (AgentService.content ? "responding" : "thinking")
@@ -304,17 +339,32 @@ FocusScope {
 
     Item {
         id: header
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: root.panelInset }
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.panelPadding }
         height: Theme.controlHeight
 
-        Caption {
+        Row {
             id: title
             anchors.verticalCenter: parent.verticalCenter
-            visible: !root.compact || root.setup
-            text: "Tensey"
-            color: root.primaryText
-            font.pixelSize: Theme.fontSize + 3
-            font.weight: Font.DemiBold
+            spacing: Theme.spaceSm
+            readonly property real available: tools.x - Theme.controlHeight * 2 - Theme.spaceLg
+            visible: root.setup || available >= titleIcon.width
+
+            Text {
+                id: titleIcon
+                anchors.verticalCenter: parent.verticalCenter
+                font.family: Theme.iconFontFamily
+                font.pixelSize: Theme.fontSize + Theme.spaceMd
+                color: Theme.accent
+                text: "󱁷"
+            }
+            Caption {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.setup || title.available >= titleIcon.width + title.spacing + implicitWidth
+                text: "Tensey"
+                color: root.primaryText
+                font.pixelSize: Theme.fontSize + 3
+                font.weight: Font.DemiBold
+            }
         }
 
         ChatAction {
@@ -341,9 +391,11 @@ FocusScope {
 
         Row {
             id: tools
+            readonly property int iconSize: Theme.fontSize + Theme.spaceSm
             anchors.right: parent.right
             spacing: root.compact ? Theme.spaceXs : Theme.spaceSm
             IconAction {
+                fontSize: tools.iconSize
                 glyph: "󰐕"
                 label: "New conversation"
                 visible: !root.setup
@@ -351,6 +403,7 @@ FocusScope {
                 onClicked: { AgentService.newConversation(); root.openDrawer("") }
             }
             IconAction {
+                fontSize: tools.iconSize
                 glyph: "󰋚"
                 label: "Conversations"
                 visible: !root.setup
@@ -359,6 +412,7 @@ FocusScope {
                 onClicked: root.openDrawer("conversation")
             }
             IconAction {
+                fontSize: tools.iconSize
                 glyph: "󰠮"
                 label: "Shared memory"
                 visible: !root.setup
@@ -373,13 +427,14 @@ FocusScope {
                 visible: !root.setup
                 IconAction {
                     id: quickButton
+                    fontSize: tools.iconSize
                     glyph: "󰒓"
                     label: "Quick settings"
                     selected: quickSettings.visible
                     onClicked: quickSettings.visible ? quickSettings.close() : quickSettings.open()
                 }
             }
-            IconAction { glyph: "󰅖"; label: "Close"; onClicked: root.requestClose() }
+            IconAction { fontSize: tools.iconSize; glyph: "󰅖"; label: "Close"; onClicked: root.requestClose() }
         }
     }
 
@@ -398,9 +453,9 @@ FocusScope {
         }
         readonly property real anchorLeft: header.x + tools.x + quickAnchor.x
         x: Math.min(root.width - Theme.spaceSm - anchorLeft - width,
-            Math.max(root.panelInset - anchorLeft, quickAnchor.width - width + Theme.spaceMd) + Theme.spaceMd)
+            Math.max(Theme.panelPadding - anchorLeft, quickAnchor.width - width + Theme.spaceMd) + Theme.spaceMd)
         y: quickAnchor.height + Theme.spaceSm
-        width: Math.min(Theme.controlHeight * 20, root.width - root.panelInset * 2)
+        width: Math.min(Theme.controlHeight * 20, root.width - Theme.panelPadding * 2)
         height: implicitHeight
         padding: root.compact ? Theme.cardPadding + Theme.spaceXs : Theme.panelPadding
         topPadding: shortPanel ? Theme.cardPadding : padding
@@ -419,8 +474,18 @@ FocusScope {
         }
         contentItem: Column {
             spacing: quickSettings.shortPanel ? Theme.spaceXs : Theme.spaceSm
-            readonly property bool editable: AgentSettingsStore.valid && !AgentSettingsStore.anyBusy
-                && !AgentSettingsStore.dirty && !AgentService.busy
+            readonly property bool editable: AgentSettingsStore.valid && !AgentSettingsStore.anyBusy && !AgentService.busy
+            // Apply writes the shared draft. Keep changes outside this menu reviewable in Settings.
+            readonly property bool hasOtherChanges: {
+                const draft = AgentSettingsStore.changes
+                for (const section in draft) {
+                    for (const key in draft[section]) {
+                        if (section === "runtime" && key === "reasoning") continue
+                        if (!quickSliders.model.some(field => field.section === section && field.key === key)) return true
+                    }
+                }
+                return false
+            }
 
             Caption {
                 visible: !quickSettings.shortPanel
@@ -439,6 +504,7 @@ FocusScope {
                 rowSpacing: stackedLabels ? Theme.spaceSm : Theme.spaceXs
 
                 Repeater {
+                    id: quickSliders
                     model: [
                         {section: "runtime", key: "threads", label: "Threads"},
                         {section: "runtime", key: "gpu_layers", label: "GPU layers"},
@@ -467,8 +533,8 @@ FocusScope {
                     enabled: quickSettings.contentItem.editable
                     options: (AgentSettingsStore.fields.runtime?.reasoning?.enum || []).map(
                         value => ({label: value[0].toUpperCase() + value.slice(1), value}))
-                    value: AgentSettingsStore.values.runtime?.reasoning
-                    onChosen: value => AgentSettingsStore.saveQuick("runtime", "reasoning", value)
+                    value: AgentSettingsStore.read("runtime", "reasoning")
+                    onChosen: value => AgentSettingsStore.edit("runtime", "reasoning", value)
                 }
             }
 
@@ -487,15 +553,14 @@ FocusScope {
                     Caption {
                         id: quickStatus
                         anchors.left: parent.left
-                        anchors.right: reloadQuick.visible ? reloadQuick.left : moreQuick.left
+                        anchors.right: applyQuick.left
                         anchors.rightMargin: Theme.spaceSm
                         anchors.verticalCenter: parent.verticalCenter
                         maximumLineCount: 1
                         elide: Text.ElideRight
                         color: AgentSettingsStore.error ? Theme.danger : Theme.fgDescription
-                        text: AgentSettingsStore.saving ? "Saving…"
+                        text: quickSettings.contentItem.hasOtherChanges ? "Review all changes in Agent Settings."
                             : AgentSettingsStore.loading ? "Loading…"
-                            : AgentSettingsStore.dirty ? "Finish your draft in Agent Settings to edit here."
                             : AgentSettingsStore.error || AgentSettingsStore.notice
                         HoverHandler { id: quickStatusHover }
                         Settings.SettingsTooltip {
@@ -504,15 +569,29 @@ FocusScope {
                             text: quickStatus.text
                         }
                     }
-                    ChatAction {
-                        id: reloadQuick
+                    Settings.SettingsActionButton {
+                        id: applyQuick
+                        objectName: "quickApply"
                         anchors.right: moreQuick.left
-                        text: "Reload"
+                        anchors.rightMargin: Theme.spaceSm
                         height: parent.height
-                        visible: AgentSettingsStore.conflict && !AgentSettingsStore.dirty
-                        width: Theme.controlHeight * 3
-                        enabled: !AgentSettingsStore.anyBusy
-                        onClicked: AgentSettingsStore.reload()
+                        width: reload ? Theme.controlHeight * 5 : Theme.controlHeight * 3
+                        readonly property bool reload: AgentSettingsStore.conflict && !quickSettings.contentItem.hasOtherChanges
+                        text: reload ? "Discard and reload" : AgentSettingsStore.saving ? "Saving…" : "Apply"
+                        enabled: reload ? !AgentSettingsStore.anyBusy : quickSettings.contentItem.editable
+                            && AgentSettingsStore.dirty && !quickSettings.contentItem.hasOtherChanges
+                        selected: enabled
+                        hoverScaleOnly: true
+                        activeFocusOnTab: true
+                        focused: activeFocus
+                        Keys.onReturnPressed: clicked()
+                        Keys.onEnterPressed: clicked()
+                        Keys.onSpacePressed: clicked()
+                        onClicked: {
+                            if (!enabled) return
+                            if (reload) AgentSettingsStore.reload(true)
+                            else AgentSettingsStore.apply()
+                        }
                     }
                     ChatAction {
                         id: moreQuick
@@ -520,7 +599,7 @@ FocusScope {
                         text: "More ›"
                         height: parent.height
                         Accessible.name: "Open Agent Settings"
-                        width: Theme.controlHeight * 3
+                        width: root.compact ? Theme.controlHeight * 2 : Theme.controlHeight * 3
                         idleColor: "transparent"
                         onClicked: { quickSettings.close(); root.requestSettings() }
                     }
@@ -536,7 +615,7 @@ FocusScope {
             required property var modelData
             objectName: "quick-card-" + modelData.key
             readonly property var field: AgentSettingsStore.fields[modelData.section]?.[modelData.key]
-            readonly property var saved: AgentSettingsStore.values[modelData.section]?.[modelData.key]
+            readonly property var draftValue: AgentSettingsStore.read(modelData.section, modelData.key)
             readonly property bool editable: !!field && quickSettings.contentItem.editable
             readonly property string title: modelData.label + (modelData.unit ? " (" + modelData.unit + ")" : "")
             width: (quickContent.width - (quickContent.columns - 1) * quickContent.columnSpacing) / quickContent.columns
@@ -588,24 +667,11 @@ FocusScope {
                     from: control.field?.minimum ?? 0
                     to: AgentSettingsStore.quickSliderLimit(control.modelData.section, control.modelData.key)
                     markerValue: control.field?.default ?? NaN
-                    value: Number(control.saved ?? from)
-                    property bool changedDuringDrag: false
-
-                    function commitValue() {
-                        AgentSettingsStore.saveQuick(control.modelData.section, control.modelData.key, value)
-                        value = Qt.binding(() => Number(control.saved ?? from))
+                    value: {
+                        const n = Number(control.draftValue)
+                        return Number.isFinite(n) ? Math.max(from, Math.min(to, n)) : from
                     }
-
-                    onMoved: {
-                        if (pressed) changedDuringDrag = true
-                        else commitValue()
-                    }
-                    onPressedChanged: {
-                        if (!pressed && changedDuringDrag) {
-                            changedDuringDrag = false
-                            commitValue()
-                        }
-                    }
+                    onMoved: AgentSettingsStore.edit(control.modelData.section, control.modelData.key, value)
                 }
 
                 Controls.TextField {
@@ -615,7 +681,7 @@ FocusScope {
                     width: Theme.fontSize * 5
                     height: Theme.controlHeight - Theme.spaceSm
                     enabled: control.editable
-                    text: String(slider.pressed ? slider.value : control.saved ?? "")
+                    text: String(control.draftValue ?? "")
                     Accessible.name: control.title
                     color: Theme.fg
                     font.family: Theme.fontFamily
@@ -627,10 +693,7 @@ FocusScope {
                         radius: Theme.radius
                         border.color: number.activeFocus ? Theme.accent : Theme.hoverMuted
                     }
-                    onEditingFinished: {
-                        AgentSettingsStore.saveQuick(control.modelData.section, control.modelData.key, text)
-                        text = Qt.binding(() => String(slider.pressed ? slider.value : control.saved ?? ""))
-                    }
+                    onTextEdited: AgentSettingsStore.edit(control.modelData.section, control.modelData.key, text)
                 }
             }
         }
@@ -638,18 +701,21 @@ FocusScope {
 
     Item {
         id: body
+        transform: Translate { id: screenOffset }
         anchors {
             top: header.bottom; bottom: footer.top; left: parent.left; right: parent.right
-            leftMargin: root.panelInset; rightMargin: root.panelInset
-            topMargin: Theme.sectionGap; bottomMargin: root.drawer ? 0 : Theme.sectionGap
+            leftMargin: Theme.panelPadding; rightMargin: Theme.panelPadding
+            topMargin: Theme.spaceLg; bottomMargin: root.drawer ? 0 : Theme.spaceLg
         }
         Column {
             id: greeting
+            readonly property bool stacked: root.compact && (body.width < Theme.controlHeight * 12 || body.height > body.width)
             anchors.left: parent.left
-            y: Math.max(0, (parent.height - height) * (root.compact ? 0.18 : 0.5))
-            width: root.compact ? parent.width : parent.width * 0.48
+            anchors.leftMargin: root.compact ? Theme.cardPadding : Theme.panelPadding + Theme.cardPadding
+            y: Math.max(0, (parent.height - height) * (stacked ? 0.18 : 0.5))
+            width: (stacked ? parent.width : parent.width * 0.6) - anchors.leftMargin
             visible: root.greeting
-            spacing: Theme.spaceMd
+            spacing: Theme.spaceSm
 
             Caption {
                 width: parent.width
@@ -661,7 +727,7 @@ FocusScope {
             }
             Caption {
                 width: parent.width
-                font.pixelSize: Theme.fontSize
+                font.pixelSize: root.chatFontSize
                 text: !root.setup ? "Chat locally on this device." : AgentService.sourceState === "missing"
                     ? "Clone Tensey Agent to start chatting on this device."
                     : "Check your local setup in Agent settings."
@@ -680,76 +746,204 @@ FocusScope {
 
         ListView {
             id: transcript
+            objectName: "agent-transcript"
             anchors.fill: parent
-            visible: !AgentService.unavailable && !root.drawer
+            visible: !AgentService.unavailable && !root.drawer && count > 0
             model: AgentService.messages
             clip: true
             reuseItems: true
-            spacing: Theme.spaceMd
-            Controls.ScrollBar.vertical: Motion.HScrollBar {}
+            spacing: Theme.spaceLg
+            readonly property real rowWidth: Math.max(0, width - transcriptScrollbar.width - Theme.spaceXs)
+            readonly property real avatarSize: Theme.controlHeight - Theme.spaceSm
             property bool followLatest: true
-            onMovementEnded: followLatest = atYEnd
-            onContentHeightChanged: if (followLatest && !moving && !scroll.running) scroll.start()
-            onVisibleChanged: if (visible) scroll.start()
-            Timer {
-                id: scroll
-                interval: 32
-                onTriggered: if (transcript.followLatest && !transcript.moving) transcript.positionViewAtEnd()
+            Controls.ScrollBar.vertical: Motion.HScrollBar { id: transcriptScrollbar }
+
+            function scrollToLatest() {
+                followLatest = true
+                scheduleScroll()
             }
+            function scheduleScroll() {
+                if (visible && followLatest && !moving && !scrollUpdate.running) scrollUpdate.start()
+            }
+
+            onCountChanged: scheduleScroll()
+            onContentHeightChanged: scheduleScroll()
+            onVisibleChanged: if (visible) scheduleScroll()
+            onMovementStarted: background.noteActivity()
+            onMovementEnded: followLatest = atYEnd
+
+            Timer {
+                id: scrollUpdate
+                interval: 32
+                onTriggered: if (transcript.visible && transcript.followLatest && !transcript.moving)
+                    transcript.positionViewAtEnd()
+            }
+
             delegate: Item {
-                id: bubble
+                id: messageDelegate
+                required property int index
                 required property string role
                 required property string text
                 required property string reasoning
+                required property string notice
                 readonly property bool user: role === "user"
-                width: transcript.width - Theme.spaceMd
-                height: bubbleBody.implicitHeight + Theme.spaceMd
-                Rectangle {
-                    anchors.fill: bubbleBody
-                    anchors.margins: -Theme.spaceSm
-                    visible: bubble.user
-                    color: root.composerFill
-                    radius: Theme.largeRadius
+                readonly property real bodyHeight: user ? userBubble.height : Math.max(transcript.avatarSize, assistantBody.implicitHeight)
+                width: transcript.rowWidth
+                height: bodyHeight + (copyMessage.visible ? Theme.spaceXs + copyMessage.height : 0)
+                property real promptReveal: 1
+                opacity: promptReveal
+                transform: Translate { y: Theme.spaceSm * (1 - messageDelegate.promptReveal) }
+
+                function animateNewPrompt() {
+                    promptReveal = 1
+                    if (user && AgentService.takePromptAnimation(index) && !background.reducedMotion) {
+                        promptReveal = 0
+                        promptEntrance.start()
+                    }
                 }
+
+                Component.onCompleted: animateNewPrompt()
+                ListView.onPooled: promptEntrance.stop()
+                ListView.onReused: animateNewPrompt()
+
+                NumberAnimation {
+                    id: promptEntrance
+                    target: messageDelegate
+                    property: "promptReveal"
+                    to: 1
+                    duration: HAnimation.dashboardWidgetSwitchDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: HAnimation.dashboardWidgetSwitchCurve
+                }
+
+                Rectangle {
+                    id: userBubble
+                    objectName: "agentUserBubble"
+                    visible: messageDelegate.user
+                    anchors.right: parent.right
+                    width: Math.min(parent.width * 0.8, Math.max(
+                        userContent.hasCode ? Theme.controlHeight * 3 : 0,
+                        userTextMeasure.implicitWidth + Theme.cardPadding * 2))
+                    height: userContent.implicitHeight + Theme.spaceMd * 2
+                    radius: Theme.largeRadius
+                    color: root.composerFill
+
+                    Text {
+                        id: userTextMeasure
+                        visible: false
+                        font.family: Theme.fontFamily
+                        font.pixelSize: root.chatFontSize
+                        text: messageDelegate.user ? messageDelegate.text : ""
+                        textFormat: Text.PlainText
+                    }
+
+                    MessageContent {
+                        id: userContent
+                        x: Theme.cardPadding
+                        y: Theme.spaceMd
+                        width: Math.max(0, userBubble.width - Theme.cardPadding * 2)
+                        message: messageDelegate.user ? messageDelegate.text : ""
+                    }
+                }
+
+                Loader {
+                    id: assistantAvatar
+                    active: !messageDelegate.user
+                    sourceComponent: transcriptAvatar
+                }
+
                 Column {
-                    id: bubbleBody
-                    width: bubble.width * (bubble.user ? 0.82 : 1) - Theme.spaceMd
-                    x: bubble.user ? bubble.width - width - Theme.spaceSm : Theme.spaceSm
-                    y: Theme.spaceSm
-                    spacing: Theme.spaceXs
-                    Row {
-                        spacing: Theme.spaceSm
-                        Caption {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: bubble.user ? "You" : "Tensey"
-                            color: Theme.accent
-                        }
-                        CopyAction { payload: bubble.text; description: "Copy message" }
+                    id: assistantBody
+                    objectName: "agentAssistantBody"
+                    visible: !messageDelegate.user
+                    x: transcript.avatarSize + Theme.spaceMd
+                    width: Math.max(0, parent.width - x)
+                    spacing: Theme.spaceSm
+                    Caption {
+                        visible: !!messageDelegate.reasoning
+                        width: parent.width
+                        text: "Reasoning\n" + messageDelegate.reasoning
+                    }
+                    Loader {
+                        width: parent.width
+                        active: !messageDelegate.user && !!messageDelegate.text
+                        sourceComponent: MessageContent { markdown: true; message: messageDelegate.text }
                     }
                     Caption {
-                        visible: !!bubble.reasoning
+                        objectName: "agentTurnNotice"
+                        visible: !!text
                         width: parent.width
-                        text: "Reasoning\n" + bubble.reasoning
+                        text: messageDelegate.notice
+                        color: messageDelegate.role === "error" ? Theme.danger : root.secondaryText
                     }
-                    MessageContent { width: parent.width; message: bubble.text }
+                }
+
+                CopyAction {
+                    id: copyMessage
+                    objectName: "agentCopyMessage"
+                    visible: payload.length > 0
+                    x: messageDelegate.user ? messageDelegate.width - width : assistantBody.x
+                    y: messageDelegate.bodyHeight + Theme.spaceXs
+                    payload: messageDelegate.text
+                    description: "Copy message"
                 }
             }
-            footer: Column {
-                width: transcript.width - Theme.spaceMd
-                spacing: Theme.spaceXs
-                Caption {
-                    width: parent.width
-                    visible: !!AgentService.reasoning
-                    text: "Reasoning\n" + AgentService.reasoning
+
+            footer: Row {
+                width: transcript.rowWidth
+                visible: AgentService.asking
+                height: visible ? Math.max(transcript.avatarSize, implicitHeight) : 0
+                spacing: Theme.spaceMd
+                onHeightChanged: transcript.scheduleScroll()
+
+                Loader {
+                    active: AgentService.asking
+                    sourceComponent: transcriptAvatar
                 }
-                Caption {
-                    width: parent.width
-                    visible: AgentService.asking
-                    text: AgentService.content || (AgentService.cancelling ? "Cancelling…" : "Thinking…")
-                    color: root.primaryText
+
+                Column {
+                    width: Math.max(0, parent.width - transcript.avatarSize - Theme.spaceMd)
+                    spacing: Theme.spaceSm
+                    Caption {
+                        width: parent.width
+                        visible: !!AgentService.reasoning
+                        text: "Reasoning\n" + AgentService.reasoning
+                    }
+                    Loader {
+                        width: parent.width
+                        active: AgentService.asking && !!AgentService.content
+                        sourceComponent: MessageContent {
+                            markdown: true
+                            message: AgentService.content
+                            streaming: true
+                        }
+                    }
+                    Caption {
+                        width: parent.width
+                        visible: !AgentService.content
+                        text: AgentService.cancelling ? "Cancelling…" : "Thinking…"
+                        color: root.primaryText
+                        font.pixelSize: Theme.fontSize
+                    }
+                }
+            }
+        }
+
+        Component {
+            id: transcriptAvatar
+            Rectangle {
+                objectName: "agentTranscriptAvatar"
+                width: transcript.avatarSize
+                height: width
+                radius: width / 2
+                color: root.subtleFill
+                Text {
+                    anchors.centerIn: parent
+                    text: "󱁷"
+                    font.family: Theme.iconFontFamily
                     font.pixelSize: Theme.fontSize
+                    color: Theme.accent
                 }
-                onHeightChanged: if (!scroll.running) scroll.start()
             }
         }
 
@@ -844,6 +1038,12 @@ FocusScope {
                 id: runtimeContent
                 width: runtimeView.width
                 spacing: Theme.sectionGap
+                Caption {
+                    width: parent.width
+                    visible: !!text
+                    text: AgentService.error
+                    color: Theme.danger
+                }
 
                 Rectangle {
                     width: parent.width
@@ -1092,6 +1292,12 @@ FocusScope {
             anchors.fill: parent
             spacing: Theme.spaceSm
             readonly property bool notes: root.drawer === "memory"
+            Caption {
+                width: parent.width
+                visible: !!text
+                text: AgentService.error
+                color: Theme.danger
+            }
             Row {
                 spacing: Theme.spaceXs
                 Caption {
@@ -1106,44 +1312,104 @@ FocusScope {
                     enabled: !AgentService.busy
                     onClicked: {
                         if (!library.notes) { AgentService.newConversation(); root.openDrawer(""); return }
-                        root.editing = {id: null}
-                        root.deleting = false
-                        entry.text = ""
-                        entry.forceActiveFocus()
+                        recordForm.show({id: null}, false, "")
                     }
                 }
             }
-            Column {
+            Item {
+                id: recordForm
                 width: parent.width
-                visible: root.editing !== null
-                spacing: Theme.spaceSm
-                Caption {
-                    width: parent.width
-                    visible: root.deleting
-                    text: "Delete " + (library.notes ? "memory" : "conversation and all turns") + " #" + root.editing?.id + "?"
+                height: card.implicitHeight * reveal
+                visible: expanded || reveal > 0
+                enabled: expanded
+                clip: true
+
+                property var record: null
+                property bool deleting: false
+                property bool expanded: false
+                property real reveal: 0
+
+                function show(item, remove, text) {
+                    record = item
+                    deleting = remove
+                    entry.text = text
+                    expanded = true
+                    animateTo(1, false)
+                    if (!remove) entry.forceActiveFocus()
                 }
-                Editor {
-                    id: entry
-                    width: parent.width
-                    visible: !root.deleting
-                    placeholderText: library.notes ? "Memory" : "Conversation name"
-                    height: Math.min(library.height / 3, implicitHeight)
-                    clip: true
+
+                function dismiss(immediate) {
+                    expanded = false
+                    animateTo(0, immediate)
                 }
-                Row {
-                    spacing: Theme.spaceSm
-                    ChatAction {
-                        text: root.deleting ? "Delete" : "Save"
-                        width: Theme.controlHeight * 2.5
-                        enabled: !AgentService.busy && (root.deleting || !!entry.text.trim())
-                        onClicked: {
-                            const id = root.editing.id
-                            const action = root.deleting ? "delete" : !library.notes ? "rename" : id === null ? "add" : "edit"
-                            AgentService.records(root.drawer, action, id, root.deleting ? undefined : entry.text)
-                            root.editing = null
+
+                function animateTo(target, immediate) {
+                    formSlide.stop()
+                    if (immediate || background.reducedMotion) {
+                        reveal = target
+                    } else if (reveal !== target) {
+                        formSlide.to = target
+                        formSlide.start()
+                    }
+                }
+
+                NumberAnimation {
+                    id: formSlide
+                    target: recordForm
+                    property: "reveal"
+                    duration: HAnimation.fast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: HAnimation.dashboardWidgetSwitchCurve
+                }
+
+                Rectangle {
+                    id: card
+                    width: parent.width
+                    implicitHeight: formContent.implicitHeight + 2 * Theme.spaceMd
+                    y: parent.height - height
+                    radius: Theme.radius
+                    color: Qt.tint(Theme.surface, Qt.alpha(Theme.hoverMuted, 0.4))
+
+                    Column {
+                        id: formContent
+                        x: Theme.spaceMd
+                        y: Theme.spaceMd
+                        width: Math.max(0, parent.width - 2 * Theme.spaceMd)
+                        spacing: Theme.spaceSm
+                        Caption {
+                            width: parent.width
+                            visible: recordForm.deleting
+                            text: "Delete " + (library.notes ? "memory" : "conversation and all turns") + " #" + recordForm.record?.id + "?"
+                        }
+                        Editor {
+                            id: entry
+                            width: parent.width
+                            visible: !recordForm.deleting
+                            placeholderText: library.notes ? "Memory" : "Conversation name"
+                            height: Math.min(library.height / 3, implicitHeight)
+                            clip: true
+                        }
+                        Row {
+                            anchors.right: parent.right
+                            spacing: Theme.spaceSm
+                            ChatAction {
+                                text: recordForm.deleting ? "Delete" : "Save"
+                                idleColor: recordForm.deleting ? Theme.dangerFill : Theme.accent
+                                foregroundColor: Theme.onAccentColor
+                                disabledColor: root.subtleFill
+                                disabledForegroundColor: Theme.fgMuted
+                                width: Theme.controlHeight * 2.5
+                                enabled: !AgentService.busy && (recordForm.deleting || !!entry.text.trim())
+                                onClicked: {
+                                    const id = recordForm.record.id
+                                    const action = recordForm.deleting ? "delete" : !library.notes ? "rename" : id === null ? "add" : "edit"
+                                    AgentService.records(root.drawer, action, id, recordForm.deleting ? undefined : entry.text)
+                                    recordForm.dismiss(false)
+                                }
+                            }
+                            ChatAction { text: "Cancel"; width: Theme.controlHeight * 2.5; onClicked: recordForm.dismiss(false) }
                         }
                     }
-                    ChatAction { text: "Cancel"; width: Theme.controlHeight * 2.5; onClicked: root.editing = null }
                 }
             }
             ListView {
@@ -1177,81 +1443,88 @@ FocusScope {
                         onClicked: {
                             AgentService.records("conversation", "show", record.modelData.id)
                             root.openDrawer("")
-                            transcript.followLatest = true
+                            transcript.scrollToLatest()
                         }
                     }
                     IconAction {
                         glyph: "󰏫"
                         label: library.notes ? "Edit memory" : "Rename"
                         onClicked: {
-                            root.editing = record.modelData
-                            root.deleting = false
-                            entry.text = record.value
-                            entry.forceActiveFocus()
+                            recordForm.show(record.modelData, false, record.value)
                         }
                     }
                     IconAction {
                         glyph: "󰆴"
                         label: "Delete"
-                        onClicked: { root.editing = record.modelData; root.deleting = true }
+                        onClicked: recordForm.show(record.modelData, true, "")
                     }
                 }
             }
         }
     }
 
-    Column {
+    Rectangle {
         id: footer
-        visible: !root.setup
-        height: visible ? implicitHeight : 0
-        anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: root.panelInset }
-        spacing: Theme.spaceSm
-        Caption {
-            width: parent.width
-            visible: !!text
-            maximumLineCount: 4
-            elide: Text.ElideRight
-            color: AgentService.error ? Theme.danger : root.secondaryText
-            text: {
-                if (AgentService.error) return AgentService.error
-                if (AgentService.busy) return AgentService.cancelling ? "Cancelling…" : AgentService.operation + "…"
-                if (root.drawer) return ""
-                const counts = AgentService.usage
-                return [AgentService.conversationId ? "#" + AgentService.conversationId + " " + AgentService.conversationName : "",
-                    counts ? (counts.input_tokens ?? "–") + " in  ·  " + (counts.output_tokens ?? "–") + " out  ·  " + (counts.total_tokens ?? "–") + " total" : "",
-                    AgentService.finishReason === "length" ? "Output limit reached" : "",
-                    AgentService.finishReason ? (AgentService.historySaved ? "Saved" : "Not saved") : ""].filter(Boolean).join("  ·  ")
-            }
+        transform: Translate { x: screenOffset.x }
+        objectName: "agentComposer"
+        visible: !root.setup && !root.drawer
+        height: visible ? Theme.controlHeight * 2 + Theme.spaceMd * 3 : 0
+        anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: Theme.panelPadding }
+        radius: Theme.largeRadius
+        color: root.composerFill
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: promptInput.forceActiveFocus()
         }
-        Row {
-            visible: !root.drawer
-            width: parent.width
-            spacing: Theme.spaceSm
-            Controls.ScrollView {
-                width: parent.width - send.width - parent.spacing
-                height: Math.min(Math.max(Theme.controlHeight, promptInput.implicitHeight), root.height / 4)
-                clip: true
-                Editor {
-                    id: promptInput
-                    objectName: "agentPrompt"
-                    placeholderText: "Ask Tensey…"
-                    Keys.onPressed: event => {
-                        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
-                            event.accepted = true
-                            if (!event.isAutoRepeat) root.submit()
-                        }
+
+        Controls.ScrollView {
+            objectName: "agentPromptScroll"
+            anchors {
+                top: parent.top; left: parent.left; right: parent.right
+                margins: Theme.spaceMd
+            }
+            height: Theme.controlHeight
+            clip: true
+            Controls.ScrollBar.vertical: Motion.HScrollBar {}
+
+            Editor {
+                id: promptInput
+                objectName: "agentPrompt"
+                Accessible.name: "Message Tensey"
+                font.pixelSize: root.chatFontSize
+                background: null
+                rightPadding: Theme.cardPadding
+                Keys.onPressed: event => {
+                    if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
+                        event.accepted = true
+                        if (!event.isAutoRepeat) root.submit()
                     }
                 }
             }
-            IconAction {
-                id: send
-                objectName: "agentSend"
-                glyph: AgentService.asking ? "󰓛" : "󰒊"
-                label: AgentService.asking ? "Cancel request" : "Send"
-                selected: enabled
-                enabled: AgentService.asking ? !AgentService.cancelling : !AgentService.busy && !AgentSettingsStore.saving && !!promptInput.text.trim()
-                onClicked: AgentService.asking ? AgentService.cancel() : root.submit()
+        }
+
+        ChatAction {
+            id: send
+            objectName: "agentSend"
+            anchors { bottom: parent.bottom; right: parent.right; margins: Theme.spaceMd }
+            width: height
+            Accessible.name: AgentService.asking ? "Cancel request" : "Send"
+            selected: enabled
+            selectedColor: AgentService.asking ? Theme.dangerFill : Theme.accent
+            pressedColor: selectedColor
+            enabled: AgentService.asking ? !AgentService.cancelling : !AgentService.busy && !AgentSettingsStore.saving && !!promptInput.text.trim()
+            onClicked: AgentService.asking ? AgentService.cancel() : root.submit()
+
+            Text {
+                anchors.centerIn: parent
+                text: AgentService.asking ? "■" : "▲"
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize + Theme.spaceXs
+                font.bold: true
+                color: send.foreground
             }
+            Settings.SettingsTooltip { target: send; active: send.hovered; text: send.Accessible.name }
         }
     }
 }

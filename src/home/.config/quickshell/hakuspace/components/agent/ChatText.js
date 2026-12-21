@@ -1,25 +1,38 @@
 .pragma library
 
-function splitFences(text) {
+function splitFences(text, markdown) {
     const parts = []
-    const fences = /^ {0,3}(`{3,})([^`\r\n]*)(?:\r?\n|$)/gm
+    const fences = /^ {0,3}(`{3,}|~{3,})([^\r\n]*)(?:\r?\n|$)/gm
     let start = 0
     let open = null
     let fence
 
+    function prose(end) {
+        const value = text.slice(start, end)
+        if (markdown ? value.trim() : value)
+            parts.push({ code: false, text: end === text.length ? value : value.replace(/\r?\n$/, "") })
+    }
+
     while ((fence = fences.exec(text)) !== null) {
+        const marker = fence[1]
+        const label = fence[2].trim()
         if (!open) {
-            open = { index: fence.index, length: fence[1].length, label: fence[2].trim(), body: fences.lastIndex }
-        } else if (fence[1].length >= open.length && !fence[2].trim()) {
-            if (open.index > start) {
-                parts.push({ code: false, text: text.slice(start, open.index).replace(/\r?\n$/, "") })
-            }
+            if (marker[0] === "`" && label.includes("`")) continue
+            open = { index: fence.index, marker, label, body: fences.lastIndex }
+        } else if (marker.startsWith(open.marker) && !label) {
+            prose(open.index)
             parts.push({ code: true, label: open.label, text: text.slice(open.body, fence.index) })
             start = fences.lastIndex
             open = null
         }
     }
 
-    if (start < text.length) parts.push({ code: false, text: text.slice(start) })
+    // A streaming or interrupted answer may never receive the closing fence.
+    if (markdown && open) {
+        prose(open.index)
+        parts.push({ code: true, label: open.label, text: text.slice(open.body) })
+    } else {
+        prose(text.length)
+    }
     return parts
 }

@@ -35,6 +35,7 @@ QtObject {
     property var usage: null
     property string finishReason: ""
     property bool historySaved: false
+    property bool animateNextPrompt: false
     property bool started: false
     property var terminal: null
     property string streamError: ""
@@ -98,10 +99,24 @@ QtObject {
         job.running = true
     }
 
+    function appendMessage(role, text, reasoning = "", notice = "") {
+        messages.append({role, text, reasoning, notice})
+    }
+
     function fail(problem) {
         error = (problem.code ? problem.code + " · " : "") + problem.message
+        if (asking || operation === "show") appendMessage("error", "", "", problem.message)
         if (problem.code === "restart_required") runtime = {state: "restart required"}
         operation = ""
+    }
+
+    // Settings may finish saving while an inference or runtime operation holds the CLI lock.
+    property bool statusPending: false
+    onBusyChanged: if (!busy && statusPending) Qt.callLater(refreshStatus)
+
+    function refreshStatus() {
+        statusPending = busy
+        if (!busy) manage("status")
     }
 
     function manage(action) {
@@ -131,12 +146,13 @@ QtObject {
 
     function select(id, name, turns) {
         clearResult()
+        animateNextPrompt = false
         messages.clear()
         conversationId = id
         conversationName = name
         for (const turn of turns) {
-            messages.append({role: "user", text: turn.user, reasoning: ""})
-            messages.append({role: "assistant", text: turn.assistant, reasoning: ""})
+            appendMessage("user", turn.user)
+            appendMessage("assistant", turn.assistant)
         }
     }
 
@@ -183,7 +199,7 @@ QtObject {
         clearResult()
         request(["config", "get"], "", (data, problem) => {
             if (problem) { fail(problem); return }
-            if (cancelling) { cancelledBeforeStart(); return }
+            if (cancelling) { cancelledBeforeStart(prompt); return }
             if (typeof data.values?.history?.enabled !== "boolean") {
                 fail({message: "Missing history setting."})
             } else if (!data.values.history.enabled) {
@@ -199,7 +215,7 @@ QtObject {
                         return
                     }
                     select(created.id, "", [])
-                    if (cancelling) cancelledBeforeStart()
+                    if (cancelling) cancelledBeforeStart(prompt)
                     else beginStream(prompt)
                 })
             }
@@ -207,14 +223,22 @@ QtObject {
         return true
     }
 
-    function cancelledBeforeStart() {
+    function cancelledBeforeStart(prompt) {
         cancelling = false
         operation = ""
-        error = "Cancelled"
+        appendMessage("user", prompt)
+        appendMessage("assistant", "", "", "Cancelled")
+    }
+
+    function takePromptAnimation(index) {
+        if (!animateNextPrompt || index !== messages.count - 1) return false
+        animateNextPrompt = false
+        return true
     }
 
     function beginStream(prompt) {
-        messages.append({role: "user", text: prompt, reasoning: ""})
+        animateNextPrompt = true
+        appendMessage("user", prompt)
         const args = cli.concat(["ask", "--jsonl", "--stdin"])
         if (conversationId !== null) args.push("--conversation", String(conversationId))
         stream.prompt = prompt
@@ -257,6 +281,7 @@ QtObject {
     }
 
     function finish(code, exitStatus, diagnostics) {
+        animateNextPrompt = false
         const result = terminal
         if (!streamError && exitStatus === 0 && code === 0 && result?.event === "done"
                 && ["stop", "length"].includes(result.finish_reason)
@@ -265,14 +290,19 @@ QtObject {
             finishReason = result.finish_reason
             usage = result.usage
             historySaved = result.history_saved === true
-            messages.append({role: "assistant", text: content, reasoning: reasoning})
+            appendMessage("assistant", content, reasoning, finishReason === "length" ? "Output limit reached" : "")
             runtime = {state: "ready"}
-        } else {
-            if (!streamError && exitStatus === 0 && result?.history_saved === false
-                    && validError(result.error, code)
-                    && result.event === (result.error.code === "cancelled" ? "cancelled" : "error"))
+        } else if (!streamError && exitStatus === 0 && result?.history_saved === false
+                && validError(result.error, code)
+                && result.event === (result.error.code === "cancelled" ? "cancelled" : "error")) {
+            if (result.event === "cancelled") {
+                // Keep partial output in this view only. It is not a committed conversation turn.
+                appendMessage("assistant", content, reasoning, "Cancelled")
+            } else {
                 fail(result.error)
-            else error = streamError || diagnostics || "Interrupted response. No valid terminal event."
+            }
+        } else {
+            fail({message: streamError || diagnostics || "Interrupted response. No valid terminal event."})
         }
         content = ""
         reasoning = ""

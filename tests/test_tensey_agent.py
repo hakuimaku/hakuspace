@@ -60,6 +60,29 @@ fi
 """)
         python.chmod(0o755)
 
+    def stub_runtime_status(self, running_context=None):
+        entry = self.package / "__main__.py"
+        entry.rename(entry.with_name("real.py"))
+        entry.write_text(f"""
+import json, os, sys, tomllib
+from pathlib import Path
+
+if sys.argv[1:] != ["--json", "status"]:
+    real = str(Path(__file__).with_name("real.py"))
+    os.execv(sys.executable, [sys.executable, "-I", "-B", real, *sys.argv[1:]])
+
+home = Path.home()
+ctx = tomllib.loads((home / ".config/tensey-agent/config.toml").read_text())["runtime"]["ctx_size"]
+with (home / "status-calls").open("a") as output:
+    print(ctx, file=output)
+running = {running_context!r}
+if running is not None and ctx != running:
+    error = dict(code="restart_required", message="Runtime settings changed", exit_code=6)
+    print(json.dumps(dict(version=1, ok=False, error=error)))
+    sys.exit(6)
+print(json.dumps(dict(version=1, ok=True, data=dict(state="stopped" if running is None else "ready"))))
+""")
+
     def call(self, action, *args):
         return subprocess.check_output(
             [self.session.args[0], "ipc", "--pid", str(self.session.pid), "call", "agentTest", action, *args],
@@ -85,14 +108,12 @@ class AgentGuiTests(unittest.TestCase):
 
     def test_all_fields_and_revision_conflict(self):
         ui = self.ui
+        ui.stub_runtime_status()
         changes = {}
-        restart = []
         for section, group in ui.settings("schema")["fields"].items():
             changes[section] = {}
             for key, field in group.items():
                 current = field["default"]
-                if field["restart_required"]:
-                    restart.append(section + "." + key)
                 if "enum" in field:
                     value = next(v for v in field["enum"] if v != current)
                 elif field["type"] == "boolean":
@@ -116,8 +137,8 @@ class AgentGuiTests(unittest.TestCase):
         state = ui.ready()
         self.assertFalse(state["dirty"], state)
         self.assertEqual(ui.settings("get")["values"], changes)
-        for key in restart:
-            self.assertIn(key, state["notice"])
+        self.assertEqual(state["runtime"]["state"], "stopped")
+        self.assertEqual(state["notice"], "Saved.")
         path = ui.home / ".config/tensey-agent/config.toml"
         before = path.read_bytes()
         self.assertEqual(ui.call("edit", '{"runtime":{"port":-1}}'), "ok")
@@ -165,6 +186,81 @@ class AgentGuiTests(unittest.TestCase):
             self.assertEqual(ui.call("hover", name), "true")
             ui.wait_for(lambda name=name: highlighted(name), f"{name} hover")
 
+    def test_markdown_preview_renders_commonmark_and_gfm(self):
+        ui = self.ui
+        markdown = (
+            "# Heading\n\n**bold** and *italic* and ~~strike~~\n\n"
+            "> Quote with [a link](https://example.com/)\n\n"
+            "- [x] Done\n- [ ] Pending\n\n"
+            "| Name | Value |\n| --- | --- |\n| A | 42 |\n\n"
+            "```python\nprint(42)\n```"
+        )
+        ui.call("seedMarkdown", markdown)
+        answer = json.loads(ui.wait_for(lambda: ui.call("markdownPreview", "false"), "rendered Markdown"))
+        self.assertEqual(answer["promptPlaceholder"], "")
+        for text in ("Heading", "bold and italic and strike", "Quote with a link", "Done", "Pending"):
+            self.assertIn(text, answer["plain"])
+        for source in ("# Heading", "**bold**"):
+            self.assertNotIn(source, answer["plain"])
+            self.assertIn(source, answer["markdown"])
+        self.assertIn("https://example.com/", answer["markdown"])
+        self.assertIn("|", answer["markdown"])
+        self.assertIn("[x]", answer["markdown"])
+        self.assertEqual(answer["blocks"], ["print(42)\n"])
+        self.assertNotIn("print(42)", answer["plain"])
+        self.assertEqual(json.loads(ui.call("copyResponse", "false", "0")), "print(42)\n")
+        self.assertEqual(json.loads(ui.call("copyResponse", "false", "-1")), markdown)
+
+    def test_markdown_code_blocks_keep_cpp_and_unfinished_fences_verbatim(self):
+        ui = self.ui
+        code = (
+            "#include <vector>\n\nvoid bubbleSort(std::vector<int>& arr) {\n"
+            "    // Đổi chỗ nếu cần\n"
+            "    if (arr[0] > arr[1]) std::swap(arr[0], arr[1]);\n"
+            '    std::cout << "~~~ **a** &#x20; \\n";\n}\n'
+        )
+        tail = "before\n```\nafter"
+        markdown = f"### Bubble Sort\n\n```cpp\n{code}```\n\n**Giải thích**\n\n~~~~md\n{tail}"
+        ui.call("seedMarkdown", markdown)
+        answer = json.loads(ui.wait_for(lambda: ui.call("markdownPreview", "false"), "two code blocks"))
+        self.assertEqual(answer["plain"], "Bubble Sort\nGiải thích")
+        self.assertEqual(answer["blocks"], [code, tail])
+        for i, expected in enumerate((code, tail)):
+            self.assertEqual(json.loads(ui.call("copyResponse", "false", str(i))), expected)
+        self.assertEqual(json.loads(ui.call("copyResponse", "false", "-1")), markdown)
+
+    def test_transcript_restores_compact_right_bubble_and_assistant_avatar(self):
+        ui = self.ui
+        ui.call("seedTranscript")
+        layout = json.loads(ui.wait_for(lambda: ui.call("transcriptLayout"), "transcript delegates"))
+        self.assertEqual(layout["rightGap"], 0)
+        self.assertGreater(layout["bubbleWidth"], 0)
+        self.assertLess(layout["bubbleWidth"], layout["rowWidth"] / 2)
+        self.assertTrue(layout["avatarVisible"])
+        self.assertGreater(layout["responseX"], 0)
+        self.assertFalse(layout["footerVisible"])
+
+    def test_composer_scrolls_multiline_prompt_without_displacing_transcript(self):
+        ui = self.ui
+        ui.call("quickPanelSize", "646", "396")
+        ui.call("seedTranscript")
+        before = json.loads(ui.call("composerLayout"))
+        self.assertEqual(before["width"] + 2 * before["left"], 646)
+        self.assertGreater(before["rowGap"], 0)
+        self.assertEqual(before["bottom"], before["right"])
+        self.assertGreater(before["bottom"], 0)
+        prompt = "one\ntwo\nthree\nfour"
+        ui.call("compose", prompt)
+
+        def scrolled():
+            layout = json.loads(ui.call("composerLayout"))
+            return layout if layout["scrollY"] > 0 else None
+
+        after = ui.wait_for(scrolled, "prompt scroll after Shift+Enter")
+        self.assertEqual(after["text"], prompt + "\nx")
+        self.assertEqual(after["height"], before["height"])
+        self.assertEqual(after["transcriptHeight"], before["transcriptHeight"])
+
     def test_quick_settings_fit_720p_panel(self):
         ui = self.ui
         ui.call("quickPanelSize", "646", "396")
@@ -175,8 +271,9 @@ class AgentGuiTests(unittest.TestCase):
         self.assertGreater(layout["firstSlider"], 100)
         self.assertLess(layout["bottom"], layout["viewport"])
 
-    def test_quick_settings_save_each_field_and_preserve_full_drafts(self):
+    def test_quick_settings_apply_one_batch_and_preserve_drafts(self):
         ui = self.ui
+        ui.stub_runtime_status(4095)
         self.assertEqual(ui.call("quickOpen"), "true")
         ui.wait_for(lambda: ui.call("quickVisible") == "true", "quick settings open")
         self.assertEqual(ui.call("quickOpen"), "true")
@@ -186,7 +283,13 @@ class AgentGuiTests(unittest.TestCase):
         position = ui.call("quickPosition")
         self.assertEqual(ui.call("hover", "Close"), "true")
         self.assertEqual(ui.call("quickPosition"), position)
-        for key, section, value in (
+
+        def quick(key):
+            return json.loads(ui.call("quickState", key))
+
+        self.assertFalse(quick("threads")["apply"])
+        initial = ui.settings("get")
+        fields = (
             ("threads", "runtime", 7),
             ("gpu_layers", "runtime", 2),
             ("ctx_size", "runtime", 8192),
@@ -194,32 +297,105 @@ class AgentGuiTests(unittest.TestCase):
             ("reasoning", "runtime", "on"),
             ("reasoning_budget", "runtime", 512),
             ("max_tokens", "inference", 256),
-        ):
-            self.assertEqual(ui.call("quickEdit", key, str(value)), "true", (key, ui.ready()))
-            state = ui.ready()
+        )
+        for key, _, value in fields:
+            self.assertEqual(ui.call("quickEdit", key, str(value)), "true")
+            self.assertEqual(str(quick(key)["value"]), str(value))
             self.assertEqual(ui.call("quickPosition"), position)
-            self.assertEqual(ui.settings("get")["values"][section][key], value)
-            if section == "runtime":
-                self.assertIn("Restart", state["notice"])
+        self.assertTrue(ui.ready()["dirty"])
+        self.assertEqual(ui.settings("get")["revision"], initial["revision"])
+        self.assertEqual(ui.call("quickOpen"), "true")
+        ui.wait_for(lambda: ui.call("quickVisible") == "false", "close with draft")
+        self.assertEqual(ui.call("quickOpen"), "true")
+        ui.wait_for(lambda: ui.call("quickVisible") == "true", "reopen with draft")
+        self.assertEqual(quick("threads")["value"], "7")
+        self.assertEqual(quick("reasoning")["value"], "on")
+        self.assertEqual(ui.call("quickApply"), "true")
+        saved = ui.ready()
+        self.assertIn("Restart", saved["notice"])
+        self.assertFalse(saved["dirty"])
+        self.assertFalse(quick("threads")["apply"])
+        values = ui.settings("get")["values"]
+        for key, section, value in fields:
+            self.assertEqual(values[section][key], value)
         self.assertEqual(ui.call("wheelQuickSlider"), "true")
-        self.assertEqual(ui.settings("get")["values"]["runtime"]["threads"], 7)
+        self.assertEqual(quick("threads")["value"], "7")
         self.assertEqual(ui.call("quickSlide", "threads"), "true")
-        ui.wait_for(lambda: ui.settings("get")["values"]["runtime"]["threads"] > 7, "slider value saved")
-        ui.ready()
+        slider = quick("threads")
+        self.assertTrue(slider["enabled"] and slider["apply"])
+        self.assertGreater(int(slider["value"]), 7)
+        self.assertEqual(ui.settings("get")["values"]["runtime"]["threads"], 7)
         self.assertEqual(ui.call("quickEdit", "max_tokens", "-1"), "true")
+        self.assertEqual(ui.call("quickApply"), "true")
         self.assertTrue(ui.ready()["settingsError"])
-        self.assertEqual(ui.settings("get")["values"]["inference"]["max_tokens"], 256)
+        self.assertEqual(ui.settings("get")["values"], values)
+        self.assertEqual(quick("threads")["value"], slider["value"])
+        self.assertEqual(ui.call("quickEdit", "max_tokens", "128"), "true")
+        self.assertEqual(ui.call("quickApply"), "true")
+        self.assertFalse(ui.ready()["dirty"])
+        self.assertEqual(ui.settings("get")["values"]["runtime"]["threads"], int(slider["value"]))
+
+    def test_restoring_running_context_clears_restart_without_restarting(self):
+        ui = self.ui
+        ui.stub_runtime_status(4095)
+        calls = ui.home / "status-calls"
+        self.assertEqual(ui.call("edit", '{"runtime":{"ctx_size":3343}}'), "ok")
+        self.assertEqual(ui.ready()["notice"], "Unsaved changes")
+        self.assertFalse(calls.exists())
+        ui.call("save")
+        changed = ui.ready()
+        self.assertEqual(changed["runtime"]["state"], "restart required")
+        self.assertIn("Restart", changed["notice"])
+
+        self.assertEqual(ui.call("quickOpen"), "true")
+        ui.wait_for(lambda: ui.call("quickVisible") == "true", "quick settings open")
+        ui.ready()
+        self.assertEqual(ui.call("quickEdit", "ctx_size", "4095"), "true")
+        draft = ui.ready()
+        self.assertEqual(draft["notice"], "Unsaved changes")
+        self.assertEqual(draft["runtime"]["state"], "restart required")
+        self.assertEqual(ui.call("quickApply"), "true")
+        restored = ui.ready()
+        self.assertEqual(restored["runtime"]["state"], "ready")
+        self.assertEqual(restored["error"], "")
+        self.assertEqual(restored["notice"], "Saved.")
+
+        self.assertEqual(ui.call("quickEdit", "max_tokens", "128"), "true")
+        self.assertEqual(ui.call("quickApply"), "true")
+        self.assertEqual(ui.ready()["runtime"]["state"], "ready")
+        self.assertEqual(calls.read_text().splitlines(), ["3343", "4095"])
+
+    def test_quick_settings_guard_shared_drafts_and_conflicts(self):
+        ui = self.ui
+        self.assertEqual(ui.call("quickOpen"), "true")
+        ui.wait_for(lambda: ui.call("quickVisible") == "true", "quick settings open")
+        ui.ready()
+        self.assertEqual(ui.call("edit", '{"runtime":{"port":8099}}'), "ok")
+        self.assertEqual(ui.call("quickEdit", "max_tokens", "256"), "true")
+        self.assertEqual(ui.call("quickApply"), "false")
+        self.assertTrue(ui.ready()["dirty"])
+        self.assertNotEqual(ui.settings("get")["values"]["runtime"]["port"], 8099)
+        ui.call("save")
+        self.assertFalse(ui.ready()["dirty"])
+        values = ui.settings("get")["values"]
+        self.assertEqual(values["runtime"]["port"], 8099)
+        self.assertEqual(values["inference"]["max_tokens"], 256)
+
         path = ui.home / ".config/tensey-agent/config.toml"
         external = path.read_bytes() + b"# external update\n"
         path.write_bytes(external)
         self.assertEqual(ui.call("quickEdit", "max_tokens", "128"), "true")
-        self.assertTrue(ui.ready()["conflict"])
+        self.assertEqual(ui.call("quickApply"), "true")
+        state = ui.ready()
+        self.assertTrue(state["dirty"] and state["conflict"])
         self.assertEqual(path.read_bytes(), external)
-        ui.call("reload")
-        ui.ready()
-        self.assertEqual(ui.call("edit", '{"runtime":{"port":8099}}'), "ok")
-        self.assertEqual(ui.call("quickEdit", "max_tokens", "128"), "false")
-        self.assertTrue(ui.ready()["dirty"])
+        quick = json.loads(ui.call("quickState", "max_tokens"))
+        self.assertEqual(quick["value"], "128")
+        self.assertEqual(quick["label"], "Discard and reload")
+        self.assertEqual(ui.call("quickApply"), "true")
+        self.assertFalse(ui.ready()["dirty"])
+        self.assertEqual(json.loads(ui.call("quickState", "max_tokens"))["value"], "256")
+        self.assertEqual(path.read_bytes(), external)
 
     def test_runtime_performance_samples_selected_process(self):
         ui = self.ui
@@ -298,9 +474,15 @@ def cancel(*_):
 signal.signal(signal.SIGTERM, cancel)
 send("start", conversation_id=int(sys.argv[-1]) if "--conversation" in sys.argv else None)
 send("delta", channel="reasoning", text="thought")
-send("delta", channel="content", text=prompt)
 if prompt == "waiting":
+    for piece in ("**waiting**\\n\\n``", "`cpp\\n", "#include <vector>\\n", "    int n = 3;"):
+        send("delta", channel="content", text=piece)
+        time.sleep(0.08)
     time.sleep(10)
+else:
+    send("delta", channel="content", text=prompt)
+if prompt == "length":
+    send("done", history_saved=False, finish_reason="length", usage=None)
 elif prompt == "error":
     send("error", history_saved=False, error=dict(code="backend_error", message="Failed", exit_code=8))
     sys.exit(8)
@@ -310,22 +492,45 @@ elif prompt == "duplicate":
 elif prompt != "eof":
     send("done", history_saved=prompt == "saved", finish_reason="stop", usage=None)
 """)
-        for text in ("saved", "unsaved", "waiting", "error", "eof", "duplicate"):
+        partial = "#include <vector>\n    int n = 3;"
+        waiting = "**waiting**\n\n```cpp\n" + partial
+        for text in ("saved", "unsaved", "waiting", "length", "error", "eof", "duplicate"):
             ui.call("send", text)
             if text == "waiting":
                 ui.wait_state(
-                    lambda s: s["content"] == "waiting" and s["reasoning"] == "thought", "stream deltas"
+                    lambda s: s["content"] == waiting and s["reasoning"] == "thought", "stream deltas"
                 )
+
+                def preview_ready():
+                    view = json.loads(ui.call("markdownPreview", "true") or "{}")
+                    return view if view.get("blocks") == [partial] else None
+
+                live = ui.wait_for(preview_ready, "open code fence in live Markdown")
+                self.assertEqual(live["plain"], "waiting")
+                self.assertEqual(json.loads(ui.call("copyResponse", "true", "0")), partial)
                 ui.call("cancel")
             result = ui.ready()
             self.assertEqual(result["historySaved"], text == "saved", result)
             self.assertFalse(result["content"] or result["reasoning"])
-            if text in ("saved", "unsaved"):
-                self.assertEqual(result["messages"][-1]["reasoning"], "thought")
-                self.assertEqual(result["messages"][-1]["text"], text)
+            last = result["messages"][-1]
+            if text in ("saved", "unsaved", "waiting", "length"):
+                self.assertFalse(result["error"])
+                self.assertEqual(last["reasoning"], "thought")
+                self.assertEqual(last["text"], waiting if text == "waiting" else text)
+                expected = {"waiting": "Cancelled", "length": "Output limit reached"}.get(text, "")
+                self.assertEqual(last["notice"], expected)
+                if text == "waiting":
+                    view = json.loads(ui.wait_for(lambda: ui.call("markdownPreview", "false"), "cancelled turn"))
+                    self.assertEqual(view["notices"], ["Cancelled"])
+                    self.assertEqual(view["blocks"], [partial])
+                    self.assertEqual(json.loads(ui.call("copyResponse", "false", "0")), partial)
+                    self.assertEqual(json.loads(ui.call("copyResponse", "false", "-1")), waiting)
             else:
                 self.assertTrue(result["error"])
-                self.assertEqual(result["messages"][-1]["role"], "user")
+                self.assertEqual(last["role"], "error")
+                self.assertTrue(last["notice"])
+                self.assertFalse(last["text"] or last["reasoning"])
+        self.assertIn(waiting, [row["text"] for row in result["messages"]])
         self.assertEqual(ui.call("edit", '{"history":{"enabled":false}}'), "ok")
         ui.call("save")
         self.assertFalse(ui.ready()["dirty"])

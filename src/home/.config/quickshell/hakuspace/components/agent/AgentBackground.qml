@@ -156,7 +156,7 @@ Loader {
                 onLoaded: if ((item as WelcomeCharacter)?.artworkFailed) useFallback = true
                 // Apply the fade to the assembled silhouette so hair overlaps stay invisible.
                 layer.enabled: illustration.parent?.opacity < 1
-                width: Math.min(parent.width * (root.compact ? 0.85 : 0.48), parent.height * 1.3)
+                width: Math.min(parent.width * (root.compact ? 0.9 : 0.57), parent.height * 1.43)
                 height: width * 592 / 868
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
@@ -182,7 +182,7 @@ Loader {
             Artwork {
                 source: "assets/background/cloud.svg"
                 width: Math.min(parent.width * 0.068, parent.height * 0.16)
-                x: parent.width * 0.57 - width / 2 + Theme.spaceSm * Math.sin(root.seconds * 2 * Math.PI / 16)
+                x: parent.width * 0.52 - width / 2 + Theme.spaceSm * Math.sin(root.seconds * 2 * Math.PI / 16)
                 y: parent.height * 0.18 - height / 2
                 visible: illustration.showClouds
                 opacity: 0.14
@@ -191,7 +191,7 @@ Loader {
             Artwork {
                 source: "assets/background/cloud.svg"
                 width: Math.min(parent.width * 0.083, parent.height * 0.2)
-                x: parent.width * 0.81 - width / 2 + Theme.spaceMd * Math.sin(root.seconds * 2 * Math.PI / 22.4)
+                x: parent.width * 0.69 - width / 2 + Theme.spaceMd * Math.sin(root.seconds * 2 * Math.PI / 22.4)
                 y: parent.height * 0.12 - height / 2
                 visible: illustration.showClouds
                 opacity: 0.14
