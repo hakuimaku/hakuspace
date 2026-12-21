@@ -523,6 +523,87 @@ def build_classic_css(palette_path=None, fonts_path=None):
     return "\n".join(parts).encode("utf-8")
 
 
+_GENERIC_TAILS = frozenset({"bin", "exe", "app", "desktop", "client", "gui", "main"})
+_WRAPPER_COMMANDS = frozenset({
+    "env", "sh", "bash", "zsh", "fish", "dash", "dbus-launch", "prime-run",
+    "gamemoderun", "mangohud", "nohup", "setsid", "nice", "ionice", "firejail",
+})
+_GENERIC_EXECS = frozenset({
+    "env", "sh", "bash", "zsh", "fish", "dash", "python", "python3",
+    "node", "java", "wine", "wine64", "xdg-open", "gio", "gtk-launch",
+})
+_ICON_EXTS = (".png", ".svg", ".xpm", ".ico")
+
+
+def _slugify(value):
+    return re.sub(r"[^a-z0-9]+", "-", str(value or "").lower()).strip("-")
+
+
+def _reverse_dns_tail(norm):
+    if "." not in norm:
+        return ""
+    tail = norm.rsplit(".", 1)[-1]
+    return tail if tail and tail not in _GENERIC_TAILS else ""
+
+
+def _extract_exec_name(entry):
+    cmdline = entry.get_commandline() if hasattr(entry, "get_commandline") else ""
+    parts = []
+    if cmdline:
+        try:
+            parts = shlex.split(cmdline)
+        except ValueError:
+            parts = str(cmdline).split()
+    if not parts and hasattr(entry, "get_executable"):
+        exe = entry.get_executable()
+        if exe:
+            parts = [exe]
+    i = 0
+    while i < len(parts):
+        raw = str(parts[i] or "").strip()
+        i += 1
+        if not raw or raw.startswith("%") or raw.startswith("-"):
+            continue
+        base = Path(raw).name.lower()
+        if base == "env":
+            while i < len(parts):
+                nxt = str(parts[i] or "").strip()
+                if not nxt or nxt.startswith("-") or "=" in nxt:
+                    i += 1
+                    continue
+                break
+            continue
+        if base == "flatpak":
+            for arg in parts[i:]:
+                token = str(arg or "").strip()
+                if not token or token == "run" or token.startswith("-"):
+                    continue
+                return normalize_id(token)
+            return ""
+        if base in _WRAPPER_COMMANDS:
+            continue
+        return "" if base in _GENERIC_EXECS else base
+    return ""
+
+
+def _strip_icon_ext(name):
+    lower = str(name or "").lower()
+    for ext in _ICON_EXTS:
+        if lower.endswith(ext):
+            return str(name)[:-len(ext)]
+    return str(name or "")
+
+
+def _libreoffice_alias(norm, title=""):
+    if norm not in ("soffice.bin", "soffice", "libreoffice"):
+        return ""
+    t = str(title or "").lower()
+    for mod in ("writer", "calc", "impress", "draw", "base", "math"):
+        if f"libreoffice {mod}" in t:
+            return f"libreoffice-{mod}"
+    return "libreoffice-startcenter"
+
+
 class DesktopCatalog:
     """Resolve desktop entries and application names/icons from XDG desktop files."""
 
@@ -532,6 +613,9 @@ class DesktopCatalog:
         self._by_id = {}
         self._by_wm_class = {}
         self._by_exec = {}
+        self._by_icon = {}
+        self._by_name = {}
+        self._by_slug = {}
         if not self._injected:
             self.refresh()
         else:
@@ -547,6 +631,9 @@ class DesktopCatalog:
         self._by_id.clear()
         self._by_wm_class.clear()
         self._by_exec.clear()
+        self._by_icon.clear()
+        self._by_name.clear()
+        self._by_slug.clear()
         for entry in self._entries:
             entry_id = normalize_id(entry.get_id())
             if entry_id and entry_id not in self._by_id:
@@ -555,26 +642,70 @@ class DesktopCatalog:
                 wm_class = normalize_id(entry.get_startup_wm_class())
                 if wm_class and wm_class not in self._by_wm_class:
                     self._by_wm_class[wm_class] = entry
-            exe = entry.get_executable() if hasattr(entry, "get_executable") else ""
-            exe_name = Path(exe).name.lower() if exe else ""
+            exe_name = _extract_exec_name(entry)
             if exe_name and exe_name not in self._by_exec:
                 self._by_exec[exe_name] = entry
+            icon = entry.get_icon() if hasattr(entry, "get_icon") else None
+            if isinstance(icon, Gio.ThemedIcon):
+                for raw_name in icon.get_names():
+                    if raw_name and not raw_name.endswith("-symbolic"):
+                        inorm = _strip_icon_ext(raw_name).lower()
+                        if inorm and inorm not in self._by_icon:
+                            self._by_icon[inorm] = entry
+            elif isinstance(icon, str) and icon and not os.path.isabs(icon):
+                inorm = _strip_icon_ext(icon).lower()
+                if inorm and inorm not in self._by_icon:
+                    self._by_icon[inorm] = entry
+            for getter in ("get_name", "get_display_name"):
+                if hasattr(entry, getter):
+                    nm = normalize_id(getattr(entry, getter)())
+                    if nm and nm not in self._by_name:
+                        self._by_name[nm] = entry
+                    sl = _slugify(nm)
+                    if sl and sl not in self._by_slug:
+                        self._by_slug[sl] = entry
 
-    def resolve(self, identifier):
+    def _resolve_title(self, title):
+        clean_title = normalize_id(title)
+        if not clean_title:
+            return None
+        hit = self._by_name.get(clean_title)
+        if hit is not None:
+            return hit
+        for sep in (" — ", " - ", " – "):
+            if sep in clean_title:
+                suffix = clean_title.rsplit(sep, 1)[-1].strip()
+                hit = self._by_name.get(suffix)
+                if hit is not None:
+                    return hit
+        return None
+
+    def resolve(self, identifier, title=""):
         """Match an app_id or pin ID against installed desktop entries."""
         norm = normalize_id(identifier)
-        if not norm:
-            return None
-        for table in (self._by_id, self._by_wm_class, self._by_exec):
-            hit = table.get(norm)
-            if hit is not None:
-                return hit
-        # Match reverse-DNS suffix (e.g., zen <-> app.zen_browser.zen, code <-> com.microsoft.VSCode).
-        for entry_id, entry in self._by_id.items():
-            tail = entry_id.rsplit(".", 1)[-1]
-            if tail == norm or norm.endswith("." + tail):
-                return entry
-        return None
+        if norm:
+            for table in (self._by_id, self._by_wm_class):
+                hit = table.get(norm)
+                if hit is not None:
+                    return hit
+            lo_alias = _libreoffice_alias(norm, title)
+            if lo_alias and lo_alias in self._by_id:
+                return self._by_id[lo_alias]
+            norm_tail = _reverse_dns_tail(norm)
+            # Match reverse-DNS suffix in either direction (e.g., zen <-> app.zen_browser.zen,
+            # moe.launcher.the-honkers-railway-launcher <-> the-honkers-railway-launcher).
+            for entry_id, entry in self._by_id.items():
+                entry_tail = _reverse_dns_tail(entry_id)
+                if (entry_tail and entry_tail == norm) or (norm_tail and (entry_id == norm_tail or entry_tail == norm_tail)):
+                    return entry
+            for table in (self._by_exec, self._by_icon, self._by_name):
+                hit = table.get(norm) or (table.get(norm_tail) if norm_tail else None)
+                if hit is not None:
+                    return hit
+            slug = _slugify(norm)
+            if slug and slug in self._by_slug:
+                return self._by_slug[slug]
+        return self._resolve_title(title)
 
 
 def merge_apps(pins, toplevels, catalog, ignore_ids=IGNORE_APP_IDS):
@@ -585,7 +716,7 @@ def merge_apps(pins, toplevels, catalog, ignore_ids=IGNORE_APP_IDS):
         raw_app_id = getattr(win, "app_id", "") or ""
         if normalize_id(raw_app_id) in ignore_ids:
             continue
-        entry = catalog.resolve(raw_app_id)
+        entry = catalog.resolve(raw_app_id, title=getattr(win, "title", "") or "")
         desktop_id = entry.get_id() if entry else ""
         key = normalize_id(desktop_id or raw_app_id) or f"unknown:{win.handle_id}"
         group = indexed.get(key)
@@ -1119,21 +1250,46 @@ class AppBarController:
                     except GLib.Error:
                         pixbuf = None
                 else:
-                    names.extend([icon_spec, icon_spec.lower()])
+                    names.append(icon_spec)
             if pixbuf is None:
+                expanded = []
+                for raw in names:
+                    for cand in (raw, _strip_icon_ext(raw), raw.lower(), _strip_icon_ext(raw).lower()):
+                        if cand and cand not in expanded:
+                            expanded.append(cand)
+                    tail = _reverse_dns_tail(raw.lower())
+                    if tail and tail not in expanded:
+                        expanded.append(tail)
                 info = None
-                if names:
+                if expanded:
                     # Try non-symbolic names before symbolic/fallback so theme fallbacks don't shadow hicolor app icons.
-                    non_sym = [n for n in names if not n.endswith("-symbolic")]
+                    non_sym = [n for n in expanded if not n.endswith("-symbolic")]
                     if not symbolic_fallback and non_sym:
                         info = self.icon_theme.choose_icon_for_scale(non_sym, self.icon_size, scale, flags)
                     if info is None:
-                        info = self.icon_theme.choose_icon_for_scale(names, self.icon_size, scale, flags)
-                if info is None:
+                        info = self.icon_theme.choose_icon_for_scale(expanded, self.icon_size, scale, flags)
+                if info is None and expanded:
+                    for root in ("/usr/share/pixmaps", "/usr/share/icons", "/usr/local/share/pixmaps", "/usr/local/share/icons"):
+                        for cand in expanded:
+                            for ext in (".svg", ".png", ".xpm"):
+                                probe = os.path.join(root, cand + ext)
+                                if os.path.isfile(probe):
+                                    try:
+                                        pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                                            probe, self.icon_size * scale, self.icon_size * scale, True
+                                        )
+                                        break
+                                    except GLib.Error:
+                                        pixbuf = None
+                            if pixbuf is not None:
+                                break
+                        if pixbuf is not None:
+                            break
+                if pixbuf is None and info is None:
                     info = self.icon_theme.choose_icon_for_scale(
                         ["application-x-executable"], self.icon_size, scale, flags
                     )
-                if info is not None:
+                if pixbuf is None and info is not None:
                     try:
                         if symbolic_fallback or info.is_symbolic():
                             if fg_rgba is None:
