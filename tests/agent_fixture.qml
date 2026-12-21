@@ -1,4 +1,5 @@
 import QtQuick
+import QtTest
 import Quickshell
 import Quickshell.Io
 import "services"
@@ -8,6 +9,7 @@ import "components/settings" as Settings
 
 ShellRoot {
     id: root
+    TestEvent { id: events }
     function find(item: var, name: string): var {
         if (item.objectName === name) return item
         for (const child of item.children) {
@@ -49,6 +51,98 @@ ShellRoot {
             }
             return "ok"
         }
+        function quickPanelSize(width: int, height: int) {
+            page.visible = false
+            surface.width = width
+            surface.height = height
+        }
+        function quickLayout(): string {
+            const popup = quickPopup()
+            const first = root.find(popup.contentItem, "quick-card-threads")
+            const second = root.find(popup.contentItem, "quick-card-gpu_layers")
+            const bottom = root.find(popup.contentItem, "quick-reasoning")
+            return JSON.stringify({columns: second.x > first.x ? 2 : 1,
+                firstSlider: root.find(first, "controlSlider").width,
+                bottom: bottom.mapToItem(surface, 0, bottom.height).y,
+                viewport: surface.height})
+        }
+        function quickOpen(): bool {
+            const button = root.find(surface, "Quick settings")
+            return events.mouseClick(button, button.width / 2, button.height / 2, Qt.LeftButton, 0, 1)
+        }
+        function quickPosition(): string {
+            const popup = quickPopup()
+            const point = popup.contentItem.mapToItem(surface, 0, 0)
+            return JSON.stringify([point.x, point.y, popup.width, popup.height])
+        }
+        function quickVisible(): bool { return quickPopup().visible }
+        function quickPopup(): var {
+            const button = root.find(surface, "Quick settings")
+            return Array.from(surface.data).concat(Array.from(button.data)).find(item => item.objectName === "agentQuickSettings")
+        }
+        function quickSlide(key: string): bool {
+            const card = root.find(quickPopup().contentItem, "quick-card-" + key)
+            const slider = root.find(card, "controlSlider")
+            return events.mouseClick(slider, slider.width * 0.85, slider.height / 2, Qt.LeftButton, 0, 1)
+        }
+        function wheelQuickSlider(): bool {
+            const card = root.find(quickPopup().contentItem, "quick-card-threads")
+            const slider = root.find(card, "controlSlider")
+            return events.mouseWheel(slider, slider.width / 2, slider.height / 2, 0, 0, 0, 120, 1)
+        }
+        function quickEdit(key: string, value: string): bool {
+            const popup = quickPopup()
+            const control = root.find(popup.contentItem, "quick-" + key)
+            if (!control || !control.enabled) return false
+            if (control.chosen) control.chosen(value)
+            else {
+                control.text = value
+                control.editingFinished()
+            }
+            return true
+        }
+        function hover(name: string): bool {
+            const button = root.find(surface, name)
+            return events.mouseMove(button, button.width / 2, button.height / 2, 1, 0, 0)
+        }
+        function hoverState(name: string): string {
+            const button = root.find(surface, name)
+            return JSON.stringify({hovered: button.hovered, scale: button.scale, opacity: button.opacity,
+                accent: Qt.colorEqual(button.color, Theme.accent) && Qt.colorEqual(button.foreground, Theme.onAccentColor)})
+        }
+        function runtimePerformance(pid: int) {
+            AgentService.runtime = {state: "ready", pid}
+            surface.drawer = "runtime"
+        }
+        function performanceState(): string {
+            const view = root.find(surface, "runtimePerformanceView")
+            return JSON.stringify({sampling: view.sampling, samples: view.samples})
+        }
+        function stopPerformance() { surface.drawer = "" }
+        function runtimeActions(state: string): string {
+            surface.drawer = "runtime"
+            AgentService.runtime = {state}
+            return ["Start", "Stop", "Restart", "Refresh", "Doctor"].filter(
+                name => root.find(surface, "runtime" + name)?.visible).join(",")
+        }
+        function range(path: string, maximum: string): string {
+            const input = root.find(page, path + ".max")
+            if (!input) return ""
+            input.forceActiveFocus()
+            input.remove(0, input.length)
+            input.insert(0, maximum)
+            input.editingFinished()
+            return input.text
+        }
+        function drag(path: string, value: real): string {
+            const slider = root.find(page, path + ".slider")
+            if (!slider || !slider.visible) return ""
+            slider.pressed = true
+            slider.value = value
+            slider.moved()
+            slider.pressed = false
+            return root.find(page, path).text
+        }
         function click(name: string): bool {
             const control = root.find(page, name)
             if (!control || !control.visible || !control.enabled) return false
@@ -61,6 +155,7 @@ ShellRoot {
         }
         function reload() { AgentSettingsStore.reload(true) }
         function openPanel() { UiState.openAgent(panel.modelData.name) }
+        function openSettings() { UiState.openSettings(panel.modelData.name, "Agent") }
         function closePanel() { UiState.closeAgent() }
         function run(action: string) { AgentService.manage(action) }
         function records(payload: string) {
@@ -80,6 +175,7 @@ ShellRoot {
             return JSON.stringify(Object.assign(AgentService.status(), {
                 source: AgentService.sourceState, setup: root.find(surface, "agentSetup").visible,
                 gitError: AgentSettingsStore.checkoutError, canReclone: AgentSettingsStore.canReclone,
+                settings: UiState.settingsOpen, owner: UiState.interactionOwner,
                 open: UiState.agentOpen, reveal: panel.reveal,
                 ready: AgentSettingsStore.ready, busy: AgentService.busy || AgentSettingsStore.anyBusy,
                 dirty: AgentSettingsStore.dirty, conflict: AgentSettingsStore.conflict,

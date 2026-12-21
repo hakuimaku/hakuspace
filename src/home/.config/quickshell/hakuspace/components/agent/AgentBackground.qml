@@ -9,8 +9,7 @@ Loader {
 
     // A running Quickshell can retain old QML enum members across hot reloads.
     required property string scene
-    required property real greetingWidth
-    property real greetingOffset: 0
+    property bool compact: false
 
     readonly property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
     property bool idle: true
@@ -148,24 +147,20 @@ Loader {
 
         Item {
             id: illustration
-            readonly property real sideSpace: (width - root.greetingWidth) / 2
             readonly property bool showClouds: height > Theme.fontSize * 18
 
             Loader {
                 id: character
-                // The head occupies the right 47% of the SVG at greeting height.
-                readonly property real headWidth: width * 0.47
                 property bool useFallback: false
                 sourceComponent: root.reducedMotion || useFallback ? still : moving
                 onLoaded: if ((item as WelcomeCharacter)?.artworkFailed) useFallback = true
                 // Apply the fade to the assembled silhouette so hair overlaps stay invisible.
                 layer.enabled: illustration.parent?.opacity < 1
-                width: Math.min(parent.width * 0.55, parent.height * 1.3)
+                width: Math.min(parent.width * (root.compact ? 0.85 : 0.48), parent.height * 1.3)
                 height: width * 592 / 868
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
-                anchors.rightMargin: Math.min(parent.width * 0.12, Math.max(0, illustration.sideSpace - headWidth - Theme.spaceLg))
-                readonly property real strength: illustration.sideSpace - root.greetingOffset < headWidth ? 0.08 : 0.16
+                readonly property real strength: 0.24
             }
 
             Component {
@@ -187,8 +182,8 @@ Loader {
             Artwork {
                 source: "assets/background/cloud.svg"
                 width: Math.min(parent.width * 0.068, parent.height * 0.16)
-                x: parent.width * 0.27 - width / 2 + Theme.spaceSm * Math.sin(root.seconds * 2 * Math.PI / 16)
-                y: parent.height * 0.32 - height / 2
+                x: parent.width * 0.57 - width / 2 + Theme.spaceSm * Math.sin(root.seconds * 2 * Math.PI / 16)
+                y: parent.height * 0.18 - height / 2
                 visible: illustration.showClouds
                 opacity: 0.14
             }
@@ -196,8 +191,8 @@ Loader {
             Artwork {
                 source: "assets/background/cloud.svg"
                 width: Math.min(parent.width * 0.083, parent.height * 0.2)
-                x: parent.width * 0.46 - width / 2 + Theme.spaceMd * Math.sin(root.seconds * 2 * Math.PI / 22.4)
-                y: parent.height * 0.30 - height / 2
+                x: parent.width * 0.81 - width / 2 + Theme.spaceMd * Math.sin(root.seconds * 2 * Math.PI / 22.4)
+                y: parent.height * 0.12 - height / 2
                 visible: illustration.showClouds
                 opacity: 0.14
             }

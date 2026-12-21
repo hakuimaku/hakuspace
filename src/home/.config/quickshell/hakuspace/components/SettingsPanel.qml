@@ -315,7 +315,6 @@ PanelWindow {
         target: SettingsCoordinator
         function onBusyChanged() { Qt.callLater(root.finishClose) }
         function onDirtyChanged() { Qt.callLater(root.finishClose) }
-        function onImportingChanged() { Qt.callLater(root.finishClose) }
     }
     // Closing can discard failed preference drafts or the explicit config draft.
     function confirmDiscard() {

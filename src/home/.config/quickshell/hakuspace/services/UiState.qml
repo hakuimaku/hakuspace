@@ -627,8 +627,8 @@ QtObject {
         if (appMenu && appMenu.screenName === screenName) closeAppMenu()
     }
 
-    // Opens centered settings panel on the specified screen without closing other layers.
     function openSettings(screenName, category) {
+        closeAgent()
         settingsPendingExternalCmd = null
         settingsReturnScreenName = ""
         settingsReturnCategory = ""

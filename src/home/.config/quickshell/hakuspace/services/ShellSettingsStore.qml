@@ -43,7 +43,7 @@ QtObject {
     readonly property string hakuMenuAnimation: (values.chrome && (values.chrome.hakuMenuAnimation === "slide" || values.chrome.hakuMenuAnimation === "reveal")) ? values.chrome.hakuMenuAnimation : "expand"
     readonly property string navigationOpenTrigger: (values.chrome && values.chrome.navigationOpenTrigger === "click") ? "click" : "hover"
     readonly property string hakuMenuOpenTrigger: (values.chrome && values.chrome.hakuMenuOpenTrigger === "click") ? "click" : "hover"
-    readonly property string agentOpenTrigger: (values.chrome && values.chrome.agentOpenTrigger === "click") ? "click" : "hover"
+    readonly property string agentOpenTrigger: values.chrome?.agentOpenTrigger === "hover" ? "hover" : "click"
     readonly property int baseRadius: values.appearance.baseRadius
     // Hikai mode previews with the appearance draft.
     readonly property string colorMode: values.appearance.colorMode

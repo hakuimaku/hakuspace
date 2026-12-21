@@ -65,7 +65,7 @@ FIELDS = {
         'Logo trigger', 'Open Navigation on logo hover or scale on hover and open on click.'),
     'shell.chrome.hakuMenuOpenTrigger': Scalar('shell.chrome.hakuMenuOpenTrigger', 'hover', ('hover', 'click'),
         'Top edge trigger', 'Open HakuMenu on top edge hover or require a click while hovering.'),
-    'shell.chrome.agentOpenTrigger': Scalar('shell.chrome.agentOpenTrigger', 'hover', ('hover', 'click'),
+    'shell.chrome.agentOpenTrigger': Scalar('shell.chrome.agentOpenTrigger', 'click', ('hover', 'click'),
         'Bottom edge trigger', 'Open Agent after hovering the bottom edge for 2 seconds, or require a click while hovering.'),
     'shell.appearance.baseRadius': Scalar('radius', 12, (0, 24, 1),
         'Shell radius', 'Round the corners of shell panels and controls.', aliases=('radius',), unit='px', ui_step=1),

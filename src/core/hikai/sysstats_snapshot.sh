@@ -13,17 +13,27 @@ Usage: sysstats_snapshot.sh [OPTIONS]
 
 Options:
     --extended    Emit additional metrics (ROOT_USED_PERCENT, GPU_PERCENT, GPU_BACKEND)
+    --pid PID     Include one process snapshot and use CPU-specific temperature sensors
     -h, --help    Show this help message
 EOF
 }
 
 extended=0
+process_pid=
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --extended)
             extended=1
             shift
+            ;;
+        --pid)
+            if [[ ! ${2:-} =~ ^[0-9]+$ ]]; then
+                echo "sysstats_snapshot.sh: --pid requires a non-negative integer" >&2
+                exit 2
+            fi
+            process_pid=$2
+            shift 2
             ;;
         -h|--help)
             usage
@@ -77,12 +87,52 @@ if [[ -r /sys/class/thermal/thermal_zone0/temp ]]; then
     fi
 fi
 
+if [[ -n "$process_pid" ]]; then
+    temp_millic="NA"
+    for sensor in /sys/class/hwmon/hwmon*; do
+        [[ -r "$sensor/name" ]] || continue
+        read -r name < "$sensor/name" || continue
+        case "$name" in coretemp|k10temp|zenpower|cpu_thermal) ;; *) continue ;; esac
+        for input in "$sensor"/temp*_input; do
+            [[ -r "$input" ]] || continue
+            read -r value < "$input" || continue
+            if [[ "$value" =~ ^[0-9]+$ ]] && { [[ "$temp_millic" == NA ]] || (( value > temp_millic )); }; then
+                temp_millic="$value"
+            fi
+        done
+    done
+    if [[ "$temp_millic" == NA ]]; then
+        for zone in /sys/class/thermal/thermal_zone*; do
+            [[ -r "$zone/type" && -r "$zone/temp" ]] || continue
+            read -r kind < "$zone/type" || continue
+            case "$kind" in x86_pkg_temp|cpu-thermal|cpu_thermal) ;; *) continue ;; esac
+            read -r value < "$zone/temp" || continue
+            if [[ "$value" =~ ^[0-9]+$ ]] && { [[ "$temp_millic" == NA ]] || (( value > temp_millic )); }; then
+                temp_millic="$value"
+            fi
+        done
+    fi
+fi
+
 # Emit basic fields
 echo "CPU_TOTAL=$cpu_total"
 echo "CPU_IDLE=$cpu_idle"
 echo "MEM_TOTAL_KB=$mem_total"
 echo "MEM_AVAILABLE_KB=$mem_available"
 echo "TEMP_MILLIC=$temp_millic"
+
+if [[ -n "$process_pid" && -r "/proc/$process_pid/stat" ]]; then
+    if IFS= read -r process_stat < "/proc/$process_pid/stat"; then
+        # The command name can contain spaces and parentheses. Fields after its final ")" begin at state.
+        read -r -a fields <<< "${process_stat##*) }"
+        if [[ ${fields[11]:-} =~ ^[0-9]+$ && ${fields[12]:-} =~ ^[0-9]+$ &&
+              ${fields[19]:-} =~ ^[0-9]+$ && ${fields[21]:-} =~ ^[0-9]+$ ]]; then
+            printf 'PROCESS_START=%s\nPROCESS_TICKS=%s\n' "${fields[19]}" "$((fields[11] + fields[12]))"
+            page_size=$(getconf PAGESIZE)
+            printf 'PROCESS_RSS_KIB=%s\n' "$((fields[21] * page_size / 1024))"
+        fi
+    fi
+fi
 
 if [[ $extended -eq 0 ]]; then
     exit 0

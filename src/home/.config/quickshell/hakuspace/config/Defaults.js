@@ -5,7 +5,7 @@ var shellSchemaVersion = 20
 
 // Return independent nested defaults for each store snapshot.
 function shellDefaults() {
-    return {version: shellSchemaVersion, chrome: {statusEdge: "top", barVisibilityMode: "always", notificationPopupPosition: "center", actionLayerAnimation: "scale", hakuMenuHoverScale: "1.05", hakuMenuTabStyle: "underline", hakuMenuAnimation: "expand", navigationOpenTrigger: "hover", hakuMenuOpenTrigger: "hover", agentOpenTrigger: "hover"}, appearance: {baseRadius: 12, surfaceTone: "dark", colorMode: "dark", workareaEdgeEmphasis: true, visualEcosystem: true, visualEcosystemGtk: true, visualEcosystemIcons: true, visualEcosystemCursor: true, hyprbarFollowColorMode: true, hyprbarColorMode: "dark"},
+    return {version: shellSchemaVersion, chrome: {statusEdge: "top", barVisibilityMode: "always", notificationPopupPosition: "center", actionLayerAnimation: "scale", hakuMenuHoverScale: "1.05", hakuMenuTabStyle: "underline", hakuMenuAnimation: "expand", navigationOpenTrigger: "hover", hakuMenuOpenTrigger: "hover", agentOpenTrigger: "click"}, appearance: {baseRadius: 12, surfaceTone: "dark", colorMode: "dark", workareaEdgeEmphasis: true, visualEcosystem: true, visualEcosystemGtk: true, visualEcosystemIcons: true, visualEcosystemCursor: true, hyprbarFollowColorMode: true, hyprbarColorMode: "dark"},
         sound: {enabled: true, volume: 70, system: true, panels: true, controls: true, hover: true},
         idle: {enabled: true, dimEnabled: true, dimTimeout: 300, dimPercent: 10,
             lockEnabled: true, lockTimeout: 30, displayOffEnabled: true, displayOffTimeout: 30,

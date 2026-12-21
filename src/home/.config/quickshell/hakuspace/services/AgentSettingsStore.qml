@@ -8,6 +8,8 @@ QtObject {
     property var fields: ({})
     property var values: ({})
     property var changes: ({})
+    // Slider ranges belong to the UI session, outside the configuration payload.
+    property var sliderMaxima: ({})
     property string revision: ""
     property string error: ""
     property string notice: ""
@@ -152,12 +154,12 @@ QtObject {
         return JSON.stringify(value)
     }
 
-    function payload() {
+    function payload(draft) {
         const groups = []
-        for (const section in changes) {
+        for (const section in draft) {
             const entries = []
-            for (const key in changes[section])
-                entries.push(JSON.stringify(key) + ":" + literal(fields[section][key].type, changes[section][key]))
+            for (const key in draft[section])
+                entries.push(JSON.stringify(key) + ":" + literal(fields[section][key].type, draft[section][key]))
             groups.push(JSON.stringify(section) + ":{" + entries.join(",") + "}")
         }
         return '{"revision":' + JSON.stringify(revision) + ',"changes":{' + groups.join(",") + '}}'
@@ -165,7 +167,28 @@ QtObject {
 
     function apply() {
         if (anyBusy || !dirty || !valid) return
-        const input = payload()
+        save(payload(changes))
+    }
+
+    function saveQuick(section, key, value) {
+        const field = fields[section]?.[key]
+        if (!valid || anyBusy || dirty || AgentService.busy || !field
+                || String(values[section]?.[key]) === String(value)) return
+        save(payload({[section]: {[key]: value}}))
+    }
+
+    function quickSliderLimit(section, key) {
+        const field = fields[section]?.[key]
+        if (!field) return 1
+        const maximum = Number(field.maximum)
+        if (Number.isSafeInteger(maximum)) return maximum
+        if (sliderMaxima[section + "." + key] !== undefined) return sliderMaxima[section + "." + key]
+        const extent = field.default > 0 ? field.default * 2
+            : key === "reasoning_budget" ? Number(values.runtime?.ctx_size) : 100
+        return Math.min(Number.MAX_SAFE_INTEGER, Math.max(Number(values[section]?.[key]) || 0, extent || 1))
+    }
+
+    function save(input) {
         saving = true
         error = ""
         AgentService.request(["config", "validate", "--stdin"], input, (preview, issue) => {

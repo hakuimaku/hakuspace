@@ -8,7 +8,9 @@ Slider {
     property bool settingsNavItem: true
     property string settingsNavRole: "control"
     property Item settingsNavGroup: null
-    property int trackHeight: 20
+    property bool audioStyle: false
+    property int trackHeight: audioStyle ? 18 : 20
+    property real markerValue: NaN
     stepSize: 1
     snapMode: Slider.SnapAlways
     live: true
@@ -45,8 +47,9 @@ Slider {
         width: root.availableWidth
         height: root.trackHeight
         radius: height / 2
-        color: Theme.hoverMuted
+        color: root.audioStyle ? Theme.surface : Theme.hoverMuted
         Rectangle {
+            id: trackFill
             // Follow the animated handle so the solid fill and marker stay joined.
             width: root.handle ? Math.max(0, Math.min(parent.width, root.handle.x - parent.x + root.handle.width)) : 0
             height: parent.height
@@ -54,19 +57,33 @@ Slider {
             color: Theme.accent
         }
     }
+    Rectangle {
+        visible: root.to > root.from && root.markerValue >= root.from && root.markerValue <= root.to
+        readonly property real position: root.to > root.from ? (root.markerValue - root.from) / (root.to - root.from) : 0
+        x: root.leftPadding + (root.mirrored ? 1 - position : position) * (root.availableWidth - root.handle.width)
+            + (root.handle.width - width) / 2
+        y: root.topPadding + (root.availableHeight - height) / 2
+        width: 2
+        height: root.audioStyle ? Math.round(root.trackHeight * 0.55) : root.trackHeight + Theme.spaceSm
+        radius: 1
+        readonly property bool covered: trackFill.width >= x - root.leftPadding + width
+        color: root.audioStyle ? (covered ? Theme.onAccentColor : Theme.fgMuted)
+            : position <= root.position ? Theme.onAccentColor : Theme.accent
+        opacity: root.audioStyle ? (covered ? 0.45 : 0.5) : 1
+    }
     handle: Item {
         x: root.leftPadding + root.visualPosition * (root.availableWidth - width)
         y: root.topPadding + root.availableHeight / 2 - height / 2
-        width: 24
-        height: 24
+        width: root.audioStyle ? 20 : 24
+        height: width
         // Keep a circular grip inside the filled track without shrinking its hitbox.
         Rectangle {
             anchors.centerIn: parent
-            width: root.activeFocus || root.keyboardEditing ? 16 : 14
+            width: root.audioStyle ? (root.pressed ? 14 : 12) : (root.activeFocus || root.keyboardEditing ? 16 : 14)
             height: width
             radius: width / 2
             color: Theme.onAccentColor
-            opacity: root.pressed || root.activeFocus ? 1 : 0.8
+            opacity: root.pressed || root.activeFocus ? 1 : root.audioStyle ? 0.85 : 0.8
         }
         Behavior on x {
             enabled: !root.pressed || root.animateStepsWhilePressed

@@ -23,6 +23,8 @@ Item {
         var name = leading.item && leading.item.settingsNavSection || groups[0] || category
         for (var i = 0; i < cards.count; i++) { var card = cards.itemAt(i); if (card.visible && card.y <= scroll.contentY + 24) name = card.title }
         if (extraSections.length && trailing.y <= scroll.contentY + 24) name = extraSections[0]
+        if (typeof trailing.item?.sectionAt === "function")
+            name = trailing.item.sectionAt(scroll.contentY + Theme.panelPadding - trailing.y) || name
         return name
     }
     readonly property var actionLabels: []

@@ -173,7 +173,7 @@ QtObject {
     }
 
     function sendPrompt(prompt) {
-        if (busy || unavailable || !prompt.trim()) return false
+        if (busy || AgentSettingsStore.saving || unavailable || !prompt.trim()) return false
         operation = "ask"
         error = ""
         cancelling = false

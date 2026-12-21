@@ -139,6 +139,127 @@ class AgentGuiTests(unittest.TestCase):
         self.ui.call("closePanel")
         self.ui.wait_state(lambda state: not state["open"] and state["reveal"] == 0, "Agent panel closed")
 
+    def test_opening_settings_releases_agent(self):
+        ui = self.ui
+        ui.call("openPanel")
+        ui.wait_state(lambda s: s["open"] and s["reveal"] == 1, "Agent panel open")
+        ui.call("openSettings")
+        state = ui.wait_state(lambda s: not s["open"] and s["reveal"] == 0, "Agent panel closed")
+        self.assertTrue(state["settings"])
+        self.assertEqual(state["owner"], "settings")
+
+    def test_runtime_controls_and_toolbar_hover(self):
+        ui = self.ui
+        for state, actions in (
+            ("stopped", "Start,Refresh,Doctor"),
+            ("restart required", "Stop,Restart,Refresh,Doctor"),
+            ("ready", "Stop,Restart,Refresh,Doctor"),
+        ):
+            self.assertEqual(ui.call("runtimeActions", state), actions)
+
+        def highlighted(name):
+            state = json.loads(ui.call("hoverState", name))
+            return state["hovered"] and state["accent"] and state["opacity"] == 1 and abs(state["scale"] - 1.05) < 0.001
+
+        for name in ("agentRuntime", "New conversation", "Conversations", "Shared memory", "Quick settings", "Close"):
+            self.assertEqual(ui.call("hover", name), "true")
+            ui.wait_for(lambda name=name: highlighted(name), f"{name} hover")
+
+    def test_quick_settings_fit_720p_panel(self):
+        ui = self.ui
+        ui.call("quickPanelSize", "646", "396")
+        self.assertEqual(ui.call("quickOpen"), "true")
+        ui.wait_for(lambda: ui.call("quickVisible") == "true", "720p quick settings open")
+        layout = json.loads(ui.call("quickLayout"))
+        self.assertEqual(layout["columns"], 2)
+        self.assertGreater(layout["firstSlider"], 100)
+        self.assertLess(layout["bottom"], layout["viewport"])
+
+    def test_quick_settings_save_each_field_and_preserve_full_drafts(self):
+        ui = self.ui
+        self.assertEqual(ui.call("quickOpen"), "true")
+        ui.wait_for(lambda: ui.call("quickVisible") == "true", "quick settings open")
+        self.assertEqual(ui.call("quickOpen"), "true")
+        ui.wait_for(lambda: ui.call("quickVisible") == "false", "quick settings closed")
+        self.assertEqual(ui.call("quickOpen"), "true")
+        ui.ready()
+        position = ui.call("quickPosition")
+        self.assertEqual(ui.call("hover", "Close"), "true")
+        self.assertEqual(ui.call("quickPosition"), position)
+        for key, section, value in (
+            ("threads", "runtime", 7),
+            ("gpu_layers", "runtime", 2),
+            ("ctx_size", "runtime", 8192),
+            ("batch_size", "runtime", 256),
+            ("reasoning", "runtime", "on"),
+            ("reasoning_budget", "runtime", 512),
+            ("max_tokens", "inference", 256),
+        ):
+            self.assertEqual(ui.call("quickEdit", key, str(value)), "true", (key, ui.ready()))
+            state = ui.ready()
+            self.assertEqual(ui.call("quickPosition"), position)
+            self.assertEqual(ui.settings("get")["values"][section][key], value)
+            if section == "runtime":
+                self.assertIn("Restart", state["notice"])
+        self.assertEqual(ui.call("wheelQuickSlider"), "true")
+        self.assertEqual(ui.settings("get")["values"]["runtime"]["threads"], 7)
+        self.assertEqual(ui.call("quickSlide", "threads"), "true")
+        ui.wait_for(lambda: ui.settings("get")["values"]["runtime"]["threads"] > 7, "slider value saved")
+        ui.ready()
+        self.assertEqual(ui.call("quickEdit", "max_tokens", "-1"), "true")
+        self.assertTrue(ui.ready()["settingsError"])
+        self.assertEqual(ui.settings("get")["values"]["inference"]["max_tokens"], 256)
+        path = ui.home / ".config/tensey-agent/config.toml"
+        external = path.read_bytes() + b"# external update\n"
+        path.write_bytes(external)
+        self.assertEqual(ui.call("quickEdit", "max_tokens", "128"), "true")
+        self.assertTrue(ui.ready()["conflict"])
+        self.assertEqual(path.read_bytes(), external)
+        ui.call("reload")
+        ui.ready()
+        self.assertEqual(ui.call("edit", '{"runtime":{"port":8099}}'), "ok")
+        self.assertEqual(ui.call("quickEdit", "max_tokens", "128"), "false")
+        self.assertTrue(ui.ready()["dirty"])
+
+    def test_runtime_performance_samples_selected_process(self):
+        ui = self.ui
+        (ui.home / ".local/bin/sysstats_snapshot.sh").symlink_to(ROOT / "src/core/hikai/sysstats_snapshot.sh")
+        ui.call("runtimePerformance", str(os.getpid()))
+        def samples():
+            return json.loads(ui.call("performanceState"))["samples"]
+
+        ui.wait_for(lambda: len(samples()) >= 2, "runtime performance samples")
+        values = samples()
+        self.assertGreater(values[-1]["ram"], 0)
+        self.assertTrue(0 <= values[-1]["cpu"] <= 100)
+        ui.call("runtimePerformance", "0")
+        ui.wait_for(lambda: samples() and samples()[-1]["ram"] is None, "missing runtime process")
+        self.assertTrue(all(sample["cpu"] is None and sample["ram"] is None for sample in samples()))
+        ui.call("stopPerformance")
+        self.assertEqual(json.loads(ui.call("performanceState")), {"sampling": False, "samples": []})
+
+    def test_slider_range_and_snap_are_ui_only(self):
+        ui = self.ui
+        ctx = "runtime.ctx_size"
+        default = ui.settings("schema")["fields"]["runtime"]["ctx_size"]["default"]
+        self.assertEqual(ui.call("range", ctx, "32768"), "32768")
+        self.assertEqual(ui.call("range", ctx, "-1"), "32768")
+        self.assertFalse(ui.ready()["dirty"])
+        self.assertEqual(ui.call("drag", ctx, "12000"), "12000")
+        self.assertEqual(ui.call("drag", ctx, str(default + 1)), str(default))
+        self.assertFalse(ui.ready()["dirty"])
+        self.assertEqual(ui.call("range", "inference.top_p", "2"), "")
+        self.assertEqual(ui.call("drag", "inference.temperature", "1.25"), "1.25")
+        self.assertEqual(ui.call("edit", json.dumps({"runtime": {"ctx_size": default + 1}})), "ok")
+        ui.call("save")
+        self.assertFalse(ui.ready()["dirty"])
+        saved = ui.settings("get")["values"]
+        self.assertEqual(saved["runtime"]["ctx_size"], default + 1)
+        self.assertEqual(saved["inference"]["temperature"], 1.25)
+        ui.call("reload")
+        ui.ready()
+        self.assertEqual(ui.call("range", ctx, "invalid"), "32768")
+
     def test_records(self):
         ui = self.ui
 
