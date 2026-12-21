@@ -41,11 +41,7 @@ Item {
                     width: Math.round(Theme.fontSize * 1.3)
                     height: width
                     anchors.verticalCenter: parent.verticalCenter
-                    source: root.app ? (DockApps.iconSourcesReady && DockApps.iconSources[root.app.icon]
-                        ? DockApps.iconSources[root.app.icon]
-                        : (root.app.icon && root.app.icon.startsWith("/")
-                            ? "file://" + root.app.icon
-                            : Quickshell.iconPath(root.app.icon || "application-x-executable"))) : ""
+                    source: root.app ? DockApps.iconSource(root.app.icon) : ""
                     backer.cache: false
                     visible: status !== Image.Error
                 }

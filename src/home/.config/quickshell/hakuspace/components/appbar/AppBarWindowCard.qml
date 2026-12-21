@@ -81,9 +81,7 @@ Item {
                 height: 16
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                source: DockApps.iconSourcesReady && DockApps.iconSources[root.appIcon]
-                    ? DockApps.iconSources[root.appIcon]
-                    : (root.appIcon.startsWith("/") ? "file://" + root.appIcon : Quickshell.iconPath(root.appIcon))
+                source: DockApps.iconSource(root.appIcon)
                 backer.cache: false
                 visible: status !== Image.Error
             }
@@ -180,7 +178,7 @@ Item {
                 width: Math.min(40, parent.width * 0.35)
                 height: width
                 sourceSize: Qt.size(Math.max(1, Math.ceil(width * 2)), Math.max(1, Math.ceil(height * 2)))
-                source: Quickshell.iconPath(root.appIcon, "application-x-executable")
+                source: DockApps.iconSource(root.appIcon)
                 fillMode: Image.PreserveAspectFit
                 visible: !(previewLoader.item && previewLoader.item.hasContent)
             }

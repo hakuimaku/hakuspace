@@ -9,12 +9,12 @@ function normalize(toplevels, lookup) {
         var wayland = window.wayland
         var ipc = window.lastIpcObject || {}
         var appId = wayland ? wayland.appId : ipc.class || ""
-        var desktop = lookup(appId)
+        var desktop = lookup(appId, window.title)
         return {key: "hypr:" + window.address, address: window.address,
             title: window.title || (desktop ? desktop.name : appId) || "Window",
             appId: appId, desktopId: desktop ? desktop.id : "",
             appName: desktop ? desktop.name : appId || "Application",
-            icon: desktop && desktop.icon ? desktop.icon : "application-x-executable",
+            icon: desktop && desktop.icon ? desktop.icon : (appId || "application-x-executable"),
             active: window.activated, urgent: window.urgent,
             minimized: wayland ? wayland.minimized : false,
             fullscreen: wayland ? wayland.fullscreen : false,
@@ -29,7 +29,7 @@ function normalize(toplevels, lookup) {
 
 function normalizeSnapshot(rows, toplevels, lookup) {
     return rows.map(function(row) {
-        var desktop = lookup(row.appId)
+        var desktop = lookup(row.appId, row.title)
         var native = toplevels.find(function(window) {
             return window.lastIpcObject && window.lastIpcObject.stableId === row.stableId
                 && window.address === row.address.replace(/^0x/, "")
@@ -40,7 +40,7 @@ function normalizeSnapshot(rows, toplevels, lookup) {
             title: row.title || (desktop ? desktop.name : row.appId) || "Window",
             appId: row.appId, desktopId: desktop ? desktop.id : "",
             appName: desktop ? desktop.name : row.appId || "Application",
-            icon: desktop && desktop.icon ? desktop.icon : "application-x-executable",
+            icon: desktop && desktop.icon ? desktop.icon : (row.appId || "application-x-executable"),
             active: row.activated, urgent: native ? native.urgent : false,
             minimized: row.minimized, fullscreen: row.fullscreen,
             fullscreenClient: row.fullscreenClient !== undefined ? row.fullscreenClient : (native && native.lastIpcObject ? (native.lastIpcObject.fullscreenClient || 0) : 0),

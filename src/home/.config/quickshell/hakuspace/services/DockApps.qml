@@ -120,11 +120,27 @@ QtObject {
     }
 
     // Keep resolver policy separate from compositor workspace backends.
-    function lookup(id) {
-        if (!id) return null
+    function lookup(id, title) {
+        if (!id && !title) return null
         return Model.resolve(id, entries,
             function(candidate) { return DesktopEntries.byId(candidate) },
-            function(candidate) { return DesktopEntries.heuristicLookup(candidate) })
+            function(candidate) { return DesktopEntries.heuristicLookup(candidate) },
+            title)
+    }
+
+    function iconSource(icon) {
+        var name = String(icon || "")
+        if (iconSourcesReady) {
+            if (name && iconSources[name]) return iconSources[name]
+            if (name.startsWith("/")) return "file://" + name
+            if (name) {
+                var resolved = Quickshell.iconPath(name, true)
+                if (resolved) return resolved
+            }
+            return iconSources["application-x-executable"] || Quickshell.iconPath("application-x-executable")
+        }
+        if (!name) return Quickshell.iconPath("application-x-executable")
+        return name.startsWith("/") ? "file://" + name : Quickshell.iconPath(name, "application-x-executable")
     }
     // A user click supplies the seat context required by Toplevel.activate().
     function activate(app) {
@@ -151,7 +167,7 @@ QtObject {
     })
     onIconRequestChanged: if (iconWatcher.running) iconWatcher.write(iconRequest + "\n")
     property Process iconWatcher: Process {
-        running: ChromeLayout.taskbarActive || ChromeLayout.dockbarActive
+        running: ChromeLayout.taskbarActive || ChromeLayout.dockbarActive || UiState.activePanel === "windowNavigator"
         stdinEnabled: true
         command: ["python3", "-u", Env.binDir + "/dock_icon_watch.py"]
         onStarted: write(root.iconRequest + "\n")

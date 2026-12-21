@@ -128,7 +128,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 20
                                     height: 20
-                                    source: Quickshell.iconPath(tile.modelData.icon, "application-x-executable")
+                                    source: DockApps.iconSource(tile.modelData.icon)
                                     fillMode: Image.PreserveAspectFit
                                 }
 

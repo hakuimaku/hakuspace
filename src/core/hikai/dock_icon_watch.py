@@ -109,6 +109,49 @@ class IconWatcher:
                     continue
         return paths
 
+    @staticmethod
+    def icon_candidates(name):
+        candidates = []
+        def add(value):
+            if value and value not in candidates:
+                candidates.append(value)
+
+        add(name)
+        lower = name.lower()
+        for ext in ('.png', '.svg', '.xpm', '.ico'):
+            if lower.endswith(ext):
+                stem = name[:-len(ext)]
+                add(stem)
+                add(stem.lower())
+                break
+        add(lower)
+        if '.' in name:
+            tail = name.rsplit('.', 1)[-1]
+            if tail and tail.lower() not in ('bin', 'exe', 'app', 'desktop'):
+                add(tail)
+                add(tail.lower())
+        return candidates
+
+    def resolve_icon_filename(self, theme, name):
+        if os.path.isabs(name):
+            return name if os.path.isfile(name) else None
+        candidates = self.icon_candidates(name)
+        flags = Gtk.IconLookupFlags.FORCE_SIZE
+        # Try non-symbolic names first so theme fallbacks do not shadow hicolor app icons.
+        non_sym = [c for c in candidates if not c.endswith('-symbolic')]
+        info = theme.choose_icon_for_scale(non_sym, self.size, 1, flags) if non_sym else None
+        if info is None:
+            info = theme.choose_icon_for_scale(candidates, self.size, 1, flags)
+        if info is not None:
+            return info.get_filename()
+        for root in ('/usr/share/pixmaps', '/usr/share/icons', '/usr/local/share/pixmaps', '/usr/local/share/icons'):
+            for candidate in candidates:
+                for ext in ('.svg', '.png', '.xpm'):
+                    probe = os.path.join(root, candidate + ext)
+                    if os.path.isfile(probe):
+                        return probe
+        return None
+
     # File versions invalidate Qt image decoding without changing the application model.
     def publish(self):
         self.pending = 0
@@ -117,8 +160,7 @@ class IconWatcher:
         sources = {}
         paths = self.theme_paths(theme)
         for name in self.icons:
-            info = None if os.path.isabs(name) else theme.lookup_icon(name, self.size, Gtk.IconLookupFlags.FORCE_SIZE)
-            filename = name if os.path.isabs(name) else info.get_filename() if info else None
+            filename = self.resolve_icon_filename(theme, name)
             if not filename:
                 continue
             path = Path(filename)

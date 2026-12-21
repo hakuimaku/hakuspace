@@ -86,9 +86,7 @@ Item {
         y: root.iconRect.y
         width: root.iconRect.width
         height: width
-        source: DockApps.iconSourcesReady
-            ? DockApps.iconSources[root.icon] || DockApps.iconSources["application-x-executable"] || ""
-            : root.icon.startsWith("/") ? "file://" + root.icon : Quickshell.iconPath(root.icon)
+        source: DockApps.iconSource(root.icon)
         backer.cache: false
         visible: status !== Image.Error
     }
