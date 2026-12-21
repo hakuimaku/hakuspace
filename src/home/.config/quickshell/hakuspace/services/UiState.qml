@@ -98,12 +98,10 @@ QtObject {
     // Suspend the layer's keyboard lease without closing its draft-owning surface.
     function beginNativeDialog(owner) {
         var isActive = owner === "settings" ? settingsOpen
-            : owner === "agent" ? agentOpen
             : activePanel === owner
         if (nativeDialogOpen || !isActive) return 0
         nativeDialogOwner = owner
         nativeDialogScreenName = owner === "settings" ? settingsScreenName
-            : owner === "agent" ? agentScreenName
             : interactionScreenName
         ++nativeDialogSerial
         claimInteraction("nativeDialog", nativeDialogScreenName)
@@ -118,7 +116,6 @@ QtObject {
         nativeDialogOwner = ""
         nativeDialogScreenName = ""
         var stillOpen = owner === "settings" ? settingsOpen
-            : owner === "agent" ? agentOpen
             : activePanel === owner
         if (interactionOwner === "nativeDialog") {
             if (stillOpen) claimInteraction(owner, screenName)

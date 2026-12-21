@@ -25,7 +25,6 @@ EXTRA_SETTINGS_PROVIDERS = {
     "hakuspace.general.settings": "shared/setting_ctl.py",
     "hakuspace.theme.settings": "shared/theme_settings_ctl.py",
     "hakuspace.hikai.wallpaper": "hikai/hikai_wallpaper_settings_ctl.py",
-    "hakuspace.hikai.agent": "hikai/hikai_agent_settings_ctl.py",
     "hakuspace.hikai.runtime": "hikai/hikai_runtime_state_ctl.py",
 }
 CONTROLLER_BYTES = 131072

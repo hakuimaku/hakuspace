@@ -136,6 +136,11 @@ PanelWindow {
     // Route save and reload shortcuts through each page's existing guards and confirmations.
     function activatePageShortcut(save) {
         if (!pageShortcutsEnabled) return
+        if (selectedCategory === "Agent") {
+            if (save) AgentSettingsStore.apply()
+            else AgentSettingsStore.reload()
+            return
+        }
         if (save && selectedCategory === "Advanced") { configPage.saveFromKeyboard(); return }
         if (selectedCategory === "About" && !save) InfoStore.load()
         if (selectedCategory === "Advanced" && !save) configPage.requestReload()
@@ -360,7 +365,6 @@ PanelWindow {
     }
     onSelectedCategoryChanged: {
         if (!panelOpen) return
-        if (selectedCategory === "Agent" && !AgentSettingsStore.anyBusy) AgentSettingsStore.reload()
         if (selectedCategory === "Advanced" && !ConfigEditorStore.ready) ConfigEditorStore.loadFiles()
         if (selectedCategory === "About") InfoStore.load()
     }

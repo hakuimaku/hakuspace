@@ -13,8 +13,6 @@ Item {
         && UiState.agentOpen
         && UiState.agentScreenName === modelData.name
     readonly property bool panelClosing: panelOpen && UiState.agentCloseRequested
-    readonly property bool choosingPath: UiState.nativeDialogOwner === "agent"
-        && UiState.nativeDialogScreenName === modelData?.name
     readonly property bool releaseReady: !panelOpen && reveal <= 0.001 && !revealAnim.running
     readonly property bool hasFullscreen: ToplevelManager.toplevels.values.some(w =>
         w.fullscreen && (w.activated || ToplevelManager.activeToplevel === w)
@@ -86,7 +84,7 @@ Item {
         id: visualLayer
         screen: root.modelData
         anchors { top: true; bottom: true; left: true; right: true }
-        WlrLayershell.layer: root.choosingPath ? WlrLayer.Bottom : WlrLayer.Top
+        WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "hakuspace-agent-flare"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
@@ -119,7 +117,7 @@ Item {
         id: contentLayer
         screen: root.modelData
         anchors { top: true; bottom: true; left: true; right: true }
-        WlrLayershell.layer: root.choosingPath ? WlrLayer.Bottom : ShellTransitionState.chromeOverlayLayer
+        WlrLayershell.layer: ShellTransitionState.chromeOverlayLayer
         WlrLayershell.namespace: "hakuspace-agent"
         WlrLayershell.keyboardFocus: root.panelOpen && !root.panelClosing
             ? WlrKeyboardFocus.OnDemand
@@ -130,7 +128,7 @@ Item {
         visible: !!root.modelData && (root.panelOpen || root.reveal > 0.001)
         // Only the panel container intercepts pointer input; outside areas pass through without closing Agent.
         mask: Region {
-            item: root.panelOpen && !root.panelClosing && !root.choosingPath ? bodyContainer : null
+            item: root.panelOpen && !root.panelClosing ? bodyContainer : null
         }
 
         Rectangle {

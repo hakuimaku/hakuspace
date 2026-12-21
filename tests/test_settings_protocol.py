@@ -56,12 +56,14 @@ class SettingsProtocolTests(unittest.TestCase):
 
     def test_schema_backend_and_ui_parity(self):
         response = self.request("describe", list(PILOT))
-        self.assertEqual(response["preference_schema"], 19)
+        catalog = ROOT / "src/home/.config/quickshell/hakuspace/config/SettingsCatalog.js"
+        defaults = catalog.with_name("Defaults.js").read_text()
+        self.assertRegex(defaults, rf'(?m)^var shellSchemaVersion = {response["preference_schema"]}$')
+        self.assertEqual(response["preference_schema"], 20)
         self.assertEqual(response["provider"], "hakuspace.hikai.shell")
         self.assertEqual(response["request_id"], "fixture")
         self.assertEqual(set(self.request("capabilities")["ids"]), set(PILOT))
         self.assertFalse(self.request("capabilities")["write"])
-        catalog = ROOT / "src/home/.config/quickshell/hakuspace/config/SettingsCatalog.js"
         rows = {}
         for line in catalog.read_text().splitlines():
             if match := re.match(r'^\s*(\{"id": "shell\..*\}),?$', line):

@@ -5,10 +5,6 @@
       "controller": "shared/setting_ctl.py",
       "sha256": "7ed822a187b180ea05bc3fcab351e5bb0461d851b5615e71c1ccba9f6f20ee92"
     },
-    "hakuspace.hikai.agent": {
-      "controller": "hikai/hikai_agent_settings_ctl.py",
-      "sha256": "b7486f7c330bac42afa645faa7b303032879e35bb4a179d5802f7c89e2cfefe9"
-    },
     "hakuspace.hikai.runtime": {
       "controller": "hikai/hikai_runtime_state_ctl.py",
       "sha256": "9e1ff94c1ee4871062cad99cba8b4a67f63322acf44842cf1d1c930bb12ea8d4"

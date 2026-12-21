@@ -23,9 +23,3 @@ function splitFences(text) {
     if (start < text.length) parts.push({ code: false, text: text.slice(start) })
     return parts
 }
-
-function pathReference(url) {
-    const value = String(url)
-    if (!value.startsWith("file:///")) return ""
-    return JSON.stringify(decodeURIComponent(value.slice(7)))
-}

@@ -13,9 +13,9 @@ QtObject {
     property string runtimeWritingId: ""
     property var runtimeWritingValue: null
     property string initialDecoder: ""
-    readonly property bool busy: SettingsStore.loading || ShellSettingsStore.loading || WallpaperSettingsStore.loading || AgentSettingsStore.loading || SystemAppearanceStore.loading || SettingsStore.saving || ShellSettingsStore.saving || WallpaperSettingsStore.saving || AgentSettingsStore.saving || SystemAppearanceStore.saving || AgentSettingsStore.repoBusy || runtimeWriter.running
+    readonly property bool busy: SettingsStore.loading || ShellSettingsStore.loading || WallpaperSettingsStore.loading || AgentSettingsStore.loading || SystemAppearanceStore.loading || SettingsStore.saving || ShellSettingsStore.saving || WallpaperSettingsStore.saving || AgentSettingsStore.saving || SystemAppearanceStore.saving || runtimeWriter.running
     readonly property bool dirty: Object.keys(pendingIds).length > 0 || SettingsStore.dirty || ShellSettingsStore.dirty || WallpaperSettingsStore.dirty || AgentSettingsStore.dirty || Object.keys(runtimePending).length > 0
-    readonly property string error: SettingsStore.error || ShellSettingsStore.error || WallpaperSettingsStore.error || AgentSettingsStore.error || SystemAppearanceStore.error || runtimeError
+    readonly property string error: SettingsStore.error || ShellSettingsStore.error || WallpaperSettingsStore.error || SystemAppearanceStore.error || runtimeError
     readonly property bool restartRequired: initialDecoder.length > 0 && WallpaperSettingsStore.savedValues.playback.hardwareDecode !== initialDecoder
     readonly property bool closeBlocked: ConfigEditorStore.dirty || (!!error && dirty)
     readonly property string footerStatus: error ? "Could not save changes: " + error : restartRequired ? "Saved decoder change requires Hikai restart" : ""
@@ -30,7 +30,6 @@ QtObject {
         function onSavingChanged() { if (!WallpaperSettingsStore.saving && !WallpaperSettingsStore.error && Object.keys(root.pendingIds).length) root.debounce.restart() }
     }
     property Connections shellState: Connections { target: ShellSettingsStore; function onSavedValuesChanged() { root.reconcile() } function onCanApplyChanged() { if (ShellSettingsStore.canApply && !ShellSettingsStore.error && Object.keys(root.pendingIds).length) root.debounce.restart() } }
-    property Connections agentState: Connections { target: AgentSettingsStore; function onSavedValuesChanged() { root.reconcile() } function onSavingChanged() { if (!AgentSettingsStore.saving && !AgentSettingsStore.error && Object.keys(root.pendingIds).length) root.debounce.restart() } }
     property Connections generalState: Connections { target: SettingsStore; function onSavedValuesChanged() { root.reconcile() } function onSavedFontValuesChanged() { root.reconcile() } function onSavingChanged() { if (!SettingsStore.saving && !SettingsStore.error && Object.keys(root.pendingIds).length) root.debounce.restart() } }
     Component.onCompleted: if (WallpaperSettingsStore.ready) initialDecoder = WallpaperSettingsStore.savedValues.playback.hardwareDecode
 
@@ -45,8 +44,8 @@ QtObject {
         }
         if (d.provider === "general") return (saved ? SettingsStore.savedValues : SettingsStore.values)[d.key]
         if (d.provider === "theme") return (saved ? SettingsStore.savedFontValues : SettingsStore.fontValues)[d.key]
-        if (d.provider === "shell" || d.provider === "wallpaper" || d.provider === "agent") {
-            var store = d.provider === "shell" ? ShellSettingsStore : d.provider === "wallpaper" ? WallpaperSettingsStore : AgentSettingsStore
+        if (d.provider === "shell" || d.provider === "wallpaper") {
+            var store = d.provider === "shell" ? ShellSettingsStore : WallpaperSettingsStore
             return (saved ? store.savedValues : store.values)[d.section][d.key]
         }
         if (!saved && Object.prototype.hasOwnProperty.call(runtimePending, id)) return runtimePending[id]
@@ -62,7 +61,7 @@ QtObject {
         var d = Catalog.descriptor(id)
         var result = Catalog.dependencyState(d, function(key) { return root.read(key) })
         if (d.provider === "general" && !SettingsStore.isKeyEditable(d.key)) { result.enabled = false; result.reason = SettingsStore.validationMessage(d.key) }
-        if (d.provider === "general" && !SettingsStore.ready || d.provider === "theme" && !SettingsStore.fontsReady || d.provider === "shell" && !ShellSettingsStore.ready || d.provider === "wallpaper" && !WallpaperSettingsStore.ready || d.provider === "agent" && !AgentSettingsStore.ready || d.provider === "system-appearance" && !SystemAppearanceStore.ready) { result.enabled = false }
+        if (d.provider === "general" && !SettingsStore.ready || d.provider === "theme" && !SettingsStore.fontsReady || d.provider === "shell" && !ShellSettingsStore.ready || d.provider === "wallpaper" && !WallpaperSettingsStore.ready || d.provider === "system-appearance" && !SystemAppearanceStore.ready) { result.enabled = false }
         if (d.provider === "system-appearance" && SystemAppearanceStore.ready && SystemAppearanceStore.ecosystemManaged(d.key)) {
             result.reason = "Synced by Ecosystem"
         }
@@ -81,17 +80,15 @@ QtObject {
         }
         if (d.options && !d.options.some(function(option) { return option.value === value })) return false
         if (d.control === "list" && (!Array.isArray(value) || value.some(function(v) { return typeof v !== "string" || !v.trim() || /[\r\n\0]/.test(v) }) || new Set(value).size !== value.length)) return false
-        if (d.nonNegativeInteger) {
-            if (!(value === null && d.allowUnset) && (typeof value !== "string" || !value || /[^0-9]/.test(value))) return false
-        } else if (["path", "text"].includes(d.control) && (typeof value !== "string" || /[\r\n\0]/.test(value) || (d.control === "path" && !value && !d.allowEmpty))) return false
+        if (["path", "text"].includes(d.control) && (typeof value !== "string" || /[\r\n\0]/.test(value) || (d.control === "path" && !value && !d.allowEmpty))) return false
         if (d.provider === "general") {
             if (!SettingsStore.isKeyEditable(d.key)) return false
             var general = Object.assign({}, SettingsStore.values); general[d.key] = value
             return Object.keys(SettingsStore.validateAll(general)).length === 0
         }
         if (d.provider === "theme") { var font = Object.assign({}, SettingsStore.fontValues); font[d.key] = value; return SettingsStore.validateFonts(font) }
-        if (["shell", "wallpaper", "agent"].includes(d.provider)) {
-            var store = d.provider === "shell" ? ShellSettingsStore : d.provider === "wallpaper" ? WallpaperSettingsStore : AgentSettingsStore
+        if (["shell", "wallpaper"].includes(d.provider)) {
+            var store = d.provider === "shell" ? ShellSettingsStore : WallpaperSettingsStore
             var draft = JSON.parse(JSON.stringify(store.values)); draft[d.section][d.key] = value
             return store.validate(draft)
         }
@@ -101,7 +98,7 @@ QtObject {
         if (id === "layout" && busy) return false
         var d = Catalog.descriptor(id)
         if (!d || !validValue(d, value) || Catalog.equal(d, read(id), value, Quickshell.env("HOME"))) return false
-        if (d.provider === "general" && !SettingsStore.ready || d.provider === "theme" && !SettingsStore.fontsReady || d.provider === "shell" && !ShellSettingsStore.ready || d.provider === "wallpaper" && !WallpaperSettingsStore.ready || d.provider === "agent" && !AgentSettingsStore.ready || d.provider === "system-appearance" && !SystemAppearanceStore.ready) return false
+        if (d.provider === "general" && !SettingsStore.ready || d.provider === "theme" && !SettingsStore.fontsReady || d.provider === "shell" && !ShellSettingsStore.ready || d.provider === "wallpaper" && !WallpaperSettingsStore.ready || d.provider === "system-appearance" && !SystemAppearanceStore.ready) return false
         if (id === "layout") runtimeError = ""
         if (d.provider === "system-appearance") {
             if (deferred) {
@@ -121,7 +118,6 @@ QtObject {
         else if (d.provider === "theme") SettingsStore.setFontValue(d.key, value)
         else if (d.provider === "shell") ShellSettingsStore.setValue(d.section, d.key, value)
         else if (d.provider === "wallpaper") WallpaperSettingsStore.setValue(d.section, d.key, value)
-        else if (d.provider === "agent") AgentSettingsStore.setValue(d.section, d.key, value)
         else { var pending = Object.assign({}, runtimePending); pending[id] = value; runtimePending = pending }
         if (d.provider !== "runtime-state") { var pendingPreferences = Object.assign({}, pendingIds); pendingPreferences[id] = value; pendingIds = pendingPreferences }
         if (id === "layout") flushRuntime()
@@ -131,7 +127,7 @@ QtObject {
     }
     // Save patches only; each provider preserves unrelated disk preferences.
     function flush() {
-        var selected = {general: [], shell: [], wallpaper: [], agent: []}
+        var selected = {general: [], shell: [], wallpaper: []}
         for (var id in pendingIds) {
             var d = Catalog.descriptor(id), provider = d.provider === "theme" ? "general" : d.provider
             selected[provider].push(d.section ? d.section + "." + d.key : d.key)
@@ -139,7 +135,6 @@ QtObject {
         if (selected.general.length && !SettingsStore.error) SettingsStore.apply(selected.general)
         if (selected.shell.length && !ShellSettingsStore.error) ShellSettingsStore.apply(selected.shell)
         if (selected.wallpaper.length && !WallpaperSettingsStore.error) WallpaperSettingsStore.apply(selected.wallpaper)
-        if (selected.agent.length && !AgentSettingsStore.error) AgentSettingsStore.apply(selected.agent)
         flushRuntime()
     }
     // Layout entry points dispatch only runtime state, preserving unrelated Settings drafts.
@@ -192,15 +187,15 @@ QtObject {
     function reset(id) { var d = Catalog.descriptor(id); if (d && d.resettable) set(id, d.defaultValue, false) }
     function canActivate(label) { return !busy && (label !== "Restart Hikai" || (!ConfigEditorStore.dirty && !dirty && !LockState.locked)) }
     function activateAction(label) {
-        if (label === "Retry") { SettingsStore.error = ""; if (ShellSettingsStore.snapshotInvalid) ShellSettingsStore.reload(); else ShellSettingsStore.error = ShellSettingsStore.conflictMessage; WallpaperSettingsStore.error = ""; AgentSettingsStore.error = ""; SystemAppearanceStore.error = ""; SystemAppearanceStore.refresh(); runtimeError = ""; flush() }
-        else if (label === "Revert") { SettingsStore.discard(); ShellSettingsStore.discard(); WallpaperSettingsStore.discard(); AgentSettingsStore.discard(); pendingIds = ({}); runtimePending = ({}); runtimeError = "" }
+        if (label === "Retry") { SettingsStore.error = ""; if (ShellSettingsStore.snapshotInvalid) ShellSettingsStore.reload(); else ShellSettingsStore.error = ShellSettingsStore.conflictMessage; WallpaperSettingsStore.error = ""; SystemAppearanceStore.error = ""; SystemAppearanceStore.refresh(); runtimeError = ""; flush() }
+        else if (label === "Revert") { SettingsStore.discard(); ShellSettingsStore.discard(); WallpaperSettingsStore.discard(); pendingIds = ({}); runtimePending = ({}); runtimeError = "" }
         else if (label === "Restart Hikai") Quickshell.reload(false)
     }
     // Sidebar dots report action state rather than differences from defaults.
     function categoryStatus(category) {
         if (category === "Advanced" && ConfigEditorStore.dirty) return true
         if (category === "Wallpaper" && restartRequired) return true
-        if (category === "Agent" && (AgentSettingsStore.repoError || AgentSettingsStore.storageStatus.severity === "error")) return true
+        if (category === "Agent" && (AgentSettingsStore.error || AgentSettingsStore.dirty)) return true
         return !!error && Catalog.descriptors.some(function(d) { return d.category === category && JSON.stringify(root.read(d.id)) !== JSON.stringify(root.read(d.id, true)) })
     }
     property Process runtimeWriter: Process {
