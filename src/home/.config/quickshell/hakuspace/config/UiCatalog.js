@@ -77,17 +77,41 @@ var actionMenuThemeItems = [
     }
 ]
 
-// Static accentPresets presentation entries.
-var accentPresets = [
-    { isPicker: true, label: "Pick Color", secondary: "[Press Enter]", icon: "󰈊", hex: "" },
-    { isPicker: false, label: "Slate Blue", secondary: "#7288AE", icon: "", hex: "#7288AE" },
-    { isPicker: false, label: "Green", secondary: "#A2CB8B", icon: "", hex: "#A2CB8B" },
-    { isPicker: false, label: "Peach", secondary: "#FFB399", icon: "", hex: "#FFB399" },
-    { isPicker: false, label: "Yellow", secondary: "#EFBF04", icon: "", hex: "#EFBF04" },
-    { isPicker: false, label: "Pink", secondary: "#F9B2D7", icon: "", hex: "#F9B2D7" },
-    { isPicker: false, label: "White", secondary: "#FFFFFF", icon: "", hex: "#FFFFFF" },
-    { isPicker: false, label: "Grey", secondary: "#BFC9D1", icon: "", hex: "#BFC9D1" }
-]
+function accentPresetsForMode(isLight) {
+    var palette = isLight ? [
+        ["Ink Black", "18181B"],
+        ["Graphite", "4B5563"],
+        ["Cobalt", "2556A6"],
+        ["Deep Teal", "0F766E"],
+        ["Forest", "257A4B"],
+        ["Olive", "4D6B2A"],
+        ["Ochre", "B4690E"],
+        ["Terracotta", "C2412D"],
+        ["Crimson", "B8293D"],
+        ["Berry Rose", "BE2B62"],
+        ["Plum", "7E3AF2"],
+        ["Royal Indigo", "4338CA"]
+    ] : [
+        ["White (Ink)", "FFFFFF"],
+        ["Silver", "BFC9D1"],
+        ["Slate Blue", "7FA2E0"],
+        ["Teal", "6EC6C1"],
+        ["Mint", "8FD19E"],
+        ["Sage", "B5C99A"],
+        ["Amber", "F2C14E"],
+        ["Peach", "FF9E80"],
+        ["Coral Red", "F27474"],
+        ["Rose", "F48FB1"],
+        ["Lavender", "D6A2E8"],
+        ["Indigo", "A694F5"]
+    ]
+    return [{ isPicker: true, label: "Pick Color", secondary: "[Press Enter]", icon: "󰈊", hex: "" }].concat(
+        palette.map(function(entry) {
+            return { isPicker: false, label: entry[0], secondary: "#" + entry[1], icon: "", hex: "#" + entry[1] }
+        }))
+}
+
+var accentPresets = accentPresetsForMode(false)
 
 // Offered font sizes in their visual order.
 var fontSizePresets = [10, 12, 14, 16, 18]
@@ -185,6 +209,7 @@ var controlCenterActions = [
     { key: "wifi", icon: "󰤨", label: "Wi-Fi", toggle: true },
     { key: "wifiExpand", icon: "▾", label: "Wi-Fi networks", toggle: false },
     { key: "bluetooth", icon: "󰂯", label: "Bluetooth", toggle: true },
+    { key: "bluetoothExpand", icon: "󰍝", label: "Bluetooth devices", toggle: false },
     { key: "dnd", icon: "", label: "DND", toggle: true },
     { key: "idleInhibit", icon: "󰈈", label: "Keep Awake", toggle: true },
     { key: "nightLight", icon: "󰖔", label: "Night Light", toggle: true },

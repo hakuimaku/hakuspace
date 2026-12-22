@@ -20,7 +20,7 @@ Item {
     property color rowSelectedColor: Theme.accent
     property var currentControl: null
     readonly property bool hikaiBackend: AppState.shellBackend === "hikai"
-    readonly property var swatches: UiCatalog.accentPresets.filter(item => !item.isPicker && item.hex)
+    readonly property var swatches: UiCatalog.accentPresetsForMode(Theme.isLight).filter(item => !item.isPicker && item.hex)
     readonly property string search: query.trim().replace(/^~/, "").trim().toLowerCase()
     readonly property bool runtimeReady: !SettingsCoordinator.busy && !SettingsCoordinator.runtimeError
     readonly property real controlHeight: Theme.compactControlHeight
@@ -227,6 +227,8 @@ Item {
                             BentoButton {
                                 id: swatchButton
                                 required property var modelData
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 Layout.preferredWidth: root.controlHeight
                                 Layout.preferredHeight: root.controlHeight
                                 radius: height / 2
@@ -237,16 +239,16 @@ Item {
                                 readonly property bool activeSwatch: String(Theme.accentSeed || Theme.accent).toLowerCase() === modelData.hex.toLowerCase()
                                 Rectangle {
                                     anchors.centerIn: parent
-                                    width: root.controlHeight - Theme.spaceSm
+                                    width: Math.max(1, Math.min(parent.width - Theme.spaceXs, root.controlHeight - Theme.spaceSm))
                                     height: width
                                     radius: width / 2
                                     color: swatchButton.modelData.hex
                                     border.width: 1
-                                    border.color: Theme.borderSubtle
+                                    border.color: Qt.alpha(Theme.fg, 0.3)
                                 }
                                 Rectangle {
                                     anchors.centerIn: parent
-                                    width: root.controlHeight - 2
+                                    width: Math.max(1, Math.min(parent.width - 1, root.controlHeight - 2))
                                     height: width
                                     radius: width / 2
                                     color: "transparent"
@@ -256,7 +258,6 @@ Item {
                                 onClicked: root.applyAccent(modelData.hex)
                             }
                         }
-                        Item { Layout.fillWidth: true }
                         BentoButton {
                             icon: "󰈊"; tooltip: "Eyedropper"
                             Layout.preferredWidth: root.controlHeight
