@@ -183,12 +183,12 @@ var sidebarTools = [
 // Hub top-grid actions; availability and state remain runtime-owned.
 var controlCenterActions = [
     { key: "wifi", icon: "󰤨", label: "Wi-Fi", toggle: true },
+    { key: "wifiExpand", icon: "▾", label: "Wi-Fi networks", toggle: false },
     { key: "bluetooth", icon: "󰂯", label: "Bluetooth", toggle: true },
+    { key: "dnd", icon: "", label: "DND", toggle: true },
     { key: "idleInhibit", icon: "󰈈", label: "Keep Awake", toggle: true },
     { key: "nightLight", icon: "󰖔", label: "Night Light", toggle: true },
     { key: "dockbar", icon: "󰐃", label: "Dockbar", toggle: true },
-    { key: "desktopIcons", icon: "󰀻", label: "Desktop Icons", toggle: true },
-    { key: "cava", icon: "󰝚", label: "Cava Underbar", toggle: true },
     { key: "wallpaper", icon: "", label: "Wallpaper", toggle: false }
 ]
 

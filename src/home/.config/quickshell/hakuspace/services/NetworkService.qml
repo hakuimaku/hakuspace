@@ -35,6 +35,7 @@ QtObject {
 
     function release() {
         _subscribers = Math.max(0, _subscribers - 1)
+        if (_subscribers === 0) _autoScanPending = false
     }
 
     function _applyStatus(data) {
@@ -163,7 +164,7 @@ QtObject {
             }
             if (root._autoScanPending && root.available && root.enabled && !root.busy) {
                 root._autoScanPending = false
-                Qt.callLater(function() { root.scan() })
+                Qt.callLater(function() { if (root._subscribers > 0) root.scan() })
                 return
             }
             if (root._refreshPending) {

@@ -11,6 +11,7 @@ FocusScope {
     signal closeRequested()
     signal actionRequested(string key)
     signal powerActionRequested(string id)
+    signal settingsRequested(string category)
 
     property int selectedIndex: 0
     property int preferredColumn: 0
@@ -19,6 +20,9 @@ FocusScope {
     property string errorMessage: ""
     property string statusOutput: ""
     property bool powerMenuOpen: false
+    property bool wifiMenuOpen: false
+    readonly property bool menuOpen: powerMenuOpen || wifiMenuOpen
+    readonly property string wifiTooltip: "Wi-Fi · " + (NetworkService.active ? NetworkService.active.ssid : NetworkService.enabled ? "On" : "Off")
     property Item hoveredTooltipTarget: null
     property string hoveredTooltipText: ""
 
@@ -61,6 +65,8 @@ FocusScope {
         id: controlTile
         property string tileIcon: ""
         property string tileLabel: ""
+        property string settingsCategory: ""
+        property real iconOffset: 0
         text: ""
         width: root.cellWidth
         height: root.cellHeight
@@ -80,10 +86,11 @@ FocusScope {
         pressScaleDelta: Theme.controlPressScaleDelta
         activeFocusOnTab: false
         focused: false
-        interactive: !root.powerMenuOpen
+        interactive: !root.menuOpen
 
         Text {
             anchors.centerIn: parent
+            anchors.horizontalCenterOffset: controlTile.iconOffset
             text: controlTile.tileIcon
             font.family: Theme.iconFontFamily
             font.pixelSize: Math.max(32, Math.round(Theme.fontSize * 2.4))
@@ -93,11 +100,17 @@ FocusScope {
         // Track hover passively so disabled tiles (e.g. Dockbar in Taskbar mode) still show tooltips.
         HoverHandler {
             id: tileHover
-            enabled: !root.powerMenuOpen
+            enabled: !root.menuOpen
             onHoveredChanged: {
                 if (hovered) root.setHoverTooltip(controlTile, controlTile.tileLabel)
                 else root.clearHoverTooltip(controlTile)
             }
+        }
+
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            enabled: controlTile.settingsCategory.length > 0 && !root.menuOpen
+            onTapped: root.settingsRequested(controlTile.settingsCategory)
         }
 
         Accessible.name: tileLabel
@@ -122,6 +135,9 @@ FocusScope {
     function forceFocus() { root.forceActiveFocus() }
 
     function stateFor(key) {
+        if (key === "wifi") return {available: NetworkService.available, enabled: NetworkService.enabled}
+        if (key === "bluetooth") return {available: BluetoothService.available, enabled: BluetoothService.powered}
+        if (key === "dnd") return {available: true, enabled: NotificationStore.dnd}
         if (key === "dockbar" && ChromeLayout.taskbarMode)
             return {available: false, enabled: AppState.dockbarManualState}
         return toggleStates[key] || { available: false, enabled: false }
@@ -135,10 +151,14 @@ FocusScope {
             Brightness.acquire()
             Audio.acquire()
             PpdProfile.acquire()
+            NetworkService.acquire()
+            BluetoothService.acquire()
         } else {
             Brightness.release()
             Audio.release()
             PpdProfile.release()
+            NetworkService.release()
+            BluetoothService.release()
         }
     }
 
@@ -146,6 +166,7 @@ FocusScope {
         syncSubscriptions()
         if (!visible) {
             powerMenuOpen = false
+            closeWifiMenu(false)
             hoveredTooltipTarget = null
             hoveredTooltipText = ""
             controlTooltip.resetImmediate()
@@ -225,7 +246,34 @@ FocusScope {
         muteProc.running = true
     }
 
+    function toggleWifiMenu() {
+        if (wifiMenuOpen) { closeWifiMenu(true); return }
+        closePowerMenu(false)
+        hoveredTooltipTarget = null
+        wifiMenuOpen = true
+        wifiDroplist.forceActiveFocus()
+    }
+
+    function closeWifiMenu(restoreFocus) {
+        wifiMenuOpen = false
+        wifiDroplist.reset()
+        if (restoreFocus && visible) forceFocus()
+    }
+
+    function actionTooltip(action) {
+        if (action.key === "wifi") return wifiTooltip
+        if (action.key === "dnd") return "DND · " + (NotificationStore.dnd ? "On" : "Off")
+        if (action.key === "bluetooth") {
+            var connected = BluetoothService.devices.filter(device => device.connected)
+            return "Bluetooth · " + (BluetoothService.powered ? (connected.length ? String(connected.length) + " connected" : "On") : "Off")
+        }
+        if (action.key === "nightLight") return "Night Light · " + (stateFor(action.key).enabled ? "On" : "Off")
+        if (action.key === "dockbar" && ChromeLayout.taskbarMode) return "Dockbar (TopBar only)"
+        return action.label
+    }
+
     function openPowerMenu() {
+        closeWifiMenu(false)
         clearHoverTooltip(powerAnchor)
         powerList.currentIndex = 0
         powerList.forceLayout()
@@ -250,6 +298,10 @@ FocusScope {
     function activate(index) {
         if (index >= 0 && index < actions.length) {
             var action = actions[index]
+            if (action.key === "wifiExpand") { toggleWifiMenu(); return }
+            if (action.key === "wifi") { if (NetworkService.available && !NetworkService.busy && !NetworkService.scanning) NetworkService.setEnabled(!NetworkService.enabled); return }
+            if (action.key === "bluetooth") { if (BluetoothService.available) BluetoothService.setPowered(!BluetoothService.powered); return }
+            if (action.key === "dnd") { NotificationStore.toggleDnd(); return }
             if (!action.toggle) { actionRequested(action.key); return }
             if (!stateFor(action.key).available || toggleProc.running || statusProc.running) return
             errorMessage = ""
@@ -300,6 +352,8 @@ FocusScope {
             Brightness.release()
             Audio.release()
             PpdProfile.release()
+            NetworkService.release()
+            BluetoothService.release()
             servicesSubscribed = false
         }
     }
@@ -312,6 +366,7 @@ FocusScope {
     Keys.onEnterPressed: event => { keyboardCursor = true; activate(selectedIndex); event.accepted = true }
     Keys.onSpacePressed: event => { keyboardCursor = true; activate(selectedIndex); event.accepted = true }
     Keys.onEscapePressed: event => {
+        if (wifiMenuOpen) { closeWifiMenu(true); event.accepted = true; return }
         if (powerMenuOpen) { closePowerMenu(true); event.accepted = true; return }
         closeRequested()
         event.accepted = true
@@ -344,28 +399,78 @@ FocusScope {
 
     Item {
         anchors.fill: parent
+        z: root.wifiMenuOpen ? 46 : 0
 
-        Grid {
+        Item {
             width: root.halfWidth
-            columns: root.actionColumns
-            spacing: root.cellSpacing
+            height: root.cellHeight * 2 + root.cellSpacing
 
             Repeater {
                 model: root.actions
-                delegate: ControlTile {
+                delegate: Item {
+                    id: actionCell
                     required property int index
                     required property var modelData
-                    readonly property bool checked: Boolean(modelData.toggle && root.stateFor(modelData.key).enabled)
-                    readonly property bool cursor: root.keyboardCursor && root.activeFocus && root.selectedIndex === index
-                    tileIcon: modelData.icon
-                    tileLabel: modelData.key === "dockbar" && ChromeLayout.taskbarMode ? "Dockbar (TopBar only)" : modelData.label
-                    enabled: !modelData.toggle || Boolean(root.stateFor(modelData.key).available)
-                    selected: checked || cursor
-                    focused: cursor
-                    onClicked: {
-                        root.selectedIndex = index
-                        root.preferredColumn = index % root.actionColumns
-                        root.activate(index)
+                    x: (index % root.actionColumns) * (root.cellWidth + root.cellSpacing)
+                    y: Math.floor(index / root.actionColumns) * (root.cellHeight + root.cellSpacing)
+                    width: index === 0 ? root.cellWidth * 2 + root.cellSpacing : root.cellWidth
+                    height: root.cellHeight
+                    visible: index !== 1
+
+                    ControlTile {
+                        id: actionTile
+                        anchors.fill: parent
+                        readonly property bool cursor: root.keyboardCursor && root.activeFocus && root.selectedIndex === actionCell.index
+                        tileIcon: actionCell.modelData.icon
+                        tileLabel: root.actionTooltip(actionCell.modelData)
+                        iconOffset: actionCell.index === 0 ? -(root.cellWidth + root.cellSpacing) / 2 : 0
+                        settingsCategory: ({wifi: "Wi-Fi", bluetooth: "Bluetooth", nightLight: "Display", wallpaper: "Wallpaper"})[actionCell.modelData.key] || ""
+                        enabled: !actionCell.modelData.toggle || Boolean(root.stateFor(actionCell.modelData.key).available)
+                        selected: Boolean(actionCell.modelData.toggle && root.stateFor(actionCell.modelData.key).enabled) || cursor
+                        focused: cursor
+                        onClicked: {
+                            root.selectedIndex = actionCell.index
+                            root.preferredColumn = actionCell.index % root.actionColumns
+                            root.activate(actionCell.index)
+                        }
+                    }
+
+                    UI.Button {
+                        visible: actionCell.index === 0
+                        anchors.right: parent.right
+                        width: root.cellWidth
+                        height: parent.height
+                        text: ""
+                        variant: "ghost"
+                        idleColor: "transparent"
+                        hoverColor: idleColor
+                        focusColor: idleColor
+                        foregroundColor: actionTile.foreground
+                        hoverForegroundColor: foregroundColor
+                        focusForegroundColor: foregroundColor
+                        focused: root.keyboardCursor && root.activeFocus && root.selectedIndex === 1
+                        border.width: focused ? Theme.controlBorderWidth : 0
+                        border.color: foregroundColor
+                        interactive: !root.powerMenuOpen
+                        activeFocusOnTab: false
+                        hoverScaleDelta: Theme.controlHoverScaleDelta
+                        Accessible.name: "Wi-Fi networks"
+                        onClicked: { root.selectedIndex = 1; root.toggleWifiMenu() }
+                        Text {
+                            anchors.centerIn: parent
+                            text: "󰍝"
+                            font.family: Theme.iconFontFamily
+                            font.pixelSize: Theme.iconLg * 3
+                            font.bold: true
+                            color: parent.foreground
+                            rotation: root.wifiMenuOpen ? 180 : 0
+                            Behavior on rotation { NumberAnimation { duration: HAnimation.fast; easing.type: Easing.OutCubic } }
+                        }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            enabled: !root.menuOpen
+                            onTapped: root.settingsRequested("Wi-Fi")
+                        }
                     }
                 }
             }
@@ -377,11 +482,12 @@ FocusScope {
             width: root.halfWidth
             height: root.cellHeight
             title: "Backlight"
+            onSettingsRequested: root.settingsRequested("Display")
             icon: root.backlightAvailable ? root.brightnessIcon : ""
             valueText: root.backlightAvailable ? root.displayBrightness + "%" : "Unavailable"
             value: root.displayBrightness
             available: root.backlightAvailable
-            hoverEnabled: !root.powerMenuOpen
+            hoverEnabled: !root.menuOpen
             focused: root.keyboardCursor && root.activeFocus && root.selectedIndex === 8
             onMovedValue: nextValue => {
                 root.selectedIndex = 8
@@ -396,11 +502,12 @@ FocusScope {
             width: root.halfWidth
             height: root.cellHeight
             title: "Volume"
+            onSettingsRequested: root.settingsRequested("Sound")
             icon: root.volumeIcon
             valueText: root.audioAvailable ? (Audio.muted ? "Muted · " + root.displayVolume + "%" : root.displayVolume + "%") : "Unavailable"
             value: root.displayVolume
             available: root.audioAvailable
-            hoverEnabled: !root.powerMenuOpen
+            hoverEnabled: !root.menuOpen
             focused: root.keyboardCursor && root.activeFocus && root.selectedIndex === 9
             iconInteractive: true
             onIconClicked: {
@@ -495,7 +602,8 @@ FocusScope {
                 width: root.cellWidth * 2 + root.cellSpacing
                 readonly property bool cursor: root.keyboardCursor && root.activeFocus && root.selectedIndex === 11
                 tileIcon: root.powerProfileIcons[PpdProfile.profile] || ""
-                tileLabel: PpdProfile.profile !== "" ? ("Power Profile: " + root.powerProfileLabel) : "Power Profile"
+                tileLabel: "Power · " + root.powerProfileLabel
+                settingsCategory: "Power & Session"
                 enabled: PpdProfile.profile !== ""
                 selected: cursor
                 focused: cursor
@@ -520,6 +628,24 @@ FocusScope {
                 }
             }
         }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        z: 45
+        visible: root.wifiMenuOpen
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: root.closeWifiMenu(true)
+    }
+
+    HubWifiDroplist {
+        id: wifiDroplist
+        z: 50
+        y: root.cellHeight + root.cellSpacing
+        width: root.width
+        height: Math.max(0, root.height - y)
+        open: root.wifiMenuOpen
+        onCloseRequested: root.closeWifiMenu(true)
     }
 
     MouseArea {
@@ -671,7 +797,7 @@ FocusScope {
         boundsItem: root
         target: root.hoveredTooltipTarget
         text: root.hoveredTooltipText
-        active: root.visible && !root.powerMenuOpen && root.hoveredTooltipTarget !== null && root.hoveredTooltipText.length > 0
+        active: root.visible && !root.menuOpen && root.hoveredTooltipTarget !== null && root.hoveredTooltipText.length > 0
     }
 
     Text {

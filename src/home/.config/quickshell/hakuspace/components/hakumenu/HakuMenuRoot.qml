@@ -330,6 +330,11 @@ FocusScope {
         active: root.panelOpen && root.controlTab
         focus: active && root.interactionOwned
         sourceComponent: ControlCenter {
+            onSettingsRequested: category => {
+                var targetScreen = root.screenName
+                UiState.closeHakuMenu()
+                UiState.openSettings(targetScreen, category)
+            }
             onCloseRequested: UiState.closeHakuMenu()
             onActionRequested: key => {
                 if (key === "settings") UiState.openSettings(root.screenName)

@@ -19,6 +19,7 @@ Rectangle {
 
     signal movedValue(real nextValue)
     signal iconClicked()
+    signal settingsRequested()
 
     radius: Theme.radius
     color: Qt.tint(Theme.surface, Qt.alpha(Theme.hoverMuted, 0.4))
@@ -34,6 +35,12 @@ Rectangle {
             easing.type: Easing.BezierSpline
             easing.bezierCurve: HAnimation.buttonHoverCurve
         }
+    }
+
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        enabled: root.hoverEnabled
+        onTapped: root.settingsRequested()
     }
 
     HoverHandler {
