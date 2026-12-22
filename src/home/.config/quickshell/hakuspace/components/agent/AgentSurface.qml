@@ -78,9 +78,19 @@ FocusScope {
 
     onPanelActiveChanged: {
         if (panelActive) {
+            AgentService.clearThermal()
+            AgentService.refreshThermal(true)
             focusInput()
             Qt.callLater(refreshVisibleMemoryCapacity)
         } else quickSettings.close()
+    }
+    Timer {
+        interval: 1000
+        repeat: true
+        triggeredOnStart: true
+        running: root.panelActive && !root.setup && !AgentService.stopping
+            && AgentService.thermalSupport !== "unsupported" && (!AgentService.asking || !!AgentService.thermalWarning)
+        onTriggered: AgentService.refreshThermal()
     }
     onWindowActiveChanged: if (windowActive) applyPromptFocus()
     function refreshVisibleMemoryCapacity() {
@@ -387,7 +397,7 @@ FocusScope {
             anchors.leftMargin: title.visible ? title.width + Theme.spaceMd : 0
             width: Math.max(0, Math.min(stateLabel.implicitWidth + Theme.cardPadding * 2, tools.x - x - Theme.spaceXs))
             visible: !root.setup
-            enabled: !AgentService.busy
+            enabled: !AgentService.busy || AgentService.asking || AgentService.stopping
             selected: root.drawer === "runtime"
             objectName: "agentRuntime"
             Accessible.name: "Runtime status"
@@ -400,7 +410,7 @@ FocusScope {
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
                 color: parent.foreground
-                text: root.drawer === "runtime" ? "Runtime" : AgentService.runtime.state || "Runtime"
+                text: AgentService.stopping ? "Đang dừng…" : root.drawer === "runtime" ? "Runtime" : AgentService.runtime.state || "Runtime"
             }
         }
 
@@ -714,11 +724,107 @@ FocusScope {
         }
     }
 
+    Rectangle {
+        id: thermalBanner
+        objectName: "agentThermalBanner"
+        readonly property var warning: AgentService.thermalWarning
+        readonly property var sensor: warning?.sensor
+        readonly property var triggerSensor: warning?.critical_sensor || warning?.warning_sensor
+        readonly property bool critical: !!warning?.critical_sensor
+        readonly property color noticeColor: critical || AgentService.stopError ? Theme.danger : warning ? Theme.warning : root.primaryText
+        visible: !root.setup && (!!warning || AgentService.stopping || !!AgentService.stopError)
+        height: visible ? thermalContent.implicitHeight + Theme.cardPadding * 2 : 0
+        anchors {
+            top: header.bottom
+            left: parent.left; right: parent.right
+            leftMargin: Theme.panelPadding; rightMargin: Theme.panelPadding
+        }
+        color: root.subtleFill
+        radius: Theme.largeRadius
+        border.color: noticeColor
+
+        function reading(value, unit) {
+            return Number.isFinite(value) ? Number(value.toFixed(1)) + " " + unit : "—"
+        }
+
+        function sourceLabel(channel) {
+            const address = [channel?.driver, channel?.device, channel?.input].filter(Boolean).join("/")
+            return [channel?.label, address].filter(Boolean).join(" · ")
+        }
+
+        function sourceKey(channel) {
+            return [channel?.driver, channel?.device, channel?.input].join("/")
+        }
+
+        Column {
+            id: thermalContent
+            x: Theme.cardPadding; y: Theme.cardPadding
+            width: Math.max(0, parent.width - Theme.cardPadding * 2)
+            spacing: Theme.spaceSm
+            Flow {
+                id: thermalHeading
+                width: parent.width
+                spacing: Theme.spaceSm
+                Caption {
+                    id: thermalTitle
+                    objectName: "agentThermalTitle"
+                    width: Math.min(implicitWidth, thermalHeading.width)
+                    height: Math.max(implicitHeight, Theme.controlHeight)
+                    verticalAlignment: Text.AlignVCenter
+                    text: AgentService.stopping ? "Đang dừng model…"
+                        : thermalBanner.critical ? "Cảnh báo nhiệt CPU tới hạn"
+                        : thermalBanner.warning ? "Cảnh báo nhiệt CPU" : "Chưa xác nhận dừng model"
+                    color: thermalBanner.noticeColor
+                    font.weight: Font.DemiBold
+                }
+                ChatAction {
+                    id: thermalStop
+                    objectName: "agentThermalStop"
+                    width: stopLabel.advanceWidth + Theme.cardPadding * 2
+                    visible: !!thermalBanner.warning || AgentService.stopping || AgentService.canStopModel
+                    enabled: AgentService.canStopModel
+                    idleColor: Theme.hoverMuted
+                    text: "Dừng model"
+                    onClicked: AgentService.stopModel()
+                    TextMetrics { id: stopLabel; text: thermalStop.text; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                }
+            }
+            Caption {
+                objectName: "agentThermalReadings"
+                width: parent.width
+                visible: !!thermalBanner.warning
+                text: "CPU " + thermalBanner.reading(thermalBanner.warning?.temperature_c, "°C")
+                    + " · Ngưỡng " + thermalBanner.reading(thermalBanner.warning?.warning_threshold_c, "°C")
+                    + " · Duy trì " + thermalBanner.reading(thermalBanner.warning?.duration_seconds, "s")
+            }
+            Caption {
+                objectName: "agentThermalSensor"
+                width: parent.width
+                visible: !!text
+                text: {
+                    if (!thermalBanner.warning) return ""
+                    const source = thermalBanner.sourceLabel(thermalBanner.sensor)
+                    const trigger = thermalBanner.sourceLabel(thermalBanner.triggerSensor)
+                    if (source && trigger && thermalBanner.sourceKey(thermalBanner.sensor) !== thermalBanner.sourceKey(thermalBanner.triggerSensor))
+                        return "Nguồn đo " + source + " · Nguồn cảnh báo " + trigger
+                    return "Nguồn " + (source || trigger || "—")
+                }
+            }
+            Caption {
+                objectName: "agentThermalStopError"
+                width: parent.width
+                visible: !!text
+                text: AgentService.stopError
+                color: Theme.danger
+            }
+        }
+    }
+
     Item {
         id: body
         transform: Translate { id: screenOffset }
         anchors {
-            top: header.bottom; bottom: footer.top; left: parent.left; right: parent.right
+            top: thermalBanner.bottom; bottom: footer.top; left: parent.left; right: parent.right
             leftMargin: Theme.panelPadding; rightMargin: Theme.panelPadding
             topMargin: Theme.spaceLg; bottomMargin: root.drawer ? 0 : Theme.spaceLg
         }
@@ -973,7 +1079,7 @@ FocusScope {
             contentHeight: runtimeContent.implicitHeight + Theme.spaceSm
             Controls.ScrollBar.vertical: Motion.HScrollBar {}
             readonly property var info: AgentService.runtime
-            readonly property string stateName: info.state || ""
+            readonly property string stateName: AgentService.stopping ? "stopping" : info.state || ""
             readonly property bool running: stateName === "ready" || stateName === "restart required"
             readonly property string modelName: (info.model_path || "").split("/").pop()
             readonly property int runtimePid: info.pid || 0
@@ -1086,7 +1192,8 @@ FocusScope {
                                     color: runtimeView.stateName === "ready" ? Theme.success : Theme.fgMuted
                                 }
                                 Caption {
-                                    text: runtimeView.stateName ? runtimeView.stateName[0].toUpperCase() + runtimeView.stateName.slice(1)
+                                    text: AgentService.stopping ? "Đang dừng model…"
+                                        : runtimeView.stateName ? runtimeView.stateName[0].toUpperCase() + runtimeView.stateName.slice(1)
                                         : AgentService.busy ? "Checking…" : "Status unavailable"
                                     font.pixelSize: Theme.fontSize + 3
                                     font.weight: Font.DemiBold
@@ -1109,15 +1216,16 @@ FocusScope {
                             topPadding: summary.stacked ? 0 : Theme.spaceXs
                             spacing: Theme.spaceMd
                             Repeater {
-                                model: runtimeView.running ? ["Stop", "Restart"] : runtimeView.stateName === "stopped" ? ["Start"] : []
+                                model: AgentService.asking || AgentService.stopping ? ["Stop"]
+                                    : runtimeView.running ? ["Stop", "Restart"] : runtimeView.stateName === "stopped" ? ["Start"] : []
                                 delegate: ChatAction {
                                     required property string modelData
                                     objectName: "runtime" + modelData
                                     width: actions.buttonWidth
-                                    text: modelData
+                                    text: modelData === "Stop" ? "Dừng model" : modelData
                                     idleColor: Theme.hoverMuted
                                     selected: modelData === "Start" || modelData === "Restart"
-                                    enabled: !AgentService.busy
+                                    enabled: modelData === "Stop" ? AgentService.canStopModel : !AgentService.busy
                                     onClicked: AgentService.manage(modelData.toLowerCase())
                                 }
                             }
@@ -1583,7 +1691,8 @@ FocusScope {
             selected: enabled
             selectedColor: AgentService.asking ? Theme.dangerFill : Theme.accent
             pressedColor: selectedColor
-            enabled: AgentService.asking ? !AgentService.cancelling : !AgentService.busy && !AgentSettingsStore.saving && !!promptInput.text.trim()
+            enabled: !AgentService.stopping && (AgentService.asking ? !AgentService.cancelling
+                : !AgentService.busy && !AgentSettingsStore.saving && !!promptInput.text.trim())
             onClicked: AgentService.asking ? AgentService.cancel() : root.submit()
 
             Text {

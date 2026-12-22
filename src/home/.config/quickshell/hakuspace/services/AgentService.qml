@@ -22,8 +22,22 @@ QtObject {
     property var runtime: ({})
     property string error: ""
     property string operation: ""
-    readonly property bool busy: operation !== ""
+    readonly property bool busy: operation !== "" || stopping
     readonly property bool asking: operation === "ask"
+    property var thermalSnapshot: null
+    readonly property var thermalWarning: thermalSnapshot?.state === "warning" ? thermalSnapshot : null
+    property string thermalSupport: ""
+    property int thermalRevision: 0
+    property bool readingThermal: false
+    property bool stopping: false
+    property string stopError: ""
+    property bool stoppedDuringAsk: false
+    property bool streamAttached: false
+    property string streamRuntimeToken: ""
+    property bool streamRuntimeChanged: false
+    readonly property bool canStopModel: !unavailable && !stopping && (asking
+        ? thermalSupport === "supported" && streamAttached && !streamRuntimeChanged && !stoppedDuringAsk
+        : !busy && (runtime.state === "ready" || runtime.state === "restart required" || !!thermalSnapshot?.runtime_token))
     property bool cancelling: false
     property var conversationId: null
     property string conversationName: ""
@@ -109,7 +123,7 @@ QtObject {
     function fail(problem) {
         error = (problem.code ? problem.code + " · " : "") + problem.message
         if (asking || operation === "show") appendMessage("error", "", "", problem.message)
-        if (problem.code === "restart_required") runtime = {state: "restart required"}
+        if (problem.code === "restart_required" && !stoppedDuringAsk) runtime = {state: "restart required"}
         operation = ""
     }
 
@@ -123,9 +137,14 @@ QtObject {
     }
 
     function manage(action) {
+        if (action === "stop") return stopModel()
         if (busy) return
         operation = action
         error = ""
+        if (action === "start" || action === "restart") {
+            stopError = ""
+            clearThermal()
+        }
         request([action], "", (data, problem) => {
             if (problem) {
                 runtime = ({})
@@ -133,11 +152,80 @@ QtObject {
                 return
             }
             runtime = data
+            if (data.state === "stopped") clearThermal()
             operation = ""
         })
     }
     function openPanel() { manage("status") }
     function verify() { manage("doctor") }
+
+    function clearThermal() {
+        thermalRevision++
+        thermalSnapshot = null
+    }
+
+    function thermalState(data) {
+        return ["normal", "pending", "warning", "unknown"].includes(data?.state)
+    }
+
+    function acceptThermal(data, fromStream) {
+        if (stopping || (asking && stoppedDuringAsk)) return
+        const token = typeof data?.runtime_token === "string" ? data.runtime_token : ""
+        const measured = token && Number.isFinite(data.sampled_at_monotonic)
+        if (fromStream) {
+            if (streamRuntimeChanged || (token && streamRuntimeToken && token !== streamRuntimeToken)) return
+            if (measured) {
+                streamRuntimeToken = token
+                streamAttached = true
+            }
+            // A status command started before this stream event may return an older runtime's snapshot.
+            thermalRevision++
+        } else if (asking && streamRuntimeToken && ((token && token !== streamRuntimeToken)
+                || ["runtime_stopped", "runtime_changed"].includes(data?.reason))) {
+            streamRuntimeChanged = true
+        }
+        if (!thermalState(data) || !measured) {
+            thermalSnapshot = null
+        } else if (token !== thermalSnapshot?.runtime_token
+                || data.sampled_at_monotonic >= thermalSnapshot.sampled_at_monotonic) {
+            thermalSnapshot = data
+        }
+    }
+
+    function readThermal(complete) {
+        const revision = thermalRevision
+        request(["thermal", "status"], "", (data, problem) => {
+            if (thermalState(data)) thermalSupport = "supported"
+            else if (problem?.code === "invalid_request") thermalSupport = "unsupported"
+            if (revision === thermalRevision) acceptThermal(data, false)
+            complete()
+        })
+    }
+
+    function refreshThermal(force) {
+        if (unavailable || stopping || readingThermal || (thermalSupport === "unsupported" && !force)) return
+        readingThermal = true
+        readThermal(() => { readingThermal = false })
+    }
+
+    function stopModel() {
+        if (!canStopModel) return false
+        stopping = true
+        stopError = ""
+        thermalRevision++
+        request(["stop"], "", (data, problem) => {
+            if (!problem && data?.state === "stopped") {
+                stoppedDuringAsk = asking
+                runtime = data
+                clearThermal()
+            } else {
+                stopError = problem?.message || "Tensey Agent did not confirm that the model stopped."
+            }
+            stopping = false
+            if (stopError) refreshThermal(true)
+        })
+        return true
+    }
 
     function clearResult() {
         finishReason = ""
@@ -228,7 +316,12 @@ QtObject {
         if (busy || AgentSettingsStore.saving || unavailable || !prompt.trim()) return false
         operation = "ask"
         error = ""
+        stopError = ""
         cancelling = false
+        stoppedDuringAsk = false
+        streamAttached = false
+        streamRuntimeToken = ""
+        streamRuntimeChanged = false
         started = false
         terminal = null
         streamError = ""
@@ -273,9 +366,20 @@ QtObject {
     }
 
     function beginStream(prompt) {
+        if (!thermalSupport) {
+            readThermal(() => {
+                if (cancelling) cancelledBeforeStart(prompt)
+                else startStream(prompt)
+            })
+        } else startStream(prompt)
+    }
+
+    function startStream(prompt) {
+        clearThermal()
         animateNextPrompt = true
         appendMessage("user", prompt)
         const args = cli.concat(["ask", "--jsonl", "--stdin"])
+        if (thermalSupport === "supported") args.push("--thermal-events")
         if (conversationId !== null) args.push("--conversation", String(conversationId))
         stream.prompt = prompt
         stream.stdinEnabled = true
@@ -283,7 +387,7 @@ QtObject {
     }
 
     function cancel() {
-        if (!asking || cancelling || terminal) return
+        if (!asking || cancelling || stopping || terminal) return
         cancelling = true
         if (started) stream.signal(15)
     }
@@ -299,8 +403,12 @@ QtObject {
                 return
             }
             if (started && frame.event === "delta" && typeof frame.text === "string") {
-                if (frame.channel === "content") { content += frame.text; return }
-                if (frame.channel === "reasoning") { reasoning += frame.text; return }
+                if (frame.channel === "content") { streamAttached = true; content += frame.text; return }
+                if (frame.channel === "reasoning") { streamAttached = true; reasoning += frame.text; return }
+            }
+            if (started && frame.event === "thermal") {
+                acceptThermal(frame.thermal, true)
+                return
             }
             if ((started && frame.event === "done") || frame.event === "error" || frame.event === "cancelled") {
                 terminal = frame
@@ -340,7 +448,7 @@ QtObject {
             historySaved = result.history_saved === true
             const notice = [finishReason === "length" ? "Output limit reached" : "", memoryNotice(result.memory)]
             appendMessage("assistant", content, reasoning, notice.filter(Boolean).join("\n"))
-            runtime = {state: "ready"}
+            if (!stoppedDuringAsk) runtime = {state: "ready"}
         } else if (!streamError && exitStatus === 0 && result?.history_saved === false
                 && validError(result.error, code)
                 && result.event === (result.error.code === "cancelled" ? "cancelled" : "error")) {
@@ -358,6 +466,7 @@ QtObject {
         terminal = null
         started = false
         cancelling = false
+        stoppedDuringAsk = false
         operation = ""
     }
 
