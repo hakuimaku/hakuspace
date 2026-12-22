@@ -325,7 +325,7 @@ Item {
                         hoverForegroundColor: (selected || focused) ? Theme.onAccentColor : Theme.fg
                         pressedForegroundColor: (selected || focused) ? Theme.onAccentColor : Theme.fg
                         selectedForegroundColor: Theme.onAccentColor
-                        hoverScaleDelta: Theme.hakuMenuHoverScaleDelta
+                        hoverScaleDelta: Theme.controlHoverScaleDelta
                         pressScaleDelta: 0.012
 
                         Component.onCompleted: {
@@ -360,15 +360,25 @@ Item {
                         }
 
                         Row {
+                            id: generalRowContent
                             anchors.left: parent.left
                             anchors.leftMargin: Theme.pad * 1.5
                             anchors.right: parent.right
                             anchors.rightMargin: Theme.pad * 1.5
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: Theme.spaceSm
+                            // Keep content fixed while the row and selection surface scale around their center.
+                            transform: Scale {
+                                origin.x: row.width / 2 - (Theme.pad * 1.5)
+                                origin.y: generalRowContent.height / 2
+                                xScale: 1 / row.scale
+                                yScale: 1 / row.scale
+                            }
 
                             Text {
                                 id: generalRowIcon
+                                width: Theme.iconSm
+                                horizontalAlignment: Text.AlignHCenter
                                 visible: (rowWrap.modelData.icon || "").length > 0
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: rowWrap.modelData.icon || ""
@@ -378,7 +388,7 @@ Item {
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Math.max(0, parent.width - (generalRowIcon.visible ? generalRowIcon.implicitWidth + parent.spacing : 0))
+                                width: Math.max(0, parent.width - (generalRowIcon.visible ? generalRowIcon.width + parent.spacing : 0))
                                 text: rowWrap.modelData.label
                                 color: row.foreground
                                 font.family: Theme.fontFamily

@@ -202,11 +202,11 @@ Item {
     }
     Rectangle {
         anchors.fill: parent
-        visible: root.outlineSelection
+        visible: root.revealProgress >= 1
         radius: root.cornerRadius
         color: "transparent"
         border.width: 1 / root.decodeScale
-        border.color: root.chosen ? Theme.fgMuted : Qt.alpha(Theme.fgMuted, 0.45)
+        border.color: root.outlineSelection && root.chosen ? Theme.fgMuted : Theme.border
     }
     // Capture only the opening selection and release both mask textures after reveal.
     Loader {

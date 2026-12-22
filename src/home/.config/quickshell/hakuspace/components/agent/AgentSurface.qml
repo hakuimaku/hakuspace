@@ -503,7 +503,7 @@ FocusScope {
         x: Math.min(root.width - Theme.spaceSm - anchorLeft - width,
             Math.max(Theme.panelPadding - anchorLeft, quickAnchor.width - width + Theme.spaceMd) + Theme.spaceMd)
         y: quickAnchor.height + Theme.spaceSm
-        width: Math.min(Theme.controlHeight * 20, root.width - Theme.panelPadding * 2)
+        width: Math.min(Theme.controlHeight * 22, root.width - Theme.panelPadding * 2)
         height: implicitHeight
         padding: root.compact ? Theme.cardPadding + Theme.spaceXs : Theme.panelPadding
         topPadding: shortPanel ? Theme.cardPadding : padding
@@ -744,6 +744,7 @@ FocusScope {
                     from: control.field?.minimum ?? 0
                     to: AgentSettingsStore.quickSliderLimit(control.modelData.section, control.modelData.key)
                     markerValue: control.field?.default ?? NaN
+                    markerHeight: Math.max(2, trackHeight - Theme.spaceXs)
                     value: {
                         const n = Number(control.draftValue)
                         return Number.isFinite(n) ? Math.max(from, Math.min(to, n)) : from

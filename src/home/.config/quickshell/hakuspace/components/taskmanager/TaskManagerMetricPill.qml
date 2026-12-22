@@ -66,13 +66,13 @@ Rectangle {
     readonly property string usedValueText: {
         if (metricId === "ram") {
             var m = snapshot && snapshot.memory ? snapshot.memory : ({})
-            return Number.isFinite(m.used) ? Logic.bytes(m.used) : "—"
+            return Logic.compactCapacity(m.used, m.total)
         }
         if (metricId === "gpu") {
             var gpus = snapshot && Array.isArray(snapshot.gpus) ? snapshot.gpus : []
             var g = gpus[0] || ({})
             if (g.memoryType === "shared") return "Shared"
-            if (Number.isFinite(g.memoryUsed)) return Logic.bytes(g.memoryUsed)
+            if (Number.isFinite(g.memoryUsed)) return Logic.compactCapacity(g.memoryUsed, g.memoryTotal)
             if (Number.isFinite(g.temperatureC)) return Math.round(g.temperatureC) + " °C"
             return "—"
         }
@@ -90,7 +90,7 @@ Rectangle {
         if (hasFreq) return freqRaw >= 1000 ? (freqRaw / 1000).toFixed(1) + " GHz" : Math.round(freqRaw) + " MHz"
         return "—"
     }
-    readonly property string displayValueText: (root.inOverlay && root.showUsed) ? usedValueText : valueText
+    readonly property string displayValueText: root.showUsed ? usedValueText : valueText
     readonly property int horizontalInset: root.selectable
         ? Math.max(Theme.spaceLg, Math.round(height * 0.38))
         : Math.max(Theme.taskMetricPillPaddingX, Math.round(height * 0.46))
@@ -225,7 +225,7 @@ Rectangle {
                 verticalCenter: parent.verticalCenter
             }
             height: Math.max(12, Math.round(root.height * 0.46))
-            opacity: (root.inOverlay && root.showUsed) ? 0.0 : 1.0
+            opacity: root.showUsed ? 0.0 : 1.0
             renderTarget: Canvas.Image
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
@@ -301,17 +301,19 @@ Rectangle {
             objectName: "taskManagerMetricPillValue"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: (root.inOverlay && root.showUsed)
+            width: root.showUsed
                 ? Math.min(implicitWidth, Math.max(0, metricContent.width - pillIcon.width - Theme.spaceSm))
                 : implicitWidth
             horizontalAlignment: Text.AlignRight
+            fontSizeMode: root.showUsed ? Text.HorizontalFit : Text.FixedSize
+            minimumPixelSize: Math.max(10, Theme.fontSize - 3)
             elide: Text.ElideRight
             text: root.displayValueText
             color: root.selectable
                 ? (root.selected ? Theme.onAccentColor : Theme.fg)
                 : (root.inOverlay ? Theme.fg : Theme.onAccentColor)
             font.family: Theme.fontFamily
-            font.pixelSize: (root.inOverlay && root.showUsed)
+            font.pixelSize: root.showUsed
                 ? Math.max(13, Math.round(root.height * 0.31))
                 : (root.selectable
                     ? Math.max(Theme.fontSize, Math.round(Math.min(root.height * 0.42, Theme.fontSize * Theme.taskMetricPillValueFactor)))

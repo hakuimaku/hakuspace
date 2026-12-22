@@ -14,12 +14,32 @@ FocusScope {
     property var snapshot: ({})
     property var pinnedProcesses: TaskManagerPins.pinnedProcesses
     property bool reducedMotion: false
+    property bool showUsed: false
 
     signal openFullRequested()
 
     readonly property var cpu: snapshot.cpu || ({})
     readonly property var memory: snapshot.memory || ({})
     readonly property var gpu: (snapshot.gpus || [])[0] || ({})
+
+    readonly property var rootMount: ((snapshot.disks || {}).mounts || []).find(mount => mount.mount === "/") || ({})
+    readonly property string diskText: showUsed
+        ? Logic.compactCapacity(rootMount.used, rootMount.total)
+        : (Number.isFinite(rootMount.percent) ? Math.round(rootMount.percent) + "%" : "—")
+    readonly property var network: (snapshot.network || {}).all || ({})
+    readonly property string networkText: "↓" + Logic.compactBytes(network.rxBps) + "/s ↑" + Logic.compactBytes(network.txBps) + "/s"
+    readonly property bool showAutoProcesses: pinnedProcesses.length === 0
+    readonly property var processSource: Array.isArray(snapshot.processes) ? snapshot.processes : TaskManagerService.processes
+    readonly property var displayedProcesses: showAutoProcesses
+        ? processSource.slice().sort(function(a, b) {
+            return (b.cpuTotalPercent || 0) - (a.cpuTotalPercent || 0)
+                || (b.rss || 0) - (a.rss || 0) || a.pid - b.pid
+        }).slice(0, 3) : pinnedProcesses
+
+    function toggleProcessPin(process) {
+        if (root.showAutoProcesses) TaskManagerPins.pin(process)
+        else TaskManagerPins.unpin(process)
+    }
 
     implicitHeight: Math.max(180, Math.round(Theme.fontSize * 13.5))
 
@@ -239,7 +259,7 @@ FocusScope {
                 radius: height / 2
                 selected: UiState.hakuMenuPerformancePinned
                 idleColor: Theme.surfaceSubtle(1.75)
-                hoverColor: Theme.surfaceSubtle(1.35)
+                hoverColor: idleColor
                 pressedColor: Theme.surfaceSubtle(1.2)
                 selectedColor: Theme.accent
                 foregroundColor: Theme.fgMuted
@@ -334,7 +354,7 @@ FocusScope {
                             border.width: 0
                             color: Theme.surfaceSubtle(1.55)
                             scale: (slotContainer.showMissingRecall && missingHover.hovered && !slotContainer.multiMissing && !TaskManagerOverlayState.dragActive && !root.reducedMotion)
-                                ? 1.05 : 1.0
+                                ? 1 + Theme.controlHoverScaleDelta : 1.0
 
                             Behavior on scale {
                                 enabled: !root.reducedMotion
@@ -440,7 +460,7 @@ FocusScope {
                                         radius: height / 2
                                         border.width: 0
                                         color: Theme.surfaceSubtle(1.25)
-                                        scale: (chipMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
+                                        scale: (chipMouse.containsMouse && !root.reducedMotion) ? 1 + Theme.controlHoverScaleDelta : 1.0
 
                                         Behavior on scale {
                                             enabled: !root.reducedMotion
@@ -513,6 +533,7 @@ FocusScope {
                         visible: !isDetached && !isDraggedFromMenu && leftColumnHost.pillHeight > 0
                         metricId: modelData
                         snapshot: root.snapshot
+                        showUsed: root.showUsed
                         inOverlay: false
                         selectable: true
                         selected: root.carouselIds[root.committedIndex] === modelData
@@ -561,6 +582,12 @@ FocusScope {
                             if (mId && !TaskManagerOverlayState.isDetached(mId)) return Qt.OpenHandCursor
                         }
                         return Qt.ArrowCursor
+                    }
+
+                    onWheel: wheel => {
+                        var delta = wheel.angleDelta.y || wheel.angleDelta.x
+                        if (!pressed && delta !== 0) root.switchCarousel(delta > 0 ? -1 : 1)
+                        wheel.accepted = true
                     }
 
                     onExited: if (!pressed) hoveredSlot = -1
@@ -639,6 +666,7 @@ FocusScope {
 
                     onReleased: {
                         if (dragging) TaskManagerOverlayState.commitMenuDrag()
+                        else if (pressMetricId && containsMouse) root.showUsed = !root.showUsed
                         dragging = false
                         pressedSlot = -1
                         pressMetricId = ""
@@ -659,19 +687,19 @@ FocusScope {
             objectName: "taskManagerMiniRightColumn"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: Theme.spaceMd
+            spacing: Theme.spaceXs
 
             Rectangle {
                 id: waterCarouselCard
                 objectName: "taskManagerMiniWaterCarousel"
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(138, Math.round(rightColumn.height * 0.58))
+                Layout.preferredHeight: Math.max(138, Math.round(rightColumn.height * 0.46))
                 radius: Theme.largeRadius
                 color: Theme.surfaceSubtle(1.6)
                 border.width: 0
                 z: cardHovered ? 2 : 0
                 readonly property bool cardHovered: cardHover.hovered || prevCarouselMouse.containsMouse || nextCarouselMouse.containsMouse
-                scale: (cardHovered && !root.reducedMotion) ? 1.05 : 1.0
+                scale: (cardHovered && !root.reducedMotion) ? 1 + Theme.controlHoverScaleDelta : 1.0
 
                 HoverHandler { id: cardHover }
 
@@ -700,7 +728,7 @@ FocusScope {
                         border.width: 0
                         color: Theme.surfaceSubtle(1.3)
                         scale: prevCarouselMouse.pressed && !root.reducedMotion ? 0.92
-                            : (prevCarouselMouse.containsMouse && !root.reducedMotion ? 1.05 : 1.0)
+                            : (prevCarouselMouse.containsMouse && !root.reducedMotion ? 1 + Theme.controlHoverScaleDelta : 1.0)
                         activeFocusOnTab: true
 
                         Behavior on scale {
@@ -805,7 +833,7 @@ FocusScope {
                                             borderless: true
                                             interactive: false
                                             emphasized: gaugeHover.hovered
-                                            scale: (gaugeHover.hovered && !root.reducedMotion) ? 1.05 : 1.0
+                                            scale: (gaugeHover.hovered && !root.reducedMotion) ? 1 + Theme.controlHoverScaleDelta : 1.0
                                             metricId: slideSlot.modelData
                                             available: slideSlot.metricAvail
                                             value: slideSlot.metricAvail ? slideSlot.metricVal : 0
@@ -909,7 +937,7 @@ FocusScope {
                         border.width: 0
                         color: Theme.surfaceSubtle(1.3)
                         scale: nextCarouselMouse.pressed && !root.reducedMotion ? 0.92
-                            : (nextCarouselMouse.containsMouse && !root.reducedMotion ? 1.05 : 1.0)
+                            : (nextCarouselMouse.containsMouse && !root.reducedMotion ? 1 + Theme.controlHoverScaleDelta : 1.0)
                         activeFocusOnTab: true
 
                         Behavior on scale {
@@ -948,6 +976,50 @@ FocusScope {
                 }
             }
 
+            RowLayout {
+                objectName: "taskManagerMiniStatusStrip"
+                Layout.fillWidth: true
+                spacing: Theme.spaceMd
+
+                Text {
+                    text: Catalog.taskManagerIcons.disk
+                    color: Theme.fgMuted
+                    font.family: Theme.iconFontFamily
+                    font.pixelSize: Theme.iconSm
+                    Accessible.ignored: true
+                }
+                Text {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: root.diskText
+                    color: Theme.fg
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize - 1
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: Math.max(10, Theme.fontSize - 3)
+                    Accessible.name: "Disk / " + text
+                }
+                Text {
+                    text: Catalog.taskManagerIcons.network
+                    color: Theme.fgMuted
+                    font.family: Theme.iconFontFamily
+                    font.pixelSize: Theme.iconSm
+                    Accessible.ignored: true
+                }
+                Text {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: root.networkText
+                    horizontalAlignment: Text.AlignRight
+                    color: Theme.fg
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize - 1
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: Math.max(10, Theme.fontSize - 3)
+                    Accessible.name: "Network " + text
+                }
+            }
+
             Rectangle {
                 id: pinsPane
                 objectName: "taskManagerMiniPinsPane"
@@ -975,44 +1047,20 @@ FocusScope {
                     onClicked: root.openFullRequested()
                 }
 
-                Item {
-                    id: emptyPinsState
-                    objectName: "taskManagerMiniEmptyPins"
-                    anchors.fill: parent
-                    anchors.margins: Theme.spaceMd
-                    z: 2
-
-                    Row {
-                        id: emptyIdleRow
-                        objectName: "taskManagerMiniEmptyPinsIdle"
-                        anchors.centerIn: parent
-                        spacing: Theme.spaceSm
-                        visible: root.pinnedProcesses.length === 0 && TaskManagerService.error.length === 0
-                        opacity: 0.72
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Catalog.taskManagerIcons.pin
-                            color: Theme.fgMuted
-                            font.family: Theme.iconFontFamily
-                            font.pixelSize: Math.round(Theme.fontSize * 1.25)
-                            Accessible.ignored: true
-                        }
-
-                        Text {
-                            objectName: "taskManagerMiniEmptyPinsLabel"
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "Pin Process"
-                            color: Theme.fgMuted
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize
-                            font.weight: Font.Medium
-                        }
-                    }
+                Text {
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.topMargin: Theme.spaceXs
+                    anchors.leftMargin: Theme.spaceLg
+                    visible: root.showAutoProcesses && root.displayedProcesses.length > 0
+                    text: "Top 3"
+                    color: Theme.fgMuted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize - 3
                 }
 
                 Text {
-                    visible: root.pinnedProcesses.length === 0 && TaskManagerService.error.length > 0
+                    visible: root.displayedProcesses.length === 0 && TaskManagerService.error.length > 0
                     anchors.centerIn: parent
                     width: parent.width - Theme.spaceLg * 2
                     horizontalAlignment: Text.AlignHCenter
@@ -1025,7 +1073,7 @@ FocusScope {
 
                 ScriptModel {
                     id: pinnedModel
-                    values: root.pinnedProcesses
+                    values: root.displayedProcesses
                     objectProp: "key"
                     comparisonMode: ObjectComparison.Structure
                 }
@@ -1034,11 +1082,11 @@ FocusScope {
                     id: pinnedListView
                     objectName: "taskManagerMiniPinnedList"
                     anchors.fill: parent
-                    topMargin: Theme.spaceSm
+                    topMargin: root.showAutoProcesses ? Theme.fontSize + Theme.spaceXs : Theme.spaceSm
                     bottomMargin: Theme.spaceSm
                     z: 1
                     spacing: Theme.spaceXs
-                    visible: root.pinnedProcesses.length > 0
+                    visible: root.displayedProcesses.length > 0
                     clip: true
                     interactive: contentHeight > height
                     boundsBehavior: Flickable.StopAtBounds
@@ -1048,7 +1096,10 @@ FocusScope {
                         id: pinRowWrapper
                         required property var modelData
                         width: pinnedListView.width
-                        height: Theme.comfortableControlHeight
+                        height: root.showAutoProcesses
+                            ? Math.min(Theme.controlHeight - Theme.spaceSm, Math.max(Theme.iconSm,
+                                (pinnedListView.height - pinnedListView.topMargin - pinnedListView.bottomMargin - pinnedListView.spacing * 2) / 3))
+                            : Theme.comfortableControlHeight
 
                         Rectangle {
                             id: pinRow
@@ -1062,7 +1113,7 @@ FocusScope {
                             color: isOnline ? Theme.surfaceSubtle(1.4) : Theme.surfaceSubtle(1.18)
 
                             readonly property bool rowHovered: rowClickMouse.containsMouse || unpinMouse.containsMouse
-                            scale: (rowHovered && !root.reducedMotion) ? 1.05 : 1.0
+                            scale: (rowHovered && !root.reducedMotion) ? 1 + Theme.controlHoverScaleDelta : 1.0
 
                             Behavior on scale {
                                 enabled: !root.reducedMotion
@@ -1141,7 +1192,7 @@ FocusScope {
                                     border.width: 0
                                     color: "transparent"
                                     opacity: (rowClickMouse.containsMouse || unpinMouse.containsMouse || unpinBtn.activeFocus) ? 1.0 : 0.0
-                                    scale: (unpinMouse.containsMouse && !root.reducedMotion) ? 1.15 : 1.0
+                                    scale: (unpinMouse.containsMouse && !root.reducedMotion) ? 1 + Theme.controlHoverScaleDelta : 1.0
                                     activeFocusOnTab: true
 
                                     Behavior on opacity {
@@ -1155,16 +1206,16 @@ FocusScope {
                                     }
 
                                     Accessible.role: Accessible.Button
-                                    Accessible.name: "Unpin " + pinRowWrapper.modelData.name
-                                    Keys.onReturnPressed: event => { TaskManagerPins.unpin(pinRowWrapper.modelData); event.accepted = true }
-                                    Keys.onSpacePressed: event => { TaskManagerPins.unpin(pinRowWrapper.modelData); event.accepted = true }
+                                    Accessible.name: (root.showAutoProcesses ? "Pin " : "Unpin ") + pinRowWrapper.modelData.name
+                                    Keys.onReturnPressed: event => { root.toggleProcessPin(pinRowWrapper.modelData); event.accepted = true }
+                                    Keys.onSpacePressed: event => { root.toggleProcessPin(pinRowWrapper.modelData); event.accepted = true }
 
                                     Text {
                                         anchors.centerIn: parent
-                                        text: "×"
-                                        color: unpinMouse.containsMouse ? Theme.danger : Theme.fgMuted
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.fontSize + 3
+                                        text: root.showAutoProcesses ? Catalog.taskManagerIcons.pin : "×"
+                                        color: unpinMouse.containsMouse ? (root.showAutoProcesses ? Theme.accent : Theme.danger) : Theme.fgMuted
+                                        font.family: root.showAutoProcesses ? Theme.iconFontFamily : Theme.fontFamily
+                                        font.pixelSize: Theme.iconSm
                                         font.bold: true
                                         Accessible.ignored: true
                                     }
@@ -1175,7 +1226,7 @@ FocusScope {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         acceptedButtons: Qt.LeftButton
-                                        onClicked: TaskManagerPins.unpin(pinRowWrapper.modelData)
+                                        onClicked: root.toggleProcessPin(pinRowWrapper.modelData)
                                     }
                                 }
                             }

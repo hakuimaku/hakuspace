@@ -1346,7 +1346,7 @@ Item {
 
         // Intercept Esc at the window level so focused text editors release focus first before closing.
         Shortcut {
-            sequence: StandardKey.Cancel
+            sequences: [StandardKey.Cancel]
             context: Qt.WindowShortcut
             enabled: root.panelOpen && root.dashboardExpanded
                 && !(dashboardLoader.item && dashboardLoader.item.inputComposing)
@@ -1621,7 +1621,7 @@ Item {
                         required property var modelData
                         readonly property bool hovered: root.hoveredIndex === index
                         readonly property bool active: root.activeTargetIndex === index
-                        readonly property real baseSize: Math.max(19, Theme.fontSize * 1.35)
+                        readonly property real baseSize: Theme.iconXl
                         readonly property real hoverShift: hovered ? root.circleRadius * 0.035 : 0
                         readonly property real angleRad: modelData.labelAngle * Math.PI / 180
                         readonly property real iconOffsetX: Number.isFinite(modelData.offsetX) ? modelData.offsetX : 0
@@ -1635,9 +1635,9 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                         text: modelData.icon
                         color: active ? Theme.onAccentColor : Theme.fg
-                        scale: active ? 1.08 : 1.0
-                        font.family: Theme.fontFamily
-                        font.pixelSize: baseSize * (hovered ? root.hoverTextScale : 1.0)
+                        scale: hovered ? 1 + Theme.controlHoverScaleDelta : 1.0
+                        font.family: Theme.iconFontFamily
+                        font.pixelSize: baseSize
                         font.weight: active ? Font.DemiBold : Font.Medium
                         z: 60
 
