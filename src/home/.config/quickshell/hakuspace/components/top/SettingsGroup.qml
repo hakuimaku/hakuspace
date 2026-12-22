@@ -93,7 +93,7 @@ Row {
                     property var icons: ["", "", "", "", "", "", "", "", ""]
                     property int idx: Math.max(0, Math.min(8, Math.floor((root.backlight / 100) * 9)))
                     text: icons[idx]
-                    font.family: Theme.fontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.fontSize + 2; font.weight: Font.Bold
+                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.iconSm; font.weight: Font.Bold
                     color: Theme.onAccentColor
                     anchors.centerIn: parent
                     scale: blMA.containsMouse ? 1.2 : 1.0
@@ -125,7 +125,7 @@ Row {
                     property var icons: ["", "", ""]
                     property int idx: root.volume > 60 ? 2 : (root.volume > 30 ? 1 : 0)
                     text: root.muted ? "󰝟" : icons[idx]
-                    font.family: Theme.fontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.fontSize + 2; font.weight: Font.Bold
+                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.iconSm; font.weight: Font.Bold
                     color: Theme.onAccentColor
                     anchors.centerIn: parent
                     scale: volMA.containsMouse ? 1.2 : 1.0
@@ -170,7 +170,7 @@ Row {
                     property var chgIcons: ["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"]
                     property int idx: Math.max(0, Math.min(10, Math.round(batItem.capacity / 10)))
                     text: batItem.isCharging ? chgIcons[idx] : defIcons[idx]
-                    font.family: Theme.fontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.fontSize + 2; font.weight: Font.Bold
+                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.iconSm; font.weight: Font.Bold
                     color: Theme.onAccentColor
                     anchors.centerIn: parent
                     scale: batMA.containsMouse ? 1.2 : 1.0

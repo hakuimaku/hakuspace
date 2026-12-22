@@ -106,8 +106,8 @@ Motion.MorphButton {
             id: iconText
             visible: root.icon.length > 0
             text: root.icon
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSize + Theme.actionLayerIconOffset
+            font.family: Theme.iconFontFamily
+            font.pixelSize: Math.max(Theme.iconMd, Theme.fontSize + Theme.actionLayerIconOffset)
             color: root.iconColor.a > 0 ? root.iconColor : root.contentForeground
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

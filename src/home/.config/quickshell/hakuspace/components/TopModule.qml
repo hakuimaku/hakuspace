@@ -28,7 +28,7 @@ Item {
     property bool blink: false
     property string tooltip: ""
     property Component tooltipComponent: null
-    property real iconFontSize: compactVisual ? ScreenGeometry.leftIconSize : Theme.fontSize
+    property real iconFontSize: compactVisual ? ScreenGeometry.leftIconSize : Theme.iconSm
     property color foregroundColor: hovered ? Theme.onAccentColor
                                             : (urgent ? "#ff3333" : (isAccent ? Theme.accent : Theme.fg))
     property int borderWidth: 0
@@ -111,7 +111,7 @@ Item {
             id: iconLabel
             visible: root.icon !== ""
             text: root.icon
-            font.family: Theme.fontFamily
+            font.family: Theme.iconFontFamily
             font.pixelSize: root.iconFontSize
             font.weight: Font.Bold
             color: root.foregroundColor

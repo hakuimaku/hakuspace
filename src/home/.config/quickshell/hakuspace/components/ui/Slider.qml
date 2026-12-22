@@ -6,9 +6,9 @@ Controls.Slider {
     id: root
 
     property bool compact: false
-    property int trackHeight: compact ? 16 : 20
+    property int trackHeight: 18
     property real markerValue: NaN
-    property color trackColor: Theme.hoverMuted
+    property color trackColor: Theme.surface
     property bool playSound: true
     property bool animateStepsWhilePressed: false
     property Item shortcutTarget: null
@@ -18,7 +18,7 @@ Controls.Slider {
     live: true
     implicitWidth: 240
     implicitHeight: Theme.controlHeight
-    padding: 8
+    padding: 4
     focusPolicy: Qt.StrongFocus
     Keys.forwardTo: shortcutTarget ? [shortcutTarget] : []
     onMoved: if (playSound) SoundEffects.play("ui.slider.tick")
@@ -56,12 +56,12 @@ Controls.Slider {
     handle: Item {
         x: root.leftPadding + root.visualPosition * (root.availableWidth - width)
         y: root.topPadding + root.availableHeight / 2 - height / 2
-        width: root.compact ? 20 : 24
+        width: 20
         height: width
 
         Rectangle {
             anchors.centerIn: parent
-            width: root.compact ? (root.pressed ? 14 : 12) : (root.activeFocus || root.pressed ? 16 : 14)
+            width: root.pressed ? 14 : 12
             height: width
             radius: width / 2
             color: Theme.onAccentColor

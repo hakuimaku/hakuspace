@@ -359,18 +359,33 @@ Item {
                             onClicked: mouse => root.rowClicked(rowWrap.index, mouse.button)
                         }
 
-                        Text {
+                        Row {
                             anchors.left: parent.left
                             anchors.leftMargin: Theme.pad * 1.5
                             anchors.right: parent.right
                             anchors.rightMargin: Theme.pad * 1.5
                             anchors.verticalCenter: parent.verticalCenter
-                            text: rowWrap.modelData.icon + "  " + rowWrap.modelData.label
-                            color: row.foreground
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize + 1
-                            font.weight: (row.selected || row.focused) ? Font.Medium : Font.Normal
-                            elide: Text.ElideRight
+                            spacing: Theme.spaceSm
+
+                            Text {
+                                id: generalRowIcon
+                                visible: (rowWrap.modelData.icon || "").length > 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: rowWrap.modelData.icon || ""
+                                color: row.foreground
+                                font.family: Theme.iconFontFamily
+                                font.pixelSize: Theme.iconSm
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.max(0, parent.width - (generalRowIcon.visible ? generalRowIcon.implicitWidth + parent.spacing : 0))
+                                text: rowWrap.modelData.label
+                                color: row.foreground
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize + 1
+                                font.weight: (row.selected || row.focused) ? Font.Medium : Font.Normal
+                                elide: Text.ElideRight
+                            }
                         }
                     }
 

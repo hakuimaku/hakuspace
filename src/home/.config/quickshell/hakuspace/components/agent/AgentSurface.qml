@@ -197,7 +197,7 @@ FocusScope {
             anchors.centerIn: parent
             text: feedback.running ? "󰄬" : "󰆏"
             font.family: Theme.iconFontFamily
-            font.pixelSize: Theme.fontSize
+            font.pixelSize: Theme.iconSm
             color: feedback.running ? Theme.success : copyAction.foreground
         }
 
@@ -342,7 +342,7 @@ FocusScope {
         Text {
             anchors.centerIn: parent
             font.family: Theme.iconFontFamily
-            font.pixelSize: button.fontSize || Theme.fontSize + 3
+            font.pixelSize: button.fontSize || Theme.iconMd
             color: button.foreground
             text: button.glyph
         }
@@ -437,7 +437,7 @@ FocusScope {
 
         Row {
             id: tools
-            readonly property int iconSize: Theme.fontSize + Theme.spaceSm
+            readonly property int iconSize: Theme.iconMd
             anchors.right: parent.right
             spacing: root.compact ? Theme.spaceXs : Theme.spaceSm
             IconAction {
@@ -734,9 +734,6 @@ FocusScope {
                 UI.Slider {
                     id: slider
                     objectName: "controlSlider"
-                    compact: true
-                    trackHeight: 18
-                    trackColor: Theme.surface
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.max(0, parent.width - number.width - parent.spacing - (control.stacked ? 0 : quickSettings.labelWidth + parent.spacing))
                     height: parent.height
@@ -1215,7 +1212,7 @@ FocusScope {
                     anchors.centerIn: parent
                     text: "󱁷"
                     font.family: Theme.iconFontFamily
-                    font.pixelSize: Theme.fontSize
+                    font.pixelSize: Theme.iconSm
                     color: Theme.accent
                 }
             }

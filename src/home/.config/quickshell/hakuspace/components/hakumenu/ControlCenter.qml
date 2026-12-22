@@ -85,7 +85,7 @@ FocusScope {
         Text {
             anchors.centerIn: parent
             text: controlTile.tileIcon
-            font.family: Theme.fontFamily
+            font.family: Theme.iconFontFamily
             font.pixelSize: Math.max(32, Math.round(Theme.fontSize * 2.4))
             color: controlTile.foreground
         }
@@ -645,7 +645,7 @@ FocusScope {
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: powerItem.modelData.icon
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize * Theme.actionLayerPowerIconFactor
                         color: powerItem.foreground
                     }

@@ -5,6 +5,7 @@ Rectangle {
     id: root
 
     property string text: ""
+    property string fontFamily: Theme.fontFamily
     property int fontSize: 0
     property bool selected: false
     property bool focused: false
@@ -179,7 +180,7 @@ Rectangle {
         visible: !root.customContent && root.text.length > 0
         text: root.text
         color: root.foreground
-        font.family: Theme.fontFamily
+        font.family: root.fontFamily
         font.pixelSize: root.fontSize > 0 ? root.fontSize : Theme.fontSize
     }
 

@@ -184,7 +184,7 @@ ActionMenu.ActionMenuPage {
 
                     Text {
                         text: modelData.icon
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize * Theme.actionLayerPowerIconFactor
                         color: pBtn.contentForeground
                         Layout.alignment: Qt.AlignHCenter

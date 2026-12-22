@@ -9,11 +9,7 @@ UI.Slider {
     property string settingsNavRole: "control"
     property Item settingsNavGroup: null
     property bool audioStyle: false
-    compact: audioStyle
-    trackHeight: audioStyle ? 18 : 20
-    trackColor: audioStyle ? Theme.surface : Theme.hoverMuted
     implicitWidth: 260
-    padding: 10
     // Enter separates spatial navigation from native slider adjustment.
     property bool keyboardEditing: false
     readonly property bool settingsNavEditing: keyboardEditing

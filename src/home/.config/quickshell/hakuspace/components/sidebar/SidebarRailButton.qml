@@ -7,7 +7,8 @@ SidebarMorphButton {
     property string tooltip: ""
     property Item tooltipHost: null
     radius: width / 2
-    fontSize: Math.round(width * 0.45)
+    fontFamily: Theme.iconFontFamily
+    fontSize: Math.max(Theme.iconMd, Math.round(width * 0.5))
     selectedOverridesHover: false
 
     Base.FloatingTooltip {

@@ -243,7 +243,7 @@ FocusScope {
                             text: tabButton.tabIcon
                             color: tabButton.foreground
                             font.family: Theme.iconFontFamily
-                            font.pixelSize: Math.round(Theme.fontSize * 1.7)
+                            font.pixelSize: Theme.iconLg
                             verticalAlignment: Text.AlignVCenter
                             Accessible.ignored: true
                         }
@@ -272,7 +272,7 @@ FocusScope {
                             text: tabButton.tabIcon
                             color: tabButton.foreground
                             font.family: Theme.iconFontFamily
-                            font.pixelSize: Math.round(Theme.fontSize * 1.45)
+                            font.pixelSize: Theme.iconMd
                             verticalAlignment: Text.AlignVCenter
                             Accessible.ignored: true
                         }
