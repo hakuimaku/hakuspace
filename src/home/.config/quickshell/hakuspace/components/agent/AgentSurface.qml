@@ -410,7 +410,7 @@ FocusScope {
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
                 color: parent.foreground
-                text: AgentService.stopping ? "Đang dừng…" : root.drawer === "runtime" ? "Runtime" : AgentService.runtime.state || "Runtime"
+                text: AgentService.stopping ? "Stopping…" : root.drawer === "runtime" ? "Runtime" : AgentService.runtime.state || "Runtime"
             }
         }
 
@@ -771,9 +771,9 @@ FocusScope {
                     width: Math.min(implicitWidth, thermalHeading.width)
                     height: Math.max(implicitHeight, Theme.controlHeight)
                     verticalAlignment: Text.AlignVCenter
-                    text: AgentService.stopping ? "Đang dừng model…"
-                        : thermalBanner.critical ? "Cảnh báo nhiệt CPU tới hạn"
-                        : thermalBanner.warning ? "Cảnh báo nhiệt CPU" : "Chưa xác nhận dừng model"
+                    text: AgentService.stopping ? "Stopping model…"
+                        : thermalBanner.critical ? "Critical CPU thermal alarm"
+                        : thermalBanner.warning ? "CPU thermal warning" : "Model stop unconfirmed"
                     color: thermalBanner.noticeColor
                     font.weight: Font.DemiBold
                 }
@@ -784,7 +784,7 @@ FocusScope {
                     visible: !!thermalBanner.warning || AgentService.stopping || AgentService.canStopModel
                     enabled: AgentService.canStopModel
                     idleColor: Theme.hoverMuted
-                    text: "Dừng model"
+                    text: "Stop model"
                     onClicked: AgentService.stopModel()
                     TextMetrics { id: stopLabel; text: thermalStop.text; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 }
@@ -794,8 +794,8 @@ FocusScope {
                 width: parent.width
                 visible: !!thermalBanner.warning
                 text: "CPU " + thermalBanner.reading(thermalBanner.warning?.temperature_c, "°C")
-                    + " · Ngưỡng " + thermalBanner.reading(thermalBanner.warning?.warning_threshold_c, "°C")
-                    + " · Duy trì " + thermalBanner.reading(thermalBanner.warning?.duration_seconds, "s")
+                    + " · Threshold " + thermalBanner.reading(thermalBanner.warning?.warning_threshold_c, "°C")
+                    + " · Duration " + thermalBanner.reading(thermalBanner.warning?.duration_seconds, "s")
             }
             Caption {
                 objectName: "agentThermalSensor"
@@ -806,8 +806,8 @@ FocusScope {
                     const source = thermalBanner.sourceLabel(thermalBanner.sensor)
                     const trigger = thermalBanner.sourceLabel(thermalBanner.triggerSensor)
                     if (source && trigger && thermalBanner.sourceKey(thermalBanner.sensor) !== thermalBanner.sourceKey(thermalBanner.triggerSensor))
-                        return "Nguồn đo " + source + " · Nguồn cảnh báo " + trigger
-                    return "Nguồn " + (source || trigger || "—")
+                        return "Sensor " + source + " · Warning source " + trigger
+                    return "Sensor " + (source || trigger || "—")
                 }
             }
             Caption {
@@ -1192,7 +1192,7 @@ FocusScope {
                                     color: runtimeView.stateName === "ready" ? Theme.success : Theme.fgMuted
                                 }
                                 Caption {
-                                    text: AgentService.stopping ? "Đang dừng model…"
+                                    text: AgentService.stopping ? "Stopping model…"
                                         : runtimeView.stateName ? runtimeView.stateName[0].toUpperCase() + runtimeView.stateName.slice(1)
                                         : AgentService.busy ? "Checking…" : "Status unavailable"
                                     font.pixelSize: Theme.fontSize + 3
@@ -1222,7 +1222,7 @@ FocusScope {
                                     required property string modelData
                                     objectName: "runtime" + modelData
                                     width: actions.buttonWidth
-                                    text: modelData === "Stop" ? "Dừng model" : modelData
+                                    text: modelData === "Stop" ? "Stop model" : modelData
                                     idleColor: Theme.hoverMuted
                                     selected: modelData === "Start" || modelData === "Restart"
                                     enabled: modelData === "Stop" ? AgentService.canStopModel : !AgentService.busy
