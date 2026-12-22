@@ -77,10 +77,25 @@ FocusScope {
     }
 
     onPanelActiveChanged: {
-        if (panelActive) focusInput()
-        else quickSettings.close()
+        if (panelActive) {
+            focusInput()
+            Qt.callLater(refreshVisibleMemoryCapacity)
+        } else quickSettings.close()
     }
     onWindowActiveChanged: if (windowActive) applyPromptFocus()
+    function refreshVisibleMemoryCapacity() {
+        if (panelActive && drawer === "memory") AgentService.refreshMemoryCapacity()
+    }
+    Connections {
+        target: AgentService
+        function onRuntimeChanged() { Qt.callLater(root.refreshVisibleMemoryCapacity) }
+    }
+    Connections {
+        target: AgentSettingsStore
+        function onSavingChanged() {
+            if (!AgentSettingsStore.saving) Qt.callLater(root.refreshVisibleMemoryCapacity)
+        }
+    }
     Keys.onEscapePressed: {
         if (drawer) openDrawer("")
         else if (AgentService.asking) AgentService.cancel()
@@ -1313,6 +1328,61 @@ FocusScope {
                     onClicked: {
                         if (!library.notes) { AgentService.newConversation(); root.openDrawer(""); return }
                         recordForm.show({id: null}, false, "")
+                    }
+                }
+            }
+            Column {
+                id: capacityPanel
+                width: parent.width
+                spacing: Theme.spaceXs
+                visible: library.notes
+                readonly property var capacity: AgentService.memoryCapacity
+                readonly property bool measured: capacity !== null && capacity.used_tokens !== null
+                readonly property bool overBudget: capacity?.status === "over_budget"
+
+                Caption {
+                    id: capacityCaption
+                    objectName: "agentMemoryCapacity"
+                    width: parent.width
+                    color: capacityPanel.overBudget ? Theme.danger : root.secondaryText
+                    text: {
+                        const data = capacityPanel.capacity
+                        if (!data) return AgentService.memoryCapacityError
+                            || (AgentService.busy ? "Checking token capacity…" : "")
+                        const disabled = data.enabled ? "" : "Memory disabled · "
+                        if (capacityPanel.measured) {
+                            const balance = capacityPanel.overBudget
+                                ? data.over_budget_tokens + " over budget"
+                                : data.remaining_tokens + " remaining"
+                            return disabled + data.used_tokens + " / " + data.budget_tokens + " tokens · " + balance
+                        }
+                        const reason = data.reason === "runtime_stopped" ? "model stopped"
+                            : data.reason === "restart_required" ? "model restart required"
+                            : data.reason === "busy" ? "model busy" : "tokenizer unavailable"
+                        return disabled + "Token count unavailable · " + reason + " · " + data.budget_tokens + " token budget"
+                    }
+                }
+
+                Controls.ProgressBar {
+                    id: capacityBar
+                    objectName: "agentMemoryCapacityBar"
+                    width: parent.width
+                    visible: capacityPanel.measured
+                    to: Number(capacityPanel.capacity?.budget_tokens || 1)
+                    value: Math.min(to, capacityPanel.capacity?.used_tokens || 0)
+                    Accessible.name: capacityCaption.text
+                    background: Rectangle {
+                        implicitHeight: Theme.spaceXs
+                        radius: Math.min(Theme.radius, height / 2)
+                        color: Theme.hoverMuted
+                    }
+                    contentItem: Item {
+                        Rectangle {
+                            width: parent.width * capacityBar.visualPosition
+                            height: parent.height
+                            radius: Math.min(Theme.radius, height / 2)
+                            color: capacityPanel.overBudget ? Theme.danger : Theme.accent
+                        }
                     }
                 }
             }

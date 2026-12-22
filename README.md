@@ -83,7 +83,11 @@ available for local inference.
 
 Open the status button for diagnostics and runtime controls. Sending the first
 prompt creates a conversation when history is enabled. Use the history and
-memory buttons to manage saved turns and shared notes. Settings reads the CLI
+memory buttons to manage saved turns and shared notes. **Shared memory** shows
+the profile's token capacity reported by Tensey Agent. You can edit the
+profile while the model is stopped. New responses indicate when the profile
+was included or skipped because of a context or tokenizer limit.
+Settings reads the CLI
 schema on open. **Apply** validates and saves the entire draft. A conflict
 keeps the draft visible until you discard and reload. Restart the runtime
 explicitly to apply startup changes.

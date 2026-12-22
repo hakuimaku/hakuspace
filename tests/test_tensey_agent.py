@@ -438,6 +438,11 @@ class AgentGuiTests(unittest.TestCase):
 
     def test_records(self):
         ui = self.ui
+        ui.call("openMemory")
+        ui.ready()
+
+        def capacity():
+            return json.loads(ui.call("memoryCapacityView"))
 
         def run(*args):
             ui.call("records", json.dumps({"args": args}))
@@ -445,9 +450,14 @@ class AgentGuiTests(unittest.TestCase):
             self.assertEqual(state["error"], "")
             return state
 
+        self.assertEqual(capacity(), {"text": "0 / 512 tokens · 512 remaining", "measured": True})
         mid = run("memory", "add", None, "--note\nViệt Nam")["memories"][0]["id"]
+        view = capacity()
+        self.assertIn("Token count unavailable", view["text"])
+        self.assertFalse(view["measured"])
         self.assertEqual(run("memory", "edit", mid, "edited")["memories"][0]["content"], "edited")
         self.assertEqual(run("memory", "delete", mid)["memories"], [])
+        self.assertEqual(capacity(), {"text": "0 / 512 tokens · 512 remaining", "measured": True})
         cid = json.loads(subprocess.check_output([*ui.cli, "conversation", "create", "--json"], env=ui.env))[
             "data"
         ]["id"]
@@ -482,15 +492,19 @@ if prompt == "waiting":
 else:
     send("delta", channel="content", text=prompt)
 if prompt == "length":
-    send("done", history_saved=False, finish_reason="length", usage=None)
+    send("done", history_saved=False, finish_reason="length", usage=None,
+         memory=dict(status="over_budget", used_tokens=0, budget_tokens=512))
 elif prompt == "error":
     send("error", history_saved=False, error=dict(code="backend_error", message="Failed", exit_code=8))
     sys.exit(8)
 elif prompt == "duplicate":
     send("done", history_saved=True, finish_reason="stop", usage=None)
     send("done", history_saved=True, finish_reason="stop", usage=None)
+elif prompt == "saved":
+    send("done", history_saved=True, finish_reason="stop", usage=None,
+         memory=dict(status="used", used_tokens=46, budget_tokens=512))
 elif prompt != "eof":
-    send("done", history_saved=prompt == "saved", finish_reason="stop", usage=None)
+    send("done", history_saved=False, finish_reason="stop", usage=None)
 """)
         partial = "#include <vector>\n    int n = 3;"
         waiting = "**waiting**\n\n```cpp\n" + partial
@@ -517,7 +531,11 @@ elif prompt != "eof":
                 self.assertFalse(result["error"])
                 self.assertEqual(last["reasoning"], "thought")
                 self.assertEqual(last["text"], waiting if text == "waiting" else text)
-                expected = {"waiting": "Cancelled", "length": "Output limit reached"}.get(text, "")
+                expected = {
+                    "waiting": "Cancelled",
+                    "length": "Output limit reached\nShared profile skipped · over token budget",
+                    "saved": "Shared profile included · 46 tokens",
+                }.get(text, "")
                 self.assertEqual(last["notice"], expected)
                 if text == "waiting":
                     view = json.loads(ui.wait_for(lambda: ui.call("markdownPreview", "false"), "cancelled turn"))

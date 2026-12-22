@@ -220,6 +220,12 @@ ShellRoot {
         }
         function reload() { AgentSettingsStore.reload(true) }
         function openPanel() { UiState.openAgent(panel.modelData.name) }
+        function openMemory() { surface.openDrawer("memory") }
+        function memoryCapacityView(): string {
+            const caption = root.find(surface, "agentMemoryCapacity")
+            const bar = root.find(surface, "agentMemoryCapacityBar")
+            return JSON.stringify({text: caption.text, measured: bar.visible})
+        }
         function openSettings() { UiState.openSettings(panel.modelData.name, "Agent") }
         function closePanel() { UiState.closeAgent() }
         function run(action: string) { AgentService.manage(action) }

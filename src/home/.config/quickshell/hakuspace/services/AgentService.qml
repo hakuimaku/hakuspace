@@ -29,6 +29,8 @@ QtObject {
     property string conversationName: ""
     property var conversations: []
     property var memories: []
+    property var memoryCapacity: null
+    property string memoryCapacityError: ""
     readonly property ListModel messages: ListModel { dynamicRoles: true }
     property string content: ""
     property string reasoning: ""
@@ -45,8 +47,8 @@ QtObject {
                 historySaved: historySaved, finishReason: finishReason, usage: usage, error: error}
     }
 
-    // Preserve integer literals beyond JavaScript's safe range in config snapshots.
-    function parseConfig(text) {
+    // Preserve integer literals beyond JavaScript's safe range in management results.
+    function parseManagement(text) {
         return JSON.parse(text.replace(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
             token => /^-?\d{16,}$/.test(token) && !Number.isSafeInteger(Number(token))
                 ? JSON.stringify(token) : token))
@@ -78,7 +80,8 @@ QtObject {
             onExited: (code, exitStatus) => {
                 let pack = null
                 try {
-                    pack = config ? root.parseConfig(output.text) : JSON.parse(output.text)
+                    const preciseIntegers = config || (args[0] === "memory" && args[1] === "status")
+                    pack = preciseIntegers ? root.parseManagement(output.text) : JSON.parse(output.text)
                 } catch (_) {}
                 const valid = exitStatus === 0 && pack?.version === 1
                 if (valid) root.sourceState = "ready"
@@ -163,11 +166,41 @@ QtObject {
         }
     }
 
+    function refreshMemoryCapacity() {
+        if (busy) return
+        operation = "memory status"
+        memoryCapacity = null
+        memoryCapacityError = ""
+        request(["memory", "status"], "", (data, problem) => {
+            const count = value => typeof value === "string" ? /^[1-9]\d*$/.test(value)
+                : Number.isSafeInteger(value) && value >= 0
+            if (data && typeof data.enabled === "boolean" && count(data.entries)
+                    && count(data.budget_tokens) && data.budget_tokens > 0
+                    && (data.status === "unavailable"
+                        ? data.used_tokens === null && data.remaining_tokens === null
+                            && data.over_budget_tokens === null && typeof data.reason === "string"
+                        : ["ready", "over_budget"].includes(data.status)
+                            && count(data.used_tokens) && count(data.remaining_tokens)
+                            && count(data.over_budget_tokens))) {
+                memoryCapacity = data
+            } else {
+                memoryCapacityError = problem?.code === "invalid_request"
+                    ? "Update Tensey Agent to see token capacity."
+                    : "Token capacity unavailable."
+            }
+            operation = ""
+        })
+    }
+
     function records(kind, action, id, text) {
         if (busy) return
         const args = [kind, action]
         if (id !== null && id !== undefined) args.push(String(id))
         if (text !== undefined) args.push("--", text)
+        if (kind === "memory" && action === "list") {
+            memoryCapacity = null
+            memoryCapacityError = ""
+        }
         operation = action
         error = ""
         request(args, "", (data, problem) => {
@@ -175,7 +208,10 @@ QtObject {
             operation = ""
             if (action === "list") {
                 if (kind === "conversation") conversations = data.conversations
-                else memories = data.memories
+                else {
+                    memories = data.memories
+                    refreshMemoryCapacity()
+                }
             } else if (action === "show") {
                 select(data.id, data.name, data.turns)
             } else {
@@ -280,6 +316,18 @@ QtObject {
             key => counts[key] === null || (Number.isSafeInteger(counts[key]) && counts[key] >= 0)))
     }
 
+    function memoryNotice(memory) {
+        switch (memory?.status) {
+        case "used":
+            return Number.isInteger(memory.used_tokens) && memory.used_tokens >= 0
+                ? "Shared profile included · " + memory.used_tokens + " tokens" : ""
+        case "over_budget": return "Shared profile skipped · over token budget"
+        case "insufficient_context": return "Shared profile skipped · insufficient context"
+        case "unavailable": return "Shared profile skipped · token count unavailable"
+        default: return ""
+        }
+    }
+
     function finish(code, exitStatus, diagnostics) {
         animateNextPrompt = false
         const result = terminal
@@ -290,7 +338,8 @@ QtObject {
             finishReason = result.finish_reason
             usage = result.usage
             historySaved = result.history_saved === true
-            appendMessage("assistant", content, reasoning, finishReason === "length" ? "Output limit reached" : "")
+            const notice = [finishReason === "length" ? "Output limit reached" : "", memoryNotice(result.memory)]
+            appendMessage("assistant", content, reasoning, notice.filter(Boolean).join("\n"))
             runtime = {state: "ready"}
         } else if (!streamError && exitStatus === 0 && result?.history_saved === false
                 && validError(result.error, code)
