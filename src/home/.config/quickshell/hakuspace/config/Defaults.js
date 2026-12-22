@@ -1,11 +1,11 @@
 .pragma library
 
 // Current shell preference document version.
-var shellSchemaVersion = 20
+var shellSchemaVersion = 21
 
 // Return independent nested defaults for each store snapshot.
 function shellDefaults() {
-    return {version: shellSchemaVersion, chrome: {statusEdge: "top", barVisibilityMode: "always", notificationPopupPosition: "center", actionLayerAnimation: "scale", hakuMenuHoverScale: "1.05", hakuMenuTabStyle: "underline", hakuMenuAnimation: "expand", navigationOpenTrigger: "hover", hakuMenuOpenTrigger: "hover", agentOpenTrigger: "click"}, appearance: {baseRadius: 12, surfaceTone: "dark", colorMode: "dark", workareaEdgeEmphasis: true, visualEcosystem: true, visualEcosystemGtk: true, visualEcosystemIcons: true, visualEcosystemCursor: true, hyprbarFollowColorMode: true, hyprbarColorMode: "dark"},
+    return {version: shellSchemaVersion, chrome: {statusEdge: "top", barVisibilityMode: "always", notificationPopupPosition: "center", notificationTimeoutSeconds: 5, actionLayerAnimation: "scale", hakuMenuHoverScale: "1.05", hakuMenuTabStyle: "underline", hakuMenuAnimation: "expand", navigationOpenTrigger: "hover", hakuMenuOpenTrigger: "hover", agentOpenTrigger: "click"}, appearance: {baseRadius: 12, surfaceTone: "dark", colorMode: "dark", workareaEdgeEmphasis: true, visualEcosystem: true, visualEcosystemGtk: true, visualEcosystemIcons: true, visualEcosystemCursor: true, hyprbarFollowColorMode: true, hyprbarColorMode: "dark"},
         sound: {enabled: true, volume: 70, system: true, panels: true, controls: true, hover: true},
         idle: {enabled: true, dimEnabled: true, dimTimeout: 300, dimPercent: 10,
             lockEnabled: true, lockTimeout: 30, displayOffEnabled: true, displayOffTimeout: 30,
@@ -14,7 +14,7 @@ function shellDefaults() {
         dock: {visibilityMode: "autohide", exclusiveSpace: false, iconSize: 36, hoverLift: 14, hoverScale: 0,
             showTrash: true, showDevices: true},
         topbar: {workspaces: true, windowTitle: true, center: true, cava: true, cavaStyle: "box", tray: true,
-            quickControls: true, drawerOptions: true, clock: true, notifications: true,
+            quickControls: true, drawerOptions: true, clock: true, notifications: true, clock24h: true, clockSeconds: false, weekStart: "monday",
             centerPromptEnabled: true, centerPromptInterval: 300, centerPromptDuration: 10,
             centerPromptList: [
                 "System nominal. Ready when you are!",

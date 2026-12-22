@@ -3,11 +3,48 @@ import QtQuick.Controls
 import Quickshell.Io
 import "../../services"
 import "../motion" as Motion
+import "../ui" as UI
+import "../../config/UiCatalog.js" as UiCatalog
 
 Item {
     id: root
     property string highlightedId: ""
     property Item shortcutTarget: null
+    property bool _displayAcquired: false
+    property string monitorName: ""
+    property string draftMode: ""
+    property real draftScale: 1
+    property var projectionStatus: ({})
+    property string projectionMode: ""
+    property string projectionError: ""
+    property bool projectionBusy: false
+    readonly property var selectedMonitor: DisplayService.monitors.find(m => m.name === monitorName) || null
+    readonly property string liveMode: selectedMonitor && selectedMonitor.width
+        ? selectedMonitor.width + "x" + selectedMonitor.height + "@" + Number(selectedMonitor.refreshRate).toFixed(2) + "Hz" : ""
+    readonly property var scaleOptions: {
+        var values = [1, 1.25, 1.5, 1.75, 2]
+        if (selectedMonitor && !values.includes(Number(selectedMonitor.scale))) values.push(Number(selectedMonitor.scale))
+        return values.sort((a, b) => a - b).map(v => ({value: v, label: v.toFixed(2).replace(/0$/, "") + "×"}))
+    }
+    function resetDraft() {
+        draftMode = liveMode || (selectedMonitor && selectedMonitor.modes[0]) || ""
+        draftScale = selectedMonitor ? Number(selectedMonitor.scale) : 1
+    }
+    function syncDisplay() {
+        if (visible && !_displayAcquired) {
+            _displayAcquired = true
+            DisplayService.acquire()
+            refreshProjection()
+        } else if (!visible && _displayAcquired) {
+            _displayAcquired = false
+            DisplayService.release()
+        }
+    }
+    function refreshProjection() {
+        if (!projectionCheck.running && !projectionBusy) projectionCheck.running = true
+    }
+    onVisibleChanged: syncDisplay()
+    onSelectedMonitorChanged: resetDraft()
     property bool nightLightEnabled: false
     property bool nightLightBusy: false
     property int _lastAppliedTemp: -1
@@ -40,10 +77,48 @@ Item {
 
     Component.onCompleted: {
         Brightness.acquire()
+        syncDisplay()
         _lastAppliedTemp = Number(SettingsStore.savedValues.NIGHT_LIGHT_TEMPERATURE || -1)
         refreshNightLight()
     }
-    Component.onDestruction: Brightness.release()
+    Component.onDestruction: {
+        Brightness.release()
+        if (_displayAcquired) DisplayService.release()
+    }
+    Connections {
+        target: DisplayService
+        function onMonitorsChanged() {
+            if (!DisplayService.monitors.some(m => m.name === root.monitorName)) {
+                var monitor = DisplayService.monitors.find(m => m.focused) || DisplayService.monitors[0]
+                root.monitorName = monitor ? monitor.name : ""
+            }
+            root.resetDraft()
+        }
+    }
+    Process {
+        id: projectionCheck
+        command: ["python3", Env.binDir + "/display_share_ctl.py", "status", "--json"]
+        stdout: StdioCollector { id: projectionStatusOut }
+        stderr: StdioCollector { id: projectionStatusErr }
+        onExited: code => {
+            try {
+                root.projectionStatus = JSON.parse(projectionStatusOut.text)
+                root.projectionMode = root.projectionStatus.activeMode || ""
+                if (code !== 0) root.projectionError = root.projectionStatus.error || "Projection unavailable"
+            } catch (e) { root.projectionError = projectionStatusErr.text.trim() || "Projection unavailable" }
+        }
+    }
+    Process {
+        id: projectionApply
+        stdout: StdioCollector { id: projectionApplyOut }
+        stderr: StdioCollector { id: projectionApplyErr }
+        onExited: code => {
+            root.projectionBusy = false
+            root.projectionError = code === 0 ? "" : projectionApplyErr.text.trim() || projectionApplyOut.text.trim() || "Projection failed"
+            root.refreshProjection()
+            DisplayService.refresh()
+        }
+    }
 
     Connections {
         target: SettingsStore
@@ -104,6 +179,130 @@ Item {
                 x: Math.max(0, (scroll.width - width) / 2)
                 spacing: Theme.sectionGap
 
+                SettingsSectionCard {
+                    width: body.width
+                    title: "Monitor"
+                    Text {
+                        visible: !root.selectedMonitor
+                        width: parent.width
+                        text: DisplayService.loading ? "Loading…" : "No monitor available"
+                        color: Theme.fgDescription
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                    }
+                    UI.Dropdown {
+                        visible: DisplayService.monitors.length > 1
+                        width: parent.width
+                        options: DisplayService.monitors.map(m => ({value: m.name, label: m.name, subtitle: m.description || ""}))
+                        value: root.monitorName
+                        enabled: !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
+                        shortcutTarget: root.shortcutTarget
+                        hoverScaleDelta: Theme.controlHoverScaleDelta
+                        Accessible.name: "Monitor"
+                        onChosen: value => root.monitorName = value
+                    }
+                    Text {
+                        visible: DisplayService.monitors.length === 1
+                        width: parent.width
+                        text: root.selectedMonitor ? root.selectedMonitor.name + " · " + root.selectedMonitor.width + "×" + root.selectedMonitor.height + " @ " + Number(root.selectedMonitor.refreshRate).toFixed(2).replace(/\.?0+$/, "") + " Hz" : ""
+                        color: Theme.fg
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                    Column {
+                        visible: !!root.selectedMonitor
+                        width: parent.width
+                        spacing: Theme.spaceSm
+                        Text {
+                            text: "Resolution & Refresh"
+                            color: Theme.fgDescription
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize - 1
+                        }
+                        UI.Dropdown {
+                            width: parent.width
+                            options: root.selectedMonitor ? root.selectedMonitor.modes : []
+                            value: root.draftMode
+                            enabled: !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
+                            shortcutTarget: root.shortcutTarget
+                            hoverScaleDelta: Theme.controlHoverScaleDelta
+                            Accessible.name: "Resolution & Refresh"
+                            onChosen: value => root.draftMode = value
+                        }
+                        Text {
+                            text: "Scale"
+                            color: Theme.fgDescription
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize - 1
+                        }
+                        UI.Dropdown {
+                            width: parent.width
+                            options: root.scaleOptions
+                            value: root.draftScale
+                            enabled: !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
+                            shortcutTarget: root.shortcutTarget
+                            hoverScaleDelta: Theme.controlHoverScaleDelta
+                            Accessible.name: "Scale"
+                            onChosen: value => root.draftScale = Number(value)
+                        }
+                        UI.Button {
+                            text: DisplayService.busy ? "Applying…" : "Apply"
+                            variant: "accent"
+                            hoverScaleDelta: Theme.controlHoverScaleDelta
+                            enabled: !!root.selectedMonitor && !!root.draftMode && !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
+                                && (root.draftMode !== root.liveMode || root.draftScale !== Number(root.selectedMonitor.scale))
+                            onClicked: DisplayService.apply(root.monitorName, root.draftMode, root.draftScale)
+                        }
+                    }
+                    Text {
+                        visible: DisplayService.error.length > 0
+                        width: parent.width
+                        text: DisplayService.error
+                        color: Theme.danger
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize - 1
+                        wrapMode: Text.Wrap
+                    }
+                }
+                SettingsSectionCard {
+                    width: body.width
+                    title: "Display Projection"
+                    UI.Dropdown {
+                        width: parent.width
+                        options: UiCatalog.actionMenuDisplayShareModes.map(m => ({value: m.id, label: m.label, icon: m.icon}))
+                        value: root.projectionMode
+                        enabled: !!root.projectionStatus.ok && !root.projectionBusy && !projectionCheck.running && !DisplayService.busy
+                        shortcutTarget: root.shortcutTarget
+                        hoverScaleDelta: Theme.controlHoverScaleDelta
+                        Accessible.name: "Display Projection"
+                        onChosen: value => root.projectionMode = value
+                    }
+                    UI.Button {
+                        text: root.projectionBusy ? "Applying…" : "Apply"
+                        variant: "accent"
+                        hoverScaleDelta: Theme.controlHoverScaleDelta
+                        enabled: !root.projectionBusy && !DisplayService.busy && !DisplayService.loading && !projectionCheck.running
+                            && root.projectionMode !== root.projectionStatus.activeMode
+                            && (root.projectionStatus.modes || []).some(m => m.id === root.projectionMode && m.available)
+                        onClicked: {
+                            root.projectionBusy = true
+                            root.projectionError = ""
+                            projectionApply.command = ["python3", Env.binDir + "/display_share_ctl.py", "apply", root.projectionMode]
+                            projectionApply.running = true
+                        }
+                    }
+                    Text {
+                        visible: root.projectionError.length > 0 || !root.projectionStatus.connected
+                        width: parent.width
+                        text: root.projectionError || "No external display"
+                        color: root.projectionError ? Theme.danger : Theme.fgDescription
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize - 1
+                        wrapMode: Text.Wrap
+                    }
+                }
                 SettingsSectionCard {
                     width: body.width
                     title: "Brightness"

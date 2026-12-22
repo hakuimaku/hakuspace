@@ -11,6 +11,10 @@ TopModule {
     hoverAxis: vertical ? "vertical" : "horizontal"
     property bool compact: false
     property int monthOffset: 0
+    readonly property string timeFormat: (ShellSettingsStore.clock24h ? "HH:mm" : "hh:mm")
+        + (ShellSettingsStore.clockSeconds ? ":ss" : "") + (ShellSettingsStore.clock24h ? "" : " AP")
+    readonly property string verticalTimeFormat: (ShellSettingsStore.clock24h ? "HH" : "hh AP")
+        + "\nmm" + (ShellSettingsStore.clockSeconds ? "\nss" : "")
     
     text: ""
     icon: compact && !vertical ? "" : ""
@@ -25,7 +29,7 @@ TopModule {
         spacing: 16
         
         Text {
-            text: Clock.date ? Clock.date.toLocaleString(Qt.locale(), "HH:mm") : ""
+            text: Clock.date ? Clock.date.toLocaleString(Qt.locale(), root.timeFormat) : ""
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
             font.weight: Font.Bold
@@ -68,7 +72,7 @@ TopModule {
         objectName: "leftbar-clock-time"
         anchors.centerIn: parent
         visible: root.vertical
-        text: Clock.date ? Clock.date.toLocaleString(Qt.locale(), "HH\nmm") : "00\n00"
+        text: Clock.date ? Clock.date.toLocaleString(Qt.locale(), root.verticalTimeFormat) : "00\n00"
         width: Math.max(0, root.visualItem.width - 2)
         horizontalAlignment: Text.AlignHCenter
         font.family: Theme.fontFamily
