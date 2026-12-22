@@ -257,6 +257,23 @@ ShellRoot {
             root.find(surface, "agentSend").clicked()
         }
         function cancel() { AgentService.cancel() }
+        function clickThermalStop(useRuntimeDrawer: bool): bool {
+            if (useRuntimeDrawer && surface.drawer !== "runtime") surface.openDrawer("runtime")
+            const button = root.find(surface, useRuntimeDrawer ? "runtimeStop" : "agentThermalStop")
+            if (!button?.visible || !button.enabled) return false
+            return events.mouseClick(button, button.width / 2, button.height / 2, Qt.LeftButton, 0, 1)
+        }
+        function thermalView(): string {
+            const banner = root.find(surface, "agentThermalBanner")
+            const button = root.find(banner, "agentThermalStop")
+            const transcript = root.find(surface, "agent-transcript")
+            return JSON.stringify({visible: banner.visible, title: root.find(banner, "agentThermalTitle").text,
+                readings: root.find(banner, "agentThermalReadings").text, source: root.find(banner, "agentThermalSensor").text,
+                enabled: button.enabled, buttonText: button.text,
+                stopping: AgentService.stopping, error: AgentService.stopError, sample: AgentService.thermalSnapshot,
+                bannerBottom: banner.y + banner.height, transcriptTop: transcript.parent.y,
+                draft: root.find(surface, "agentPrompt").text})
+        }
         function clear() { AgentService.newConversation() }
         function state(): string {
             const rows = []

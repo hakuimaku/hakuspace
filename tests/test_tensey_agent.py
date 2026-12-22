@@ -97,6 +97,116 @@ print(json.dumps(dict(version=1, ok=True, data=dict(state="stopped" if running i
     def settings(self, action):
         return json.loads(subprocess.check_output([*self.cli, "config", action], env=self.env))["data"]
 
+    def stub_thermal_runtime(self):
+        entry = self.package / "__main__.py"
+        entry.rename(entry.with_name("real.py"))
+        entry.write_text("""
+from pathlib import Path
+import json, os, signal, sys, time
+
+home = Path.home()
+args = sys.argv[1:]
+runtime = home / 'test-runtime'
+snapshot = home / 'test-thermal'
+
+def wait_for(name):
+    deadline = time.monotonic() + 12
+    while not (home / name).exists():
+        if time.monotonic() > deadline:
+            raise RuntimeError('Fixture timed out: ' + name)
+        time.sleep(0.02)
+
+def result(data):
+    print(json.dumps(dict(version=1, ok=True, data=data)))
+
+def error(code, message, status):
+    print(json.dumps(dict(version=1, ok=False, error=dict(code=code, message=message, exit_code=status))))
+    sys.exit(status)
+
+def sample():
+    return json.loads(snapshot.read_text()) if runtime.exists() and snapshot.exists() else dict(
+        state='unknown', reason='runtime_stopped' if not runtime.exists() else 'snapshot_unavailable',
+        runtime_token=None, sampled_at_monotonic=None)
+
+def event(event, **fields):
+    print(json.dumps(dict(version=1, event=event, **fields)), flush=True)
+
+if args == ['--json', 'thermal', 'status']:
+    if (home / 'thermal-unsupported').exists():
+        error('invalid_request', 'Unknown command thermal', 2)
+    data = sample()
+    if (home / 'hold-poll').exists():
+        (home / 'poll-captured').touch()
+        wait_for('release-poll')
+    result(data)
+elif args == ['--json', 'status']:
+    result(dict(state='ready', model_path='/models/mock.gguf', pid=100) if runtime.exists() else dict(state='stopped'))
+elif args == ['--json', 'stop']:
+    (home / 'stop-invoked').touch()
+    wait_for('stop-release')
+    if (home / 'stop-timeout').exists():
+        error('timeout', 'Runtime did not release its lock', 9)
+    if (home / 'stop-error').exists():
+        error('runtime_error', 'Shutdown could not be verified', 7)
+    runtime.unlink(missing_ok=True)
+    result(dict(state='stopped'))
+elif args[0] == 'ask':
+    signal.signal(signal.SIGTERM, lambda *_: (home / 'unexpected-signal').touch())
+    prompt = sys.stdin.read()
+    (home / 'ask-args').write_text(json.dumps(args))
+    runtime.touch()
+    event('start', conversation_id=int(args[-1]) if '--conversation' in args else None)
+    if '--thermal-events' in args:
+        event('thermal', thermal=sample())
+    wait_for('allow-delta')
+    event('delta', channel='reasoning', text='reasoning')
+    event('delta', channel='content', text='partial reply')
+    if prompt == 'transitions':
+        wait_for('allow-recovery')
+        event('thermal', thermal=sample())
+        wait_for('allow-critical')
+        event('thermal', thermal=sample())
+    wait_for('allow-terminal')
+    if (home / 'cancelled-stream').exists():
+        event('thermal', thermal=json.loads((home / 'late-thermal').read_text()))
+        event('cancelled', history_saved=False, error=dict(code='cancelled', message='Cancelled', exit_code=130))
+        sys.exit(130)
+    event('done', history_saved=False, finish_reason='stop', usage=None)
+else:
+    real = str(Path(__file__).with_name('real.py'))
+    os.execv(sys.executable, [sys.executable, '-I', '-B', real, *args])
+""")
+
+    def thermal_sample(self, now, *, state="warning", temp=84, duration=3, critical=False):
+        sensor = {
+            "driver": "coretemp",
+            "device": "hwmon5",
+            "input": "temp1_input",
+            "label": "Package id 0",
+            "temperature_c": temp,
+            "critical_alarm": False,
+        }
+        critical_sensor = sensor | {"input": "temp2_input", "label": "Core 0", "critical_alarm": True}
+        data = {
+            "state": state,
+            "runtime_token": "test-runtime",
+            "sampled_at_monotonic": now,
+            "temperature_c": temp,
+            "warning_threshold_c": 82,
+            "duration_seconds": duration,
+            "sensor": sensor,
+            "warning_sensor": sensor if state == "warning" else None,
+            "critical_sensor": critical_sensor if critical else None,
+        }
+        path = self.home / "test-thermal"
+        pending = path.with_suffix(".tmp")
+        pending.write_text(json.dumps(data))
+        pending.replace(path)
+        return data
+
+    def thermal_view(self):
+        return json.loads(self.call("thermalView"))
+
 
 @unittest.skipUnless(SOURCE and tools_available(), "Requires Tensey Agent source and Wayland test tools")
 class AgentGuiTests(unittest.TestCase):
@@ -556,6 +666,126 @@ elif prompt != "eof":
         self.assertIsNone(result["conversationId"])
         self.assertFalse(result["historySaved"])
         self.assertEqual([row["text"] for row in result["messages"]], ["private", "private"])
+
+    def test_thermal_warning_recovery_and_critical_during_stream(self):
+        ui = self.ui
+        ui.stub_thermal_runtime()
+        ui.thermal_sample(1)
+        ui.call("send", "transitions")
+        ui.wait_for(lambda: ui.thermal_view()["enabled"], "thermal warning before first token")
+        before = ui.call("state")
+        self.assertEqual(json.loads(before)["content"], "")
+        self.assertIn("--thermal-events", json.loads((ui.home / "ask-args").read_text()))
+        view = ui.thermal_view()
+        self.assertEqual(view["buttonText"], "Stop model")
+        self.assertEqual(view["readings"], "CPU 84 °C · Threshold 82 °C · Duration 3 s")
+        self.assertIn("Package id 0 · coretemp/hwmon5/temp1_input", view["source"])
+        self.assertLessEqual(view["bannerBottom"], view["transcriptTop"])
+        (ui.home / "allow-delta").touch()
+        ui.wait_state(lambda state: state["content"] == "partial reply", "response with active warning")
+
+        ui.thermal_sample(2, state="normal", temp=75, duration=0)
+        (ui.home / "allow-recovery").touch()
+        ui.wait_for(lambda: not ui.thermal_view()["visible"], "thermal recovery in stream")
+        ui.thermal_sample(3, temp=91, critical=True)
+        (ui.home / "allow-critical").touch()
+        ui.wait_for(lambda: ui.thermal_view()["title"] == "Critical CPU thermal alarm", "critical warning in stream")
+        self.assertIn("Warning source Core 0", ui.thermal_view()["source"])
+        ui.thermal_sample(4, temp=94, duration=5, critical=True)
+        ui.wait_for(lambda: "94 °C" in ui.thermal_view()["readings"], "periodic refresh of active warning")
+        self.assertIn("Duration 5 s", ui.thermal_view()["readings"])
+        (ui.home / "allow-terminal").touch()
+        result = ui.ready()
+        self.assertFalse(result["error"])
+        self.assertEqual([row["text"] for row in result["messages"]], ["transitions", "partial reply"])
+        self.assertEqual(result["messages"][-1]["reasoning"], "reasoning")
+        self.assertFalse(result["messages"][-1]["notice"])
+
+    def test_busy_thermal_stop_keeps_partial_turn_and_ignores_late_telemetry(self):
+        ui = self.ui
+        ui.stub_thermal_runtime()
+        initial = ui.thermal_sample(1)
+        (ui.home / "late-thermal").write_text(json.dumps(initial | {"sampled_at_monotonic": 6}))
+        (ui.home / "allow-delta").touch()
+        ui.call("send", "busy stop")
+        ui.wait_state(lambda state: state["content"] == "partial reply", "partial answer before Stop")
+        ui.wait_for(lambda: ui.thermal_view()["enabled"], "enabled warning Stop")
+        (ui.home / "hold-poll").touch()
+        ui.wait_for((ui.home / "poll-captured").exists, "in-flight thermal status")
+
+        self.assertEqual(ui.call("clickThermalStop", "false"), "true")
+        ui.wait_for((ui.home / "stop-invoked").exists, "separate Stop command")
+        self.assertTrue(ui.thermal_view()["stopping"])
+        self.assertEqual(ui.thermal_view()["title"], "Stopping model…")
+        self.assertFalse(ui.thermal_view()["enabled"])
+        ui.call("send", "keep this draft")
+        self.assertEqual(ui.thermal_view()["draft"], "keep this draft")
+        self.assertEqual(json.loads(ui.call("state"))["content"], "partial reply")
+        (ui.home / "stop-release").touch()
+        ui.wait_state(lambda state: state["runtime"].get("state") == "stopped", "confirmed Stop result")
+        (ui.home / "release-poll").touch()
+        (ui.home / "cancelled-stream").touch()
+        (ui.home / "allow-terminal").touch()
+        result = ui.ready()
+        self.assertEqual(result["runtime"].get("state"), "stopped")
+        self.assertFalse(result["error"] or result["historySaved"])
+        self.assertEqual([row["text"] for row in result["messages"]], ["busy stop", "partial reply"])
+        self.assertEqual(result["messages"][-1]["notice"], "Cancelled")
+        self.assertEqual(result["messages"][-1]["reasoning"], "reasoning")
+        self.assertEqual(ui.thermal_view()["draft"], "keep this draft")
+        self.assertFalse(ui.thermal_view()["visible"] or (ui.home / "unexpected-signal").exists())
+        raw = subprocess.check_output(
+            [*ui.cli, "conversation", "show", str(result["conversationId"]), "--json"], env=ui.env
+        )
+        self.assertEqual(json.loads(raw)["data"]["turns"], [])
+
+    def test_stop_timeout_keeps_stream_and_idle_stop_requires_success(self):
+        ui = self.ui
+        ui.stub_thermal_runtime()
+        ui.thermal_sample(1, state="normal", temp=52, duration=0)
+        (ui.home / "stop-timeout").touch()
+        ui.call("send", "continue after timeout")
+        ui.wait_for(lambda: ui.thermal_view()["enabled"], "busy Stop before first delta")
+        self.assertFalse(ui.thermal_view()["visible"])
+        self.assertEqual(ui.call("clickThermalStop", "true"), "true")
+        ui.wait_for((ui.home / "stop-invoked").exists, "Stop reaches CLI")
+        (ui.home / "stop-release").touch()
+        ui.wait_for(lambda: ui.thermal_view()["error"], "Stop timeout status")
+        self.assertIn("did not release", ui.thermal_view()["error"])
+        self.assertFalse(ui.thermal_view()["stopping"])
+        active = json.loads(ui.call("state"))
+        self.assertEqual(active["operation"], "ask")
+        self.assertFalse(active["error"])
+        self.assertNotEqual(active["runtime"].get("state"), "stopped")
+        (ui.home / "allow-delta").touch()
+        (ui.home / "allow-terminal").touch()
+        self.assertEqual(ui.ready()["messages"][-1]["text"], "partial reply")
+
+        (ui.home / "stop-timeout").unlink()
+        (ui.home / "stop-error").touch()
+        ui.thermal_sample(2, state="normal", temp=70, duration=0)
+        ui.wait_for(lambda: (ui.thermal_view()["sample"] or {}).get("state") == "normal", "idle thermal recovery")
+        ui.wait_for(lambda: ui.call("clickThermalStop", "true") == "true", "Stop in the Runtime drawer")
+        ui.wait_for(lambda: "could not be verified" in ui.thermal_view()["error"], "idle Stop error")
+        self.assertEqual(ui.ready()["runtime"].get("state"), "ready")
+        (ui.home / "stop-error").unlink()
+        self.assertEqual(ui.call("clickThermalStop", "true"), "true")
+        ui.wait_state(lambda state: state["runtime"].get("state") == "stopped", "idle Stop success")
+        self.assertFalse(ui.thermal_view()["visible"])
+
+    def test_earlier_agent_keeps_chat_without_thermal_events(self):
+        ui = self.ui
+        ui.stop_shell()
+        ui.stub_thermal_runtime()
+        (ui.home / "thermal-unsupported").touch()
+        (ui.home / "allow-delta").touch()
+        (ui.home / "allow-terminal").touch()
+        ui.session = ui.start_shell(secondary=True)
+        ui.ready()
+        ui.call("send", "legacy chat")
+        self.assertEqual(ui.ready()["messages"][-1]["text"], "partial reply")
+        self.assertNotIn("--thermal-events", json.loads((ui.home / "ask-args").read_text()))
+        self.assertFalse(ui.thermal_view()["visible"])
 
     def test_optional_checkout_and_recovery(self):
         ui = self.ui
