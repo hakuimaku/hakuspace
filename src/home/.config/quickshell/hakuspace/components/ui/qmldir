@@ -1,0 +1,13 @@
+module ui
+Button 1.0 Button.qml
+Dropdown 1.0 Dropdown.qml
+Banner 1.0 Banner.qml
+SegmentedControl 1.0 SegmentedControl.qml
+TextField 1.0 TextField.qml
+SearchField 1.0 SearchField.qml
+Card 1.0 Card.qml
+Switch 1.0 Switch.qml
+Slider 1.0 Slider.qml
+Tooltip 1.0 Tooltip.qml
+ScrollBar 1.0 ScrollBar.qml
+Badge 1.0 Badge.qml

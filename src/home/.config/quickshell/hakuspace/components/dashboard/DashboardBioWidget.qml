@@ -1,6 +1,6 @@
 import QtQuick
 import "../../services"
-import "../base" as Base
+import "../ui" as UI
 import "../editor"
 
 Item {
@@ -70,51 +70,26 @@ Item {
             width: 72
             height: 30
 
-            Rectangle {
+            UI.Button {
                 id: saveButton
                 anchors.fill: parent
-                radius: 6
                 readonly property bool canSave: TextStore.bioDirty && !TextStore.bioSaving
-                color: canSave ? (saveMouseArea.pressed
-                                  ? Qt.darker(Theme.accent, 1.10)
-                                  : (saveMouseArea.containsMouse ? Qt.lighter(Theme.accent, 1.15) : Theme.accent))
-                               : Theme.hoverMuted
-                opacity: canSave ? 1.0 : 0.45
-                scale: saveMouseArea.pressed && canSave ? 0.95 : 1.0
-
-                Behavior on color { ColorAnimation { duration: HAnimation.buttonHoverDuration } }
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: saveMouseArea.pressed ? HAnimation.buttonPressDuration : HAnimation.buttonReleaseDuration
-                        easing.bezierCurve: saveMouseArea.pressed ? HAnimation.buttonPressCurve : HAnimation.buttonReleaseCurve
-                    }
-                }
-
-                Text {
-                    anchors.centerIn: parent
-                    text: TextStore.bioSaving ? "Saving…"
-                                              : (TextStore.bioDirty ? "Save" : "Saved")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Math.max(12, Theme.fontSize - 1)
-                    font.weight: Font.Bold
-                    color: saveButton.canSave ? Theme.onAccentColor : Theme.fgDim
-                }
-
-                MouseArea {
-                    id: saveMouseArea
-                    anchors.fill: parent
-                    enabled: saveButton.canSave
-                    hoverEnabled: true
-                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    acceptedButtons: Qt.LeftButton
-                    onClicked: TextStore.saveBio()
-                }
+                variant: "accent"
+                size: "sm"
+                radius: 6
+                enabled: canSave
+                text: TextStore.bioSaving ? "Saving…" : (TextStore.bioDirty ? "Save" : "Saved")
+                fontSize: Math.max(12, Theme.fontSize - 1)
+                fontWeight: Font.Bold
+                disabledColor: Theme.hoverMuted
+                disabledForegroundColor: Theme.fgDim
+                onClicked: TextStore.saveBio()
             }
 
-            Base.FloatingTooltip {
+            UI.Tooltip {
                 target: saveButtonHost
                 text: "Save bio (Ctrl+S)"
-                active: saveMouseArea.containsMouse && saveButton.canSave
+                active: saveButton.hovered && saveButton.canSave
                 x: saveButtonHost.width - width
                 y: -height - Theme.floatingTooltipOffset
             }

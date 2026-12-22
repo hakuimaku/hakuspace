@@ -3,6 +3,7 @@ import QtQuick.Controls
 import Quickshell
 import "../../services"
 import "../motion" as Motion
+import "../ui" as UI
 
 Item {
     id: root
@@ -204,7 +205,7 @@ Item {
     }
 
     // Conditional ShellHealth inline banner (hidden when system is healthy)
-    Rectangle {
+    UI.Banner {
         id: healthBanner
         visible: ShellHealth.hasIssues
         anchors.top: parent.top
@@ -212,79 +213,14 @@ Item {
         anchors.leftMargin: root.hoverInsetX
         anchors.right: parent.right
         anchors.rightMargin: root.hoverInsetX
-        height: visible ? 30 : 0
-        radius: Theme.radius
-        color: Theme.surface
-
-        Row {
-            anchors.left: parent.left
-            anchors.leftMargin: 10
-            anchors.right: healthRetryBtn.left
-            anchors.rightMargin: 6
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: ""
-                font.family: Theme.iconFontFamily
-                font.pixelSize: Math.max(12, Theme.fontSize - 1)
-                color: ShellHealth.degraded ? Theme.danger : Theme.warning
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, parent.width - 24)
-                text: ShellHealth.issueCount + " shell issue(s)"
-                font.family: Theme.fontFamily
-                font.pixelSize: Math.max(11, Theme.fontSize - 1)
-                font.weight: Font.Medium
-                color: Theme.fg
-                elide: Text.ElideRight
-            }
-        }
-
-        Rectangle {
-            id: healthRetryBtn
-            anchors.right: parent.right
-            anchors.rightMargin: 6
-            anchors.verticalCenter: parent.verticalCenter
-            width: healthRetryLabel.implicitWidth + 14
-            height: 22
-            radius: Theme.radius
-            color: "transparent"
-            scale: (healthRetryMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
-
-            Behavior on scale {
-                enabled: !root.reducedMotion
-                NumberAnimation {
-                    duration: healthRetryMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: healthRetryMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
-                }
-            }
-
-            Text {
-                id: healthRetryLabel
-                anchors.centerIn: parent
-                text: "Retry"
-                font.family: Theme.fontFamily
-                font.pixelSize: Math.max(10, Theme.fontSize - 2)
-                font.weight: Font.DemiBold
-                color: Theme.accent
-            }
-
-            MouseArea {
-                id: healthRetryMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                acceptedButtons: Qt.LeftButton
-                onClicked: {
-                    DashboardTooltip.dismiss()
-                    ShellHealth.retryFailingServices()
-                }
-            }
+        tone: ShellHealth.degraded ? "danger" : "warning"
+        variant: "inline"
+        message: ShellHealth.issueCount + " shell issue(s)"
+        actionText: "Retry"
+        reducedMotion: root.reducedMotion
+        onActionClicked: {
+            DashboardTooltip.dismiss()
+            ShellHealth.retryFailingServices()
         }
     }
 
@@ -417,45 +353,29 @@ Item {
             }
         }
 
-        Rectangle {
+        UI.Button {
             id: refreshBtn
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             width: 32
             height: 32
-            radius: 16
-            color: Theme.surfaceSubtle(1.25)
-            scale: (refreshMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
-
-            Behavior on scale {
-                enabled: !root.reducedMotion
-                NumberAnimation {
-                    duration: refreshMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: refreshMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
-                }
+            variant: "pill"
+            icon: "󰑐"
+            iconSize: 18
+            idleColor: Theme.surfaceSubtle(1.25)
+            hoverColor: idleColor
+            pressedColor: idleColor
+            foregroundColor: DeviceHubService.loading ? Theme.accent : Theme.fgDim
+            hoverForegroundColor: foregroundColor
+            reducedMotion: root.reducedMotion
+            Accessible.name: "Refresh audio mixer"
+            onHoveredChanged: {
+                if (hovered) DashboardTooltip.show(refreshBtn, "Refresh audio mixer")
+                else DashboardTooltip.hide(refreshBtn)
             }
-
-            Text {
-                anchors.centerIn: parent
-                text: "󰑐"
-                font.family: Theme.iconFontFamily
-                font.pixelSize: 18
-                color: DeviceHubService.loading ? Theme.accent : Theme.fgDim
-            }
-
-            MouseArea {
-                id: refreshMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                acceptedButtons: Qt.LeftButton
-                onEntered: DashboardTooltip.show(refreshBtn, "Refresh audio mixer")
-                onExited: DashboardTooltip.hide(refreshBtn)
-                onClicked: {
-                    DashboardTooltip.dismiss()
-                    DeviceHubService.refresh()
-                }
+            onClicked: {
+                DashboardTooltip.dismiss()
+                DeviceHubService.refresh()
             }
         }
     }

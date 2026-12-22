@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import "../../../services"
 import ".." as ActionMenu
+import "../../ui" as UI
 
 ActionMenu.ActionMenuPage {
     id: root
@@ -252,7 +253,7 @@ ActionMenu.ActionMenuPage {
                 z: 0
             }
 
-            ScrollBar.vertical: ActionMenu.ActionMenuScrollBar {
+            ScrollBar.vertical: UI.ScrollBar {
                 id: vbar
             }
 

@@ -1,0 +1,521 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
+import QtQuick.Window
+import "../../services"
+import "../motion" as Motion
+import "." as UI
+
+Motion.MorphButton {
+    id: root
+
+    required property var options
+    property var value: undefined
+    property string placeholder: "Choose…"
+    property bool searchable: false
+    property string searchPlaceholder: "Search…"
+    property bool opensAbove: false
+    property bool compact: false
+    property bool showTriggerSubtitle: true
+    property real popupWidth: width
+    property Item popupParent: root
+    property Item shortcutTarget: null
+    property bool loading: false
+    property string statusMessage: ""
+    readonly property bool popupOpen: menu.visible
+
+    signal chosen(var value)
+    signal refreshRequested()
+
+    readonly property var normalizedOptions: {
+        var list = root.options || []
+        var out = []
+        for (var i = 0; i < list.length; ++i) {
+            var item = list[i]
+            if (item !== null && typeof item === "object") {
+                out.push({
+                    value: item.value !== undefined ? item.value : item.label,
+                    label: item.label !== undefined ? String(item.label) : String(item.value),
+                    subtitle: item.subtitle ? String(item.subtitle) : "",
+                    icon: item.icon ? String(item.icon) : "",
+                    group: item.group ? String(item.group) : ""
+                })
+            } else {
+                var text = item !== undefined && item !== null ? String(item) : ""
+                out.push({
+                    value: item,
+                    label: text,
+                    subtitle: "",
+                    icon: "",
+                    group: ""
+                })
+            }
+        }
+        return out
+    }
+
+    readonly property var visibleOptions: searchable
+        ? normalizedOptions.filter(option => {
+            var q = searchField.text.trim().toLowerCase()
+            if (!q.length) return true
+            return option.label.toLowerCase().includes(q)
+                || (option.subtitle && option.subtitle.toLowerCase().includes(q))
+        })
+        : normalizedOptions
+
+    readonly property int selectedIndex: normalizedOptions.findIndex(option => option.value === root.value)
+    readonly property var selectedOption: selectedIndex >= 0 ? normalizedOptions[selectedIndex] : null
+    readonly property string currentLabel: selectedOption ? selectedOption.label
+        : (searchable && value !== undefined && value !== null && String(value).length > 0 ? String(value) : placeholder)
+    readonly property string currentSubtitle: selectedOption ? selectedOption.subtitle : ""
+    readonly property string currentIcon: selectedOption ? selectedOption.icon : ""
+    readonly property bool hasSubtitleOptions: normalizedOptions.some(option => option.subtitle.length > 0)
+
+    readonly property real optionRowHeight: compact ? Theme.controlHeight : Theme.comfortableControlHeight
+    readonly property real groupLabelHeight: Math.max(16, Theme.fontSm + 3)
+    readonly property real firstGroupHeaderHeight: groupLabelHeight + Theme.spaceXs
+    readonly property real nextGroupHeaderHeight: Theme.spaceSm + 1 + Theme.spaceSm + groupLabelHeight + Theme.spaceXs
+    readonly property real groupHeadersHeight: {
+        var h = 0
+        var prev = ""
+        for (var i = 0; i < visibleOptions.length; ++i) {
+            var g = visibleOptions[i].group
+            if (!g || g === prev) continue
+            h += prev.length > 0 ? nextGroupHeaderHeight : firstGroupHeaderHeight
+            prev = g
+        }
+        return h
+    }
+
+    readonly property real maxPopupHeight: root.Window.window
+        ? Math.min(320, Math.max(200, root.Window.window.height - Theme.spaceMd * 2))
+        : 320
+    property bool autoOpenAbove: false
+    property real availablePopupHeight: maxPopupHeight
+    readonly property bool effectiveOpensAbove: opensAbove || autoOpenAbove
+
+    customContent: true
+    text: ""
+    implicitHeight: compact ? Theme.controlHeight : Theme.comfortableControlHeight
+    height: implicitHeight
+    radius: height / 2
+    idleColor: Theme.surfaceControl
+    hoverColor: Theme.surfaceControl
+    pressedColor: Theme.hoverMuted
+    focusColor: Theme.surfaceControl
+    foregroundColor: Theme.fg
+    hoverForegroundColor: Theme.fg
+    pressedForegroundColor: Theme.fg
+    focusForegroundColor: Theme.fg
+    hoverScaleDelta: 0
+    pressScaleDelta: 0
+    hoverXScaleDelta: 0
+    border.width: (activeFocus || menu.visible) ? Theme.borderWidthHairline : 0
+    border.color: Theme.borderFocus
+
+    activeFocusOnTab: enabled
+    focused: activeFocus
+    Accessible.role: Accessible.ComboBox
+    Accessible.name: currentSubtitle ? currentLabel + ", " + currentSubtitle : currentLabel
+    Keys.forwardTo: shortcutTarget ? [shortcutTarget] : []
+
+    onVisibleOptionsChanged: if (menu.visible) syncChoices()
+    onClicked: menu.visible ? menu.close() : menu.open()
+    Keys.onReturnPressed: if (enabled) root.clicked()
+    Keys.onEnterPressed: if (enabled) root.clicked()
+    Keys.onSpacePressed: if (enabled) root.clicked()
+
+    RowLayout {
+        id: triggerContent
+        z: 1
+        anchors {
+            left: parent.left
+            leftMargin: root.compact ? Theme.spaceMd : Theme.spaceLg
+            right: arrow.left
+            rightMargin: root.compact ? Theme.spaceXs : Theme.spaceSm
+            verticalCenter: parent.verticalCenter
+        }
+        spacing: root.compact ? Theme.spaceXs : Theme.spaceSm
+
+        Text {
+            visible: root.currentIcon.length > 0
+            Layout.preferredWidth: visible ? Math.max(18, Math.round(Theme.fontSize * 1.3), implicitWidth) : 0
+            Layout.alignment: Qt.AlignVCenter
+            horizontalAlignment: Text.AlignHCenter
+            text: root.currentIcon
+            color: root.foreground
+            font.family: Theme.iconFontFamily
+            font.pixelSize: Theme.fontLg
+        }
+
+        Text {
+            Layout.alignment: Qt.AlignVCenter
+            Layout.fillWidth: !triggerSubtitle.visible
+            Layout.maximumWidth: triggerSubtitle.visible ? Math.max(0, triggerContent.width * 0.65) : triggerContent.width
+            text: root.currentLabel
+            color: root.selectedOption ? root.foreground : Theme.fgMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: (root.showTriggerSubtitle && root.hasSubtitleOptions) ? Theme.fontMd : Theme.fontSm
+            font.weight: root.hasSubtitleOptions ? Font.Medium : Font.Normal
+            elide: Text.ElideRight
+        }
+
+        Text {
+            id: triggerSubtitle
+            visible: root.showTriggerSubtitle && root.currentSubtitle.length > 0
+            Layout.alignment: Qt.AlignVCenter
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            text: root.currentSubtitle
+            color: Theme.fgMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontXs
+            elide: Text.ElideMiddle
+        }
+    }
+
+    Text {
+        id: arrow
+        z: 1
+        anchors {
+            right: parent.right
+            rightMargin: root.compact ? Theme.spaceSm : Theme.spaceLg
+            verticalCenter: parent.verticalCenter
+        }
+        text: Theme.dropdownArrowIcon
+        color: menu.visible ? Theme.accent : Theme.fgDim
+        font.family: Theme.dropdownArrowFontFamily
+        font.pixelSize: Theme.dropdownArrowPixelSize
+        rotation: root.effectiveOpensAbove
+            ? (menu.visible ? 180 : 0)
+            : (menu.visible ? 0 : 180)
+
+        Behavior on rotation {
+            NumberAnimation {
+                duration: HAnimation.fast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: HAnimation.moduleCurve
+            }
+        }
+    }
+
+    function updatePopupPlacement() {
+        var desired = Math.max(root.optionRowHeight, root.visibleOptions.length * (root.optionRowHeight + choices.spacing) - choices.spacing + root.groupHeadersHeight)
+            + (root.searchable ? searchField.height + Theme.spaceSm : 0) + menu.padding * 2
+        var container = null
+        for (var p = root.parent; p; p = p.parent) {
+            if (p.contentY !== undefined && p.height > 0) {
+                container = p
+                break
+            }
+        }
+        if (!container && root.Window.window) container = root.Window.window.contentItem
+        if (!container) {
+            autoOpenAbove = false
+            availablePopupHeight = maxPopupHeight
+            return
+        }
+        var pt = root.mapToItem(container, 0, 0)
+        var margin = Theme.spaceSm + Theme.spaceMd
+        var spaceBelow = container.height - (pt.y + root.height) - margin
+        var spaceAbove = pt.y - margin
+        if (!root.opensAbove && spaceBelow < Math.min(root.maxPopupHeight, desired) && spaceAbove > spaceBelow) {
+            autoOpenAbove = true
+            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceAbove))
+        } else if (root.opensAbove) {
+            autoOpenAbove = false
+            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceAbove > 0 ? spaceAbove : root.maxPopupHeight))
+        } else {
+            autoOpenAbove = false
+            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceBelow > 0 ? spaceBelow : root.maxPopupHeight))
+        }
+    }
+
+    function syncChoices() {
+        var index = visibleOptions.findIndex(option => option.value === root.value)
+        choices.currentIndex = index >= 0 ? index : (visibleOptions.length ? 0 : -1)
+        if (choices.currentIndex >= 0) choices.positionViewAtIndex(choices.currentIndex, ListView.Contain)
+        selectionPill.syncTarget(true)
+    }
+
+    function choose(index) {
+        if (loading || statusMessage.length || index < 0 || index >= visibleOptions.length) return
+        choices.currentIndex = index
+        chosen(visibleOptions[index].value)
+        menu.close()
+    }
+
+    Controls.Popup {
+        id: menu
+        parent: root.popupParent || root
+        x: 0
+        y: root.effectiveOpensAbove ? -height - Theme.spaceSm : root.height + Theme.spaceSm
+        width: Math.max(root.popupWidth, 120)
+        height: Math.min(
+            root.availablePopupHeight,
+            Math.max(root.optionRowHeight, root.visibleOptions.length * (root.optionRowHeight + choices.spacing) - choices.spacing + root.groupHeadersHeight)
+                + (root.searchable ? searchField.height + Theme.spaceSm : 0)
+                + padding * 2
+        )
+        padding: Theme.spaceSm
+        margins: Theme.spaceMd
+        focus: true
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
+        transformOrigin: root.effectiveOpensAbove ? Item.BottomLeft : Item.TopLeft
+
+        property bool hoverReady: false
+
+        enter: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: HAnimation.fast; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "scale"; from: 0.98; to: 1; duration: HAnimation.fast; easing.type: Easing.OutCubic }
+            }
+        }
+
+        exit: Transition {
+            ParallelAnimation {
+                NumberAnimation { property: "opacity"; to: 0; duration: HAnimation.buttonPressDuration; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "scale"; to: 0.98; duration: HAnimation.buttonPressDuration; easing.type: Easing.OutCubic }
+            }
+        }
+
+        onAboutToShow: {
+            hoverReady = false
+            searchField.text = ""
+            root.updatePopupPlacement()
+            root.refreshRequested()
+            root.syncChoices()
+        }
+
+        onOpened: {
+            Qt.callLater(() => {
+                if (!root || !menu.visible) return
+                if (choices.currentIndex >= 0) choices.positionViewAtIndex(choices.currentIndex, ListView.Contain)
+                selectionPill.syncTarget(true)
+                menu.hoverReady = true
+            })
+            if (root.searchable) {
+                searchField.focusSearch()
+            } else {
+                choices.forceActiveFocus()
+            }
+        }
+
+        onClosed: {
+            hoverReady = false
+            if (root.visible) root.forceActiveFocus()
+        }
+
+        background: Rectangle {
+            color: Theme.surfaceElevated
+            radius: Theme.radiusLg
+            border.width: Theme.borderWidthHairline
+            border.color: Theme.borderSubtle
+        }
+
+        contentItem: Item {
+            UI.SearchField {
+                id: searchField
+                visible: root.searchable
+                width: parent.width
+                compact: true
+                placeholderText: root.searchPlaceholder
+                accessibleName: "Search options"
+                onAccepted: root.choose(choices.currentIndex)
+                onNextRequested: {
+                    if (choices.count > 0) {
+                        choices.currentIndex = Math.max(0, choices.currentIndex)
+                        choices.forceActiveFocus()
+                    }
+                }
+            }
+
+            Text {
+                anchors.centerIn: choices
+                width: choices.width
+                visible: root.loading || root.statusMessage.length > 0 || !root.visibleOptions.length
+                text: root.loading ? "Loading…" : (root.statusMessage || "No matching options")
+                color: Theme.fgMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSm
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+            }
+
+            ListView {
+                id: choices
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    top: parent.top
+                    bottom: parent.bottom
+                    topMargin: searchField.visible ? searchField.height + Theme.spaceSm : 0
+                }
+                clip: true
+                focus: true
+                enabled: !root.loading && !root.statusMessage.length
+                spacing: Theme.spaceXs
+                model: root.visibleOptions
+                currentIndex: -1
+                highlightFollowsCurrentItem: false
+                boundsBehavior: Flickable.StopAtBounds
+                Controls.ScrollBar.vertical: Motion.HScrollBar { id: bar }
+
+                Keys.onReturnPressed: root.choose(currentIndex)
+                Keys.onEnterPressed: root.choose(currentIndex)
+                Keys.onSpacePressed: root.choose(currentIndex)
+                Keys.onUpPressed: {
+                    if (root.searchable && currentIndex <= 0) {
+                        searchField.focusSearch()
+                        return
+                    }
+                    if (count <= 0) return
+                    if (currentIndex < 0) currentIndex = 0
+                    else if (currentIndex > 0) decrementCurrentIndex()
+                    positionViewAtIndex(currentIndex, ListView.Contain)
+                }
+                Keys.onDownPressed: {
+                    if (count <= 0) return
+                    if (currentIndex < 0) currentIndex = 0
+                    else if (currentIndex < count - 1) incrementCurrentIndex()
+                    positionViewAtIndex(currentIndex, ListView.Contain)
+                }
+
+                Motion.SelectionPill {
+                    id: selectionPill
+                    parent: choices.contentItem
+                    coordinateSpace: choices.contentItem
+                    targetItem: choices.currentItem && choices.currentItem.buttonItem
+                        ? choices.currentItem.buttonItem
+                        : choices.currentItem
+                    duration: HAnimation.spatial
+                    trailFactor: HAnimation.trailFactor
+                    z: 0
+                }
+
+                delegate: Item {
+                    id: rowWrap
+                    required property var modelData
+                    required property int index
+                    readonly property string groupName: modelData.group
+                    readonly property string prevGroupName: (index > 0 && root.visibleOptions[index - 1])
+                        ? root.visibleOptions[index - 1].group
+                        : ""
+                    readonly property bool showHeader: groupName.length > 0 && groupName !== prevGroupName
+                    readonly property bool showDivider: showHeader && index > 0
+                    readonly property real headerHeight: !showHeader ? 0
+                        : (showDivider ? root.nextGroupHeaderHeight : root.firstGroupHeaderHeight)
+                    readonly property Item buttonItem: option
+
+                    width: Math.max(0, choices.width - bar.reservedGutter)
+                    height: headerHeight + root.optionRowHeight
+                    z: 1
+
+                    Rectangle {
+                        visible: rowWrap.showDivider
+                        x: Theme.spaceSm
+                        y: Theme.spaceSm
+                        width: Math.max(0, parent.width - Theme.spaceSm * 2)
+                        height: 1
+                        color: Theme.borderSubtle
+                    }
+
+                    Text {
+                        visible: rowWrap.showHeader
+                        anchors {
+                            left: parent.left
+                            leftMargin: Theme.spaceMd
+                            right: parent.right
+                            rightMargin: Theme.spaceMd
+                            bottom: option.top
+                            bottomMargin: Theme.spaceXs
+                        }
+                        text: rowWrap.groupName
+                        color: Theme.fgMuted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontXs
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+
+                    Motion.MorphButton {
+                        id: option
+                        y: rowWrap.headerHeight
+                        width: parent.width
+                        height: root.optionRowHeight
+                        radius: height / 2
+                        customContent: true
+                        text: ""
+                        selected: choices.currentIndex === rowWrap.index
+                        selectedOverridesHover: true
+                        idleColor: "transparent"
+                        selectedColor: "transparent"
+                        hoverColor: "transparent"
+                        pressedColor: "transparent"
+                        focusColor: "transparent"
+                        foregroundColor: Theme.fgDim
+                        selectedForegroundColor: Theme.onAccentColor
+                        hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
+                        pressedForegroundColor: hoverForegroundColor
+                        focusForegroundColor: hoverForegroundColor
+                        hoverScaleDelta: 0
+                        hoverXScaleDelta: 0
+                        pressScaleDelta: 0
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: rowWrap.modelData.subtitle
+                            ? rowWrap.modelData.label + ", " + rowWrap.modelData.subtitle
+                            : rowWrap.modelData.label
+                        Accessible.selected: selected
+                        onHoveredChanged: if (hovered && menu.hoverReady) choices.currentIndex = rowWrap.index
+                        onClicked: root.choose(rowWrap.index)
+
+                        RowLayout {
+                            anchors {
+                                fill: parent
+                                leftMargin: root.compact ? Theme.spaceMd : Theme.spaceLg
+                                rightMargin: root.compact ? Theme.spaceMd : Theme.spaceLg
+                            }
+                            spacing: Theme.spaceSm
+
+                            Text {
+                                visible: rowWrap.modelData.icon.length > 0
+                                Layout.preferredWidth: visible ? Math.max(18, Math.round(Theme.fontSize * 1.3), implicitWidth) : 0
+                                Layout.alignment: Qt.AlignVCenter
+                                horizontalAlignment: Text.AlignHCenter
+                                text: rowWrap.modelData.icon
+                                color: option.foreground
+                                font.family: Theme.iconFontFamily
+                                font.pixelSize: Theme.fontLg
+                            }
+
+                            Text {
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.fillWidth: !optionSubtitle.visible
+                                Layout.maximumWidth: optionSubtitle.visible ? Math.max(0, parent.width * 0.65) : parent.width
+                                text: rowWrap.modelData.label
+                                color: option.foreground
+                                font.family: Theme.fontFamily
+                                font.pixelSize: root.hasSubtitleOptions ? Theme.fontMd : Theme.fontSm
+                                font.weight: root.hasSubtitleOptions ? (option.selected ? Font.DemiBold : Font.Medium) : Font.Normal
+                                elide: root.hasSubtitleOptions ? Text.ElideRight : Text.ElideMiddle
+                            }
+
+                            Text {
+                                id: optionSubtitle
+                                visible: rowWrap.modelData.subtitle.length > 0
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: rowWrap.modelData.subtitle
+                                color: option.selected ? Theme.onAccentMuted : Theme.fgMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontXs
+                                elide: Text.ElideMiddle
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

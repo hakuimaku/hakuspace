@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell.Services.Notifications
 import Quickshell.Widgets
 import "../../services"
-import "../base"
+import "../ui" as UI
 
 // Card chassis container for notification popups and history entries.
 Rectangle {
@@ -70,16 +70,17 @@ Rectangle {
                 font.pixelSize: Theme.fontSize * 0.9
                 elide: Text.ElideRight
             }
-            HButton {
+            UI.Button {
                 id: dismissButton
+                variant: "tonal"
                 width: Theme.controlHeight
                 height: Theme.controlHeight
                 text: "×"
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: "Dismiss notification"
-                Keys.onReturnPressed: { root.keyboardInteraction(); NotificationStore.dismiss(root.record.key) }
-                Keys.onSpacePressed: { root.keyboardInteraction(); NotificationStore.dismiss(root.record.key) }
+                Keys.onReturnPressed: root.keyboardInteraction()
+                Keys.onSpacePressed: root.keyboardInteraction()
                 onClicked: NotificationStore.dismiss(root.record.key)
             }
         }
@@ -108,13 +109,11 @@ Rectangle {
             maximumLineCount: root.compact ? 4 : 6
             elide: Text.ElideRight
         }
-        HButton {
+        UI.Button {
             visible: root.record.kind === "screenshot" && !!root.record.imagePath
+            variant: "accent"
             text: "Edit"
             width: parent.width; height: Math.max(40, Theme.controlHeight)
-            selected: true
-            selectedOverridesHover: true
-            pressedColor: Theme.accent
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
             Accessible.name: "Edit screenshot"
@@ -123,8 +122,8 @@ Rectangle {
                     NotificationStore.hidePopups(root.record.key)
             }
             onClicked: edit()
-            Keys.onReturnPressed: { root.keyboardInteraction(); edit() }
-            Keys.onSpacePressed: { root.keyboardInteraction(); edit() }
+            Keys.onReturnPressed: root.keyboardInteraction()
+            Keys.onSpacePressed: root.keyboardInteraction()
         }
     }
 }

@@ -6,7 +6,7 @@ import "../../services"
 import "../../config/UiCatalog.js" as UiCatalog
 import "../base" as Base
 import "../motion" as Motion
-import "../settings" as Settings
+import "../ui" as UI
 import "../flare" as Flare
 import "WorkspaceGeometry.js" as WorkspaceGeometry
 
@@ -627,7 +627,7 @@ FocusScope {
             onClicked: UiState.enterWallpaperWorkspace()
             Keys.priority: Keys.BeforeItem
             Keys.onPressed: event => root.handleShortcut(event)
-            Settings.SettingsTooltip {
+            UI.Tooltip {
                 objectName: "wallpaper-open-workspace-tooltip"
                 target: openWorkspaceButton
                 text: openWorkspaceButton.description

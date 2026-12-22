@@ -1,0 +1,95 @@
+# Hikai UI Kit
+
+Import once in any component under `components/<feature>/`:
+
+```qml
+import "../ui" as UI
+```
+
+Use these primitives instead of hand-rolling `Rectangle` + `MouseArea` controls or importing another feature directory.
+
+## Primitives
+
+| Component | Variants / Tones | Key properties | Signals |
+| --- | --- | --- | --- |
+| `UI.Button` | `variant`: `tonal` (default), `accent`, `danger`, `ghost`, `pill`; `size`: `sm`, `md` (default), `lg` | `text`, `icon`, `iconSize`, `fontWeight`, `tooltip`, `tooltipImmediate`, `reducedMotion`, `selected`, `enabled` | `clicked()` (from `MorphButton`) |
+| `UI.Dropdown` | `compact`, `opensAbove`, `searchable` | `options` (`required`), `value`, `placeholder`, `searchPlaceholder`, `showTriggerSubtitle`, `popupWidth`, `popupParent`, `shortcutTarget`, `loading`, `statusMessage`, `popupOpen` | `chosen(value)`, `refreshRequested()` |
+| `UI.Banner` | `tone`: `info` (default), `warning`, `danger`, `success`; `variant`: `inline` (default), `card` | `emphasized`, `icon`, `showIcon`, `title`, `message`, `actionText`, `dismissible`, `clickable`, `reducedMotion`, default `extraContent` | `actionClicked()`, `dismissed()`, `clicked()` |
+| `UI.SegmentedControl` | `compact`, `pill` | `options` (`required`), `value`, `shortcutTarget` | `chosen(value)` |
+| `UI.TextField` | `compact`, `pill` | `text`, `placeholderText`, `leadingIcon`, `leadingIconFontFamily`, `clearable`, `clearOnEscape`, `readOnly`, `echoMode`, `validator`, `maximumLength`, `accessibleName`, `shortcutTarget`, `inputFocused`, `inputItem` | `accepted()`, `nextRequested()`, `escapeRequested()`, `cleared()` |
+| `UI.SearchField` | extends `UI.TextField` | Pre-configured search icon, clearable behavior | Inherited from `UI.TextField` |
+| `UI.Card` | `highlighted`, `bordered` | `title`, `subtitle`, `padding`, `contentSpacing`, default `content` | — |
+| `UI.Switch` | — | `text`, `checked`, `playSound`, `shortcutTarget`, `controlItem` | `toggled(value)` |
+| `UI.Slider` | `compact` | `trackHeight`, `markerValue`, `trackColor`, `playSound`, `animateStepsWhilePressed`, `shortcutTarget` | From `Controls.Slider` |
+| `UI.Tooltip` | — | Alias for `Base.FloatingTooltip` (`target`, `boundsItem`, `text`, `active`, `immediate`, `delayMs`) | — |
+| `UI.ScrollBar` | — | Alias for `Motion.HScrollBar` (`reservedGutter`, `policy`) | — |
+| `UI.Badge` | `tone`: `neutral` (default), `accent`, `info`, `warning`, `danger`, `success`; `emphasized`, `pill` | `text`, `icon`, `horizontalPadding`, `verticalPadding` | — |
+
+## Copy-paste examples
+
+```qml
+UI.Button {
+    variant: "accent"
+    size: "md"
+    icon: "󰆓"
+    text: "Save"
+    tooltip: "Apply changes"
+    onClicked: root.save()
+}
+
+UI.Dropdown {
+    width: 240
+    options: [
+        { value: "dark", label: "Dark" },
+        { value: "light", label: "Light" }
+    ]
+    value: root.mode
+    searchable: true
+    onChosen: value => root.setMode(value)
+}
+
+UI.Banner {
+    width: parent.width
+    tone: "warning"
+    variant: "card"
+    title: "Restart required"
+    message: "Apply this change on next session."
+    actionText: "Restart"
+    dismissible: true
+    onActionClicked: root.restart()
+}
+
+UI.Card {
+    width: parent.width
+    title: "Audio"
+    subtitle: "Output preferences"
+    UI.Switch {
+        text: "Mute on lock"
+        checked: root.muteOnLock
+        onToggled: value => root.muteOnLock = value
+    }
+    UI.Slider {
+        from: 0; to: 100; value: root.volume
+    }
+}
+```
+
+## Semantic tokens (`Theme.*`)
+
+Defined in `config/Design.qml` and exposed through `services/Theme.qml` (reactive across dark/light mode):
+
+- **Surfaces:** `Theme.surfaceQuiet`, `Theme.surfaceControl`, `Theme.surfaceControlHover`, `Theme.surfaceCard`, `Theme.surfaceCardHighlight`, `Theme.surfaceElevated`
+- **Borders:** `Theme.borderSubtle`, `Theme.borderFocus`, `Theme.borderWidthHairline`
+- **Status:** `Theme.info`, `Theme.warning`, `Theme.danger`, `Theme.dangerFill`, `Theme.success`
+- **Status backgrounds:** `Theme.infoBg`, `Theme.warningBg`, `Theme.dangerBg`, `Theme.successBg`
+- **Status foregrounds (on filled surfaces):** `Theme.onInfoColor`, `Theme.onWarningColor`, `Theme.onDangerColor`, `Theme.onSuccessColor`
+- **Typography & icons:** `Theme.fontXs`, `Theme.fontSm`, `Theme.fontMd`, `Theme.fontLg`, `Theme.fontTitle`, `Theme.iconSm`, `Theme.iconMd`, `Theme.iconLg`
+- **Radius:** `Theme.radiusSm`, `Theme.radiusMd`, `Theme.radiusLg`
+- **Interaction & sizing:** `Theme.compactControlHeight`, `Theme.controlHeight`, `Theme.comfortableControlHeight`, `Theme.controlHoverScaleDelta`, `Theme.controlPressScaleDelta`, `Theme.disabledOpacity`
+
+## Conventions for `components/ui/`
+
+- Always alias Qt Quick Controls (`import QtQuick.Controls as Controls`) so `Button`, `Slider`, `Switch`, `TextField`, and `ScrollBar` never shadow UI Kit types. Reference sibling primitives with `import "." as UI`.
+- Never name a custom property `on<Capital>` (for example, prefer `toneTextColor` over `onToneColor`) to avoid QML signal-handler collisions and broken bindings.
+- Export every `.qml` file in `components/ui/qmldir`.
+- After adding files under `src/home/.config/quickshell/hakuspace/`, run `bash scripts/link.sh quickshell`.

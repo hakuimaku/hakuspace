@@ -6,7 +6,6 @@ import Quickshell.Io
 import "../../services"
 import "../../config/UiCatalog.js" as UiCatalog
 import "../motion" as Motion
-import "../settings" as Settings
 
 Item {
     id: root

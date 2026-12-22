@@ -13,6 +13,7 @@ Rectangle {
     property bool externalPressed: false
     property bool selectedOverridesHover: false
     property bool hoverScaleOnly: false
+    property bool customContent: false
     property string clickSound: "ui.click"
     property string hoverSound: "ui.hover"
 
@@ -171,7 +172,7 @@ Rectangle {
         id: label
         z: 1
         anchors.centerIn: parent
-        visible: root.text.length > 0
+        visible: !root.customContent && root.text.length > 0
         text: root.text
         color: root.foreground
         font.family: Theme.fontFamily

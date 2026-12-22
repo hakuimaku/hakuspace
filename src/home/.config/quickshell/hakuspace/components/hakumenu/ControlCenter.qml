@@ -3,8 +3,8 @@ import QtQuick.Controls
 import Quickshell.Io
 import "../../services"
 import "../../config/UiCatalog.js" as UiCatalog
-import "../sidebar" as Sidebar
 import "../motion" as Motion
+import "../ui" as UI
 
 FocusScope {
     id: root
@@ -57,17 +57,29 @@ FocusScope {
         : PpdProfile.profile === "power-saver" ? "Power Saver"
         : "Power Profile"
 
-    component ControlTile: Sidebar.SidebarMorphButton {
+    component ControlTile: UI.Button {
         id: controlTile
         property string tileIcon: ""
         property string tileLabel: ""
+        text: ""
         width: root.cellWidth
         height: root.cellHeight
         radius: Theme.radius
+        idleColor: Theme.hoverMuted
+        foregroundColor: Theme.accent
+        hoverColor: Theme.accent
+        hoverForegroundColor: Theme.onAccentColor
+        pressedColor: Qt.darker(Theme.accent, 1.16)
+        pressedForegroundColor: Theme.onAccentColor
+        selectedColor: Theme.accent
+        selectedForegroundColor: Theme.onAccentColor
         focusColor: Theme.accent
         focusForegroundColor: Theme.onAccentColor
         border.width: 0
         hoverScaleDelta: 0.04
+        pressScaleDelta: 0.05
+        activeFocusOnTab: false
+        focused: false
         interactive: !root.powerMenuOpen
 
         Text {
@@ -413,17 +425,28 @@ FocusScope {
                 width: root.halfWidth
                 height: root.cellHeight
 
-                Sidebar.SidebarMorphButton {
+                UI.Button {
                     id: powerButton
                     readonly property bool cursor: root.keyboardCursor && root.activeFocus && root.selectedIndex === 10
                     anchors.fill: parent
+                    text: ""
                     radius: Theme.radius
+                    idleColor: Theme.hoverMuted
+                    foregroundColor: Theme.accent
+                    hoverColor: Theme.accent
+                    hoverForegroundColor: Theme.onAccentColor
+                    pressedColor: Qt.darker(Theme.accent, 1.16)
+                    pressedForegroundColor: Theme.onAccentColor
+                    selectedColor: Theme.accent
+                    selectedForegroundColor: Theme.onAccentColor
                     selected: root.powerMenuOpen || cursor
                     focused: cursor
                     focusColor: Theme.accent
                     focusForegroundColor: Theme.onAccentColor
                     border.width: 0
                     hoverScaleDelta: 0.03
+                    pressScaleDelta: 0.05
+                    activeFocusOnTab: false
                     Accessible.name: "Power"
                     onHoveredChanged: {
                         if (hovered) root.setHoverTooltip(powerAnchor, "Power")
@@ -582,11 +605,13 @@ FocusScope {
                 z: 0
             }
 
-            delegate: Sidebar.SidebarMorphButton {
+            delegate: UI.Button {
                 id: powerItem
                 required property var modelData
                 required property int index
                 z: 1
+                variant: "ghost"
+                text: ""
                 width: Math.max(1, (powerList.width - (powerList.count - 1) * powerList.spacing) / powerList.count)
                 height: powerList.height
                 Accessible.name: modelData.label
@@ -607,6 +632,8 @@ FocusScope {
                 selectedForegroundColor: modelData.danger ? "#ffffff" : Theme.onAccentColor
                 border.width: 0
                 hoverScaleDelta: 0.01
+                pressScaleDelta: 0.05
+                activeFocusOnTab: false
                 onHoveredChanged: if (hovered) powerList.currentIndex = index
                 onClicked: root.triggerPowerIndex(index)
 

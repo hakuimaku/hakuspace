@@ -10,8 +10,8 @@ Rectangle {
     signal chosen(var value)
     height: implicitHeight
     implicitHeight: Theme.comfortableControlHeight + Theme.spaceXs * 2
-    radius: 12
-    color: Qt.tint(Theme.surface, Qt.alpha(Theme.overlayInk, 0.05))
+    radius: Theme.radiusMd
+    color: Theme.surfaceQuiet
     Item {
         id: lane
         anchors.fill: parent; anchors.margins: Theme.spaceXs
@@ -22,7 +22,7 @@ Rectangle {
             slotCount: root.options.length
             slotSpacing: segments.spacing
             shown: targetIndex >= 0 && slotCount > 0
-            radius: 8
+            radius: Theme.radiusSm
         }
         Row {
             id: segments
@@ -37,7 +37,7 @@ Rectangle {
                     height: segments.height
                     text: modelData.label
                     selected: root.value === modelData.value
-                    radius: 8
+                    radius: Theme.radiusSm
                     idleColor: "transparent"
                     // The shared pill owns selection; buttons keep only text and input.
                     selectedColor: "transparent"

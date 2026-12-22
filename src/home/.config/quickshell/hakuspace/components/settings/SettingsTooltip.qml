@@ -1,4 +1,4 @@
-import "../base" as Base
+import "../ui" as UI
 
 // Compatibility alias for the shared in-layer floating tooltip primitive.
-Base.FloatingTooltip {}
+UI.Tooltip {}

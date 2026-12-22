@@ -2,8 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../../services"
-import "../settings" as Settings
-import "../wallpaper" as Wallpaper
+import "../ui" as UI
 
 PanelWindow {
     id: root
@@ -104,31 +103,31 @@ PanelWindow {
                         anchors.right: parent.right
                         height: 38
                         spacing: Theme.spaceSm
-                        Settings.SettingsActionButton {
-                            width: 76; height: 38; text: "Cancel"; enabled: !ImageEditor.busy; activeFocusOnTab: true
-                            onClicked: ImageEditor.close(); Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
+                        UI.Button {
+                            width: 76; height: 38; text: "Cancel"; enabled: !ImageEditor.busy
+                            onClicked: ImageEditor.close()
                         }
                         Text {
                             width: Math.max(40, parent.width - (288 + Theme.spaceSm * 4)); height: 38; verticalAlignment: Text.AlignVCenter
                             text: "Edit avatar"
                             textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.fg; font.pixelSize: Theme.fontSize
                         }
-                        Settings.SettingsActionButton {
+                        UI.Button {
                             width: 60; height: 38; text: "Undo"
-                            enabled: !ImageEditor.busy && ImageEditor.undoStack.length > 0; activeFocusOnTab: true
-                            onClicked: ImageEditor.undo(false); Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
+                            enabled: !ImageEditor.busy && ImageEditor.undoStack.length > 0
+                            onClicked: ImageEditor.undo(false)
                         }
-                        Settings.SettingsActionButton {
+                        UI.Button {
                             width: 64; height: 38; text: "Reset"
-                            enabled: !ImageEditor.busy && ImageEditor.dirty; activeFocusOnTab: true
-                            onClicked: ImageEditor.reset(); Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
+                            enabled: !ImageEditor.busy && ImageEditor.dirty
+                            onClicked: ImageEditor.reset()
                         }
-                        Settings.SettingsActionButton {
+                        UI.Button {
                             width: 88; height: 38
                             text: ImageEditor.busy ? "Saving…" : "Save"
                             enabled: ImageEditor.ready && workspace.imageReady && !Avatar.busy
-                            selected: true; activeFocusOnTab: true
-                            onClicked: root.save(); Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
+                            selected: true
+                            onClicked: root.save()
                         }
                     }
                     ImageEditorWorkspace {
@@ -158,19 +157,13 @@ PanelWindow {
                                 {label: "Flip H", icon: "󱃧", operation: "horizontal"},
                                 {label: "Flip V", icon: "󱃨", operation: "vertical"}
                             ]
-                            Wallpaper.WallpaperActionButton {
-                                id: transformButton
+                            UI.Button {
                                 required property var modelData
-                                width: transformLabel.advanceWidth + Theme.panelPadding; height: Theme.comfortableControlHeight
-                                fontSize: Theme.fontSize
-                                text: modelData.icon + "  " + modelData.label
+                                height: Theme.comfortableControlHeight
+                                fontSize: Theme.fontMd
+                                icon: modelData.icon
+                                text: modelData.label
                                 Accessible.name: modelData.label
-                                TextMetrics {
-                                    id: transformLabel
-                                    text: transformButton.text
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSize
-                                }
                                 onClicked: ImageEditor.orient(modelData.operation)
                             }
                         }

@@ -165,6 +165,40 @@ QtObject {
     // Dark palette success color.
     readonly property color successDark: "#98c379"
 
+    // Light palette info color.
+    readonly property color infoLight: "#285786"
+
+    // Dark palette info color.
+    readonly property color infoDark: "#8bb9e8"
+
+    // Foreground colors rendered on top of solid semantic status fills.
+    readonly property color dangerOnFillLight: "#ffffff"
+    readonly property color dangerOnFillDark: "#000000"
+    readonly property color warningOnFillLight: "#ffffff"
+    readonly property color warningOnFillDark: "#000000"
+    readonly property color successOnFillLight: "#ffffff"
+    readonly property color successOnFillDark: "#000000"
+    readonly property color infoOnFillLight: "#ffffff"
+    readonly property color infoOnFillDark: "#000000"
+
+    // Semantic surface, border, and status tint opacities.
+    readonly property real surfaceQuietOpacity: 0.06
+    readonly property real surfaceControlOpacity: 0.08
+    readonly property real surfaceControlHoverOpacity: 0.13
+    readonly property real surfaceCardOpacity: 0.4
+    readonly property real surfaceCardHighlightOpacity: 0.7
+    readonly property real borderSubtleLightOpacity: 0.12
+    readonly property real borderSubtleDarkOpacity: 0.14
+    readonly property real statusBgLightOpacity: 0.12
+    readonly property real statusBgDarkOpacity: 0.16
+
+    // Shared control sizing, hairline border, and interaction defaults.
+    readonly property int compactControlHeight: 28
+    readonly property int borderWidthHairline: 1
+    readonly property real controlHoverScaleDelta: 0.05
+    readonly property real controlPressScaleDelta: 0.03
+    readonly property real disabledOpacity: 0.45
+
     // Light palette workspaceDot color.
     readonly property color workspaceDotLight: "#a0a0a0"
 

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "../../services"
+import "../ui" as UI
 
 // Clock and Focus Timer split card positioned in Row 1, Col 1 of the Dashboard cluster.
 Rectangle {
@@ -129,90 +130,54 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
+                UI.Button {
                     id: playPauseBtn
                     anchors.verticalCenter: parent.verticalCenter
                     width: 36
                     height: 36
-                    radius: 18
-                    color: FocusTimer.running ? Theme.accent : Theme.surfaceSubtle(1.25)
-                    scale: (playPauseMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
-
-                    Behavior on color {
-                        enabled: !root.reducedMotion
-                        ColorAnimation { duration: HAnimation.fast }
+                    variant: "pill"
+                    icon: FocusTimer.running ? "󰏤" : "󰐊"
+                    iconSize: 20
+                    selected: FocusTimer.running
+                    selectedOverridesHover: true
+                    idleColor: Theme.surfaceSubtle(1.25)
+                    hoverColor: idleColor
+                    pressedColor: idleColor
+                    reducedMotion: root.reducedMotion
+                    Accessible.name: FocusTimer.running ? "Pause focus timer" : (FocusTimer.paused ? "Resume focus timer" : "Start focus timer")
+                    onHoveredChanged: {
+                        if (hovered) DashboardTooltip.show(playPauseBtn, FocusTimer.running ? "Pause focus timer" : (FocusTimer.paused ? "Resume focus timer" : "Start focus timer"))
+                        else DashboardTooltip.hide(playPauseBtn)
                     }
-                    Behavior on scale {
-                        enabled: !root.reducedMotion
-                        NumberAnimation {
-                            duration: playPauseMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: playPauseMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
-                        }
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: FocusTimer.running ? "󰏤" : "󰐊"
-                        font.family: Theme.iconFontFamily
-                        font.pixelSize: 20
-                        color: FocusTimer.running ? Theme.onAccentColor : Theme.fg
-                    }
-
-                    MouseArea {
-                        id: playPauseMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        acceptedButtons: Qt.LeftButton
-                        onEntered: DashboardTooltip.show(playPauseBtn, FocusTimer.running ? "Pause focus timer" : (FocusTimer.paused ? "Resume focus timer" : "Start focus timer"))
-                        onExited: DashboardTooltip.hide(playPauseBtn)
-                        onClicked: {
-                            DashboardTooltip.dismiss()
-                            FocusTimer.toggle()
-                        }
+                    onClicked: {
+                        DashboardTooltip.dismiss()
+                        FocusTimer.toggle()
                     }
                 }
 
-                Rectangle {
+                UI.Button {
                     id: resetBtn
                     visible: FocusTimer.active
                     anchors.verticalCenter: parent.verticalCenter
                     width: 32
                     height: 32
-                    radius: 16
-                    color: Theme.surfaceSubtle(1.25)
-                    scale: (resetMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
-
-                    Behavior on scale {
-                        enabled: !root.reducedMotion
-                        NumberAnimation {
-                            duration: resetMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: resetMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
-                        }
+                    variant: "pill"
+                    icon: "󰑐"
+                    iconSize: 18
+                    idleColor: Theme.surfaceSubtle(1.25)
+                    hoverColor: idleColor
+                    pressedColor: idleColor
+                    foregroundColor: Theme.fgDim
+                    hoverForegroundColor: Theme.fgDim
+                    reducedMotion: root.reducedMotion
+                    Accessible.name: "Reset focus timer"
+                    onHoveredChanged: {
+                        if (hovered) DashboardTooltip.show(resetBtn, "Reset focus timer")
+                        else DashboardTooltip.hide(resetBtn)
                     }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "󰑐"
-                        font.family: Theme.iconFontFamily
-                        font.pixelSize: 18
-                        color: Theme.fgDim
-                    }
-
-                    MouseArea {
-                        id: resetMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        acceptedButtons: Qt.LeftButton
-                        onEntered: DashboardTooltip.show(resetBtn, "Reset focus timer")
-                        onExited: DashboardTooltip.hide(resetBtn)
-                        onClicked: {
-                            DashboardTooltip.dismiss()
-                            FocusTimer.reset()
-                        }
+                    onClicked: {
+                        DashboardTooltip.dismiss()
+                        FocusTimer.reset()
                     }
                 }
             }

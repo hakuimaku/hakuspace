@@ -15,7 +15,7 @@ ComboBox {
     property bool _wasOpenOnPress: false
 
     font.family: Theme.fontFamily
-    font.pixelSize: Theme.fontSize - 1
+    font.pixelSize: Theme.fontSm
     implicitHeight: Theme.controlHeight
 
     // Prevent default Qt palette from injecting light rectangles in dark mode.

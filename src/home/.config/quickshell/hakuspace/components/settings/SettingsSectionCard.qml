@@ -1,5 +1,7 @@
 import QtQuick
+import QtQuick.Layouts
 import "../../services"
+import "../ui" as UI
 
 Column {
     id: root
@@ -24,19 +26,13 @@ Column {
             font.pixelSize: Theme.fontSize + 3
             font.weight: Font.DemiBold
         }
-    }, Rectangle {
+    }, UI.Card {
         width: parent.width
-        height: body.implicitHeight + 32
-        radius: Theme.radius
-        color: Qt.tint(Theme.surface, Qt.alpha(Theme.hoverMuted, root.highlighted ? 0.7 : 0.4))
-        border.width: 0
-        border.color: root.highlighted ? Qt.alpha(Theme.fg, 0.25) : Theme.hoverMuted
-        Behavior on color { ColorAnimation { duration: HAnimation.buttonHoverDuration } }
+        highlighted: root.highlighted
+        padding: Theme.cardPadding
         Column {
             id: body
-            x: 16
-            y: 16
-            width: Math.max(0, parent.width - 32)
+            Layout.fillWidth: true
             spacing: 14
         }
     }

@@ -3,8 +3,7 @@ import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Wayland
 import "../../services"
-import "../settings" as Settings
-import "../wallpaper" as Wallpaper
+import "../ui" as UI
 
 PanelWindow {
     id: root
@@ -99,28 +98,28 @@ PanelWindow {
                     Row {
                         id: header
                         x: 16; y: 12; spacing: 8
-                        Settings.SettingsActionButton {
-                            width: 80; height: 38; text: "Cancel"; enabled: !ImageEditor.busy; activeFocusOnTab: true
-                            onClicked: ImageEditor.close(); Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
+                        UI.Button {
+                            width: 80; height: 38; text: "Cancel"; enabled: !ImageEditor.busy
+                            onClicked: ImageEditor.close()
                         }
                         Text {
                             width: Math.max(80, panel.width - 440); height: 38; verticalAlignment: Text.AlignVCenter
                             text: ImageEditor.sourcePath.split("/").pop() || "Image editor"
                             textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.fg; font.pixelSize: Theme.fontSize
                         }
-                        Settings.SettingsActionButton {
-                            width: 64; height: 38; text: "Undo"; enabled: !ImageEditor.busy && ImageEditor.undoStack.length > 0; activeFocusOnTab: true
-                            onClicked: ImageEditor.undo(false); Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
+                        UI.Button {
+                            width: 64; height: 38; text: "Undo"; enabled: !ImageEditor.busy && ImageEditor.undoStack.length > 0
+                            onClicked: ImageEditor.undo(false)
                         }
-                        Settings.SettingsActionButton {
-                            width: 64; height: 38; text: "Redo"; enabled: !ImageEditor.busy && ImageEditor.redoStack.length > 0; activeFocusOnTab: true
-                            onClicked: ImageEditor.undo(true); Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
+                        UI.Button {
+                            width: 64; height: 38; text: "Redo"; enabled: !ImageEditor.busy && ImageEditor.redoStack.length > 0
+                            onClicked: ImageEditor.undo(true)
                         }
-                        Settings.SettingsActionButton {
+                        UI.Button {
                             width: 100; height: 38
                             text: ImageEditor.busy ? "Working…" : ImageEditor.mode === "file" ? "Save As…" : "Save"
-                            enabled: ImageEditor.ready && workspace.imageReady; selected: true; activeFocusOnTab: true
-                            onClicked: root.save(); Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
+                            enabled: ImageEditor.ready && workspace.imageReady; selected: true
+                            onClicked: root.save()
                         }
                     }
                     ImageEditorToolbar {
@@ -136,19 +135,13 @@ PanelWindow {
                         Repeater {
                             model: [{label: "Rotate left 90°", icon: "󰑥", operation: "ccw"}, {label: "Rotate right 90°", icon: "󰑧", operation: "cw"},
                                 {label: "Flip horizontal", icon: "󱃧", operation: "horizontal"}, {label: "Flip vertical", icon: "󱃨", operation: "vertical"}]
-                            Wallpaper.WallpaperActionButton {
-                                id: transformButton
+                            UI.Button {
                                 required property var modelData
-                                width: transformLabel.advanceWidth + 24; height: 40
-                                fontSize: Theme.fontSize
-                                text: modelData.icon + "  " + modelData.label
+                                height: 40
+                                fontSize: Theme.fontMd
+                                icon: modelData.icon
+                                text: modelData.label
                                 Accessible.name: modelData.label
-                                TextMetrics {
-                                    id: transformLabel
-                                    text: transformButton.text
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSize
-                                }
                                 onClicked: ImageEditor.orient(modelData.operation)
                             }
                         }

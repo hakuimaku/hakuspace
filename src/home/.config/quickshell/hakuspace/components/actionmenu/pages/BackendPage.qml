@@ -1,11 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import "../../../config" as Config
 import "../../../services"
 import "../../../config/UiCatalog.js" as UiCatalog
-import "../../motion" as Motion
 import ".." as ActionMenu
+import "../../ui" as UI
 
 ActionMenu.ActionMenuPage {
     id: root
@@ -118,19 +117,23 @@ ActionMenu.ActionMenuPage {
         anchors.fill: parent
         spacing: Theme.actionLayerListSpacing
 
-        Rectangle {
+        UI.Banner {
             id: healthBanner
             objectName: "backendHealthBanner"
             visible: root.degraded
             Layout.fillWidth: true
-            implicitHeight: bannerCol.implicitHeight + Theme.cardPadding * 2
-            radius: Theme.radius
-            color: bannerHit.containsMouse ? Theme.danger : Theme.dangerFill
-            border.width: 0
+            tone: "danger"
+            variant: "card"
+            emphasized: true
+            clickable: true
+            icon: ""
+            title: "Hikai degraded mode (" + root.issues.length + " issue" + (root.issues.length === 1 ? "" : "s") + ")"
+            message: "Recommended: switch back to Classic mode until these errors are resolved.\n"
+                + (copied ? "Copied log path: " : "Click box to copy log path: ")
+                + ShellHealth.logPath
+            actionText: "Retry"
 
             property bool copied: false
-            readonly property color inkColor: Config.Design.onAccentDark
-            readonly property color mutedInkColor: Qt.rgba(0, 0, 0, 0.82)
 
             Timer {
                 id: copiedTimer
@@ -138,122 +141,51 @@ ActionMenu.ActionMenuPage {
                 onTriggered: healthBanner.copied = false
             }
 
-            MouseArea {
-                id: bannerHit
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    Quickshell.execDetached(["wl-copy", "--", ShellHealth.logPath]);
-                    healthBanner.copied = true;
-                    copiedTimer.restart();
-                }
+            onActionClicked: ShellHealth.retryNow()
+            onClicked: {
+                Quickshell.execDetached(["wl-copy", "--", ShellHealth.logPath]);
+                healthBanner.copied = true;
+                copiedTimer.restart();
             }
 
-            ColumnLayout {
-                id: bannerCol
-                z: 1
-                anchors.fill: parent
-                anchors.margins: Theme.cardPadding
-                spacing: Theme.spaceSm
+            Flickable {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, 136)
+                contentWidth: width
+                contentHeight: issueList.implicitHeight
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.spaceSm
+                ColumnLayout {
+                    id: issueList
+                    width: parent.width
+                    spacing: Theme.spaceXs
 
-                    Text {
-                        text: ""
-                        font.family: Theme.iconFontFamily
-                        font.pixelSize: Theme.fontSize + 4
-                        font.weight: Font.Bold
-                        color: healthBanner.inkColor
-                    }
+                    Repeater {
+                        model: root.issues
+                        delegate: ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
 
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Hikai degraded mode (" + root.issues.length + " issue" + (root.issues.length === 1 ? "" : "s") + ")"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize + 2
-                        font.weight: Font.Bold
-                        color: healthBanner.inkColor
-                        elide: Text.ElideRight
-                    }
-
-                    Motion.MorphButton {
-                        Layout.preferredHeight: Theme.fontSize * 2.0
-                        Layout.preferredWidth: retryLabel.implicitWidth + Theme.pad * 1.8
-                        radius: Theme.radius
-                        text: ""
-                        idleColor: Qt.rgba(0, 0, 0, 0.16)
-                        hoverColor: Qt.rgba(0, 0, 0, 0.28)
-                        pressedColor: Qt.rgba(0, 0, 0, 0.38)
-                        foregroundColor: healthBanner.inkColor
-                        hoverForegroundColor: healthBanner.inkColor
-                        onClicked: ShellHealth.retryNow()
-
-                        Text {
-                            id: retryLabel
-                            anchors.centerIn: parent
-                            text: "Retry"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize - 1
-                            font.weight: Font.Bold
-                            color: healthBanner.inkColor
-                        }
-                    }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: "Recommended: switch back to Classic mode until these errors are resolved.\n"
-                        + (healthBanner.copied ? "Copied log path: " : "Click box to copy log path: ")
-                        + ShellHealth.logPath
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
-                    font.weight: Font.Medium
-                    color: healthBanner.inkColor
-                    wrapMode: Text.Wrap
-                }
-
-                Flickable {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(contentHeight, 136)
-                    contentWidth: width
-                    contentHeight: issueList.implicitHeight
-                    clip: true
-                    interactive: contentHeight > height
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    ColumnLayout {
-                        id: issueList
-                        width: parent.width
-                        spacing: Theme.spaceXs
-
-                        Repeater {
-                            model: root.issues
-                            delegate: ColumnLayout {
+                            Text {
                                 Layout.fillWidth: true
-                                spacing: 2
+                                text: "• " + modelData.label
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontMd
+                                font.weight: Font.Bold
+                                color: healthBanner.foregroundColor
+                                elide: Text.ElideRight
+                            }
 
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "• " + modelData.label
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSize
-                                    font.weight: Font.Bold
-                                    color: healthBanner.inkColor
-                                    elide: Text.ElideRight
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    Layout.leftMargin: Theme.spaceMd
-                                    text: modelData.detail
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Math.max(11, Theme.fontSize - 1)
-                                    color: healthBanner.mutedInkColor
-                                    wrapMode: Text.Wrap
-                                }
+                            Text {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: Theme.spaceMd
+                                text: modelData.detail
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSm
+                                color: healthBanner.mutedForegroundColor
+                                wrapMode: Text.Wrap
                             }
                         }
                     }

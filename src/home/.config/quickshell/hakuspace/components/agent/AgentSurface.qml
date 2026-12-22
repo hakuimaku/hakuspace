@@ -6,7 +6,7 @@ import Quickshell.Io
 import "../../services"
 import "ChatText.js" as ChatText
 import "../motion" as Motion
-import "../settings" as Settings
+import "../ui" as UI
 
 FocusScope {
     id: root
@@ -25,8 +25,8 @@ FocusScope {
     readonly property color primaryText: Theme.fg
     readonly property color secondaryText: Theme.fgDescription
     readonly property color mutedText: Theme.fgMuted
-    readonly property color subtleFill: Qt.tint(Theme.surface, Qt.alpha(Theme.overlayInk, 0.06))
-    readonly property color composerFill: Qt.tint(Theme.surface, Qt.alpha(Theme.overlayInk, 0.08))
+    readonly property color subtleFill: Theme.surfaceQuiet
+    readonly property color composerFill: Theme.surfaceControl
 
     function focusInput() {
         if (!panelActive) return
@@ -161,8 +161,9 @@ FocusScope {
         textFormat: TextEdit.PlainText
     }
 
-    component ChatAction: Motion.MorphButton {
-        hoverScaleDelta: 0.05
+    component ChatAction: UI.Button {
+        fontSize: Theme.fontMd
+        fontWeight: Font.Normal
         selectedOverridesHover: true
         disabledOpacity: 1
         disabledForegroundColor: root.drawer ? foregroundColor : Theme.fgMuted
@@ -175,14 +176,6 @@ FocusScope {
         hoverForegroundColor: Theme.onAccentColor
         focusColor: Theme.accent
         focusForegroundColor: Theme.onAccentColor
-        activeFocusOnTab: true
-        focused: activeFocus
-        Accessible.role: Accessible.Button
-        Accessible.name: text
-        Accessible.onPressAction: if (enabled) clicked()
-        Keys.onReturnPressed: clicked()
-        Keys.onEnterPressed: clicked()
-        Keys.onSpacePressed: clicked()
     }
 
     component CopyAction: ChatAction {
@@ -208,7 +201,7 @@ FocusScope {
             color: feedback.running ? Theme.success : copyAction.foreground
         }
 
-        Settings.SettingsTooltip {
+        UI.Tooltip {
             target: copyAction
             active: copyAction.hovered || feedback.running
             immediate: feedback.running
@@ -353,7 +346,7 @@ FocusScope {
             color: button.foreground
             text: button.glyph
         }
-        Settings.SettingsTooltip { target: button; active: button.tooltipEnabled && button.hovered; text: button.label }
+        UI.Tooltip { target: button; active: button.tooltipEnabled && button.hovered; text: button.label }
     }
 
     component Editor: Controls.TextArea {
@@ -601,10 +594,11 @@ FocusScope {
                     text: "Thinking"
                     color: Theme.fg
                 }
-                Settings.SettingsSegmentedControl {
+                UI.SegmentedControl {
                     objectName: "quick-reasoning"
                     width: Math.max(0, parent.width - quickSettings.labelWidth - parent.spacing)
                     implicitHeight: Theme.controlHeight
+                    compact: true
                     enabled: quickSettings.contentItem.editable
                     options: (AgentSettingsStore.fields.runtime?.reasoning?.enum || []).map(
                         value => ({label: value[0].toUpperCase() + value.slice(1), value}))
@@ -638,13 +632,13 @@ FocusScope {
                             : AgentSettingsStore.loading ? "Loading…"
                             : AgentSettingsStore.error || AgentSettingsStore.notice
                         HoverHandler { id: quickStatusHover }
-                        Settings.SettingsTooltip {
+                        UI.Tooltip {
                             target: quickStatus
                             active: quickStatus.truncated && quickStatusHover.hovered
                             text: quickStatus.text
                         }
                     }
-                    Settings.SettingsActionButton {
+                    UI.Button {
                         id: applyQuick
                         objectName: "quickApply"
                         anchors.right: moreQuick.left
@@ -657,11 +651,6 @@ FocusScope {
                             && AgentSettingsStore.dirty && !quickSettings.contentItem.hasOtherChanges
                         selected: enabled
                         hoverScaleOnly: true
-                        activeFocusOnTab: true
-                        focused: activeFocus
-                        Keys.onReturnPressed: clicked()
-                        Keys.onEnterPressed: clicked()
-                        Keys.onSpacePressed: clicked()
                         onClicked: {
                             if (!enabled) return
                             if (reload) AgentSettingsStore.reload(true)
@@ -700,7 +689,7 @@ FocusScope {
             spacing: quickSettings.shortPanel ? 0 : Theme.spaceXs
 
             HoverHandler { id: quickOptionHover }
-            Settings.SettingsTooltip {
+            UI.Tooltip {
                 objectName: "quickOptionTooltip"
                 target: control
                 boundsItem: root
@@ -742,10 +731,12 @@ FocusScope {
                     }
                 }
 
-                Settings.SettingsSlider {
+                UI.Slider {
                     id: slider
                     objectName: "controlSlider"
-                    audioStyle: true
+                    compact: true
+                    trackHeight: 18
+                    trackColor: Theme.surface
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.max(0, parent.width - number.width - parent.spacing - (control.stacked ? 0 : quickSettings.labelWidth + parent.spacing))
                     height: parent.height
@@ -1857,7 +1848,7 @@ FocusScope {
             Accessible.checked: selected
             onClicked: root.proposeMemory = !root.proposeMemory
             TextMetrics { id: proposeLabel; text: proposeMemoryAction.text; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
-            Settings.SettingsTooltip {
+            UI.Tooltip {
                 target: proposeMemoryAction
                 active: proposeMemoryAction.hovered
                 text: "Ask for a shared memory proposal on this turn"
@@ -1885,7 +1876,7 @@ FocusScope {
                 font.bold: true
                 color: send.foreground
             }
-            Settings.SettingsTooltip { target: send; active: send.hovered; text: send.Accessible.name }
+            UI.Tooltip { target: send; active: send.hovered; text: send.Accessible.name }
         }
     }
 }

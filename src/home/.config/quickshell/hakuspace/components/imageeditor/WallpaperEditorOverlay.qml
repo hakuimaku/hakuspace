@@ -6,8 +6,7 @@ import Quickshell.Wayland
 import "../../services"
 import "../../services/WallpaperStackModel.js" as StackModel
 import "../motion" as Motion
-import "../settings" as Settings
-import "../wallpaper" as Wallpaper
+import "../ui" as UI
 
 PanelWindow {
     id: root
@@ -189,7 +188,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         spacing: Theme.spaceMd
 
-                        Settings.SettingsActionButton {
+                        UI.Button {
                             objectName: "wallpaper-editor-cancel"
                             Layout.preferredHeight: root.actionHeight
                             Layout.preferredWidth: Math.max(92, cancelMetrics.advanceWidth + 36)
@@ -200,12 +199,8 @@ PanelWindow {
                             fontSize: root.bodyFontSize
                             text: "Cancel"
                             enabled: !ImageEditor.busy
-                            activeFocusOnTab: true
-                            hoverScaleDelta: 0.05; hoverXScaleDelta: 0
-                            pressScaleDelta: 0.03; pressXScaleDelta: 0
                             TextMetrics { id: cancelMetrics; text: "Cancel"; font.family: Theme.fontFamily; font.pixelSize: root.bodyFontSize }
                             onClicked: ImageEditor.close()
-                            Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
                         }
 
                         ColumnLayout {
@@ -236,7 +231,7 @@ PanelWindow {
 
                         Row {
                             spacing: Theme.spaceSm
-                            Settings.SettingsActionButton {
+                            UI.Button {
                                 objectName: "wallpaper-editor-undo"
                                 width: Math.max(76, undoMetrics.advanceWidth + 28)
                                 height: root.actionHeight
@@ -247,14 +242,10 @@ PanelWindow {
                                 fontSize: root.bodyFontSize
                                 text: "Undo"
                                 enabled: !ImageEditor.busy && ImageEditor.undoStack.length > 0
-                                activeFocusOnTab: true
-                                hoverScaleDelta: 0.05; hoverXScaleDelta: 0
-                                pressScaleDelta: 0.03; pressXScaleDelta: 0
                                 TextMetrics { id: undoMetrics; text: "Undo"; font.family: Theme.fontFamily; font.pixelSize: root.bodyFontSize }
                                 onClicked: ImageEditor.undo(false)
-                                Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
                             }
-                            Settings.SettingsActionButton {
+                            UI.Button {
                                 objectName: "wallpaper-editor-redo"
                                 width: Math.max(76, redoMetrics.advanceWidth + 28)
                                 height: root.actionHeight
@@ -265,14 +256,10 @@ PanelWindow {
                                 fontSize: root.bodyFontSize
                                 text: "Redo"
                                 enabled: !ImageEditor.busy && ImageEditor.redoStack.length > 0
-                                activeFocusOnTab: true
-                                hoverScaleDelta: 0.05; hoverXScaleDelta: 0
-                                pressScaleDelta: 0.03; pressXScaleDelta: 0
                                 TextMetrics { id: redoMetrics; text: "Redo"; font.family: Theme.fontFamily; font.pixelSize: root.bodyFontSize }
                                 onClicked: ImageEditor.undo(true)
-                                Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
                             }
-                            Settings.SettingsActionButton {
+                            UI.Button {
                                 objectName: "wallpaper-editor-reset"
                                 width: Math.max(82, resetMetrics.advanceWidth + 28)
                                 height: root.actionHeight
@@ -283,16 +270,12 @@ PanelWindow {
                                 fontSize: root.bodyFontSize
                                 text: "Reset"
                                 enabled: !ImageEditor.busy && ImageEditor.dirty
-                                activeFocusOnTab: true
-                                hoverScaleDelta: 0.05; hoverXScaleDelta: 0
-                                pressScaleDelta: 0.03; pressXScaleDelta: 0
                                 TextMetrics { id: resetMetrics; text: "Reset"; font.family: Theme.fontFamily; font.pixelSize: root.bodyFontSize }
                                 onClicked: ImageEditor.reset()
-                                Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
                             }
                         }
 
-                        Settings.SettingsActionButton {
+                        UI.Button {
                             objectName: "wallpaper-editor-save-apply"
                             Layout.preferredHeight: root.actionHeight
                             Layout.preferredWidth: Math.max(156, saveApplyMetrics.advanceWidth + 36)
@@ -303,15 +286,11 @@ PanelWindow {
                             fontSize: root.bodyFontSize
                             text: root.savePlan.overwrite ? "Save & Apply" : "Save As & Apply"
                             enabled: root.canSave
-                            activeFocusOnTab: true
-                            hoverScaleDelta: 0.05; hoverXScaleDelta: 0
-                            pressScaleDelta: 0.03; pressXScaleDelta: 0
                             TextMetrics { id: saveApplyMetrics; text: root.savePlan.overwrite ? "Save & Apply" : "Save As & Apply"; font.family: Theme.fontFamily; font.pixelSize: root.bodyFontSize }
                             onClicked: root.save(true)
-                            Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
                         }
 
-                        Settings.SettingsActionButton {
+                        UI.Button {
                             objectName: "wallpaper-editor-save"
                             Layout.preferredHeight: root.actionHeight
                             Layout.preferredWidth: Math.max(128, savePrimaryMetrics.advanceWidth + 40)
@@ -321,12 +300,8 @@ PanelWindow {
                             text: ImageEditor.busy ? "Saving…" : root.savePlan.overwrite ? "Overwrite" : "Save As"
                             enabled: root.canSave
                             selected: true
-                            activeFocusOnTab: true
-                            hoverScaleDelta: 0.05; hoverXScaleDelta: 0
-                            pressScaleDelta: 0.03; pressXScaleDelta: 0
                             TextMetrics { id: savePrimaryMetrics; text: ImageEditor.busy ? "Saving…" : root.savePlan.overwrite ? "Overwrite" : "Save As"; font.family: Theme.fontFamily; font.pixelSize: root.bodyFontSize }
                             onClicked: root.save(false)
-                            Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked()
                         }
                     }
 
@@ -370,19 +345,16 @@ PanelWindow {
                                 Repeater {
                                     id: ratioRepeater
                                     model: root.ratioOptions
-                                    delegate: Wallpaper.WallpaperActionButton {
+                                    delegate: UI.Button {
                                         id: ratioButton
                                         required property var modelData
                                         objectName: "wallpaper-editor-ratio-" + modelData.id
+                                        variant: "ghost"
                                         width: Math.max(66, ratioLabelMetrics.advanceWidth + 28)
                                         height: ratioLane.height - root.laneInset * 2
                                         radius: Math.max(6, ratioLane.radius - root.laneInset)
                                         border.width: 0
-                                        expandedVisual: false
-                                        hoverScaleDelta: 0.05
-                                        hoverXScaleDelta: 0
-                                        pressScaleDelta: 0.03
-                                        pressXScaleDelta: 0
+                                        selectedOverridesHover: true
                                         idleColor: "transparent"
                                         hoverColor: "transparent"
                                         selectedColor: "transparent"
@@ -419,7 +391,7 @@ PanelWindow {
                                     {label: "Flip H", icon: "󱃧", operation: "horizontal"},
                                     {label: "Flip V", icon: "󱃨", operation: "vertical"}
                                 ]
-                                Wallpaper.WallpaperToolbarButton {
+                                UI.Button {
                                     required property var modelData
                                     objectName: "wallpaper-editor-transform-" + modelData.operation
                                     height: root.barHeight
@@ -428,13 +400,9 @@ PanelWindow {
                                     border.width: 0
                                     idleColor: Theme.hoverMuted
                                     hoverColor: Theme.hoverMuted
-                                    hoverScaleDelta: 0.05
-                                    hoverXScaleDelta: 0
-                                    pressScaleDelta: 0.03
                                     icon: modelData.icon
                                     iconSize: Theme.fontSize + 6
-                                    description: modelData.label
-                                    useSettingsTooltip: true
+                                    tooltip: modelData.label
                                     onClicked: ImageEditor.orient(modelData.operation)
                                 }
                             }
@@ -529,18 +497,15 @@ PanelWindow {
                                     spacing: Theme.spaceXs
                                     Repeater {
                                         model: root.formatOptions
-                                        delegate: Wallpaper.WallpaperActionButton {
+                                        delegate: UI.Button {
                                             required property var modelData
                                             objectName: "wallpaper-editor-ext-" + modelData.label.toLowerCase()
+                                            variant: "ghost"
                                             width: (formatTrack.width - Theme.spaceXs * 2) / 3
                                             height: formatTrack.height
                                             radius: Math.max(6, formatLane.radius - root.laneInset)
                                             border.width: 0
-                                            expandedVisual: false
-                                            hoverScaleDelta: 0.05
-                                            hoverXScaleDelta: 0
-                                            pressScaleDelta: 0.03
-                                            pressXScaleDelta: 0
+                                            selectedOverridesHover: true
                                             idleColor: "transparent"
                                             hoverColor: "transparent"
                                             selectedColor: "transparent"

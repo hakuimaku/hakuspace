@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Shapes
 import "../../services"
-import "../base" as Base
+import "../motion" as Motion
 
-Base.HButton {
+Motion.MorphButton {
     id: returnButton
     objectName: "hakumenu-return-button"
+    foregroundColor: Theme.fg
     // Animate only while the owning presentation accepts interaction.
     required property bool panelOpen
     required property bool reducedMotion

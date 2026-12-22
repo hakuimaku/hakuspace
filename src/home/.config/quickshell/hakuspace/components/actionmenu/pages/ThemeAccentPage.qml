@@ -5,6 +5,7 @@ import Quickshell.Io
 import "../../../services"
 import "../../../config/UiCatalog.js" as UiCatalog
 import ".." as ActionMenu
+import "../../ui" as UI
 
 ActionMenu.ActionMenuPage {
     id: root
@@ -147,13 +148,12 @@ ActionMenu.ActionMenuPage {
         spacing: Theme.spaceMd
 
         // Error message banner
-        Text {
+        UI.Banner {
             visible: root.errorMessage.length > 0
-            text: root.errorMessage
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSize
-            color: Theme.danger
-            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            tone: "danger"
+            variant: "inline"
+            message: root.errorMessage
         }
 
         // Custom Hex input row
@@ -257,7 +257,7 @@ ActionMenu.ActionMenuPage {
                 z: 0
             }
 
-            ScrollBar.vertical: ActionMenu.ActionMenuScrollBar {
+            ScrollBar.vertical: UI.ScrollBar {
                 id: vbar
             }
 

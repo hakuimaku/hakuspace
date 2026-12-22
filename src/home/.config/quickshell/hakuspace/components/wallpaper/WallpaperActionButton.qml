@@ -1,19 +1,21 @@
 import QtQuick
 import "../../services"
-import "../settings" as Settings
+import "../ui" as UI
 
 // A file-backed type remains stable across Quickshell configuration reloads.
-Settings.SettingsActionButton {
+UI.Button {
     id: root
-    activeFocusOnTab: true
-    focused: activeFocus
-    fontSize: Theme.fontSize - 1
+    fontSize: Theme.fontSm
     // Expand the background independently so the label and hitbox remain stable.
     expandedVisual: true
     border.width: 0
     idleColor: Theme.hoverMuted
     hoverColor: idleColor
-    hoverForegroundColor: foregroundColor
+    pressedColor: selected ? Qt.darker(selectedColor, 1.08) : Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.18))
+    focusColor: selected ? selectedColor : hoverColor
+    hoverForegroundColor: selected ? selectedForegroundColor : foregroundColor
+    pressedForegroundColor: hoverForegroundColor
+    focusForegroundColor: hoverForegroundColor
     selectedOverridesHover: true
     hoverXScaleDelta: 0.08
     pressXScaleDelta: 0.13
@@ -28,6 +30,4 @@ Settings.SettingsActionButton {
             easing.bezierCurve: transitionCurve
         }
     }
-    Keys.onReturnPressed: clicked()
-    Keys.onSpacePressed: clicked()
 }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import "../../services"
 import "../motion" as Motion
+import "../ui" as UI
 import "ConfigTreeModel.js" as TreeModel
 
 Item {
@@ -11,7 +12,7 @@ Item {
     property bool buttonsView: false
     // Handle layer shortcuts before the compact selector performs type-ahead.
     property Item shortcutTarget: null
-    readonly property bool popupOpen: compactFiles.popup.visible
+    readonly property bool popupOpen: compactFiles.popupOpen
     signal fileSelected(string fileId)
     SettingsSegmentedToggle {
         id: viewTabs
@@ -25,39 +26,27 @@ Item {
         hint: "Choose how configuration files are displayed."
         onToggled: value => root.buttonsView = value
     }
-    ComboBox {
+    UI.Dropdown {
         id: compactFiles
-        readonly property bool settingsNavSelected: currentIndex >= 0
+        readonly property bool settingsNavSelected: ConfigEditorStore.selectedFileId.length > 0
         property bool settingsNavItem: true
         property string settingsNavRole: "selector"
-        Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
+        shortcutTarget: root.shortcutTarget
         x: viewTabs.x + viewTabs.width + 8
         y: 4
         width: Math.max(0, parent.width - x - 4)
         height: 36
         visible: root.compact
-        enabled: count > 0
-        model: ConfigEditorStore.files
-        textRole: "id"
-        currentIndex: ConfigEditorStore.files.findIndex(file => file.id === ConfigEditorStore.selectedFileId)
-        displayText: ConfigEditorStore.selectedFileId ? (root.buttonsView ? TreeModel.title(ConfigEditorStore.selectedFileId) : ConfigEditorStore.selectedFileId) : "Select a config file"
-        delegate: ItemDelegate {
-            required property var modelData
-            required property int index
-            width: compactFiles.width
-            text: root.buttonsView ? TreeModel.title(modelData.id) : modelData.id
-            font.family: Theme.fontFamily
-            highlighted: index === compactFiles.highlightedIndex
-        }
-        font.family: Theme.fontFamily
-        palette.button: Theme.surface
-        palette.buttonText: Theme.fg
-        palette.base: Theme.surface
-        palette.text: Theme.fg
-        palette.highlight: Theme.accent
-        palette.highlightedText: Theme.onAccentColor
+        enabled: ConfigEditorStore.files.length > 0
+        compact: true
+        options: ConfigEditorStore.files.map(file => ({
+            value: file.id,
+            label: root.buttonsView ? TreeModel.title(file.id) : file.id
+        }))
+        value: ConfigEditorStore.selectedFileId
+        placeholder: "Select a config file"
         Accessible.name: "Configuration files"
-        onActivated: index => root.fileSelected(ConfigEditorStore.files[index].id)
+        onChosen: value => root.fileSelected(String(value))
     }
     Column {
         anchors.fill: parent

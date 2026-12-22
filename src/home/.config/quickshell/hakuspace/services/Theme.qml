@@ -116,6 +116,42 @@ QtObject {
     readonly property color dangerFill: isLight ? Design.dangerFillLight : Design.dangerFillDark
     readonly property color warning: isLight ? Design.warningLight : Design.warningDark
     readonly property color success: isLight ? Design.successLight : Design.successDark
+    readonly property color info: isLight ? Design.infoLight : Design.infoDark
+    readonly property color infoBg: Qt.tint(surface, Qt.alpha(info, isLight ? Design.statusBgLightOpacity : Design.statusBgDarkOpacity))
+    readonly property color warningBg: Qt.tint(surface, Qt.alpha(warning, isLight ? Design.statusBgLightOpacity : Design.statusBgDarkOpacity))
+    readonly property color dangerBg: Qt.tint(surface, Qt.alpha(danger, isLight ? Design.statusBgLightOpacity : Design.statusBgDarkOpacity))
+    readonly property color successBg: Qt.tint(surface, Qt.alpha(success, isLight ? Design.statusBgLightOpacity : Design.statusBgDarkOpacity))
+    readonly property color onDangerColor: isLight ? Design.dangerOnFillLight : Design.dangerOnFillDark
+    readonly property color onWarningColor: isLight ? Design.warningOnFillLight : Design.warningOnFillDark
+    readonly property color onSuccessColor: isLight ? Design.successOnFillLight : Design.successOnFillDark
+    readonly property color onInfoColor: isLight ? Design.infoOnFillLight : Design.infoOnFillDark
+
+    // Semantic surface tiers and hairline borders derived from active polarity.
+    readonly property color surfaceQuiet: Qt.tint(surface, Qt.alpha(overlayInk, Design.surfaceQuietOpacity))
+    readonly property color surfaceControl: Qt.tint(surface, Qt.alpha(overlayInk, Design.surfaceControlOpacity))
+    readonly property color surfaceControlHover: Qt.tint(surface, Qt.alpha(overlayInk, Design.surfaceControlHoverOpacity))
+    readonly property color surfaceCard: Qt.tint(surface, Qt.alpha(hoverMuted, Design.surfaceCardOpacity))
+    readonly property color surfaceCardHighlight: Qt.tint(surface, Qt.alpha(hoverMuted, Design.surfaceCardHighlightOpacity))
+    readonly property color surfaceElevated: surface
+    readonly property int borderWidthHairline: Design.borderWidthHairline
+    readonly property color borderSubtle: Qt.alpha(overlayInk, isLight ? Design.borderSubtleLightOpacity : Design.borderSubtleDarkOpacity)
+    readonly property color borderFocus: accent
+
+    // Shared typography and icon scale.
+    readonly property int fontXs: Math.max(10, fontSize - 3)
+    readonly property int fontSm: Math.max(11, fontSize - 1)
+    readonly property int fontMd: fontSize
+    readonly property int fontLg: fontSize + 2
+    readonly property int fontTitle: fontSize + 4
+    readonly property int iconSm: fontSize
+    readonly property int iconMd: fontSize + 4
+    readonly property int iconLg: fontSize + 8
+
+    // Shared interaction defaults for UI Kit controls.
+    readonly property int compactControlHeight: Design.compactControlHeight
+    readonly property real controlHoverScaleDelta: Design.controlHoverScaleDelta
+    readonly property real controlPressScaleDelta: Design.controlPressScaleDelta
+    readonly property real disabledOpacity: Design.disabledOpacity
     // Shared timing and foreground for the shell-mode wipe.
     readonly property color shellTransitionBlack: Design.shellTransitionBlack
     readonly property int shellTransitionAccentDuration: Motion.shellTransitionAccentDuration
@@ -129,6 +165,9 @@ QtObject {
     readonly property int largeRadius: Math.round(radius * Design.largeRadiusFactor)
     readonly property int hugRadius: Math.round(radius * Design.hugRadiusFactor)
     readonly property int giantRadius: Math.round(radius * Design.giantRadiusFactor)
+    readonly property int radiusSm: Math.max(4, Math.round(radius * 0.65))
+    readonly property int radiusMd: radius
+    readonly property int radiusLg: largeRadius
     property int borderWidth: Design.defaultBorderWidth
     property int gap: Design.defaultGap
     property int pad: Design.defaultPad

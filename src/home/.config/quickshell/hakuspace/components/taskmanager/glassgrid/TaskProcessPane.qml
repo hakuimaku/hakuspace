@@ -3,7 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import "../../../services"
-import "../../sidebar" as Sidebar
 import "../../motion" as HMotion
 import "../TaskManagerLogic.js" as Logic
 import "TaskManagerMotion.js" as Motion
@@ -670,7 +669,7 @@ Rectangle {
             implicitHeight: Math.max(Theme.controlHeight + 6, 42)
             radius: Theme.radius
             border.width: 0
-            color: root.killConfirmActive ? Qt.alpha(Theme.dangerFill, Theme.isLight ? 0.14 : 0.18) : "transparent"
+            color: root.killConfirmActive ? Theme.dangerBg : "transparent"
             clip: true
 
             Behavior on color {
@@ -741,7 +740,7 @@ Rectangle {
                                 model: root.killConfirmActive
                                     ? ["Cancel", "Confirm kill"]
                                     : ["Details", ((root.pinnedKeys || []).includes(root.selectedKey) ? "Unpin" : "Pin"), "Terminate", "Force kill"]
-                                Sidebar.SidebarMorphButton {
+                                HMotion.MorphButton {
                                     required property string modelData
                                     readonly property bool isDangerConfirm: modelData === "Confirm kill"
                                     readonly property bool isPinAction: modelData === "Pin" || modelData === "Unpin"
@@ -764,6 +763,10 @@ Rectangle {
                                         : (isPinAction && (root.pinnedKeys || []).includes(root.selectedKey) ? Theme.accent : Theme.fg)
                                     hoverColor: isDangerConfirm ? Theme.dangerFill : Theme.hoverMuted
                                     hoverForegroundColor: isDangerConfirm ? Theme.onAccentColor : Theme.accent
+                                    pressedColor: isDangerConfirm
+                                        ? Qt.darker(Theme.dangerFill, 1.16)
+                                        : Qt.darker(Theme.accent, 1.16)
+                                    pressedForegroundColor: Theme.onAccentColor
                                     focusColor: isDangerConfirm ? Theme.dangerFill : Theme.hoverMuted
                                     focusForegroundColor: isDangerConfirm ? Theme.onAccentColor : Theme.accent
                                     Accessible.role: Accessible.Button

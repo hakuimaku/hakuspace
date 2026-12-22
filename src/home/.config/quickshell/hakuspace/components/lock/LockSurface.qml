@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import "../../services"
-import "../base" as Base
+import "../ui" as UI
 import "LockMotion.js" as LM
 
 Item {
@@ -242,7 +242,8 @@ Item {
     }
 
     // Keep the sleep action inside the secure surface and the existing lock fade.
-    Base.HButton {
+    UI.Button {
+        variant: "tonal"
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: Theme.pad * 2
@@ -256,10 +257,6 @@ Item {
         focused: activeFocus
         Accessible.role: Accessible.Button
         Accessible.name: "Suspend"
-        Accessible.onPressAction: root.suspendSession()
-        Keys.onSpacePressed: event => { root.suspendSession(); event.accepted = true }
-        Keys.onReturnPressed: event => { root.suspendSession(); event.accepted = true }
-        Keys.onEnterPressed: event => { root.suspendSession(); event.accepted = true }
         onClicked: root.suspendSession()
     }
 

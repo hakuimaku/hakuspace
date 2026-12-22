@@ -12,6 +12,7 @@
 | Settings rows, search metadata and reset descriptors | `SettingsCatalog.js` |
 | Shell preference defaults and schema version | `Defaults.js` |
 | Internal Hikai memory thresholds, warmup, sampling and cooldowns | `Memory.js` |
+| Shared UI controls, variants, and semantic token cheat-sheet | `../components/ui/README.md` |
 | Runtime state, IO, validation and persistence | `../services/` |
 
 `Theme` and `HAnimation` remain the public runtime facades. Components keep

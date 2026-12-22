@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import "../../services"
-import "../base"
+import "../ui" as UI
 
 Item {
     id: root
@@ -35,8 +35,9 @@ Item {
             font.bold: true
             elide: Text.ElideRight
         }
-        HButton {
+        UI.Button {
             id: dndButton
+            variant: "tonal"
             height: Theme.comfortableControlHeight
             width: Theme.fontSize * 5.3
             hoverScaleDelta: 0
@@ -49,12 +50,13 @@ Item {
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
             Accessible.name: "Toggle Do Not Disturb"
-            Keys.onReturnPressed: { root.keyboardInteraction(); NotificationStore.toggleDnd() }
-            Keys.onSpacePressed: { root.keyboardInteraction(); NotificationStore.toggleDnd() }
+            Keys.onReturnPressed: root.keyboardInteraction()
+            Keys.onSpacePressed: root.keyboardInteraction()
             onClicked: NotificationStore.toggleDnd()
         }
-        HButton {
+        UI.Button {
             id: clearButton
+            variant: "accent"
             height: Theme.comfortableControlHeight
             width: Theme.fontSize * 4
             hoverScaleDelta: 0
@@ -63,22 +65,17 @@ Item {
             pressXScaleDelta: 0.08
             hoverFadeAmount: 0.12
             text: "Clear"
-            idleColor: Theme.accent
-            foregroundColor: Theme.onAccentColor
-            hoverColor: Qt.darker(Theme.accent, 1.10)
-            pressedColor: Qt.darker(Theme.accent, 1.18)
-            hoverForegroundColor: Theme.onAccentColor
-            pressedForegroundColor: Theme.onAccentColor
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
             Accessible.name: "Clear all notifications"
             enabled: NotificationStore.count > 0
-            Keys.onReturnPressed: { root.keyboardInteraction(); NotificationStore.clearAll() }
-            Keys.onSpacePressed: { root.keyboardInteraction(); NotificationStore.clearAll() }
+            Keys.onReturnPressed: root.keyboardInteraction()
+            Keys.onSpacePressed: root.keyboardInteraction()
             onClicked: NotificationStore.clearAll()
         }
-        HButton {
+        UI.Button {
             id: closeButton
+            variant: "tonal"
             height: Theme.comfortableControlHeight
             width: Theme.controlHeight
             hoverScaleDelta: 0
@@ -90,8 +87,8 @@ Item {
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
             Accessible.name: "Close Notification Center"
-            Keys.onReturnPressed: { root.keyboardInteraction(); UiState.closeNotifications() }
-            Keys.onSpacePressed: { root.keyboardInteraction(); UiState.closeNotifications() }
+            Keys.onReturnPressed: root.keyboardInteraction()
+            Keys.onSpacePressed: root.keyboardInteraction()
             onClicked: UiState.closeNotifications()
         }
     }
