@@ -31,6 +31,7 @@ SettingsCategoryPage {
         "history.max_context_tokens": "tokens",
         "memory.max_context_tokens": "tokens",
         "safety.max_temperature": "°C",
+        "safety.temperature_warning_seconds": "s",
         "safety.min_available_ram_mb": "MiB"
     })
 
