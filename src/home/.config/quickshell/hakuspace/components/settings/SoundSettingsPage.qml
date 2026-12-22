@@ -24,8 +24,22 @@ Item {
         return null
     }
 
-    Component.onCompleted: DeviceHubService.acquire()
-    Component.onDestruction: DeviceHubService.release()
+    property bool subscribed: false
+    function syncSubscription() {
+        if (visible === subscribed) return
+        subscribed = visible
+        if (subscribed) DeviceHubService.acquire()
+        else DeviceHubService.release()
+    }
+    onVisibleChanged: syncSubscription()
+    Component.onCompleted: syncSubscription()
+    Component.onDestruction: if (subscribed) DeviceHubService.release()
+
+    function nextOutput(stream) {
+        var sinks = DeviceHubService.sinks
+        var index = sinks.findIndex(sink => String(sink.id) === String(stream.sinkId))
+        if (sinks.length > 1) DeviceHubService.moveStreamToSink(stream.id, sinks[(index + 1) % sinks.length].name)
+    }
 
     Column {
         anchors.fill: parent
@@ -82,6 +96,9 @@ Item {
                                     height: 36
                                     text: (sinkRow.modelData.isDefault ? "󰄬 " : "") + sinkRow.modelData.description
                                     fontSize: Math.max(10, Theme.fontSize - 1)
+                                    idleColor: Theme.surfaceSubtle(1.2)
+                                    selectedColor: Theme.accent
+                                    selectedForegroundColor: Theme.onAccentColor
                                     selected: !!sinkRow.modelData.isDefault
                                     onClicked: DeviceHubService.setDefaultSink(sinkRow.modelData.name)
                                 }
@@ -143,6 +160,9 @@ Item {
                                     height: 36
                                     text: (sourceRow.modelData.isDefault ? "󰄬 " : "") + sourceRow.modelData.description
                                     fontSize: Math.max(10, Theme.fontSize - 1)
+                                    idleColor: Theme.surfaceSubtle(1.2)
+                                    selectedColor: Theme.accent
+                                    selectedForegroundColor: Theme.onAccentColor
                                     selected: !!sourceRow.modelData.isDefault
                                     onClicked: DeviceHubService.setDefaultSource(sourceRow.modelData.name)
                                 }
@@ -181,7 +201,15 @@ Item {
                 SettingsSectionCard {
                     width: body.width
                     title: "Applications"
-                    visible: DeviceHubService.streams.length > 0
+                    Text {
+                        visible: DeviceHubService.streams.length === 0
+                        width: parent.width
+                        text: DeviceHubService.error || "No active audio streams"
+                        color: Theme.fgDescription
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize - 1
+                        wrapMode: Text.Wrap
+                    }
                     Repeater {
                         model: DeviceHubService.streams
                         delegate: Column {
@@ -241,6 +269,14 @@ Item {
                                 value: streamRow.modelData.volumePercent || 0
                                 onPressedChanged: if (pressed) DeviceHubService.beginDrag(); else DeviceHubService.endDrag()
                                 onMoved: DeviceHubService.setStreamVolume(streamRow.modelData.id, value)
+                            }
+                            SettingsActionButton {
+                                width: Math.min(parent.width, implicitWidth)
+                                height: Theme.controlHeight
+                                text: "󰕾 " + (streamRow.modelData.sinkName || "Output")
+                                tooltip: "Switch output"
+                                enabled: DeviceHubService.sinks.length > 1 && !DeviceHubService.actionBusy
+                                onClicked: root.nextOutput(streamRow.modelData)
                             }
                         }
                     }

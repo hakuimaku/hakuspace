@@ -1,12 +1,12 @@
 .pragma library
 
 // Presentation metadata leaves persistence and validation with the existing stores.
-var categories = ["Wi-Fi", "Bluetooth", "Sound", "Display", "Power & Session", "Look", "Ecosystem", "Wallpaper", "Shell", "WM", "Capture", "Agent", "Advanced", "About"]
+var categories = ["Wi-Fi", "Bluetooth", "Sound", "Display", "Power & Session", "Look", "Ecosystem", "Wallpaper", "Shell", "WM", "Capture", "Shortcuts", "Agent", "Advanced", "About"]
 var categoryGroups = [
     {label: "Connectivity", items: ["Wi-Fi", "Bluetooth"]},
     {label: "System", items: ["Sound", "Display", "Power & Session"]},
     {label: "Personalization", items: ["Look", "Ecosystem", "Wallpaper", "Shell", "WM"]},
-    {label: "Tools", items: ["Capture", "Agent", "Advanced", "About"]}
+    {label: "Tools", items: ["Capture", "Shortcuts", "Agent", "Advanced", "About"]}
 ]
 var general = [
     {key: "family", id: "font-family", store: "theme", category: "General", label: "Font family", summary: "Choose a monospace font for HakuSpace.", control: "choice", restartPolicy: "live", synonyms: "typeface typography"},
@@ -160,7 +160,7 @@ function breadcrumb(item) { return [item.category, item.group, item.label].filte
 function search(query) {
     if (!query.trim()) return []
     var words = query.trim().toLowerCase().split(/\s+/)
-    return descriptors.filter(function(item) {
+    return descriptors.concat([{id: "shortcuts-viewer", category: "Shortcuts", group: "Tools", label: "Shortcuts", summary: "Keyboard bindings", key: "shortcuts", keywords: ["keyboard", "keybindings", "hotkeys", "hyprland", "niri", "mango"]}]).filter(function(item) {
         var text = [breadcrumb(item), item.summary, item.synonyms || "", item.key, item.keywords.join(" ")].join(" ").toLowerCase()
         return words.every(function(word) { return text.indexOf(word) >= 0 })
     })

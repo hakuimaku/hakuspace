@@ -623,6 +623,7 @@ PanelWindow {
                 : root.selectedCategory === "Wi-Fi" ? wifiLoader.item
                 : root.selectedCategory === "Bluetooth" ? bluetoothLoader.item
                 : root.selectedCategory === "Sound" ? soundLoader.item
+                : root.selectedCategory === "Shortcuts" ? shortcutsLoader.item
                 : root.selectedCategory === "Display" ? displayLoader.item
                 : root.selectedCategory === "Shell" ? shellPage : root.selectedCategory === "Wallpaper" ? wallpaperPage
                 : root.selectedCategory === "Advanced" ? configPage : infoPage) || emptyPage
@@ -690,6 +691,18 @@ PanelWindow {
                         anchors.fill: parent
                         active: root.selectedCategory === "Sound"
                         sourceComponent: SettingsPages.SoundSettingsPage {
+                            highlightedId: root.highlightedId
+                            shortcutTarget: shortcutKeys
+                        }
+                    }
+                    Loader {
+                        id: shortcutsLoader
+                        property bool visited: false
+                        anchors.fill: parent
+                        active: visited || root.selectedCategory === "Shortcuts"
+                        visible: root.selectedCategory === "Shortcuts"
+                        onLoaded: Qt.callLater(function() { shortcutsLoader.visited = true })
+                        sourceComponent: SettingsPages.ShortcutsSettingsPage {
                             highlightedId: root.highlightedId
                             shortcutTarget: shortcutKeys
                         }

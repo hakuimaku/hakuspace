@@ -78,7 +78,7 @@ Rectangle {
                                 anchors { left: parent.left; leftMargin: Theme.spaceLg; verticalCenter: parent.verticalCenter }
                                 width: 24
                                 horizontalAlignment: Text.AlignHCenter
-                                text: ({"Wi-Fi": "󰖩", Bluetooth: "󰂯", Sound: "󰕾", Display: "󰍹", Look: "󰏘", Ecosystem: "󰔎", Shell: "󰆍", WM: "", Agent: "󱁷", Wallpaper: "󰸉", "Power & Session": "󰐥", Capture: "󰄀", Advanced: "󰒓", About: "󰋽"})[categoryButton.modelData]
+                                text: ({"Wi-Fi": "󰖩", Bluetooth: "󰂯", Sound: "󰕾", Display: "󰍹", Look: "󰏘", Ecosystem: "󰔎", Shell: "󰆍", WM: "", Agent: "󱁷", Wallpaper: "󰸉", "Power & Session": "󰐥", Capture: "󰄀", Shortcuts: "󰌌", Advanced: "󰒓", About: "󰋽"})[categoryButton.modelData]
                                 color: categoryButton.foreground
                                 font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize + 7
                             }
