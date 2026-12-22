@@ -13,6 +13,10 @@ Rectangle {
     property bool clearOnEscape: false
     property bool compact: false
     property bool pill: false
+    property bool bordered: false
+    property int borderWidth: Theme.controlBorderWidth
+    property color borderColor: Theme.borderSubtle
+    property color focusBorderColor: Theme.borderFocus
     property alias readOnly: input.readOnly
     property alias echoMode: input.echoMode
     property alias validator: input.validator
@@ -36,8 +40,8 @@ Rectangle {
     height: implicitHeight
     radius: pill ? height / 2 : Theme.radiusMd
     color: Theme.surfaceControl
-    border.width: input.activeFocus ? Theme.borderWidthHairline : 0
-    border.color: Theme.borderFocus
+    border.width: (bordered || input.activeFocus) ? borderWidth : 0
+    border.color: input.activeFocus ? focusBorderColor : borderColor
     opacity: enabled ? 1 : Theme.disabledOpacity
 
     Text {
@@ -51,7 +55,7 @@ Rectangle {
         text: root.leadingIcon
         color: Theme.fgMuted
         font.family: root.leadingIconFontFamily
-        font.pixelSize: Theme.fontLg
+        font.pixelSize: root.compact ? Theme.iconSm : Theme.iconMd
     }
 
     TextInput {

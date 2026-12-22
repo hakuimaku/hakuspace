@@ -1,9 +1,9 @@
 import QtQuick
-import QtQuick.Controls
 import Quickshell.Io
 import Quickshell.Widgets
 import "../../services"
 import "../motion" as Motion
+import "../ui" as UI
 
 FocusScope {
     id: root
@@ -30,7 +30,7 @@ FocusScope {
         if (selectedIndex >= 0 && selectedIndex < filtered.length)
             shortcutChosen(filtered[selectedIndex].path)
     }
-    function forceFocus() { search.forceActiveFocus() }
+    function forceFocus() { search.focusSearch() }
 
     Component.onCompleted: listProc.running = true
     Keys.onUpPressed: event => {
@@ -61,16 +61,20 @@ FocusScope {
         }
     }
 
-    TextField {
+    UI.SearchField {
         id: search
-        ContextMenu.menu: null
         anchors { top: parent.top; left: parent.left; right: parent.right }
-        placeholderText: "Search apps"
-        color: Theme.fg
-        font.family: Theme.fontFamily
+        placeholderText: "Search apps…"
+        accessibleName: "Search apps"
+        shortcutTarget: root
         onTextChanged: root.filterEntries()
-        Keys.priority: Keys.BeforeItem
-        Keys.onEscapePressed: event => { root.backRequested(); event.accepted = true }
+        onAccepted: root.activateCurrent()
+        onNextRequested: {
+            if (root.filtered.length) {
+                root.selectedIndex = Math.min(root.filtered.length - 1, root.selectedIndex + 1)
+                appList.positionViewAtIndex(root.selectedIndex, ListView.Contain)
+            }
+        }
     }
     Text {
         anchors.centerIn: parent

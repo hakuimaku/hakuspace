@@ -20,10 +20,10 @@ Rectangle {
             leftMargin: Theme.spaceMd
             rightMargin: Theme.spaceSm
             topMargin: Theme.spaceMd
-            bottomMargin: Theme.spaceMd
+            bottomMargin: Theme.spaceLg
         }
         contentWidth: width
-        contentHeight: body.implicitHeight + Theme.spaceMd
+        contentHeight: body.implicitHeight + Theme.spaceXl
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         ScrollBar.vertical: Motion.HScrollBar { id: sidebarScrollBar }

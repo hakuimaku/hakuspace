@@ -72,9 +72,9 @@ Column {
                 fontSize: Theme.fontSize + 2
                 enabled: root.enabled && root.value > root.descriptor.min
                 idleColor: "transparent"
-                hoverColor: Theme.surfaceHighlight(1.18)
+                hoverColor: idleColor
                 pressedColor: Theme.surfaceHighlight(1.28)
-                hoverScaleDelta: 0.05
+                hoverScaleDelta: Theme.controlHoverScaleDelta
                 hoverXScaleDelta: 0
                 activeFocusOnTab: true
                 focused: activeFocus
@@ -135,9 +135,9 @@ Column {
                 fontSize: Theme.fontSize + 2
                 enabled: root.enabled && root.value < root.descriptor.max
                 idleColor: "transparent"
-                hoverColor: Theme.surfaceHighlight(1.18)
+                hoverColor: idleColor
                 pressedColor: Theme.surfaceHighlight(1.28)
-                hoverScaleDelta: 0.05
+                hoverScaleDelta: Theme.controlHoverScaleDelta
                 hoverXScaleDelta: 0
                 activeFocusOnTab: true
                 focused: activeFocus

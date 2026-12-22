@@ -9,6 +9,10 @@ Rectangle {
     property var value: undefined
     property bool compact: false
     property bool pill: false
+    property string hoverScale: "normal"
+    property bool bordered: false
+    property int borderWidth: Theme.controlBorderWidth
+    property color borderColor: Theme.borderSubtle
     property Item shortcutTarget: null
 
     signal chosen(var value)
@@ -40,6 +44,8 @@ Rectangle {
     height: implicitHeight
     radius: pill ? height / 2 : Theme.radiusMd
     color: Theme.surfaceQuiet
+    border.width: bordered ? borderWidth : 0
+    border.color: borderColor
     opacity: enabled ? 1 : Theme.disabledOpacity
 
     Item {
@@ -89,8 +95,8 @@ Rectangle {
                     hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
                     pressedForegroundColor: hoverForegroundColor
                     focusForegroundColor: hoverForegroundColor
-                    hoverScaleDelta: 0
-                    pressScaleDelta: 0
+                    hoverScaleDelta: Theme.hoverScaleDelta(root.hoverScale)
+                    pressScaleDelta: Theme.controlPressScaleDelta
                     hoverXScaleDelta: 0
                     activeFocusOnTab: root.enabled
                     focused: activeFocus
@@ -114,7 +120,7 @@ Rectangle {
                             text: segment.modelData.icon
                             color: segment.foreground
                             font.family: Theme.iconFontFamily
-                            font.pixelSize: Theme.iconSm
+                            font.pixelSize: root.compact ? Theme.iconSm : Theme.iconMd
                         }
 
                         Text {

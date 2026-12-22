@@ -13,7 +13,7 @@ Motion.MorphButton {
     property bool showTooltip: true
     property bool useSettingsTooltip: false
     property real horizontalPadding: 12
-    property real iconSize: 20
+    property real iconSize: Theme.iconMd
     readonly property bool wallpaperTooltipTarget: !useSettingsTooltip
     customContent: true
     text: ""

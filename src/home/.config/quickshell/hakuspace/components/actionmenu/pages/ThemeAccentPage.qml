@@ -266,6 +266,8 @@ ActionMenu.ActionMenuPage {
                 z: 1
                 width: accentList.width - vbar.reservedGutter
                 icon: modelData.icon
+                iconColor: modelData.isPicker ? "transparent"
+                    : (selected && modelData.hex.toLowerCase() === "#ffffff" && !Theme.isLight ? "transparent" : modelData.hex)
                 label: modelData.label
                 secondaryText: modelData.secondary
                 selected: root.selectedIndex === index

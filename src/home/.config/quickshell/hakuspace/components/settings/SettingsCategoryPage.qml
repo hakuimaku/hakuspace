@@ -80,8 +80,10 @@ Item {
             }
         Flickable {
             id: scroll
-            width: parent.width - (contents.visible ? contents.width + Theme.spaceMd : 0); height: parent.height
-            contentWidth: width; contentHeight: body.implicitHeight + Theme.spaceLg
+            width: parent.width - (contents.visible ? contents.width + Theme.spaceMd : 0)
+            height: Math.max(0, parent.height - Theme.spaceMd)
+            contentWidth: width
+            contentHeight: body.implicitHeight + Theme.spaceXl
             clip: true; boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: Motion.HScrollBar {}
             Column {

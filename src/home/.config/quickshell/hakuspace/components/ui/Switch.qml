@@ -8,6 +8,10 @@ Item {
     property string text: ""
     property bool checked: false
     property bool playSound: true
+    property string hoverScale: "normal"
+    property int borderWidth: Theme.controlBorderWidth
+    property color borderColor: Theme.borderSubtle
+    property color focusBorderColor: Theme.borderFocus
     property Item shortcutTarget: null
     readonly property alias controlItem: control
 
@@ -53,8 +57,17 @@ Item {
             radius: 13
             opacity: root.enabled ? 1 : Theme.disabledOpacity
             color: control.checked ? Theme.accent : Theme.hoverMuted
-            border.width: control.activeFocus ? 2 : 0
-            border.color: control.activeFocus ? Theme.fg : Theme.borderSubtle
+            border.width: control.activeFocus ? root.borderWidth : 0
+            border.color: control.activeFocus ? root.focusBorderColor : root.borderColor
+            scale: control.hovered && root.enabled ? (1 + Theme.hoverScaleDelta(root.hoverScale)) : 1.0
+
+            Behavior on scale {
+                NumberAnimation {
+                    duration: control.hovered ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: control.hovered ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
+                }
+            }
 
             Rectangle {
                 x: control.checked ? parent.width - width - 4 : 4

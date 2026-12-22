@@ -9,6 +9,8 @@ Rectangle {
     property string subtitle: ""
     property bool highlighted: false
     property bool bordered: false
+    property int borderWidth: Theme.controlBorderWidth
+    property color borderColor: highlighted ? Theme.borderFocus : Theme.borderSubtle
     property int padding: Theme.cardPadding
     property int contentSpacing: Theme.spaceMd
 
@@ -16,8 +18,8 @@ Rectangle {
 
     radius: Theme.radiusMd
     color: highlighted ? Theme.surfaceCardHighlight : Theme.surfaceCard
-    border.width: bordered ? Theme.borderWidthHairline : 0
-    border.color: highlighted ? Theme.borderFocus : Theme.borderSubtle
+    border.width: bordered ? borderWidth : 0
+    border.color: borderColor
     implicitHeight: outerCol.implicitHeight + padding * 2
 
     Behavior on color {
@@ -30,7 +32,7 @@ Rectangle {
         id: outerCol
         anchors.fill: parent
         anchors.margins: root.padding
-        spacing: Theme.spaceSm
+        spacing: (root.title.length > 0 || root.subtitle.length > 0) ? Theme.spaceMd : 0
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -62,7 +64,6 @@ Rectangle {
         ColumnLayout {
             id: bodyCol
             Layout.fillWidth: true
-            visible: visibleChildren.length > 0
             spacing: root.contentSpacing
         }
     }

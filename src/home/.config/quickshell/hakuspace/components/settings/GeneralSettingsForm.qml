@@ -71,7 +71,7 @@ Column {
                 anchors.margins: -Theme.spaceSm
                 radius: Theme.radius
                 color: Theme.hoverMuted
-                border.width: 1
+                border.width: Theme.controlBorderWidth
                 border.color: Theme.accent
             }
             Item {

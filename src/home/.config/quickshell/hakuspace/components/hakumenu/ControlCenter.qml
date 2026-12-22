@@ -67,8 +67,8 @@ FocusScope {
         radius: Theme.radius
         idleColor: Theme.hoverMuted
         foregroundColor: Theme.accent
-        hoverColor: Theme.accent
-        hoverForegroundColor: Theme.onAccentColor
+        hoverColor: selected ? selectedColor : idleColor
+        hoverForegroundColor: selected ? selectedForegroundColor : foregroundColor
         pressedColor: Qt.darker(Theme.accent, 1.16)
         pressedForegroundColor: Theme.onAccentColor
         selectedColor: Theme.accent
@@ -76,8 +76,8 @@ FocusScope {
         focusColor: Theme.accent
         focusForegroundColor: Theme.onAccentColor
         border.width: 0
-        hoverScaleDelta: 0.04
-        pressScaleDelta: 0.05
+        hoverScaleDelta: Theme.controlHoverScaleDelta
+        pressScaleDelta: Theme.controlPressScaleDelta
         activeFocusOnTab: false
         focused: false
         interactive: !root.powerMenuOpen
@@ -433,8 +433,8 @@ FocusScope {
                     radius: Theme.radius
                     idleColor: Theme.hoverMuted
                     foregroundColor: Theme.accent
-                    hoverColor: Theme.accent
-                    hoverForegroundColor: Theme.onAccentColor
+                    hoverColor: selected ? selectedColor : idleColor
+                    hoverForegroundColor: selected ? selectedForegroundColor : foregroundColor
                     pressedColor: Qt.darker(Theme.accent, 1.16)
                     pressedForegroundColor: Theme.onAccentColor
                     selectedColor: Theme.accent
@@ -444,8 +444,8 @@ FocusScope {
                     focusColor: Theme.accent
                     focusForegroundColor: Theme.onAccentColor
                     border.width: 0
-                    hoverScaleDelta: 0.03
-                    pressScaleDelta: 0.05
+                    hoverScaleDelta: Theme.controlHoverScaleDelta
+                    pressScaleDelta: Theme.controlPressScaleDelta
                     activeFocusOnTab: false
                     Accessible.name: "Power"
                     onHoveredChanged: {
@@ -631,8 +631,8 @@ FocusScope {
                 focusForegroundColor: selectedForegroundColor
                 selectedForegroundColor: modelData.danger ? "#ffffff" : Theme.onAccentColor
                 border.width: 0
-                hoverScaleDelta: 0.01
-                pressScaleDelta: 0.05
+                hoverScaleDelta: Theme.controlHoverScaleDelta
+                pressScaleDelta: Theme.controlPressScaleDelta
                 activeFocusOnTab: false
                 onHoveredChanged: if (hovered) powerList.currentIndex = index
                 onClicked: root.triggerPowerIndex(index)

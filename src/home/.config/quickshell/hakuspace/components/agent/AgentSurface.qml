@@ -1822,6 +1822,7 @@ FocusScope {
             Editor {
                 id: promptInput
                 objectName: "agentPrompt"
+                placeholderText: "Message Tensey…"
                 Accessible.name: "Message Tensey"
                 font.pixelSize: root.chatFontSize
                 background: null

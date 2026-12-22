@@ -13,7 +13,7 @@ Column {
         UI.Button {
             required property var modelData
             width: root.width
-            height: Math.max(40, (root.height - root.spacing * 4) / 5)
+            height: Theme.comfortableControlHeight
             fontSize: Theme.fontMd
             text: modelData.label
             selected: ImageEditor.tool === modelData.tool

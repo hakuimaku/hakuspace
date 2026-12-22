@@ -42,6 +42,8 @@ Rectangle {
     property real hoverXScaleDelta: 0.0
     property real pressXScaleDelta: 0.0
     property bool expandedVisual: false
+    property int expandedBorderWidth: 0
+    property color expandedBorderColor: "transparent"
     property real hoverFadeAmount: 0.0
     readonly property real horizontalScale: 1
         + motion.hoverProgress * (hoverScaleOnly ? 0 : hoverXScaleDelta)
@@ -116,6 +118,8 @@ Rectangle {
         height: root.height
         radius: root.radius
         color: root.targetBackground
+        border.width: root.expandedBorderWidth
+        border.color: root.expandedBorderColor
         opacity: Math.max(0, Math.min(1,
             root.hoverScaleOnly ? 1 : 1 - root.hoverFadeAmount + motion.hoverProgress * root.hoverFadeAmount))
 

@@ -16,6 +16,10 @@ Rectangle {
     property bool dismissible: false
     property bool clickable: false
     property bool reducedMotion: false
+    property string hoverScale: "normal"
+    property bool bordered: false
+    property int borderWidth: Theme.controlBorderWidth
+    property color borderColor: Qt.alpha(toneColor, 0.30)
 
     default property alias extraContent: extraSlot.data
 
@@ -32,9 +36,6 @@ Rectangle {
         : tone === "warning" ? Theme.warning
         : tone === "success" ? Theme.success
         : Theme.info
-
-    readonly property color emphasizedHoverFill: tone === "danger" ? Theme.danger
-        : Qt.lighter(emphasizedFill, 1.08)
 
     readonly property color softBg: tone === "danger" ? Theme.dangerBg
         : tone === "warning" ? Theme.warningBg
@@ -59,11 +60,19 @@ Rectangle {
         : ""
 
     radius: Theme.radiusMd
-    color: emphasized
-        ? ((clickable && bannerHit.containsMouse) ? emphasizedHoverFill : emphasizedFill)
-        : softBg
-    border.width: emphasized ? 0 : Theme.borderWidthHairline
-    border.color: Qt.alpha(toneColor, 0.25)
+    color: emphasized ? emphasizedFill : softBg
+    border.width: bordered ? borderWidth : 0
+    border.color: borderColor
+    scale: (clickable && !reducedMotion && bannerHit.containsMouse) ? (1 + Theme.hoverScaleDelta(hoverScale)) : 1.0
+
+    Behavior on scale {
+        enabled: !root.reducedMotion
+        NumberAnimation {
+            duration: bannerHit.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: bannerHit.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
+        }
+    }
 
     implicitHeight: variant === "card"
         ? (cardCol.implicitHeight + Theme.cardPadding * 2)
@@ -107,7 +116,7 @@ Rectangle {
             visible: root.showIcon && root.resolvedIcon.length > 0
             text: root.resolvedIcon
             font.family: Theme.iconFontFamily
-            font.pixelSize: Theme.fontSm
+            font.pixelSize: Theme.iconSm
             color: root.iconColor
             Layout.alignment: Qt.AlignVCenter
         }
@@ -134,7 +143,7 @@ Rectangle {
             fontWeight: Font.DemiBold
             reducedMotion: root.reducedMotion
             idleColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.16) : "transparent"
-            hoverColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.28) : "transparent"
+            hoverColor: idleColor
             pressedColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.38) : Qt.alpha(root.toneColor, 0.18)
             foregroundColor: root.emphasized ? root.toneTextColor : root.toneColor
             hoverForegroundColor: foregroundColor
@@ -175,7 +184,7 @@ Rectangle {
                 visible: root.showIcon && root.resolvedIcon.length > 0
                 text: root.resolvedIcon
                 font.family: Theme.iconFontFamily
-                font.pixelSize: Theme.iconMd
+                font.pixelSize: Theme.iconLg
                 font.weight: Font.Bold
                 color: root.iconColor
                 Layout.alignment: Qt.AlignVCenter
@@ -203,7 +212,7 @@ Rectangle {
                 fontWeight: Font.Bold
                 reducedMotion: root.reducedMotion
                 idleColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.16) : Qt.alpha(root.toneColor, 0.12)
-                hoverColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.28) : Qt.alpha(root.toneColor, 0.20)
+                hoverColor: idleColor
                 pressedColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.38) : Qt.alpha(root.toneColor, 0.28)
                 foregroundColor: root.emphasized ? root.toneTextColor : root.toneColor
                 hoverForegroundColor: foregroundColor

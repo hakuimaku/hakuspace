@@ -246,7 +246,7 @@ FocusScope {
                 hoverForegroundColor: Theme.fg
                 pressedForegroundColor: Theme.fg
                 selectedForegroundColor: Theme.onAccentColor
-                hoverScaleDelta: 0.05
+                hoverScaleDelta: Theme.controlHoverScaleDelta
                 hoverXScaleDelta: 0
                 pressScaleDelta: 0.018
                 activeFocusOnTab: true
@@ -283,7 +283,7 @@ FocusScope {
                 height: leftColumnHost.pillHeight
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                text: "--- Performance ---"
+                text: "Performance"
                 color: Theme.fgMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
@@ -514,6 +514,8 @@ FocusScope {
                         metricId: modelData
                         snapshot: root.snapshot
                         inOverlay: false
+                        selectable: true
+                        selected: root.carouselIds[root.committedIndex] === modelData
                         hovered: leftDragArea.hoveredSlot === slotIdx && !leftDragArea.dragging
                         pressed: leftDragArea.pressedSlot === slotIdx && !leftDragArea.dragging
                         reducedMotion: root.reducedMotion

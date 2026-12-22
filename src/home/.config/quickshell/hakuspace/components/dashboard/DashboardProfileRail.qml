@@ -73,7 +73,7 @@ Item {
         height: 36
         variant: "pill"
         icon: "󰐃"
-        iconSize: 18
+        iconSize: Theme.iconSm
         selected: root.pinned
         selectedOverridesHover: true
         idleColor: Theme.surfaceSubtle(1.25)

@@ -72,10 +72,23 @@ Column {
             }
         }
     }
-    Text {
-        width: parent.width; visible: ImageEditor.mode === "file"
-        text: "JPEG / WebP quality: " + ImageEditor.encodeQuality
-        color: Theme.fg; font.pixelSize: Theme.fontSize; wrapMode: Text.Wrap
+    Item {
+        width: parent.width
+        height: qualityLabel.implicitHeight
+        visible: ImageEditor.mode === "file"
+        Text {
+            id: qualityLabel
+            anchors.left: parent.left
+            text: "Quality"
+            color: Theme.fg
+            font.pixelSize: Theme.fontSize
+        }
+        Text {
+            anchors.right: parent.right
+            text: ImageEditor.encodeQuality + "%"
+            color: Theme.fgDescription
+            font.pixelSize: Theme.fontSize
+        }
     }
     UI.Slider {
         visible: ImageEditor.mode === "file"

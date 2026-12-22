@@ -553,8 +553,8 @@ Rectangle {
                 objectName: "taskManagerProcesses"
                 readonly property int rowScaleInset: Math.max(18, Math.ceil(width * 0.028))
                 anchors.fill: parent
-                topMargin: 3
-                bottomMargin: 3
+                topMargin: Theme.spaceXs
+                bottomMargin: Theme.spaceSm
                 model: processModel
                 clip: true
                 focus: true
@@ -746,10 +746,10 @@ Rectangle {
                                     readonly property bool isPinAction: modelData === "Pin" || modelData === "Unpin"
                                     width: Math.max(68, Math.round(Theme.fontSize * (isDangerConfirm ? 7.8 : (isPinAction ? 5.2 : 6.6))))
                                     height: Math.max(Theme.controlHeight, 36)
-                                    radius: height / 2
+                                    radius: Theme.radiusMd
                                     border.width: 0
-                                    hoverScaleDelta: 0
-                                    pressScaleDelta: 0
+                                    hoverScaleDelta: Theme.controlHoverScaleDelta
+                                    pressScaleDelta: Theme.controlPressScaleDelta
                                     fontSize: Theme.fontSize - 1
                                     text: modelData
                                     enabled: !!root.selectedProcess && !root.actionBusy
@@ -761,14 +761,14 @@ Rectangle {
                                     foregroundColor: isDangerConfirm
                                         ? Theme.danger
                                         : (isPinAction && (root.pinnedKeys || []).includes(root.selectedKey) ? Theme.accent : Theme.fg)
-                                    hoverColor: isDangerConfirm ? Theme.dangerFill : Theme.hoverMuted
-                                    hoverForegroundColor: isDangerConfirm ? Theme.onAccentColor : Theme.accent
+                                    hoverColor: idleColor
+                                    hoverForegroundColor: foregroundColor
                                     pressedColor: isDangerConfirm
                                         ? Qt.darker(Theme.dangerFill, 1.16)
                                         : Qt.darker(Theme.accent, 1.16)
                                     pressedForegroundColor: Theme.onAccentColor
-                                    focusColor: isDangerConfirm ? Theme.dangerFill : Theme.hoverMuted
-                                    focusForegroundColor: isDangerConfirm ? Theme.onAccentColor : Theme.accent
+                                    focusColor: idleColor
+                                    focusForegroundColor: foregroundColor
                                     Accessible.role: Accessible.Button
                                     Accessible.name: modelData
                                     onClicked: {

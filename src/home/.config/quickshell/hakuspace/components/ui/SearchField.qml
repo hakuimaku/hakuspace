@@ -8,7 +8,7 @@ TextField {
     leadingIconFontFamily: Theme.fontFamily
     clearable: true
     clearOnEscape: true
-    pill: true
+    pill: false
     placeholderText: "Search…"
     accessibleName: "Search"
 

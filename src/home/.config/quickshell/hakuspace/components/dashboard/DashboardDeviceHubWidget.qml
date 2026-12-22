@@ -361,7 +361,7 @@ Item {
             height: 32
             variant: "pill"
             icon: "󰑐"
-            iconSize: 18
+            iconSize: Theme.iconSm
             idleColor: Theme.surfaceSubtle(1.25)
             hoverColor: idleColor
             pressedColor: idleColor

@@ -26,7 +26,7 @@ Item {
         visible: root.showAdd
         variant: "ghost"
         icon: ""
-        iconSize: Theme.fontMd
+        iconSize: Theme.iconMd
         hoverColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.12))
         pressedColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.2))
         hoverScaleDelta: Theme.hakuMenuHoverScaleDelta

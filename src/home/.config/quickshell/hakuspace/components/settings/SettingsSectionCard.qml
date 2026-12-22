@@ -11,7 +11,7 @@ Column {
     // Allow the owning page to highlight the active card.
     property bool highlighted: false
     default property alias content: body.data
-    spacing: 10
+    spacing: Theme.spaceMd
 
     data: [Row {
         width: parent.width
@@ -33,7 +33,8 @@ Column {
         Column {
             id: body
             Layout.fillWidth: true
-            spacing: 14
+            Layout.preferredHeight: implicitHeight
+            spacing: Theme.spaceLg
         }
     }
     ]

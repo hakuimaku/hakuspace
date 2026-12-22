@@ -56,7 +56,7 @@ Item {
         }
         UI.Button {
             id: clearButton
-            variant: "accent"
+            variant: "tonal"
             height: Theme.comfortableControlHeight
             width: Theme.fontSize * 4
             hoverScaleDelta: 0
@@ -112,6 +112,7 @@ Item {
             required property var modelData
             record: modelData
             width: list.width
+            cardBackground: Theme.surfaceCard
             accentedBorder: false
             onKeyboardInteraction: root.keyboardInteraction()
         }

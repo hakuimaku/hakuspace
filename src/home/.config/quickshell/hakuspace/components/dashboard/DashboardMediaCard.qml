@@ -13,8 +13,9 @@ Rectangle {
     clip: true
 
     readonly property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
-    readonly property real outerPadding: Math.max(12, Math.min(16, Math.round(Theme.pad * 1.1)))
-    readonly property real artSize: Math.max(84, Math.min(116, root.height - outerPadding * 2))
+    readonly property real outerPadding: Theme.cardPadding
+    readonly property real verticalPadding: 12
+    readonly property real artSize: Math.max(84, Math.min(112, root.height - verticalPadding * 2))
     readonly property bool hasValidArt: Media.artUrl.length > 0 && artImage.status === Image.Ready
 
     property bool active: false
@@ -139,9 +140,9 @@ Rectangle {
         anchors.right: parent.right
         anchors.rightMargin: root.outerPadding
         anchors.top: parent.top
-        anchors.topMargin: root.outerPadding
+        anchors.topMargin: root.verticalPadding
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: root.outerPadding
+        anchors.bottomMargin: root.verticalPadding
         z: 5
 
         // Upper metadata + optional player switcher pill
@@ -194,7 +195,7 @@ Rectangle {
                     height: 24
                     radius: Theme.radius
                     color: Theme.surfaceSubtle(1.25)
-                    scale: (playerPillMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
+                    scale: (playerPillMouse.containsMouse && !root.reducedMotion) ? (1 + Theme.controlHoverScaleDelta) : 1.0
 
                     Behavior on scale {
                         enabled: !root.reducedMotion
@@ -354,7 +355,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 variant: "ghost"
                 icon: "󰒮"
-                iconSize: 20
+                iconSize: Theme.iconMd
                 enabled: Media.available && Media.canGoPrevious
                 disabledOpacity: 0.35
                 disabledForegroundColor: Theme.fgDim
@@ -375,7 +376,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 variant: "pill"
                 icon: Media.playing ? "󰏤" : "󰐊"
-                iconSize: 22
+                iconSize: Theme.iconLg
                 idleColor: Theme.surfaceSubtle(1.25)
                 hoverColor: idleColor
                 pressedColor: idleColor
@@ -400,7 +401,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 variant: "ghost"
                 icon: "󰒭"
-                iconSize: 20
+                iconSize: Theme.iconMd
                 enabled: Media.available && Media.canGoNext
                 disabledOpacity: 0.35
                 disabledForegroundColor: Theme.fgDim

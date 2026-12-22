@@ -13,7 +13,7 @@ Rectangle {
     clip: true
 
     readonly property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
-    readonly property int sidePad: Math.max(12, Math.round(Theme.pad * 1.1))
+    readonly property int sidePad: Math.max(16, Theme.spaceLg)
 
     // Left half: Clock + compact date
     Item {
@@ -137,7 +137,7 @@ Rectangle {
                     height: 36
                     variant: "pill"
                     icon: FocusTimer.running ? "󰏤" : "󰐊"
-                    iconSize: 20
+                    iconSize: Theme.iconMd
                     selected: FocusTimer.running
                     selectedOverridesHover: true
                     idleColor: Theme.surfaceSubtle(1.25)
@@ -163,7 +163,7 @@ Rectangle {
                     height: 32
                     variant: "pill"
                     icon: "󰑐"
-                    iconSize: 18
+                    iconSize: Theme.iconSm
                     idleColor: Theme.surfaceSubtle(1.25)
                     hoverColor: idleColor
                     pressedColor: idleColor
@@ -185,7 +185,7 @@ Rectangle {
             Row {
                 id: adjustRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 6
+                spacing: Theme.spaceSm
 
                 readonly property real btnWidth: Math.max(38, Math.min(54, Math.floor((timerColumn.width - spacing * 3 - 4) / 4)))
 
@@ -209,7 +209,7 @@ Rectangle {
                         color: Theme.surface
                         border.width: 0
                         opacity: canAct ? 1.0 : 0.38
-                        scale: (btnMouse.containsMouse && canAct && !root.reducedMotion) ? 1.05 : 1.0
+                        scale: (btnMouse.containsMouse && canAct && !root.reducedMotion) ? (1 + Theme.controlHoverScaleDelta) : 1.0
 
                         onCanActChanged: if (!canAct) holdRepeatTimer.stop()
 

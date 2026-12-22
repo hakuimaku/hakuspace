@@ -390,7 +390,7 @@ Item {
                             width: 32; height: 32
                             visible: root.deleteRowId !== rowWrap.modelData.id
                             icon: ""
-                            iconSize: Theme.fontMd
+                            iconSize: Theme.iconMd
                             idleColor: Theme.hoverMuted
                             hoverColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.12))
                             pressedColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.2))
@@ -409,7 +409,7 @@ Item {
                             height: 32
                             icon: root.deleteRowId === rowWrap.modelData.id ? "" : "󰆴"
                             text: root.deleteRowId === rowWrap.modelData.id ? "Delete?" : ""
-                            iconSize: Theme.fontMd
+                            iconSize: Theme.iconMd
                             idleColor: Theme.hoverMuted
                             hoverColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.12))
                             pressedColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.2))

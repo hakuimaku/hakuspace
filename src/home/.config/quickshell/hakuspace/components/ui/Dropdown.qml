@@ -16,6 +16,12 @@ Motion.MorphButton {
     property string searchPlaceholder: "Search…"
     property bool opensAbove: false
     property bool compact: false
+    property bool pill: false
+    property string hoverScale: "normal"
+    property bool bordered: false
+    property int borderWidth: Theme.controlBorderWidth
+    property color borderColor: Theme.borderSubtle
+    property color focusBorderColor: Theme.borderFocus
     property bool showTriggerSubtitle: true
     property real popupWidth: width
     property Item popupParent: root
@@ -98,20 +104,20 @@ Motion.MorphButton {
     text: ""
     implicitHeight: compact ? Theme.controlHeight : Theme.comfortableControlHeight
     height: implicitHeight
-    radius: height / 2
+    radius: pill ? height / 2 : Theme.radiusMd
     idleColor: Theme.surfaceControl
-    hoverColor: Theme.surfaceControl
+    hoverColor: idleColor
     pressedColor: Theme.hoverMuted
-    focusColor: Theme.surfaceControl
+    focusColor: idleColor
     foregroundColor: Theme.fg
     hoverForegroundColor: Theme.fg
     pressedForegroundColor: Theme.fg
     focusForegroundColor: Theme.fg
-    hoverScaleDelta: 0
-    pressScaleDelta: 0
+    hoverScaleDelta: Theme.hoverScaleDelta(hoverScale)
+    pressScaleDelta: Theme.controlPressScaleDelta
     hoverXScaleDelta: 0
-    border.width: (activeFocus || menu.visible) ? Theme.borderWidthHairline : 0
-    border.color: Theme.borderFocus
+    border.width: (bordered || activeFocus || menu.visible) ? borderWidth : 0
+    border.color: (activeFocus || menu.visible) ? focusBorderColor : borderColor
 
     activeFocusOnTab: enabled
     focused: activeFocus
@@ -145,7 +151,7 @@ Motion.MorphButton {
             text: root.currentIcon
             color: root.foreground
             font.family: Theme.iconFontFamily
-            font.pixelSize: Theme.fontLg
+            font.pixelSize: Theme.iconMd
         }
 
         Text {
@@ -309,8 +315,8 @@ Motion.MorphButton {
         background: Rectangle {
             color: Theme.surfaceElevated
             radius: Theme.radiusLg
-            border.width: Theme.borderWidthHairline
-            border.color: Theme.borderSubtle
+            border.width: root.borderWidth
+            border.color: root.borderColor
         }
 
         contentItem: Item {
@@ -443,7 +449,7 @@ Motion.MorphButton {
                         y: rowWrap.headerHeight
                         width: parent.width
                         height: root.optionRowHeight
-                        radius: height / 2
+                        radius: root.pill ? height / 2 : Theme.radiusSm
                         customContent: true
                         text: ""
                         selected: choices.currentIndex === rowWrap.index
@@ -485,7 +491,7 @@ Motion.MorphButton {
                                 text: rowWrap.modelData.icon
                                 color: option.foreground
                                 font.family: Theme.iconFontFamily
-                                font.pixelSize: Theme.fontLg
+                                font.pixelSize: Theme.iconMd
                             }
 
                             Text {

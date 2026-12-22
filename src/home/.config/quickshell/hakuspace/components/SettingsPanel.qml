@@ -159,15 +159,15 @@ PanelWindow {
             else if (modifiers === Qt.ControlModifier && [Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right].includes(event.key))
                 focusZone(event.key === Qt.Key_Up ? 0 : event.key === Qt.Key_Left ? 1 : 2)
             else if (modifiers === Qt.NoModifier && handleArrowNavigation(event)) return true
-            else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
-                keyboardFocusPending = true
-                return false
-            }
             else if (modifiers === Qt.ControlModifier && event.key === Qt.Key_Tab)
                 selectDomain(sidebar.categories.indexOf(selectedCategory) + 1)
             else if (modifiers === (Qt.ControlModifier | Qt.ShiftModifier)
                     && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab))
                 selectDomain(sidebar.categories.indexOf(selectedCategory) - 1)
+            else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+                keyboardFocusPending = true
+                return false
+            }
             else if (modifiers === Qt.AltModifier && event.key >= Qt.Key_1 && event.key <= Qt.Key_9 && event.key - Qt.Key_1 < sidebar.categories.length)
                 selectDomain(event.key - Qt.Key_1)
             else if (event.key === Qt.Key_F6 && (modifiers === Qt.NoModifier || modifiers === Qt.ShiftModifier))
@@ -631,20 +631,6 @@ PanelWindow {
             Keys.onEscapePressed: event => { root.handleEscape(); event.accepted = true }
             Keys.onPressed: event => root.handleShortcut(event)
 
-            // A static, faint grid adds texture without input handlers or animation.
-            Item {
-                anchors.fill: parent
-                visible: width >= 760 && height >= 450
-                opacity: 0.025
-                Repeater {
-                    model: Math.floor(interior.height / 28)
-                    Rectangle { required property int index; y: (index + 1) * 28; width: interior.width; height: 1; color: Theme.fg }
-                }
-                Repeater {
-                    model: Math.floor(interior.width / 28)
-                    Rectangle { required property int index; x: (index + 1) * 28; width: 1; height: interior.height; color: Theme.fg }
-                }
-            }
             SettingsPages.SettingsTopBar {
                 id: topbar
                 width: parent.width

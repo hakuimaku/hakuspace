@@ -8,7 +8,7 @@ QtObject {
 
     readonly property string rawUser: Quickshell.env("USER") || Quickshell.env("LOGNAME") || "User"
     property string displayName: rawUser
-    readonly property string subtitle: "--- The Hikaide ---"
+    readonly property string subtitle: "The Hikaide"
 
     Component.onCompleted: {
         // One-shot user display name lookup; no recurring polling.

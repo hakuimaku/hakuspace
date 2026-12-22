@@ -549,7 +549,7 @@ PathView {
                 disabledForegroundColor: Theme.fg
                 disabledOpacity: 1
                 border.width: 0
-                hoverScaleDelta: 0.05
+                hoverScaleDelta: Theme.controlHoverScaleDelta
                 hoverXScaleDelta: 0
                 pressScaleDelta: 0.03
                 pressXScaleDelta: 0
@@ -681,7 +681,7 @@ PathView {
                 disabledForegroundColor: Theme.fg
                 disabledOpacity: 1
                 border.width: 0
-                hoverScaleDelta: 0.05
+                hoverScaleDelta: Theme.controlHoverScaleDelta
                 hoverXScaleDelta: 0
                 pressScaleDelta: 0.03
                 pressXScaleDelta: 0
@@ -760,7 +760,7 @@ PathView {
                 disabledForegroundColor: Theme.fg
                 disabledOpacity: 1
                 border.width: 0
-                hoverScaleDelta: 0.05
+                hoverScaleDelta: Theme.controlHoverScaleDelta
                 hoverXScaleDelta: 0
                 pressScaleDelta: 0.03
                 pressXScaleDelta: 0

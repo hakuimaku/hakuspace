@@ -18,7 +18,7 @@ RowLayout {
 
     readonly property bool compactColumns: width > 0 && width < 440
     readonly property int rowFontSize: root.header ? (Theme.fontSize - 1) : Theme.fontSize
-    readonly property int cpuColumnWidth: compactColumns ? 74 : 92
+    readonly property int cpuColumnWidth: compactColumns ? 78 : 98
     readonly property int memColumnWidth: compactColumns ? 88 : 108
 
     spacing: compactColumns ? Theme.spaceSm : Theme.spaceMd
@@ -83,7 +83,9 @@ RowLayout {
             font.family: Theme.fontFamily
             font.pixelSize: root.rowFontSize
             font.bold: (root.header && root.sortKey === "cpu") || (!root.header && root.selected)
-            text: root.header ? ("CPU" + root.headerSuffix("cpu")) : Logic.metric(root.process.cpuTotalPercent, "%")
+            text: root.header
+                ? ("CPU" + root.headerSuffix("cpu"))
+                : (Number.isFinite(root.process.cpuTotalPercent) ? Logic.metric(root.process.cpuTotalPercent, "%") : "—")
             color: root.header
                 ? (root.sortKey === "cpu" ? Theme.accent : Theme.fgMuted)
                 : (root.selected ? Theme.onAccentColor : Theme.accent)

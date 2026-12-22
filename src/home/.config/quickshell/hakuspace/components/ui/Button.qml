@@ -9,14 +9,21 @@ Motion.MorphButton {
     property string variant: "tonal"
     property string size: "md"
     property string icon: ""
-    property int iconSize: size === "sm" ? Theme.iconSm : Theme.fontSize + 2
+    property int iconSize: size === "sm" ? Theme.iconSm : (size === "lg" ? Theme.iconLg : Theme.iconMd)
     property int fontWeight: Font.Medium
     property real horizontalPadding: iconOnly ? 0 : (size === "sm" ? Theme.spaceSm : Theme.spaceMd)
     property real contentSpacing: Theme.spaceXs
     property string tooltip: ""
     property bool tooltipImmediate: false
     property bool reducedMotion: false
+    property string hoverScale: "normal"
+    property bool bordered: false
+    property int borderWidth: Theme.controlBorderWidth
+    property color borderColor: Theme.borderSubtle
+    property color focusBorderColor: Theme.borderFocus
     readonly property bool iconOnly: icon.length > 0 && text.length === 0
+    readonly property int effectiveBorderWidth: (bordered || focused) ? borderWidth : 0
+    readonly property color effectiveBorderColor: focused ? focusBorderColor : borderColor
 
     customContent: true
     fontSize: size === "sm" ? Theme.fontSm : Theme.fontMd
@@ -25,21 +32,22 @@ Motion.MorphButton {
         : Theme.controlHeight
     implicitWidth: iconOnly ? implicitHeight : Math.max(implicitHeight, contentRow.implicitWidth + horizontalPadding * 2)
     radius: variant === "pill" ? height / 2 : Theme.radiusMd
+    border.width: expandedVisual ? 0 : effectiveBorderWidth
+    border.color: effectiveBorderColor
+    expandedBorderWidth: effectiveBorderWidth
+    expandedBorderColor: effectiveBorderColor
 
     idleColor: variant === "accent" ? Theme.accent
         : variant === "danger" ? Theme.dangerFill
         : variant === "ghost" ? "transparent"
         : Theme.surfaceControl
-    hoverColor: variant === "accent" ? Theme.accent
-        : variant === "danger" ? Theme.danger
-        : variant === "ghost" ? "transparent"
-        : Theme.surfaceControl
+    hoverColor: idleColor
     pressedColor: variant === "accent" ? Qt.darker(Theme.accent, 1.12)
         : variant === "danger" ? Qt.darker(Theme.dangerFill, 1.12)
         : variant === "ghost" ? Theme.surfaceControl
         : Theme.hoverMuted
     selectedColor: variant === "danger" ? Theme.dangerFill : Theme.accent
-    focusColor: hoverColor
+    focusColor: idleColor
 
     foregroundColor: variant === "accent" ? Theme.onAccentColor
         : variant === "danger" ? Theme.onDangerColor
@@ -51,7 +59,7 @@ Motion.MorphButton {
     selectedForegroundColor: variant === "danger" ? Theme.onDangerColor : Theme.onAccentColor
     focusForegroundColor: hoverForegroundColor
 
-    hoverScaleDelta: reducedMotion ? 0 : Theme.controlHoverScaleDelta
+    hoverScaleDelta: reducedMotion ? 0 : Theme.hoverScaleDelta(hoverScale)
     pressScaleDelta: reducedMotion ? 0 : Theme.controlPressScaleDelta
     hoverXScaleDelta: 0
     disabledOpacity: Theme.disabledOpacity

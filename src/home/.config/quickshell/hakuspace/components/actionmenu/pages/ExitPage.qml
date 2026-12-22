@@ -207,7 +207,7 @@ ActionMenu.ActionMenuPage {
             Layout.fillWidth: true
             Layout.fillHeight: true
             radius: Theme.radius
-            color: Qt.rgba(0, 0, 0, 0.25)
+            color: Theme.surfaceQuiet
             clip: true
 
             Text {
@@ -222,7 +222,8 @@ ActionMenu.ActionMenuPage {
             ListView {
                 id: processList
                 anchors.fill: parent
-                anchors.margins: 6
+                anchors.margins: Theme.spaceSm
+                bottomMargin: Theme.spaceSm
                 spacing: Theme.actionLayerListSpacing
                 clip: true
                 model: root.processItems

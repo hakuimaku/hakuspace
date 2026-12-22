@@ -19,7 +19,7 @@ Item {
     readonly property real controlRadius: Math.min(Theme.radius, controlHeight / 3)
     readonly property real controlHeight: stacked ? Math.max(Theme.controlHeight, root.toolbarControlHeight) : root.toolbarControlHeight
     readonly property int libraryFontSize: dense && !stacked ? Math.min(13, Theme.fontSize - 1) : Theme.fontSize - 1
-    readonly property real edgePadding: compact ? 16 : 24
+    readonly property real edgePadding: toolbar.stacked ? Theme.cardPadding : (compact ? 16 : 24)
     Text {
         id: longestModeLabel
         visible: false
@@ -32,7 +32,7 @@ Item {
         x: toolbar.edgePadding
         y: toolbar.stacked ? toolbar.edgePadding : 0
         anchors.verticalCenter: toolbar.stacked ? undefined : parent.verticalCenter
-        spacing: toolbar.compact ? 8 : 12
+        spacing: toolbar.stacked ? Theme.spaceMd : (toolbar.compact ? 8 : 12)
         Row {
             id: modeBadge
             objectName: "wallpaper-mode-badge"
@@ -76,10 +76,10 @@ Item {
             Row {
                 id: libraryButtons
                 anchors.centerIn: parent
-                spacing: toolbar.stacked ? Theme.gap : 2
+                spacing: toolbar.stacked ? Theme.spaceSm : 2
                 WallpaperToolbarButton {
                     objectName: "wallpaper-shuffle"
-                    width: toolbar.stacked ? (libraryGroup.width - Theme.gap) / 2 : implicitWidth
+                    width: toolbar.stacked ? (libraryGroup.width - Theme.spaceSm) / 2 : implicitWidth
                     height: toolbar.stacked ? toolbar.controlHeight : toolbar.controlHeight - 4
                     radius: toolbar.stacked ? toolbar.controlRadius : Math.min(8, height / 2)
                     idleColor: toolbar.stacked ? Theme.hoverMuted : "transparent"
@@ -92,7 +92,7 @@ Item {
                 }
                 WallpaperToolbarButton {
                     objectName: "wallpaper-refresh"
-                    width: toolbar.stacked ? (libraryGroup.width - Theme.gap) / 2 : implicitWidth
+                    width: toolbar.stacked ? (libraryGroup.width - Theme.spaceSm) / 2 : implicitWidth
                     height: toolbar.stacked ? toolbar.controlHeight : toolbar.controlHeight - 4
                     radius: toolbar.stacked ? toolbar.controlRadius : Math.min(8, height / 2)
                     idleColor: toolbar.stacked ? Theme.hoverMuted : "transparent"
@@ -141,7 +141,7 @@ Item {
         objectName: "wallpaper-selected-title"
         anchors.centerIn: toolbar.stacked ? undefined : parent
         x: toolbar.stacked ? toolbar.edgePadding : 0
-        y: toolbar.stacked ? leftTools.y + leftTools.height + Theme.gap : 0
+        y: toolbar.stacked ? leftTools.y + leftTools.height + Theme.spaceMd : 0
         anchors.alignWhenCentered: false
         width: toolbar.stacked ? toolbar.width - toolbar.edgePadding * 2 : Math.max(0, Math.min(520, toolbar.width - 2 * (Math.max(leftTools.width, rightTools.width) + toolbar.edgePadding + 16)))
         text: root.selectedTitle
@@ -203,9 +203,9 @@ Item {
             + Math.max(0, visibleChildren.length - 1) * spacing
         width: toolbar.stacked ? toolbar.width - toolbar.edgePadding * 2 : naturalWidth
         x: toolbar.stacked ? toolbar.edgePadding : parent.width - width - toolbar.edgePadding
-        y: toolbar.stacked ? selectedTitle.y + selectedTitle.height + Theme.gap : 0
+        y: toolbar.stacked ? selectedTitle.y + selectedTitle.height + Theme.spaceMd : 0
         anchors.verticalCenter: toolbar.stacked ? undefined : parent.verticalCenter
-        spacing: toolbar.compact ? 8 : 12
+        spacing: toolbar.stacked ? Theme.spaceMd : (toolbar.compact ? 8 : 12)
         Rectangle {
             id: quality
             objectName: "wallpaper-video-quality"
@@ -246,7 +246,7 @@ Item {
                         hoverColor: "transparent"
                         pressedColor: "transparent"
                         focusColor: "transparent"
-                        hoverScaleDelta: 0.02
+                        hoverScaleDelta: Theme.controlHoverScaleDelta
                         pressScaleDelta: 0.04
                         disabledColor: "transparent"
                         disabledForegroundColor: selected ? selectedForegroundColor : foregroundColor
@@ -270,7 +270,7 @@ Item {
             id: livelyControls
             objectName: "wallpaper-lively-controls"
             enabled: root.filter === "video"
-            opacity: root.filter === "video" ? 1 : toolbar.stacked ? 0.3 : 0.45
+            opacity: root.filter === "video" ? 1 : Theme.disabledOpacity
             Behavior on opacity { NumberAnimation { duration: HAnimation.effects; easing.type: Easing.BezierSpline; easing.bezierCurve: HAnimation.effectsCurve } }
             width: toolbar.stacked ? rightTools.width : preferenceButtons.implicitWidth + 4; height: toolbar.controlHeight
             radius: toolbar.stacked ? toolbar.controlRadius : 8
@@ -278,10 +278,10 @@ Item {
             Row {
                 id: preferenceButtons
                 anchors.centerIn: parent
-                spacing: toolbar.stacked ? Theme.gap : 2
+                spacing: toolbar.stacked ? Theme.spaceSm : 2
                 WallpaperToolbarButton {
                     objectName: "wallpaper-playback"
-                    width: toolbar.stacked ? (livelyControls.width - Theme.gap) / 2 : implicitWidth
+                    width: toolbar.stacked ? (livelyControls.width - Theme.spaceSm) / 2 : implicitWidth
                     height: toolbar.stacked ? toolbar.controlHeight : toolbar.controlHeight - 4
                     radius: toolbar.stacked ? toolbar.controlRadius : Math.min(8, height / 2)
                     iconSize: toolbar.stacked ? Theme.fontSize + 2 : 20
@@ -295,7 +295,7 @@ Item {
                 }
                 WallpaperToolbarButton {
                     objectName: "wallpaper-cache"
-                    width: toolbar.stacked ? (livelyControls.width - Theme.gap) / 2 : implicitWidth
+                    width: toolbar.stacked ? (livelyControls.width - Theme.spaceSm) / 2 : implicitWidth
                     height: toolbar.stacked ? toolbar.controlHeight : toolbar.controlHeight - 4
                     radius: toolbar.stacked ? toolbar.controlRadius : Math.min(8, height / 2)
                     iconSize: toolbar.stacked ? Theme.fontSize + 2 : 20

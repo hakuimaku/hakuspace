@@ -145,7 +145,7 @@ Rectangle {
                 radius: 16
                 variant: "ghost"
                 icon: "󰑐"
-                iconSize: 18
+                iconSize: Theme.iconSm
                 foregroundColor: Theme.fgDim
                 hoverForegroundColor: Theme.fgDim
                 reducedMotion: root.reducedMotion
@@ -534,7 +534,7 @@ Rectangle {
             radius: Math.max(6, Theme.radius - 2)
             variant: "accent"
             icon: "󰐕"
-            iconSize: 18
+            iconSize: Theme.iconSm
             enabled: canAdd
             disabledColor: "transparent"
             disabledForegroundColor: Theme.fgMuted

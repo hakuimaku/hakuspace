@@ -133,24 +133,33 @@ QtObject {
     readonly property color surfaceCard: Qt.tint(surface, Qt.alpha(hoverMuted, Design.surfaceCardOpacity))
     readonly property color surfaceCardHighlight: Qt.tint(surface, Qt.alpha(hoverMuted, Design.surfaceCardHighlightOpacity))
     readonly property color surfaceElevated: surface
-    readonly property int borderWidthHairline: Design.borderWidthHairline
+    readonly property int borderWidthHairline: Math.max(Design.minControlBorderWidth, Design.borderWidthHairline)
+    readonly property int controlBorderWidth: Math.max(Design.minControlBorderWidth, borderWidth > 0 ? borderWidth : Design.defaultControlBorderWidth)
     readonly property color borderSubtle: Qt.alpha(overlayInk, isLight ? Design.borderSubtleLightOpacity : Design.borderSubtleDarkOpacity)
     readonly property color borderFocus: accent
 
     // Shared typography and icon scale.
-    readonly property int fontXs: Math.max(10, fontSize - 3)
+    readonly property int fontXs: Math.max(10, fontSize - 2)
     readonly property int fontSm: Math.max(11, fontSize - 1)
     readonly property int fontMd: fontSize
     readonly property int fontLg: fontSize + 2
-    readonly property int fontTitle: fontSize + 4
-    readonly property int iconSm: fontSize
-    readonly property int iconMd: fontSize + 4
-    readonly property int iconLg: fontSize + 8
+    readonly property int fontTitle: fontSize + 6
+    readonly property int iconXs: fontSize + Design.iconXsDelta
+    readonly property int iconSm: fontSize + Design.iconSmDelta
+    readonly property int iconMd: fontSize + Design.iconMdDelta
+    readonly property int iconLg: fontSize + Design.iconLgDelta
+    readonly property int iconXl: fontSize + Design.iconXlDelta
 
     // Shared interaction defaults for UI Kit controls.
     readonly property int compactControlHeight: Design.compactControlHeight
     readonly property real controlHoverScaleDelta: Design.controlHoverScaleDelta
+    readonly property real controlHoverScaleDeltaStrong: Design.controlHoverScaleDeltaStrong
     readonly property real controlPressScaleDelta: Design.controlPressScaleDelta
+    function hoverScaleDelta(level) {
+        if (level === "none") return 0
+        if (level === "strong") return controlHoverScaleDeltaStrong
+        return controlHoverScaleDelta
+    }
     readonly property real disabledOpacity: Design.disabledOpacity
     // Shared timing and foreground for the shell-mode wipe.
     readonly property color shellTransitionBlack: Design.shellTransitionBlack

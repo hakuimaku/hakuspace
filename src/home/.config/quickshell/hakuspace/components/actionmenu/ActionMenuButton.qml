@@ -7,6 +7,7 @@ Motion.MorphButton {
     id: root
 
     property string icon: ""
+    property color iconColor: "transparent"
     property string label: ""
     property string secondaryText: ""
     property string badge: ""
@@ -107,7 +108,7 @@ Motion.MorphButton {
             text: root.icon
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize + Theme.actionLayerIconOffset
-            color: root.contentForeground
+            color: root.iconColor.a > 0 ? root.iconColor : root.contentForeground
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             Layout.preferredWidth: visible ? Theme.fontSize * 2.2 : 0

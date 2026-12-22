@@ -19,7 +19,7 @@ UI.Button {
     selectedOverridesHover: true
     hoverXScaleDelta: 0.08
     pressXScaleDelta: 0.13
-    hoverScaleDelta: 0.012
+    hoverScaleDelta: Theme.controlHoverScaleDelta
     pressScaleDelta: 0.045
     radius: pressed ? 6 : hovered ? height / 2 : 10
     z: hovered || pressed || activeFocus ? 2 : 1

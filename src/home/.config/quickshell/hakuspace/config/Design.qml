@@ -43,7 +43,7 @@ QtObject {
     readonly property int floatingTooltipPaddingX: 12
     readonly property int floatingTooltipPaddingY: 8
     readonly property int floatingTooltipOffset: 6
-    readonly property int floatingTooltipBorderWidth: 1
+    readonly property int floatingTooltipBorderWidth: 2
     readonly property real floatingTooltipBorderDarkOpacity: 0.14
     readonly property real floatingTooltipBorderLightOpacity: 0.12
 
@@ -182,22 +182,30 @@ QtObject {
     readonly property color infoOnFillDark: "#000000"
 
     // Semantic surface, border, and status tint opacities.
-    readonly property real surfaceQuietOpacity: 0.06
+    readonly property real surfaceQuietOpacity: 0.05
     readonly property real surfaceControlOpacity: 0.08
-    readonly property real surfaceControlHoverOpacity: 0.13
-    readonly property real surfaceCardOpacity: 0.4
-    readonly property real surfaceCardHighlightOpacity: 0.7
+    readonly property real surfaceControlHoverOpacity: 0.08
+    readonly property real surfaceCardOpacity: 0.38
+    readonly property real surfaceCardHighlightOpacity: 0.62
     readonly property real borderSubtleLightOpacity: 0.12
     readonly property real borderSubtleDarkOpacity: 0.14
     readonly property real statusBgLightOpacity: 0.12
     readonly property real statusBgDarkOpacity: 0.16
 
-    // Shared control sizing, hairline border, and interaction defaults.
+    // Shared control sizing, border, and interaction defaults.
     readonly property int compactControlHeight: 28
-    readonly property int borderWidthHairline: 1
+    readonly property int iconXsDelta: 2
+    readonly property int iconSmDelta: 4
+    readonly property int iconMdDelta: 6
+    readonly property int iconLgDelta: 10
+    readonly property int iconXlDelta: 14
+    readonly property int minControlBorderWidth: 2
+    readonly property int defaultControlBorderWidth: 2
+    readonly property int borderWidthHairline: 2
     readonly property real controlHoverScaleDelta: 0.05
+    readonly property real controlHoverScaleDeltaStrong: 0.10
     readonly property real controlPressScaleDelta: 0.03
-    readonly property real disabledOpacity: 0.45
+    readonly property real disabledOpacity: 0.50
 
     // Light palette workspaceDot color.
     readonly property color workspaceDotLight: "#a0a0a0"
@@ -241,34 +249,34 @@ QtObject {
     readonly property color shellTransitionBlack: "#000000"
 
     // Shared spaceXs token.
-    readonly property int spaceXs: 4
+    readonly property int spaceXs: 6
 
     // Shared spaceSm token.
-    readonly property int spaceSm: 8
+    readonly property int spaceSm: 10
 
     // Shared spaceMd token.
-    readonly property int spaceMd: 12
+    readonly property int spaceMd: 16
 
     // Shared spaceLg token.
-    readonly property int spaceLg: 16
+    readonly property int spaceLg: 22
 
     // Shared spaceXl token.
-    readonly property int spaceXl: 24
+    readonly property int spaceXl: 32
 
     // Shared panelPadding token.
-    readonly property int panelPadding: 24
+    readonly property int panelPadding: 28
 
     // Shared cardPadding token.
-    readonly property int cardPadding: 16
+    readonly property int cardPadding: 22
 
     // Shared controlHeight token.
-    readonly property int controlHeight: 36
+    readonly property int controlHeight: 38
 
     // Shared comfortableControlHeight token.
-    readonly property int comfortableControlHeight: 40
+    readonly property int comfortableControlHeight: 44
 
     // Shared sectionGap token.
-    readonly property int sectionGap: 24
+    readonly property int sectionGap: 28
 
     // TopBar layout geometry.
     readonly property int topBarTopPadding: 4

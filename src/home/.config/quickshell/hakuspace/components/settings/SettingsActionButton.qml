@@ -15,9 +15,9 @@ UI.Button {
     // Moderate corners and quiet tonal fills keep small actions distinct from pills.
     radius: Math.min(10, height / 3)
     idleColor: Theme.surfaceQuiet
-    hoverColor: selected ? selectedColor : Theme.surfaceControlHover
+    hoverColor: selected ? selectedColor : idleColor
     pressedColor: selected ? Qt.darker(selectedColor, 1.08) : Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.18))
-    focusColor: selected ? selectedColor : hoverColor
+    focusColor: selected ? selectedColor : idleColor
     hoverForegroundColor: selected ? selectedForegroundColor : foregroundColor
     pressedForegroundColor: hoverForegroundColor
     focusForegroundColor: hoverForegroundColor
@@ -35,8 +35,8 @@ UI.Button {
         color: root.selected ? Theme.onAccentColor : Theme.accent
         visible: root.showFocusUnderline && root.activeFocus
     }
-    hoverScaleDelta: 0.006
-    pressScaleDelta: 0.02
-    hoverXScaleDelta: 0.01
-    pressXScaleDelta: 0.01
+    hoverScaleDelta: Theme.controlHoverScaleDelta
+    pressScaleDelta: Theme.controlPressScaleDelta
+    hoverXScaleDelta: 0
+    pressXScaleDelta: 0
 }

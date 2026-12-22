@@ -150,11 +150,11 @@ Rectangle {
     border.width: 0
     radius: height / 2
     color: root.selectable
-        ? (root.selected ? Theme.accent : (root.hovered ? Theme.hoverMuted : (Theme.isLight ? Theme.surfaceSubtle(1.04) : Theme.surfaceSubtle(1.22))))
+        ? (root.selected ? Theme.accent : (Theme.isLight ? Theme.surfaceSubtle(1.04) : Theme.surfaceSubtle(1.22)))
         : (inOverlay ? Theme.surface : Theme.accent)
     clip: true
 
-    scale: pressed && !reducedMotion ? 0.985 : (hovered && !reducedMotion ? 1.05 : 1.0)
+    scale: pressed && !reducedMotion ? 0.985 : (hovered && !reducedMotion ? (1 + Theme.controlHoverScaleDelta) : 1.0)
 
     Behavior on color {
         enabled: !root.reducedMotion

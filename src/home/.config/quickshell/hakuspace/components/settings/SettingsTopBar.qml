@@ -15,20 +15,20 @@ Item {
     signal resultRequested(var result)
     signal shortcutsRequested()
     signal closeRequested()
-    implicitHeight: width < 700 ? 108 : 62
+    implicitHeight: width < 700 ? 120 : 72
     function focusSearch() { search.focusSearch() }
-    Text { x: 12; y: 20; text: "HakuSpace Settings"; color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize + 2; font.weight: Font.DemiBold }
+    Text { x: Theme.spaceLg; y: 24; text: "HakuSpace Settings"; color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize + 2; font.weight: Font.DemiBold }
     Rectangle {
-        x: root.width - 182; y: 12; width: 84; height: 40; radius: Theme.radius; color: Theme.hoverMuted
+        x: root.width - 196; y: 16; width: 84; height: 40; radius: Theme.radius; color: Theme.hoverMuted
         Text { objectName: "settings-wm-label"; anchors.fill: parent; anchors.margins: Theme.spaceSm; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: WM.displayName; color: Theme.fgMuted; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 2 }
         HoverHandler { id: contextHover }
         SettingsTooltip { target: parent; active: contextHover.hovered; text: "Settings adapt to the active compositor" }
     }
     SettingsSearchField {
         id: search
-        x: root.width < 700 ? 12 : 230
-        y: root.width < 700 ? 62 : 12
-        width: Math.max(80, root.width - x - (root.width < 700 ? 12 : 190))
+        x: root.width < 700 ? Theme.spaceLg : 238
+        y: root.width < 700 ? 66 : 16
+        width: Math.max(80, root.width - x - (root.width < 700 ? Theme.spaceLg : 210))
         shortcutTarget: root.shortcutTarget
         onAccepted: if (root.results.length) root.choose(root.results[0])
         onEscapeRequested: text = ""
@@ -46,7 +46,7 @@ Item {
         closePolicy: Popup.NoAutoClose
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: HAnimation.fast; easing.type: Easing.OutCubic } }
         exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 120; easing.type: Easing.OutCubic } }
-        background: Rectangle { color: Theme.surface; radius: Theme.largeRadius; border.width: 0; border.color: Theme.hoverMuted }
+        background: Rectangle { color: Theme.surface; radius: Theme.largeRadius; border.width: Theme.controlBorderWidth; border.color: Theme.borderSubtle }
         contentItem: ListView {
             id: resultList
             objectName: "settings-search-results"
@@ -114,7 +114,7 @@ Item {
     }
     SettingsActionButton {
         id: helpButton
-        x: parent.width - 92; y: 12
+        x: parent.width - 104; y: 16
         width: 40; height: 40; text: "?"
         activeFocusOnTab: true; focused: activeFocus
         Accessible.name: "Keyboard help"
@@ -123,7 +123,7 @@ Item {
         Keys.onSpacePressed: clicked()
     }
     SettingsActionButton {
-        x: parent.width - 44; y: 12
+        x: parent.width - 56; y: 16
         width: 40; height: 40; text: "×"
         activeFocusOnTab: true; focused: activeFocus
         Accessible.name: "Close settings"

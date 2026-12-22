@@ -9,6 +9,9 @@ Rectangle {
     property string tone: "neutral"
     property bool emphasized: false
     property bool pill: true
+    property bool bordered: false
+    property int borderWidth: Theme.controlBorderWidth
+    property color borderColor: Theme.borderSubtle
     property int horizontalPadding: Theme.spaceSm
     property int verticalPadding: 3
 
@@ -42,6 +45,8 @@ Rectangle {
 
     radius: pill ? height / 2 : Theme.radiusSm
     color: badgeBgColor
+    border.width: bordered ? borderWidth : 0
+    border.color: borderColor
     implicitWidth: contentRow.implicitWidth + horizontalPadding * 2
     implicitHeight: Math.max(20, contentRow.implicitHeight + verticalPadding * 2)
 
@@ -56,7 +61,7 @@ Rectangle {
             text: root.icon
             color: root.badgeFgColor
             font.family: Theme.iconFontFamily
-            font.pixelSize: Theme.fontXs
+            font.pixelSize: Theme.iconXs
         }
 
         Text {
