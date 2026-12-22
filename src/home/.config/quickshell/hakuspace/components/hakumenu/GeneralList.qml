@@ -42,6 +42,7 @@ Item {
     readonly property var visibleItems: filteredItems()
     signal restoreSearchFocus()
     signal launched()
+    signal settingsRequested(string category)
     signal highlightedLabelChanged(string label)
 
     // Normalize the General tab search prefix.
@@ -166,10 +167,7 @@ Item {
                 return
             }
             if (item.action === "settings") {
-                // Closing the menu clears its output name before Settings takes ownership.
-                var screenName = UiState.hakuMenuScreenName
-                root.launched()
-                UiState.openSettings(screenName)
+                root.settingsRequested(item.settingsCategory || "")
                 return
             }
             if (item.action === "shellSwitcher") {

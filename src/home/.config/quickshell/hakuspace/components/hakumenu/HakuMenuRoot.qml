@@ -310,6 +310,11 @@ FocusScope {
         }
         onKeyboardActivity: root.keyboardActivity()
         onWallpaperRequested: root.wallpaperRequested()
+        onSettingsRequested: category => {
+            var targetScreen = root.screenName || UiState.hakuMenuScreenName
+            UiState.closeHakuMenu()
+            UiState.openSettings(targetScreen, category)
+        }
         Behavior on opacity { NumberAnimation { duration: root.switchDuration; easing.bezierCurve: HAnimation.hakuMenuResizeCurve } }
     }
 

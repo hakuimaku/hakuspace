@@ -13,5 +13,23 @@ SettingsCategoryPage {
             shortcutTarget: root.shortcutTarget
         }
     }
+    trailingContent: Component {
+        Item {
+            implicitHeight: Theme.controlHeight
+            SettingsActionButton {
+                text: "Shell Backend"
+                icon: "󰆧"
+                width: implicitWidth
+                height: Theme.controlHeight
+                activeFocusOnTab: true
+                Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
+                onClicked: {
+                    var screenName = UiState.settingsScreenName
+                    UiState.closeSettings()
+                    UiState.openActionMenu(screenName, "backend")
+                }
+            }
+        }
+    }
     leadingContent: Component { ShellBarPreview { shortcutTarget: root.shortcutTarget; showLayoutControl: false } }
 }

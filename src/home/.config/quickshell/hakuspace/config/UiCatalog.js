@@ -8,17 +8,17 @@ var taskManagerIcons = { menu: "", overview: "", cpu: "", memory: ""
 // Static hakuMenuModes presentation entries.
 var hakuMenuModes = [
     { key: "general", icon: "", label: "General" },
-    { key: "drun", icon: "", label: "Drun" },
+    { key: "drun", icon: "", label: "Apps" },
     { key: "theme", icon: "", label: "Theme" }
 ]
 
 // Hikai-only shell controls remain separate from editable custom actions.
 var hakuMenuGeneralItems = [
-    { id: "static-wifi", label: "Wifi", icon: "󰖩", command: ["nm-connection-editor"] },
-    { id: "static-bluetooth", label: "Bluetooth", icon: "󰂯", command: ["blueman-manager"] },
+    { id: "static-wifi", label: "Wifi", icon: "󰖩", action: "settings", settingsCategory: "Wi-Fi" },
+    { id: "static-bluetooth", label: "Bluetooth", icon: "󰂯", action: "settings", settingsCategory: "Bluetooth" },
     { id: "static-disk-manager", label: "Disk Manager", icon: "󰋊", command: ["gparted"] },
     { id: "static-storage-manager", label: "Storage Manager", icon: "󰃢", command: ["kitty", "--class", "ncdu", "-e", "sudo", "ncdu", "/"] },
-    { id: "static-audio-control", label: "Audio Control", icon: "", command: ["pavucontrol"] },
+    { id: "static-audio-control", label: "Audio Control", icon: "", action: "settings", settingsCategory: "Sound" },
     { id: "static-shell-switcher", label: "Change Shell", icon: "", action: "shellSwitcher", command: ["shell_switcher.sh", "--global"] },
     { id: "static-task-manager", label: "Task Manager", icon: "", action: "taskManager" },
     { id: "static-settings", label: "Settings", icon: "", action: "settings" }
