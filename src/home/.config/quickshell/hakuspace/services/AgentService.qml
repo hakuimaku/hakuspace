@@ -45,6 +45,10 @@ QtObject {
     property var memories: []
     property var memoryCapacity: null
     property string memoryCapacityError: ""
+    property bool proposingMemory: false
+    property var memoryProposals: []
+    property string memoryProposalNotice: ""
+    property string resolvingProposalId: ""
     readonly property ListModel messages: ListModel { dynamicRoles: true }
     property string content: ""
     property string reasoning: ""
@@ -55,6 +59,13 @@ QtObject {
     property bool started: false
     property var terminal: null
     property string streamError: ""
+
+    readonly property Timer proposalExpiry: Timer {
+        interval: 1000
+        repeat: true
+        running: root.memoryProposals.length > 0
+        onTriggered: root.expireMemoryProposals()
+    }
 
     function status() {
         return {runtime: runtime, operation: operation, conversationId: conversationId,
@@ -147,7 +158,7 @@ QtObject {
         }
         request([action], "", (data, problem) => {
             if (problem) {
-                runtime = ({})
+                if (action !== "doctor") runtime = ({})
                 fail(problem)
                 return
             }
@@ -254,22 +265,25 @@ QtObject {
         }
     }
 
+    function validMemoryCount(value) {
+        return typeof value === "string" ? /^[1-9]\d*$/.test(value)
+            : Number.isSafeInteger(value) && value >= 0
+    }
+
     function refreshMemoryCapacity() {
         if (busy) return
         operation = "memory status"
         memoryCapacity = null
         memoryCapacityError = ""
         request(["memory", "status"], "", (data, problem) => {
-            const count = value => typeof value === "string" ? /^[1-9]\d*$/.test(value)
-                : Number.isSafeInteger(value) && value >= 0
-            if (data && typeof data.enabled === "boolean" && count(data.entries)
-                    && count(data.budget_tokens) && data.budget_tokens > 0
+            if (data && typeof data.enabled === "boolean" && validMemoryCount(data.entries)
+                    && validMemoryCount(data.budget_tokens) && data.budget_tokens > 0
                     && (data.status === "unavailable"
                         ? data.used_tokens === null && data.remaining_tokens === null
                             && data.over_budget_tokens === null && typeof data.reason === "string"
                         : ["ready", "over_budget"].includes(data.status)
-                            && count(data.used_tokens) && count(data.remaining_tokens)
-                            && count(data.over_budget_tokens))) {
+                            && validMemoryCount(data.used_tokens) && validMemoryCount(data.remaining_tokens)
+                            && validMemoryCount(data.over_budget_tokens))) {
                 memoryCapacity = data
             } else {
                 memoryCapacityError = problem?.code === "invalid_request"
@@ -312,9 +326,84 @@ QtObject {
         })
     }
 
-    function sendPrompt(prompt) {
+    function expireMemoryProposals() {
+        const now = Date.now()
+        const pending = memoryProposals.filter(item => item.proposal_id === resolvingProposalId || item.expires_at * 1000 > now)
+        if (pending.length === memoryProposals.length) return
+        memoryProposals = pending
+        memoryProposalNotice = "A memory proposal expired."
+    }
+
+    function acceptMemoryProposal(proposal) {
+        const notices = {
+            none: "No shared memory change proposed.",
+            disabled: "Shared memory is disabled.",
+            skipped: "Memory proposal skipped because the reply was incomplete.",
+            invalid: "The proposed memory change failed validation.",
+            unavailable: "Memory proposal unavailable.",
+            cancelled: "Memory proposal cancelled."
+        }
+        if (proposal?.status === "over_budget") {
+            const counts = validMemoryCount(proposal.projected_used_tokens) && validMemoryCount(proposal.budget_tokens)
+                ? " · " + proposal.projected_used_tokens + " / " + proposal.budget_tokens + " tokens" : ""
+            memoryProposalNotice = "Memory proposal exceeds the token budget" + counts
+        } else if (proposal?.status !== "proposed") {
+            const notice = notices[proposal?.status]
+            memoryProposalNotice = typeof notice === "string" ? notice : "Memory proposal unavailable."
+        } else if (!["add", "update", "delete"].includes(proposal.operation)
+                || typeof proposal.proposal_id !== "string" || !proposal.proposal_id
+                || !Number.isSafeInteger(proposal.expires_at)
+                || !validMemoryCount(proposal.projected_used_tokens) || !validMemoryCount(proposal.budget_tokens)
+                || ![proposal.before, proposal.after].every(value => value === null || typeof value === "string")) {
+            memoryProposalNotice = "Invalid memory proposal response."
+        } else if (proposal.expires_at * 1000 <= Date.now()) {
+            memoryProposalNotice = "A memory proposal expired."
+        } else if (!memoryProposals.some(item => item.proposal_id === proposal.proposal_id)) {
+            const firstPrompt = messages.count && messages.get(0).role === "user"
+                ? messages.get(0).text.replace(/\s+/g, " ").trim() : ""
+            const excerpt = firstPrompt.length > 64 ? firstPrompt.slice(0, 64).trim() + "…" : firstPrompt
+            const source = conversationId === null ? "Standalone chat"
+                : conversationName || excerpt || "Untitled conversation"
+            memoryProposals = memoryProposals.concat(Object.assign({}, proposal, {source}))
+        }
+    }
+
+    function resolveMemoryProposal(id, confirm) {
+        if (busy) return
+        expireMemoryProposals()
+        if (!memoryProposals.some(item => item.proposal_id === id)) return
+
+        const action = confirm ? "confirm" : "reject"
+        operation = "memory " + action
+        resolvingProposalId = id
+        memoryProposalNotice = ""
+        request(["memory", action, "--", id], "", (data, problem) => {
+            const expected = confirm ? "committed" : "rejected"
+            const settled = data?.proposal_id === id && data.status === expected
+            const unavailable = problem?.code === "not_found"
+            const conflict = problem?.code === "revision_conflict"
+            const unknown = !settled && !problem?.code
+            if (settled || unavailable || conflict || unknown)
+                memoryProposals = memoryProposals.filter(item => item.proposal_id !== id)
+
+            if (settled) memoryProposalNotice = confirm ? "Shared memory saved." : "Memory proposal rejected."
+            else if (unavailable) memoryProposalNotice = "The memory proposal expired or is no longer available."
+            else if (conflict) memoryProposalNotice = "Shared memory or its settings changed. Request a new proposal."
+            else if (unknown) memoryProposalNotice = "Could not verify the outcome of the memory proposal."
+            else if (problem.code === "cancelled") memoryProposalNotice = "Memory proposal action cancelled."
+            else memoryProposalNotice = problem.message
+
+            resolvingProposalId = ""
+            operation = ""
+            if ((settled && confirm) || unavailable || conflict || unknown) records("memory", "list")
+        })
+    }
+
+    function sendPrompt(prompt, proposeMemory = false) {
         if (busy || AgentSettingsStore.saving || unavailable || !prompt.trim()) return false
         operation = "ask"
+        proposingMemory = proposeMemory
+        memoryProposalNotice = ""
         error = ""
         stopError = ""
         cancelling = false
@@ -354,6 +443,7 @@ QtObject {
 
     function cancelledBeforeStart(prompt) {
         cancelling = false
+        proposingMemory = false
         operation = ""
         appendMessage("user", prompt)
         appendMessage("assistant", "", "", "Cancelled")
@@ -379,6 +469,7 @@ QtObject {
         animateNextPrompt = true
         appendMessage("user", prompt)
         const args = cli.concat(["ask", "--jsonl", "--stdin"])
+        if (proposingMemory) args.push("--propose-memory")
         if (thermalSupport === "supported") args.push("--thermal-events")
         if (conversationId !== null) args.push("--conversation", String(conversationId))
         stream.prompt = prompt
@@ -411,7 +502,7 @@ QtObject {
                 return
             }
             if ((started && frame.event === "done") || frame.event === "error" || frame.event === "cancelled") {
-                terminal = frame
+                terminal = frame.event === "done" && frame.memory_proposal ? parseManagement(line) : frame
                 return
             }
         }
@@ -448,6 +539,7 @@ QtObject {
             historySaved = result.history_saved === true
             const notice = [finishReason === "length" ? "Output limit reached" : "", memoryNotice(result.memory)]
             appendMessage("assistant", content, reasoning, notice.filter(Boolean).join("\n"))
+            if (proposingMemory) acceptMemoryProposal(result.memory_proposal)
             if (!stoppedDuringAsk) runtime = {state: "ready"}
         } else if (!streamError && exitStatus === 0 && result?.history_saved === false
                 && validError(result.error, code)
@@ -456,6 +548,9 @@ QtObject {
                 // Keep partial output in this view only. It is not a committed conversation turn.
                 appendMessage("assistant", content, reasoning, "Cancelled")
             } else {
+                if (proposingMemory && !started && result.error.code === "invalid_request"
+                        && result.error.message.includes("--propose-memory"))
+                    memoryProposalNotice = "Update Tensey Agent to propose shared memory changes."
                 fail(result.error)
             }
         } else {
@@ -466,6 +561,7 @@ QtObject {
         terminal = null
         started = false
         cancelling = false
+        proposingMemory = false
         stoppedDuringAsk = false
         operation = ""
     }

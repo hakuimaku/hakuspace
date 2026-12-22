@@ -17,7 +17,9 @@ FocusScope {
     readonly property bool windowActive: Window.active
     property bool promptFocusPending: false
     readonly property bool setup: AgentService.unavailable
-    readonly property bool greeting: setup || (!drawer && !AgentService.messages.count && !AgentService.asking)
+    property bool proposeMemory: false
+    readonly property bool memoryReviewVisible: AgentService.memoryProposals.length > 0 || !!AgentService.memoryProposalNotice
+    readonly property bool greeting: setup || (!drawer && !AgentService.messages.count && !AgentService.asking && !memoryReviewVisible)
     readonly property bool compact: body.width < Theme.controlHeight * 14
     readonly property int chatFontSize: Theme.fontSize + 2
     readonly property color primaryText: Theme.fg
@@ -40,16 +42,31 @@ FocusScope {
     }
 
     property string drawer: ""
+    property bool runtimeCheckPending: false
     readonly property bool records: drawer === "conversation" || drawer === "memory"
 
     function openDrawer(name) {
         drawer = drawer === name ? "" : name
         if (records) AgentService.records(drawer, "list")
-        if (drawer === "runtime") AgentService.manage("status")
+        if (drawer === "runtime") refreshRuntimeDiagnostics()
         if (!drawer) focusInput()
     }
 
+    function refreshRuntimeDiagnostics() {
+        if (!panelActive || drawer !== "runtime") {
+            runtimeCheckPending = false
+            return
+        }
+        runtimeCheckPending = AgentService.busy || AgentSettingsStore.saving
+        if (!runtimeCheckPending) AgentService.verify()
+    }
+
+    function retryRuntimeDiagnostics() {
+        if (runtimeCheckPending) refreshRuntimeDiagnostics()
+    }
+
     onDrawerChanged: {
+        if (drawer !== "runtime") runtimeCheckPending = false
         recordForm.dismiss(true)
         screenSlide.stop()
         screenOffset.x = 0
@@ -70,7 +87,8 @@ FocusScope {
     }
 
     function submit() {
-        if (AgentService.sendPrompt(promptInput.text)) {
+        if (AgentService.sendPrompt(promptInput.text, proposeMemory)) {
+            proposeMemory = false
             promptInput.clear()
             transcript.scrollToLatest()
         }
@@ -82,7 +100,11 @@ FocusScope {
             AgentService.refreshThermal(true)
             focusInput()
             Qt.callLater(refreshVisibleMemoryCapacity)
-        } else quickSettings.close()
+            if (drawer === "runtime") refreshRuntimeDiagnostics()
+        } else {
+            runtimeCheckPending = false
+            quickSettings.close()
+        }
     }
     Timer {
         interval: 1000
@@ -99,11 +121,16 @@ FocusScope {
     Connections {
         target: AgentService
         function onRuntimeChanged() { Qt.callLater(root.refreshVisibleMemoryCapacity) }
+        function onBusyChanged() {
+            if (!AgentService.busy && root.runtimeCheckPending) Qt.callLater(root.retryRuntimeDiagnostics)
+        }
     }
     Connections {
         target: AgentSettingsStore
         function onSavingChanged() {
-            if (!AgentSettingsStore.saving) Qt.callLater(root.refreshVisibleMemoryCapacity)
+            if (AgentSettingsStore.saving) return
+            Qt.callLater(root.refreshVisibleMemoryCapacity)
+            if (root.runtimeCheckPending) Qt.callLater(root.retryRuntimeDiagnostics)
         }
     }
     Keys.onEscapePressed: {
@@ -316,6 +343,7 @@ FocusScope {
         objectName: label
         required property string glyph
         required property string label
+        property bool tooltipEnabled: true
         width: height
         Accessible.name: label
         Text {
@@ -325,7 +353,7 @@ FocusScope {
             color: button.foreground
             text: button.glyph
         }
-        Settings.SettingsTooltip { target: button; active: button.hovered; text: button.label }
+        Settings.SettingsTooltip { target: button; active: button.tooltipEnabled && button.hovered; text: button.label }
     }
 
     component Editor: Controls.TextArea {
@@ -410,7 +438,7 @@ FocusScope {
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
                 color: parent.foreground
-                text: AgentService.stopping ? "Stopping…" : root.drawer === "runtime" ? "Runtime" : AgentService.runtime.state || "Runtime"
+                text: root.drawer === "runtime" ? "Runtime" : AgentService.stopping ? "Stopping…" : AgentService.runtime.state || "Runtime"
             }
         }
 
@@ -455,6 +483,7 @@ FocusScope {
                     fontSize: tools.iconSize
                     glyph: "󰒓"
                     label: "Quick settings"
+                    tooltipEnabled: !quickSettings.visible
                     selected: quickSettings.visible
                     onClicked: quickSettings.visible ? quickSettings.close() : quickSettings.open()
                 }
@@ -477,6 +506,7 @@ FocusScope {
             NumberAnimation { property: "opacity"; to: 0; duration: 120; easing.type: Easing.OutCubic }
         }
         readonly property real anchorLeft: header.x + tools.x + quickAnchor.x
+        readonly property real anchorTop: header.y + tools.y + quickAnchor.y
         x: Math.min(root.width - Theme.spaceSm - anchorLeft - width,
             Math.max(Theme.panelPadding - anchorLeft, quickAnchor.width - width + Theme.spaceMd) + Theme.spaceMd)
         y: quickAnchor.height + Theme.spaceSm
@@ -487,8 +517,8 @@ FocusScope {
         bottomPadding: topPadding
         focus: true
         readonly property bool shortPanel: root.height < Theme.controlHeight * 12
-        readonly property real labelWidth: Math.ceil(longestLabel.advanceWidth)
-        TextMetrics { id: longestLabel; text: "Thinking budget"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 1 }
+        readonly property real labelWidth: Math.ceil(Math.max(...quickSliders.model.map(field => quickLabelFont.advanceWidth(field.label))))
+        FontMetrics { id: quickLabelFont; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 1 }
         onAboutToShow: AgentSettingsStore.reload()
         onClosed: if (root.panelActive) quickButton.forceActiveFocus()
         background: Rectangle {
@@ -498,7 +528,7 @@ FocusScope {
             border.color: Theme.hoverMuted
         }
         contentItem: Column {
-            spacing: quickSettings.shortPanel ? Theme.spaceXs : Theme.spaceSm
+            spacing: Theme.spaceSm
             readonly property bool editable: AgentSettingsStore.valid && !AgentSettingsStore.anyBusy && !AgentService.busy
             // Apply writes the shared draft. Keep changes outside this menu reviewable in Settings.
             readonly property bool hasOtherChanges: {
@@ -513,6 +543,7 @@ FocusScope {
             }
 
             Caption {
+                id: quickTitle
                 visible: !quickSettings.shortPanel
                 text: "Quick settings"
                 font.pixelSize: Theme.fontSize
@@ -520,29 +551,48 @@ FocusScope {
                 color: Theme.fg
             }
 
-            Grid {
-                id: quickContent
+            Flickable {
+                id: quickViewport
+                objectName: "quickViewport"
                 width: parent.width
-                columns: width >= Theme.controlHeight * 13 ? 2 : 1
-                readonly property bool stackedLabels: columns === 2 && width < Theme.controlHeight * 16
-                columnSpacing: Theme.spaceLg
-                rowSpacing: stackedLabels ? Theme.spaceSm : Theme.spaceXs
+                height: Math.max(0, Math.min(contentHeight,
+                    root.height - quickSettings.anchorTop - quickSettings.y - quickSettings.topPadding
+                    - quickSettings.bottomPadding - Theme.spaceSm - quickThinking.height - quickFooter.height
+                    - parent.spacing * 2 - (quickTitle.visible ? quickTitle.height + parent.spacing : 0)))
+                contentWidth: width
+                contentHeight: quickContent.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                Controls.ScrollBar.vertical: Motion.HScrollBar { id: quickScrollBar; objectName: "quickScrollBar" }
 
-                Repeater {
-                    id: quickSliders
-                    model: [
-                        {section: "runtime", key: "threads", label: "Threads"},
-                        {section: "runtime", key: "gpu_layers", label: "GPU layers"},
-                        {section: "runtime", key: "ctx_size", label: "Context size", unit: "tokens"},
-                        {section: "runtime", key: "batch_size", label: "Batch size", unit: "tokens"},
-                        {section: "inference", key: "max_tokens", label: "Output limit", unit: "tokens"},
-                        {section: "runtime", key: "reasoning_budget", label: "Thinking budget", unit: "tokens"}
-                    ]
-                    delegate: quickSlider
+                Grid {
+                    id: quickContent
+                    width: Math.max(0, quickViewport.width - quickScrollBar.width - Theme.spaceXs)
+                    columns: width >= Theme.controlHeight * 13 ? 2 : 1
+                    readonly property bool stackedLabels: columns === 2 && width < Theme.controlHeight * 16
+                    columnSpacing: Theme.spaceLg
+                    rowSpacing: quickSettings.shortPanel ? Theme.spaceXs : stackedLabels ? Theme.spaceSm : Theme.spaceXs
+
+                    Repeater {
+                        id: quickSliders
+                        model: [
+                            {section: "runtime", key: "threads", label: "Threads"},
+                            {section: "runtime", key: "gpu_layers", label: "GPU layers"},
+                            {section: "runtime", key: "ctx_size", label: "Context size", unit: "tokens"},
+                            {section: "runtime", key: "batch_size", label: "Batch size", unit: "tokens"},
+                            {section: "inference", key: "max_tokens", label: "Output limit", unit: "tokens"},
+                            {section: "runtime", key: "reasoning_budget", label: "Thinking budget", unit: "tokens"},
+                            {section: "safety", key: "max_temperature", label: "Max temperature", unit: "°C"},
+                            {section: "safety", key: "min_available_ram_mb", label: "Min available RAM", unit: "MiB"}
+                        ]
+                        delegate: quickSlider
+                    }
                 }
             }
 
             Row {
+                id: quickThinking
+                objectName: "quickThinking"
                 width: parent.width
                 spacing: Theme.spaceMd
                 Caption {
@@ -645,11 +695,21 @@ FocusScope {
             readonly property string title: modelData.label + (modelData.unit ? " (" + modelData.unit + ")" : "")
             width: (quickContent.width - (quickContent.columns - 1) * quickContent.columnSpacing) / quickContent.columns
             readonly property bool stacked: quickContent.stackedLabels
-            readonly property real controlHeight: quickSettings.shortPanel && !stacked ? Theme.controlHeight - Theme.spaceSm
+            readonly property real controlHeight: quickSettings.shortPanel ? Theme.controlHeight - Theme.spaceSm
                 : Theme.controlHeight - Theme.spaceXs
-            spacing: Theme.spaceXs
+            spacing: quickSettings.shortPanel ? 0 : Theme.spaceXs
+
+            HoverHandler { id: quickOptionHover }
+            Settings.SettingsTooltip {
+                objectName: "quickOptionTooltip"
+                target: control
+                boundsItem: root
+                active: quickSettings.opened && quickOptionHover.hovered && !quickViewport.moving && !slider.pressed
+                text: control.field?.description || ""
+            }
 
             Caption {
+                objectName: "quickStackedLabel"
                 width: parent.width
                 text: control.title
                 visible: control.stacked
@@ -658,16 +718,20 @@ FocusScope {
 
             Row {
                 width: parent.width
-                height: control.controlHeight
+                height: control.stacked ? control.controlHeight : Math.max(control.controlHeight, inlineLabel.implicitHeight)
                 spacing: Theme.spaceSm
 
                 Column {
+                    id: inlineLabel
+                    objectName: "quickInlineLabel"
                     width: quickSettings.labelWidth
                     visible: !control.stacked
                     anchors.verticalCenter: parent.verticalCenter
                     Caption {
+                        objectName: "quickOptionLabel"
                         width: parent.width
                         wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
                         text: control.modelData.label
                         color: Theme.fg
                     }
@@ -708,6 +772,7 @@ FocusScope {
                     enabled: control.editable
                     text: String(control.draftValue ?? "")
                     Accessible.name: control.title
+                    Accessible.description: control.field?.description || ""
                     color: Theme.fg
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize - 1
@@ -731,8 +796,9 @@ FocusScope {
         readonly property var sensor: warning?.sensor
         readonly property var triggerSensor: warning?.critical_sensor || warning?.warning_sensor
         readonly property bool critical: !!warning?.critical_sensor
+        readonly property bool showStopping: AgentService.stopping && root.drawer !== "runtime"
         readonly property color noticeColor: critical || AgentService.stopError ? Theme.danger : warning ? Theme.warning : root.primaryText
-        visible: !root.setup && (!!warning || AgentService.stopping || !!AgentService.stopError)
+        visible: !root.setup && (!!warning || showStopping || !!AgentService.stopError)
         height: visible ? thermalContent.implicitHeight + Theme.cardPadding * 2 : 0
         anchors {
             top: header.bottom
@@ -771,7 +837,7 @@ FocusScope {
                     width: Math.min(implicitWidth, thermalHeading.width)
                     height: Math.max(implicitHeight, Theme.controlHeight)
                     verticalAlignment: Text.AlignVCenter
-                    text: AgentService.stopping ? "Stopping model…"
+                    text: thermalBanner.showStopping ? "Stopping model…"
                         : thermalBanner.critical ? "Critical CPU thermal alarm"
                         : thermalBanner.warning ? "CPU thermal warning" : "Model stop unconfirmed"
                     color: thermalBanner.noticeColor
@@ -781,7 +847,7 @@ FocusScope {
                     id: thermalStop
                     objectName: "agentThermalStop"
                     width: stopLabel.advanceWidth + Theme.cardPadding * 2
-                    visible: !!thermalBanner.warning || AgentService.stopping || AgentService.canStopModel
+                    visible: thermalBanner.showStopping || (!AgentService.stopping && (!!thermalBanner.warning || AgentService.canStopModel))
                     enabled: AgentService.canStopModel
                     idleColor: Theme.hoverMuted
                     text: "Stop model"
@@ -869,7 +935,7 @@ FocusScope {
             id: transcript
             objectName: "agent-transcript"
             anchors.fill: parent
-            visible: !AgentService.unavailable && !root.drawer && count > 0
+            visible: !AgentService.unavailable && !root.drawer && (count > 0 || root.memoryReviewVisible)
             model: AgentService.messages
             clip: true
             reuseItems: true
@@ -1010,42 +1076,138 @@ FocusScope {
                 }
             }
 
-            footer: Row {
+            footer: Column {
                 width: transcript.rowWidth
-                visible: AgentService.asking
-                height: visible ? Math.max(transcript.avatarSize, implicitHeight) : 0
-                spacing: Theme.spaceMd
+                visible: AgentService.asking || root.memoryReviewVisible
+                spacing: Theme.spaceSm
                 onHeightChanged: transcript.scheduleScroll()
 
-                Loader {
-                    active: AgentService.asking
-                    sourceComponent: transcriptAvatar
-                }
+                Row {
+                    width: parent.width
+                    visible: AgentService.asking
+                    height: visible ? Math.max(transcript.avatarSize, implicitHeight) : 0
+                    spacing: Theme.spaceMd
 
-                Column {
-                    width: Math.max(0, parent.width - transcript.avatarSize - Theme.spaceMd)
-                    spacing: Theme.spaceSm
-                    Caption {
-                        width: parent.width
-                        visible: !!AgentService.reasoning
-                        text: "Reasoning\n" + AgentService.reasoning
-                    }
                     Loader {
-                        width: parent.width
-                        active: AgentService.asking && !!AgentService.content
-                        sourceComponent: MessageContent {
-                            markdown: true
-                            message: AgentService.content
-                            streaming: true
+                        active: AgentService.asking
+                        sourceComponent: transcriptAvatar
+                    }
+
+                    Column {
+                        width: Math.max(0, parent.width - transcript.avatarSize - Theme.spaceMd)
+                        spacing: Theme.spaceSm
+                        Caption {
+                            width: parent.width
+                            visible: !!AgentService.reasoning
+                            text: "Reasoning\n" + AgentService.reasoning
+                        }
+                        Loader {
+                            width: parent.width
+                            active: AgentService.asking && !!AgentService.content
+                            sourceComponent: MessageContent {
+                                markdown: true
+                                message: AgentService.content
+                                streaming: true
+                            }
+                        }
+                        Caption {
+                            width: parent.width
+                            visible: !AgentService.content
+                            text: AgentService.cancelling ? "Cancelling…" : "Thinking…"
+                            color: root.primaryText
+                            font.pixelSize: Theme.fontSize
                         }
                     }
-                    Caption {
-                        width: parent.width
-                        visible: !AgentService.content
-                        text: AgentService.cancelling ? "Cancelling…" : "Thinking…"
-                        color: root.primaryText
-                        font.pixelSize: Theme.fontSize
+                }
+
+                Repeater {
+                    model: AgentService.memoryProposals
+                    delegate: Rectangle {
+                        id: review
+                        objectName: "agentMemoryProposal"
+                        required property var modelData
+                        width: transcript.rowWidth
+                        height: reviewContent.implicitHeight + Theme.cardPadding * 2
+                        color: root.subtleFill
+                        radius: Theme.radius
+
+                        Column {
+                            id: reviewContent
+                            x: Theme.cardPadding
+                            y: Theme.cardPadding
+                            width: Math.max(0, parent.width - Theme.cardPadding * 2)
+                            spacing: Theme.spaceXs
+
+                            Caption {
+                                objectName: "agentMemoryProposalTitle"
+                                width: parent.width
+                                text: ({add: "Add memory", update: "Update memory", delete: "Delete memory"})[review.modelData.operation]
+                                color: root.primaryText
+                                font.weight: Font.DemiBold
+                            }
+                            Caption {
+                                objectName: "agentMemoryProposalSource"
+                                width: parent.width
+                                text: review.modelData.source + " · Expires at "
+                                    + Qt.formatTime(new Date(review.modelData.expires_at * 1000), "HH:mm:ss")
+                            }
+                            Repeater {
+                                model: [
+                                    {label: "Before", value: review.modelData.before},
+                                    {label: "After", value: review.modelData.after}
+                                ]
+                                delegate: Column {
+                                    id: preview
+                                    required property var modelData
+                                    width: reviewContent.width
+                                    visible: modelData.value !== null
+                                    spacing: Theme.spaceXs
+                                    Caption { width: parent.width; text: preview.modelData.label; font.weight: Font.DemiBold }
+                                    Caption {
+                                        objectName: preview.modelData.label === "Before" ? "agentMemoryProposalBefore" : "agentMemoryProposalAfter"
+                                        width: parent.width
+                                        text: preview.modelData.value ?? ""
+                                        color: root.primaryText
+                                    }
+                                }
+                            }
+                            Caption {
+                                objectName: "agentMemoryProposalTokens"
+                                width: parent.width
+                                text: "Projected profile · " + review.modelData.projected_used_tokens
+                                    + " / " + review.modelData.budget_tokens + " tokens"
+                            }
+                            Flow {
+                                id: reviewActions
+                                width: parent.width
+                                spacing: Theme.spaceXs
+                                ChatAction {
+                                    objectName: "agentConfirmMemoryProposal"
+                                    width: Math.min(reviewActions.width, confirmLabel.advanceWidth + Theme.cardPadding * 2)
+                                    text: "Confirm"
+                                    selected: enabled
+                                    selectedColor: Theme.accent
+                                    enabled: !AgentService.busy
+                                    onClicked: AgentService.resolveMemoryProposal(review.modelData.proposal_id, true)
+                                    TextMetrics { id: confirmLabel; text: "Confirm"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                                }
+                                ChatAction {
+                                    objectName: "agentRejectMemoryProposal"
+                                    width: Math.min(reviewActions.width, rejectLabel.advanceWidth + Theme.cardPadding * 2)
+                                    text: "Reject"
+                                    enabled: !AgentService.busy
+                                    onClicked: AgentService.resolveMemoryProposal(review.modelData.proposal_id, false)
+                                    TextMetrics { id: rejectLabel; text: "Reject"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                                }
+                            }
+                        }
                     }
+                }
+                Caption {
+                    objectName: "agentMemoryProposalNotice"
+                    width: parent.width
+                    visible: !!text
+                    text: AgentService.memoryProposalNotice
                 }
             }
         }
@@ -1192,6 +1354,7 @@ FocusScope {
                                     color: runtimeView.stateName === "ready" ? Theme.success : Theme.fgMuted
                                 }
                                 Caption {
+                                    objectName: "agentRuntimeStatus"
                                     text: AgentService.stopping ? "Stopping model…"
                                         : runtimeView.stateName ? runtimeView.stateName[0].toUpperCase() + runtimeView.stateName.slice(1)
                                         : AgentService.busy ? "Checking…" : "Status unavailable"
@@ -1204,7 +1367,7 @@ FocusScope {
                                 color: root.secondaryText
                                 font.pixelSize: Theme.fontSize
                                 text: runtimeView.modelName || (runtimeView.stateName === "stopped"
-                                    ? "Start the runtime or run Doctor to check your setup." : "")
+                                    ? "Start the runtime to chat locally." : "")
                                 visible: !!text
                             }
                         }
@@ -1238,7 +1401,7 @@ FocusScope {
                     spacing: Theme.spaceSm
                     Caption {
                         height: Theme.controlHeight
-                        width: root.compact ? parent.width : parent.width - refresh.width - doctor.width - parent.spacing * 2
+                        width: root.compact ? parent.width : parent.width - refresh.width - parent.spacing
                         verticalAlignment: Text.AlignVCenter
                         text: runtimeView.info.model_path ? "Runtime details" : "Diagnostics"
                         font.pixelSize: Theme.fontSize + 2
@@ -1249,16 +1412,8 @@ FocusScope {
                         objectName: "runtimeRefresh"
                         text: "Refresh"
                         width: Theme.controlHeight * 3
-                        enabled: !AgentService.busy
-                        onClicked: AgentService.manage("status")
-                    }
-                    ChatAction {
-                        id: doctor
-                        objectName: "runtimeDoctor"
-                        text: "Doctor"
-                        width: Theme.controlHeight * 3
-                        enabled: !AgentService.busy
-                        onClicked: AgentService.manage("doctor")
+                        enabled: !AgentService.busy && !AgentSettingsStore.saving
+                        onClicked: root.refreshRuntimeDiagnostics()
                     }
                 }
 
@@ -1557,7 +1712,14 @@ FocusScope {
                         Caption {
                             width: parent.width
                             visible: recordForm.deleting
-                            text: "Delete " + (library.notes ? "memory" : "conversation and all turns") + " #" + recordForm.record?.id + "?"
+                            text: library.notes ? "Delete this memory?" : "Delete this conversation and all its turns?"
+                        }
+                        Caption {
+                            width: parent.width
+                            visible: recordForm.deleting && !!text
+                            text: entry.text
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
                         }
                         Editor {
                             id: entry
@@ -1612,7 +1774,7 @@ FocusScope {
                     Caption {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - (Theme.controlHeight + parent.spacing) * (library.notes ? 2 : 3)
-                        text: "#" + record.modelData.id + "   " + record.value
+                        text: record.value
                     }
                     IconAction {
                         visible: !library.notes
@@ -1634,7 +1796,7 @@ FocusScope {
                     IconAction {
                         glyph: "󰆴"
                         label: "Delete"
-                        onClicked: recordForm.show(record.modelData, true, "")
+                        onClicked: recordForm.show(record.modelData, true, record.value)
                     }
                 }
             }
@@ -1679,6 +1841,26 @@ FocusScope {
                         if (!event.isAutoRepeat) root.submit()
                     }
                 }
+            }
+        }
+
+        ChatAction {
+            id: proposeMemoryAction
+            objectName: "agentProposeMemory"
+            anchors { bottom: parent.bottom; left: parent.left; margins: Theme.spaceMd }
+            width: proposeLabel.advanceWidth + Theme.cardPadding * 2
+            text: "Propose memory"
+            selected: root.proposeMemory
+            selectedColor: Theme.accent
+            enabled: !AgentService.busy
+            Accessible.role: Accessible.CheckBox
+            Accessible.checked: selected
+            onClicked: root.proposeMemory = !root.proposeMemory
+            TextMetrics { id: proposeLabel; text: proposeMemoryAction.text; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+            Settings.SettingsTooltip {
+                target: proposeMemoryAction
+                active: proposeMemoryAction.hovered
+                text: "Ask for a shared memory proposal on this turn"
             }
         }
 

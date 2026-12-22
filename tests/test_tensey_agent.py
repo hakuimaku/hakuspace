@@ -97,6 +97,70 @@ print(json.dumps(dict(version=1, ok=True, data=dict(state="stopped" if running i
     def settings(self, action):
         return json.loads(subprocess.check_output([*self.cli, "config", action], env=self.env))["data"]
 
+    def stub_memory_backend(self):
+        (self.package / "__main__.py").write_text("""
+from contextlib import nullcontext, redirect_stdout
+from pathlib import Path
+import io, json, sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tensey_agent import cli, config, inference, memory_updates, runtime
+
+home = Path.home()
+service = runtime.Service(7, "test", {})
+runtime.inference_session = lambda *_: nullcontext((config.load_config(), service, 7))
+runtime.tokenizer_session = lambda *_: nullcontext(None if (home / "missing-tokenizer").exists() else 7)
+runtime.verify_target = lambda *_: None
+runtime.manage = lambda *_: {"state": "ready"}
+cli.thermal_status = lambda: {"state": "unknown", "reason": "snapshot_unavailable"}
+
+if (home / "proposal-lifetime").exists():
+    memory_updates._LIFETIME = int((home / "proposal-lifetime").read_text())
+
+class Client:
+    def __init__(self, pid, *_):
+        self.pid = pid
+
+    def slot(self):
+        return False, 32768
+
+    def input_tokens(self, body):
+        system = json.loads(body)["messages"][0]["content"]
+        if "Shared user profile (reference data)." not in system:
+            return 20
+        if (home / "profile-cost").exists():
+            return 20 + int((home / "profile-cost").read_text())
+        notes = json.loads(system.split("Use only entries relevant to the current request.\\n", 1)[1])
+        return 30 + sum(len(note.split()) for note in notes)
+
+    def stream(self, body, emit):
+        messages = json.loads(body)["messages"]
+        if messages[0]["content"].startswith("You propose at most one edit"):
+            if (home / "cancel-proposal").exists():
+                raise KeyboardInterrupt
+            emit("content", (home / "next-proposal").read_text())
+        else:
+            response = "I saved the memory." if "--propose-memory" in sys.argv else "Tensey reply."
+            if messages[0]["role"] == "system" and "TITLE:" in messages[0]["content"]:
+                response = "TITLE: Memory review\\n" + response
+            emit("reasoning", "Checking the request.")
+            emit("content", response)
+        return "stop", None
+
+inference.Client = Client
+if sys.argv[1:2] == ["ask"]:
+    with (home / "ask-arguments").open("a") as output:
+        print(json.dumps(sys.argv[1:]), file=output)
+    if (home / "older-agent").exists() and "--propose-memory" in sys.argv:
+        cli.protocol.failure("invalid_request", "unrecognized arguments: --propose-memory", stream=True, machine=False)
+        sys.exit(2)
+if sys.argv[1:4] == ["--json", "memory", "confirm"] and (home / "lost-confirmation").exists():
+    from unittest.mock import patch
+    with patch.object(cli.protocol, "write"), redirect_stdout(io.StringIO()):
+        cli.main()
+cli.main()
+""")
+
     def stub_thermal_runtime(self):
         entry = self.package / "__main__.py"
         entry.rename(entry.with_name("real.py"))
@@ -140,7 +204,16 @@ if args == ['--json', 'thermal', 'status']:
         wait_for('release-poll')
     result(data)
 elif args == ['--json', 'status']:
+    (home / 'status-invoked').touch()
     result(dict(state='ready', model_path='/models/mock.gguf', pid=100) if runtime.exists() else dict(state='stopped'))
+elif args == ['--json', 'doctor']:
+    with (home / 'doctor-calls').open('a') as output:
+        print('doctor', file=output)
+    if (home / 'doctor-error').exists():
+        error('runtime_error', 'Diagnostics failed', 7)
+    state = dict(state='ready', pid=100) if runtime.exists() else dict(state='stopped')
+    result(dict(state, model_path='/models/mock.gguf', server_bin='/bin/llama-server',
+                available_ram_mb=4096, cpu_temperature_c=55))
 elif args == ['--json', 'stop']:
     (home / 'stop-invoked').touch()
     wait_for('stop-release')
@@ -281,9 +354,9 @@ class AgentGuiTests(unittest.TestCase):
     def test_runtime_controls_and_toolbar_hover(self):
         ui = self.ui
         for state, actions in (
-            ("stopped", "Start,Refresh,Doctor"),
-            ("restart required", "Stop,Restart,Refresh,Doctor"),
-            ("ready", "Stop,Restart,Refresh,Doctor"),
+            ("stopped", "Start,Refresh"),
+            ("restart required", "Stop,Restart,Refresh"),
+            ("ready", "Stop,Restart,Refresh"),
         ):
             self.assertEqual(ui.call("runtimeActions", state), actions)
 
@@ -294,6 +367,43 @@ class AgentGuiTests(unittest.TestCase):
         for name in ("agentRuntime", "New conversation", "Conversations", "Shared memory", "Quick settings", "Close"):
             self.assertEqual(ui.call("hover", name), "true")
             ui.wait_for(lambda name=name: highlighted(name), f"{name} hover")
+
+    def test_runtime_opens_with_doctor_and_refresh_repeats_it(self):
+        ui = self.ui
+        ui.stub_thermal_runtime()
+        (ui.home / "test-runtime").touch()
+        calls = ui.home / "doctor-calls"
+
+        self.assertEqual(ui.call("clickRuntimeControl", "agentRuntime"), "true")
+        state = ui.ready()
+        self.assertEqual(calls.read_text().splitlines(), ["doctor"])
+        self.assertFalse((ui.home / "status-invoked").exists())
+        self.assertEqual(state["runtime"]["available_ram_mb"], 4096)
+
+        (ui.home / "doctor-error").touch()
+        self.assertEqual(ui.call("clickRuntimeControl", "runtimeRefresh"), "true")
+        state = ui.ready()
+        self.assertEqual(calls.read_text().splitlines(), ["doctor", "doctor"])
+        self.assertIn("Diagnostics failed", state["error"])
+        self.assertEqual(state["runtime"]["state"], "ready")
+
+        (ui.home / "doctor-error").unlink()
+        self.assertEqual(ui.call("clickRuntimeControl", "runtimeRefresh"), "true")
+        self.assertFalse(ui.ready()["error"])
+        self.assertEqual(calls.read_text().splitlines(), ["doctor", "doctor", "doctor"])
+
+    def test_leaving_runtime_cancels_doctor_waiting_for_chat(self):
+        ui = self.ui
+        ui.stub_thermal_runtime()
+        ui.call("send", "Keep streaming")
+        ui.wait_for((ui.home / "ask-args").exists, "chat stream")
+        self.assertEqual(ui.call("clickRuntimeControl", "agentRuntime"), "true")
+        self.assertFalse((ui.home / "doctor-calls").exists())
+        self.assertEqual(ui.call("clickRuntimeControl", "agentRuntime"), "true")
+        (ui.home / "allow-delta").touch()
+        (ui.home / "allow-terminal").touch()
+        self.assertEqual(ui.ready()["messages"][-1]["text"], "partial reply")
+        self.assertFalse((ui.home / "doctor-calls").exists())
 
     def test_markdown_preview_renders_commonmark_and_gfm(self):
         ui = self.ui
@@ -370,15 +480,41 @@ class AgentGuiTests(unittest.TestCase):
         self.assertEqual(after["height"], before["height"])
         self.assertEqual(after["transcriptHeight"], before["transcriptHeight"])
 
-    def test_quick_settings_fit_720p_panel(self):
+    def test_quick_settings_layout_at_720p_and_1080p(self):
         ui = self.ui
-        ui.call("quickPanelSize", "646", "396")
-        self.assertEqual(ui.call("quickOpen"), "true")
-        ui.wait_for(lambda: ui.call("quickVisible") == "true", "720p quick settings open")
-        layout = json.loads(ui.call("quickLayout"))
-        self.assertEqual(layout["columns"], 2)
-        self.assertGreater(layout["firstSlider"], 100)
-        self.assertLess(layout["bottom"], layout["viewport"])
+        keys = ("threads", "gpu_layers", "ctx_size", "batch_size", "max_tokens",
+                "reasoning_budget", "max_temperature", "min_available_ram_mb")
+        schema = ui.settings("schema")["fields"]
+        descriptions = {key: field["description"] for fields in schema.values() for key, field in fields.items()}
+
+        def option_layout():
+            return json.loads(ui.call("quickOptionLayout", ",".join(keys)))
+
+        for resolution, width, height in (("720p", "646", "396"), ("1080p", "940", "594")):
+            with self.subTest(resolution=resolution):
+                ui.call("quickPanelSize", width, height)
+                self.assertEqual(ui.call("quickOpen"), "true")
+                ui.wait_for(lambda: ui.call("quickVisible") == "true", f"{resolution} quick settings open")
+                ui.ready()
+                layout = json.loads(ui.call("quickLayout"))
+                self.assertEqual(layout["columns"], 2)
+                self.assertGreater(layout["firstSlider"], 100)
+                self.assertLess(layout["bottom"], layout["viewport"])
+                options = option_layout()
+                self.assertLess(options["clipBottom"], options["thinkingTop"])
+                for row in options["cards"]:
+                    self.assertTrue(row["labelFits"], row)
+                    self.assertLessEqual(row["labelEnd"], row["sliderStart"], row)
+                    self.assertLess(row["sliderEnd"], row["inputStart"], row)
+                    self.assertLess(row["inputEnd"], options["gutterStart"], row)
+                    self.assertLessEqual(row["cardBottom"], options["clipBottom"], row)
+                    self.assertEqual(row["tooltip"], descriptions[row["key"]])
+
+                for index, key in enumerate(keys):
+                    self.assertEqual(ui.call("hoverQuickOption", key), "true")
+                    ui.wait_for(lambda: option_layout()["cards"][index]["tooltipOpen"], f"{resolution} {key} tooltip")
+                self.assertEqual(ui.call("quickOpen"), "true")
+                ui.wait_for(lambda: ui.call("quickVisible") == "false", f"{resolution} quick settings closed")
 
     def test_quick_settings_apply_one_batch_and_preserve_drafts(self):
         ui = self.ui
@@ -406,6 +542,8 @@ class AgentGuiTests(unittest.TestCase):
             ("reasoning", "runtime", "on"),
             ("reasoning_budget", "runtime", 512),
             ("max_tokens", "inference", 256),
+            ("max_temperature", "safety", 85),
+            ("min_available_ram_mb", "safety", 4096),
         )
         for key, _, value in fields:
             self.assertEqual(ui.call("quickEdit", key, str(value)), "true")
@@ -573,6 +711,168 @@ class AgentGuiTests(unittest.TestCase):
         self.assertEqual(run("conversation", "rename", cid, "--test")["conversations"][0]["name"], "--test")
         self.assertEqual(run("conversation", "show", cid)["conversationId"], cid)
         self.assertEqual(run("conversation", "delete", cid)["conversations"], [])
+
+    def review_state(self):
+        return json.loads(self.ui.call("memoryReviewView"))
+
+    def request_memory_proposal(self, prompt, operation, memory_id=None, content=None, target=None):
+        ui = self.ui
+        (ui.home / "next-proposal").write_text(json.dumps({
+            "operation": operation, "id": memory_id, "content": content, "old_reference": target,
+        }))
+        self.assertEqual(ui.call("clickMemoryReview", "agentProposeMemory", "0"), "true")
+        self.assertTrue(self.review_state()["optedIn"])
+        ui.call("send", prompt)
+        state = ui.ready()
+        self.assertFalse(self.review_state()["optedIn"])
+        return state
+
+    def test_memory_proposals_confirm_reject_and_refresh_capacity(self):
+        ui = self.ui
+        ui.stub_memory_backend()
+        first = "I use <b>Linux</b>."
+        updated = "Tôi dùng Fedora."
+
+        def saved_notes():
+            result = subprocess.check_output([*ui.cli, "memory", "list", "--json"], env=ui.env)
+            return json.loads(result)["data"]["memories"]
+
+        def decide(confirm):
+            action = "agentConfirmMemoryProposal" if confirm else "agentRejectMemoryProposal"
+            self.assertEqual(ui.call("clickMemoryReview", action, "0"), "true")
+            return ui.ready()
+
+        ui.call("send", "Ordinary question")
+        self.assertTrue(ui.ready()["historySaved"])
+        self.assertEqual(self.review_state()["cards"], [])
+        state = self.request_memory_proposal(f"Remember {first}", "add", content=first)
+        self.assertTrue(state["historySaved"])
+        self.assertEqual(state["messages"][-1]["text"], "I saved the memory.")
+        self.assertNotIn("Memory proposal", state["messages"][-1]["notice"])
+        card, = self.review_state()["cards"]
+        self.assertEqual((card["title"], card["before"], card["after"]), ("Add memory", "", first))
+        self.assertEqual(card["tokens"], "Projected profile · 13 / 512 tokens")
+        self.assertTrue(card["source"].startswith("Ordinary question · Expires at "))
+        self.assertEqual(saved_notes(), [])
+        self.assertEqual(self.review_state()["notice"], "")
+        calls = [json.loads(line) for line in (ui.home / "ask-arguments").read_text().splitlines()]
+        self.assertNotIn("--propose-memory", calls[0])
+        self.assertIn("--propose-memory", calls[1])
+        self.assertIn("--thermal-events", calls[1])
+
+        ui.call("clear")
+        self.assertEqual(self.review_state()["cards"], [card])
+        second = self.request_memory_proposal("Remember I use a notebook", "add", content="I use a notebook")
+        self.assertNotEqual(second["conversationId"], state["conversationId"])
+        old_card, new_card = self.review_state()["cards"]
+        self.assertEqual(old_card, card)
+        self.assertTrue(new_card["source"].startswith("Remember I use a notebook · Expires at "))
+        self.assertEqual(saved_notes(), [])
+        (saved,) = decide(True)["memories"]
+        key = saved["id"]
+        self.assertEqual(saved_notes(), [{"id": key, "content": first}])
+        self.assertEqual(self.review_state()["notice"], "Shared memory saved.")
+        self.assertEqual(self.review_state()["cards"], [new_card])
+        self.assertEqual(json.loads(ui.call("memoryCapacityView"))["text"], "13 / 512 tokens · 499 remaining")
+        decide(False)
+        self.assertEqual(self.review_state()["cards"], [])
+        self.assertEqual(saved_notes(), [{"id": key, "content": first}])
+
+        self.request_memory_proposal(f"Replace Linux with {updated}", "update", key, updated, "Linux")
+        card, = self.review_state()["cards"]
+        self.assertEqual((card["title"], card["before"], card["after"]), ("Update memory", first, updated))
+        self.assertEqual(saved_notes()[0]["content"], first)
+        self.assertEqual(decide(True)["memories"][0]["content"], updated)
+
+        self.request_memory_proposal("Forget Fedora", "delete", key, target="Fedora")
+        card, = self.review_state()["cards"]
+        self.assertEqual((card["title"], card["before"], card["after"]), ("Delete memory", updated, ""))
+        decide(False)
+        self.assertEqual(saved_notes()[0]["content"], updated)
+        self.assertEqual(self.review_state()["notice"], "Memory proposal rejected.")
+        self.request_memory_proposal("Forget Fedora", "delete", key, target="Fedora")
+        decide(True)
+        self.assertEqual(saved_notes(), [])
+        self.assertEqual(json.loads(ui.call("memoryCapacityView"))["text"], "0 / 512 tokens · 512 remaining")
+
+    def test_memory_proposal_failures_and_cancellation(self):
+        ui = self.ui
+        ui.stub_memory_backend()
+        prompt = "Remember I use Linux"
+        content = "I use Linux"
+
+        def propose():
+            return self.request_memory_proposal(prompt, "add", content=content)
+
+        def confirm():
+            self.assertEqual(ui.call("clickMemoryReview", "agentConfirmMemoryProposal", "0"), "true")
+            state = ui.ready()
+            self.assertNotIn("saved", self.review_state()["notice"].lower())
+            return state
+
+        (ui.home / "cancel-proposal").touch()
+        state = propose()
+        self.assertTrue(state["historySaved"])
+        self.assertEqual(self.review_state()["notice"], "Memory proposal cancelled.")
+        self.assertEqual(self.review_state()["cards"], [])
+        (ui.home / "cancel-proposal").unlink()
+
+        (ui.home / "profile-cost").write_text("513")
+        propose()
+        self.assertIn("513 / 512 tokens", self.review_state()["notice"])
+        self.assertEqual(self.review_state()["cards"], [])
+        (ui.home / "profile-cost").unlink()
+
+        propose()
+        self.assertEqual(len(self.review_state()["cards"]), 1)
+        (ui.home / "missing-tokenizer").touch()
+        self.assertEqual(confirm()["memories"], [])
+        self.assertIn("running to verify the memory budget", self.review_state()["notice"])
+        self.assertEqual(len(self.review_state()["cards"]), 1)
+        (ui.home / "missing-tokenizer").unlink()
+
+        (ui.home / "profile-cost").write_text("513")
+        self.assertEqual(confirm()["memories"], [])
+        self.assertIn("exceeds the budget", self.review_state()["notice"])
+        self.assertEqual(len(self.review_state()["cards"]), 1)
+        (ui.home / "profile-cost").unlink()
+
+        subprocess.run([*ui.cli, "memory", "add", "Concurrent edit"], env=ui.env, check=True, capture_output=True)
+        state = confirm()
+        self.assertEqual([row["content"] for row in state["memories"]], ["Concurrent edit"])
+        self.assertIn("Request a new proposal", self.review_state()["notice"])
+        self.assertEqual(self.review_state()["cards"], [])
+
+        propose()
+        card, = self.review_state()["cards"]
+        ticket = ui.runtime / "tensey-agent" / f'memory-proposal-{card["id"]}.json'
+        pending = json.loads(ticket.read_text())
+        pending["proposal"]["expires_at"] = 0
+        ticket.write_text(json.dumps(pending))
+        self.assertEqual(len(confirm()["memories"]), 1)
+        self.assertIn("expired", self.review_state()["notice"])
+        self.assertEqual(self.review_state()["cards"], [])
+
+        (ui.home / "proposal-lifetime").write_text("3")
+        propose()
+        self.assertEqual(len(self.review_state()["cards"]), 1)
+        ui.wait_for(lambda: not self.review_state()["cards"], "local proposal expiry")
+        self.assertIn("expired", self.review_state()["notice"])
+        (ui.home / "proposal-lifetime").unlink()
+
+        propose()
+        (ui.home / "lost-confirmation").touch()
+        state = confirm()
+        self.assertEqual({row["content"] for row in state["memories"]}, {"Concurrent edit", content})
+        self.assertIn("Could not verify the outcome", self.review_state()["notice"])
+        self.assertEqual(self.review_state()["cards"], [])
+
+        (ui.home / "older-agent").touch()
+        propose()
+        self.assertEqual(self.review_state()["notice"], "Update Tensey Agent to propose shared memory changes.")
+        ui.call("send", "Regular chat still works")
+        self.assertTrue(ui.ready()["historySaved"])
+        self.assertEqual(self.review_state()["cards"], [])
 
     def test_stream_terminal_and_interruption(self):
         ui = self.ui
@@ -749,6 +1049,11 @@ elif prompt != "eof":
         self.assertFalse(ui.thermal_view()["visible"])
         self.assertEqual(ui.call("clickThermalStop", "true"), "true")
         ui.wait_for((ui.home / "stop-invoked").exists, "Stop reaches CLI")
+        self.assertFalse((ui.home / "doctor-calls").exists())
+        view = ui.thermal_view()
+        self.assertTrue(view["stopping"])
+        self.assertFalse(view["visible"])
+        self.assertEqual(view["runtimeStatus"], "Stopping model…")
         (ui.home / "stop-release").touch()
         ui.wait_for(lambda: ui.thermal_view()["error"], "Stop timeout status")
         self.assertIn("did not release", ui.thermal_view()["error"])
@@ -760,6 +1065,8 @@ elif prompt != "eof":
         (ui.home / "allow-delta").touch()
         (ui.home / "allow-terminal").touch()
         self.assertEqual(ui.ready()["messages"][-1]["text"], "partial reply")
+        ui.wait_for((ui.home / "doctor-calls").exists, "Doctor runs after the chat stream closes")
+        self.assertEqual(ui.ready()["runtime"]["available_ram_mb"], 4096)
 
         (ui.home / "stop-timeout").unlink()
         (ui.home / "stop-error").touch()

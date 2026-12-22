@@ -58,39 +58,17 @@ Switch or check the active shell anytime:
 
 ### Tensey Agent in Hikai
 
-[Tensey Agent](https://github.com/hakuimaku/tensey-agent) is optional. Choose
-**Settings → Agent → Clone** to get the main branch with Git. Hikai uses
-Python 3.12+ to run the checkout directly. HakuSpace install, update and
-doctor leave it alone. To check the source manually, run
+In **Settings → Agent**, clone the optional Tensey Agent checkout and configure
+a GGUF model and compatible llama-server. Hikai runs Tensey with Python 3.12+.
+Stop the model before choosing **Update**. [Tensey Agent setup](https://github.com/hakuimaku/tensey-agent)
 
-```bash
-cd "${XDG_DATA_HOME:-$HOME/.local/share}/hakuspace/tensey-agent"
-python3 -I -B src/tensey_agent config schema
-```
+**Shared memory** shows saved notes and token capacity. Select **Propose memory**
+for one message to review the change, token cost and expiry in chat. The card
+stays available when switching conversations during the session. **Confirm**
+saves the change after Tensey verifies it. **Reject** dismisses the proposal.
 
-Stop the runtime and choose **Update** to pull fast-forward changes. If the
-pull fails, **Clone again** asks for confirmation, checks the new source and
-keeps the old checkout in a sibling directory. Resolve local changes before
-updating. If you remove the checkout, reopen Agent settings and choose
-**Clone** again. If main lacks direct Python launch support, use **Update**
-once that support lands.
-
-Models, server binaries, settings and history are separate from this checkout.
-Point **Settings → Agent** at an existing GGUF and compatible llama-server.
-The default data directory for these files is
-`~/.local/share/tensey-agent`. Keep the systemd user manager and CPU sensors
-available for local inference.
-
-Open the status button for diagnostics and runtime controls. Sending the first
-prompt creates a conversation when history is enabled. Use the history and
-memory buttons to manage saved turns and shared notes. **Shared memory** shows
-the profile's token capacity reported by Tensey Agent. You can edit the
-profile while the model is stopped. New responses indicate when the profile
-was included or skipped because of a context or tokenizer limit.
-Settings reads the CLI
-schema on open. **Apply** validates and saves the entire draft. A conflict
-keeps the draft visible until you discard and reload. Restart the runtime
-explicitly to apply startup changes.
+Gemma 4 E2B can recall the wrong note, especially in Vietnamese with several
+notes in the profile. Review the proposed text before confirming.
 
 <details>
 <summary>Core stack & package lists</summary>

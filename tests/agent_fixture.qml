@@ -118,6 +118,35 @@ ShellRoot {
                 bottom: bottom.mapToItem(surface, 0, bottom.height).y,
                 viewport: surface.height})
         }
+        function quickOptionLayout(keys: string): string {
+            const popup = quickPopup()
+            const viewport = root.find(popup.contentItem, "quickViewport")
+            const scrollbar = root.find(viewport, "quickScrollBar")
+            const thinking = root.find(popup.contentItem, "quickThinking")
+            const cards = keys.split(",").map(key => {
+                const card = root.find(viewport, "quick-card-" + key)
+                const inline = root.find(card, "quickInlineLabel")
+                const label = inline.visible ? root.find(inline, "quickOptionLabel") : root.find(card, "quickStackedLabel")
+                const slider = root.find(card, "controlSlider")
+                const input = root.find(card, "quick-" + key)
+                const tooltip = card.data.find(item => item.objectName === "quickOptionTooltip")
+                return {key, labelFits: label.implicitWidth <= label.width,
+                    labelEnd: inline.visible ? inline.mapToItem(card, inline.width, 0).x : 0,
+                    sliderStart: slider.mapToItem(card, 0, 0).x,
+                    sliderEnd: slider.mapToItem(card, slider.width, 0).x,
+                    inputStart: input.mapToItem(card, 0, 0).x,
+                    inputEnd: input.mapToItem(viewport, input.width, 0).x,
+                    cardBottom: card.mapToItem(surface, 0, card.height).y,
+                    tooltip: tooltip.text, tooltipOpen: tooltip.opened}
+            })
+            return JSON.stringify({cards, gutterStart: scrollbar.mapToItem(viewport, 0, 0).x,
+                clipBottom: viewport.mapToItem(surface, 0, viewport.height).y,
+                thinkingTop: thinking.mapToItem(surface, 0, 0).y})
+        }
+        function hoverQuickOption(key: string): bool {
+            const card = root.find(quickPopup().contentItem, "quick-card-" + key)
+            return events.mouseMove(card, Theme.spaceXs, card.height / 2, 1, 0, 0)
+        }
         function quickOpen(): bool {
             const button = root.find(surface, "Quick settings")
             return events.mouseClick(button, button.width / 2, button.height / 2, Qt.LeftButton, 0, 1)
@@ -190,6 +219,12 @@ ShellRoot {
             return ["Start", "Stop", "Restart", "Refresh", "Doctor"].filter(
                 name => root.find(surface, "runtime" + name)?.visible).join(",")
         }
+        function clickRuntimeControl(name: string): bool {
+            const button = root.find(surface, name)
+            if (!button?.visible || !button.enabled) return false
+            button.clicked()
+            return true
+        }
         function range(path: string, maximum: string): string {
             const input = root.find(page, path + ".max")
             if (!input) return ""
@@ -256,6 +291,29 @@ ShellRoot {
             input.text = text
             root.find(surface, "agentSend").clicked()
         }
+        function clickMemoryReview(name: string, index: int): bool {
+            const target = name === "agentProposeMemory" ? surface
+                : root.collect(surface, "agentMemoryProposal")[index]
+            const button = target ? root.find(target, name) : null
+            if (!button?.visible || !button.enabled) return false
+            button.clicked()
+            return true
+        }
+        function memoryReviewView(): string {
+            const cards = root.collect(surface, "agentMemoryProposal").filter(card => card.visible)
+            return JSON.stringify({
+                optedIn: root.find(surface, "agentProposeMemory").selected,
+                notice: root.find(surface, "agentMemoryProposalNotice").text,
+                cards: cards.map(card => ({
+                    id: card.modelData.proposal_id,
+                    title: root.find(card, "agentMemoryProposalTitle").text,
+                    source: root.find(card, "agentMemoryProposalSource").text,
+                    before: root.find(card, "agentMemoryProposalBefore").text,
+                    after: root.find(card, "agentMemoryProposalAfter").text,
+                    tokens: root.find(card, "agentMemoryProposalTokens").text
+                }))
+            })
+        }
         function cancel() { AgentService.cancel() }
         function clickThermalStop(useRuntimeDrawer: bool): bool {
             if (useRuntimeDrawer && surface.drawer !== "runtime") surface.openDrawer("runtime")
@@ -271,6 +329,7 @@ ShellRoot {
                 readings: root.find(banner, "agentThermalReadings").text, source: root.find(banner, "agentThermalSensor").text,
                 enabled: button.enabled, buttonText: button.text,
                 stopping: AgentService.stopping, error: AgentService.stopError, sample: AgentService.thermalSnapshot,
+                runtimeStatus: root.find(surface, "agentRuntimeStatus").text,
                 bannerBottom: banner.y + banner.height, transcriptTop: transcript.parent.y,
                 draft: root.find(surface, "agentPrompt").text})
         }
