@@ -258,15 +258,17 @@ Motion.MorphButton {
 
     function selectPointerOption() {
         if (!menu.visible || !listHover.hovered || !choices.enabled) return
-        var x = listHover.point.position.x
-        var y = listHover.point.position.y
-        if (x < 0 || x >= choices.width || y < 0 || y >= choices.height) return
-        var item = choices.itemAt(x + choices.contentX, y + choices.contentY)
-        var button = item && item.buttonItem ? item.buttonItem : null
+        const px = listHover.point.position.x
+        const py = listHover.point.position.y
+        if (px < 0 || px >= choicesHover.width || py < 0 || py >= choicesHover.height) return
+        const contentPt = choicesHover.mapToItem(choices.contentItem, px, py)
+        const item = choices.itemAt(contentPt.x, contentPt.y)
+        const button = item && item.buttonItem ? item.buttonItem : null
         if (!button) return
-        var local = choices.mapToItem(button, x, y)
+        const local = choicesHover.mapToItem(button, px, py)
         if (!button.contains(local)) return
-        choices.currentIndex = choices.indexAt(x + choices.contentX, y + choices.contentY)
+        const idx = choices.indexAt(contentPt.x, contentPt.y)
+        if (idx >= 0) choices.currentIndex = idx
     }
 
     function syncChoices(preserveHighlight) {
@@ -423,31 +425,6 @@ Motion.MorphButton {
                     root.selectPointerOption()
                     Qt.callLater(root.selectPointerOption)
                 }
-                HoverHandler {
-                    id: listHover
-                    onPointChanged: {
-                        if (!menu.visible || !hovered) return
-                        var x = point.position.x
-                        var y = point.position.y
-                        if (isNaN(menu.lastPointerX) || isNaN(menu.lastPointerY)) {
-                            menu.lastPointerX = x
-                            menu.lastPointerY = y
-                            return
-                        }
-                        var dx = x - menu.lastPointerX
-                        var dy = y - menu.lastPointerY
-                        if (dx * dx + dy * dy <= 1) return
-                        menu.lastPointerX = x
-                        menu.lastPointerY = y
-                        menu.pointerMoved = true
-                        root.selectPointerOption()
-                    }
-                    onHoveredChanged: {
-                        menu.lastPointerX = hovered ? point.position.x : NaN
-                        menu.lastPointerY = hovered ? point.position.y : NaN
-                        if (hovered && menu.pointerMoved) root.selectPointerOption()
-                    }
-                }
                 Controls.ScrollBar.vertical: Motion.HScrollBar { id: bar }
 
                 Keys.onReturnPressed: root.choose(currentIndex)
@@ -598,6 +575,37 @@ Motion.MorphButton {
                                 elide: Text.ElideMiddle
                             }
                         }
+                    }
+                }
+            }
+
+            // Keep HoverHandler outside ListView so Flickable does not reparent it to contentItem.
+            Item {
+                id: choicesHover
+                anchors.fill: choices
+                HoverHandler {
+                    id: listHover
+                    onPointChanged: {
+                        if (!menu.visible || !hovered) return
+                        const x = point.position.x
+                        const y = point.position.y
+                        if (isNaN(menu.lastPointerX) || isNaN(menu.lastPointerY)) {
+                            menu.lastPointerX = x
+                            menu.lastPointerY = y
+                            return
+                        }
+                        const dx = x - menu.lastPointerX
+                        const dy = y - menu.lastPointerY
+                        if (dx * dx + dy * dy <= 1) return
+                        menu.lastPointerX = x
+                        menu.lastPointerY = y
+                        menu.pointerMoved = true
+                        root.selectPointerOption()
+                    }
+                    onHoveredChanged: {
+                        menu.lastPointerX = hovered ? point.position.x : NaN
+                        menu.lastPointerY = hovered ? point.position.y : NaN
+                        if (hovered && menu.pointerMoved) root.selectPointerOption()
                     }
                 }
             }
