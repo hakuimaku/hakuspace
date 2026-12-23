@@ -11,9 +11,11 @@ Item {
     property var parentPage: null
     property var nextHandle: null
     property real maxHeight: 144
-    property real bottomPadding: 4
-    readonly property real rowHeight: Math.max(26, Theme.fontSize * 1.8)
-    readonly property real ownHeight: (parentPage ? rowHeight : 0) + entries.implicitHeight + bottomPadding
+    property real topPadding: Theme.spaceXs
+    property real bottomPadding: Theme.spaceXs
+    property real horizontalInset: Theme.spaceXs
+    readonly property real rowHeight: Math.max(30, Theme.fontSize * 2.0)
+    readonly property real ownHeight: (parentPage ? rowHeight + topPadding : 0) + entries.implicitHeight + topPadding + bottomPadding
     readonly property var leafPage: childLoader.item ? childLoader.item.leafPage : root
     implicitHeight: Math.min(maxHeight, leafPage.ownHeight)
 
@@ -45,133 +47,161 @@ Item {
         anchors.fill: parent
         visible: !childLoader.active
 
-        Motion.MorphButton {
-            id: backButton
+        Item {
             width: parent.width
-            height: visible ? root.rowHeight : 0
+            height: visible ? root.rowHeight + root.topPadding : 0
             visible: root.parentPage !== null
-            radius: 0
-            idleColor: Theme.surface
-            foregroundColor: Theme.fg
-            hoverScaleDelta: 0
-            pressScaleDelta: 0.010
-            onClicked: root.parentPage.closeChild()
 
-            Text {
-                anchors.fill: parent
-                anchors.leftMargin: Theme.pad
-                verticalAlignment: Text.AlignVCenter
-                text: UiCatalog.icons.back + "  Back"
-                color: backButton.foreground
-                font.family: Theme.iconFontFamily
-                font.pixelSize: Theme.fontSize
+            Motion.MorphButton {
+                id: backButton
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.leftMargin: root.horizontalInset
+                anchors.rightMargin: root.horizontalInset
+                anchors.topMargin: root.topPadding
+                height: root.rowHeight
+                radius: Theme.radius
+                idleColor: "transparent"
+                hoverColor: Theme.hoverMuted
+                pressedColor: Theme.accent
+                foregroundColor: Theme.fg
+                pressedForegroundColor: Theme.onAccentColor
+                hoverScaleDelta: 0.02
+                pressScaleDelta: 0.02
+                onClicked: root.parentPage.closeChild()
+
+                Text {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.pad
+                    verticalAlignment: Text.AlignVCenter
+                    text: UiCatalog.icons.back + "  Back"
+                    color: backButton.foreground
+                    font.family: Theme.iconFontFamily
+                    font.pixelSize: Theme.fontSize
+                }
             }
         }
 
         Flickable {
             width: parent.width
-            height: Math.max(0, root.height - (root.parentPage ? root.rowHeight : 0))
+            height: Math.max(0, root.height - (root.parentPage ? root.rowHeight + root.topPadding : 0))
             contentWidth: width
-            contentHeight: entries.implicitHeight + root.bottomPadding
+            contentHeight: entriesWrap.height
             clip: true
             boundsBehavior: Flickable.StopAtBounds
 
-            Column {
-                id: entries
+            Item {
+                id: entriesWrap
                 width: parent.width
-                Repeater {
-                    model: opener.children
-                    delegate: Item {
-                        id: row
-                        required property var modelData
-                        width: entries.width
-                        height: modelData.isSeparator ? Math.max(8, Theme.gap * 2) : root.rowHeight
-                        opacity: modelData.enabled || modelData.isSeparator ? 1 : 0.45
+                height: entries.implicitHeight + root.topPadding + root.bottomPadding
 
-                        // Separator line between distinct menu sections.
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.leftMargin: Theme.pad
-                            anchors.rightMargin: Theme.pad
-                            anchors.verticalCenter: parent.verticalCenter
-                            height: 1
-                            color: Theme.fgMuted
-                            opacity: 0.7
-                            visible: row.modelData.isSeparator
-                        }
+                Column {
+                    id: entries
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.topMargin: root.topPadding
+                    Repeater {
+                        model: opener.children
+                        delegate: Item {
+                            id: row
+                            required property var modelData
+                            width: entries.width
+                            height: modelData.isSeparator ? Math.max(10, Theme.gap * 2) : root.rowHeight
+                            opacity: modelData.enabled || modelData.isSeparator ? 1 : 0.45
 
-                        Motion.MorphButton {
-                            id: rowButton
-                            anchors.fill: parent
-                            visible: !row.modelData.isSeparator
-                            enabled: row.modelData.enabled
-                            radius: 0
-                            selected: row.modelData.checkState === Qt.Checked
-                            selectedOverridesHover: true
-                            idleColor: Theme.surface
-                            selectedColor: Theme.hoverMuted
-                            foregroundColor: Theme.fg
-                            selectedForegroundColor: Theme.accent
-                            disabledOpacity: 1
-                            hoverScaleDelta: 0
-                            pressScaleDelta: 0.010
-                            onClicked: {
-                                if (row.modelData.hasChildren) {
-                                    root.openChild(row.modelData)
-                                } else {
-                                    row.modelData.triggered()
-                                    root.dismissed()
-                                }
-                            }
-
-                            Row {
+                            // Separator line between distinct menu sections.
+                            Rectangle {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
-                                anchors.leftMargin: Theme.pad
-                                anchors.rightMargin: Theme.pad
+                                anchors.leftMargin: Theme.pad + root.horizontalInset
+                                anchors.rightMargin: Theme.pad + root.horizontalInset
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.gap
+                                height: 1
+                                color: Theme.borderSubtle
+                                opacity: 0.65
+                                visible: row.modelData.isSeparator
+                            }
 
-                                Text {
-                                    width: root.rowHeight * 0.8
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: row.modelData.buttonType === QsMenuButtonType.CheckBox
-                                          ? (row.modelData.checkState === Qt.Checked ? UiCatalog.icons.checkBox : UiCatalog.icons.uncheckedBox)
-                                          : row.modelData.buttonType === QsMenuButtonType.RadioButton
-                                            ? (row.modelData.checkState === Qt.Checked ? UiCatalog.icons.radioOn : UiCatalog.icons.radioOff) : ""
-                                    color: rowButton.foreground
-                                    font.family: Theme.iconFontFamily
-                                    font.pixelSize: Theme.fontSize
+                            Motion.MorphButton {
+                                id: rowButton
+                                anchors.fill: parent
+                                anchors.leftMargin: root.horizontalInset
+                                anchors.rightMargin: root.horizontalInset
+                                visible: !row.modelData.isSeparator
+                                enabled: row.modelData.enabled
+                                radius: Theme.radius
+                                selected: row.modelData.checkState === Qt.Checked
+                                selectedOverridesHover: false
+                                idleColor: "transparent"
+                                hoverColor: Theme.accent
+                                pressedColor: Qt.darker(Theme.accent, 1.08)
+                                selectedColor: Qt.alpha(Theme.accent, Theme.isLight ? 0.14 : 0.18)
+                                foregroundColor: Theme.fg
+                                hoverForegroundColor: Theme.onAccentColor
+                                pressedForegroundColor: Theme.onAccentColor
+                                selectedForegroundColor: hovered || pressed ? Theme.onAccentColor : Theme.accent
+                                disabledOpacity: 1
+                                hoverScaleDelta: 0.02
+                                pressScaleDelta: 0.02
+                                onClicked: {
+                                    if (row.modelData.hasChildren) {
+                                        root.openChild(row.modelData)
+                                    } else {
+                                        row.modelData.triggered()
+                                        root.dismissed()
+                                    }
                                 }
-                                IconImage {
-                                    width: row.modelData.icon ? root.rowHeight * 0.7 : 0
-                                    height: root.rowHeight * 0.7
-                                    visible: width > 0
-                                    source: row.modelData.icon || ""
-                                }
-                                Text {
-                                    width: Math.max(0, root.width - Theme.pad * 2 - root.rowHeight * 1.8
-                                                    - (row.modelData.icon ? root.rowHeight * 0.7 + Theme.gap : 0))
-                                    text: row.modelData.text || ""
-                                    elide: Text.ElideRight
-                                    color: rowButton.foreground
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontSize
-                                    verticalAlignment: Text.AlignVCenter
-                                }
-                                Text {
-                                    text: row.modelData.hasChildren ? UiCatalog.icons.caretRight : ""
-                                    color: rowButton.hovered || rowButton.pressed ? rowButton.foreground : Theme.fgDim
-                                    font.family: Theme.iconFontFamily
-                                    font.pixelSize: Theme.fontSize
 
-                                    // Animate submenu chevron indicator color on hover/press.
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: HAnimation.buttonHoverDuration
-                                            easing.type: Easing.BezierSpline
-                                            easing.bezierCurve: HAnimation.buttonHoverCurve
+                                Row {
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.leftMargin: Theme.pad
+                                    anchors.rightMargin: Theme.pad
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: Theme.gap
+
+                                    Text {
+                                        width: root.rowHeight * 0.8
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: row.modelData.buttonType === QsMenuButtonType.CheckBox
+                                              ? (row.modelData.checkState === Qt.Checked ? UiCatalog.icons.checkBox : UiCatalog.icons.uncheckedBox)
+                                              : row.modelData.buttonType === QsMenuButtonType.RadioButton
+                                                ? (row.modelData.checkState === Qt.Checked ? UiCatalog.icons.radioOn : UiCatalog.icons.radioOff) : ""
+                                        color: rowButton.foreground
+                                        font.family: Theme.iconFontFamily
+                                        font.pixelSize: Theme.fontSize
+                                    }
+                                    IconImage {
+                                        width: row.modelData.icon ? root.rowHeight * 0.7 : 0
+                                        height: root.rowHeight * 0.7
+                                        visible: width > 0
+                                        source: row.modelData.icon || ""
+                                    }
+                                    Text {
+                                        width: Math.max(0, rowButton.width - Theme.pad * 2 - root.rowHeight * 1.8
+                                                        - (row.modelData.icon ? root.rowHeight * 0.7 + Theme.gap : 0))
+                                        text: row.modelData.text || ""
+                                        elide: Text.ElideRight
+                                        color: rowButton.foreground
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSize
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                    Text {
+                                        text: row.modelData.hasChildren ? UiCatalog.icons.caretRight : ""
+                                        color: rowButton.hovered || rowButton.pressed ? rowButton.foreground : Theme.fgDim
+                                        font.family: Theme.iconFontFamily
+                                        font.pixelSize: Theme.fontSize
+
+                                        // Animate submenu chevron indicator color on hover/press.
+                                        Behavior on color {
+                                            ColorAnimation {
+                                                duration: HAnimation.buttonHoverDuration
+                                                easing.type: Easing.BezierSpline
+                                                easing.bezierCurve: HAnimation.buttonHoverCurve
+                                            }
                                         }
                                     }
                                 }
