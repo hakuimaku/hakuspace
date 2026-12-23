@@ -191,7 +191,7 @@ QtObject {
                 root.refresh()
             } else {
                 root.error = ""
-                Theme.reloadTray()
+                if (currentKey === "iconTheme") Theme.reloadTray(true)
             }
             root.flushQueue()
             if (!root.saving) root.refresh()

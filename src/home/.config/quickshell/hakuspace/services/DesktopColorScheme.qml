@@ -153,7 +153,7 @@ QtObject {
                 var wantAccent = turnedOn && root.visualEcosystemIcons
                 root.sync(wantAccent, turnedOn)
             } else {
-                Theme.reloadTray()
+                Theme.reloadTray(requestedIcons || requestedForce)
                 if (code === 0) SystemAppearanceStore.refresh()
             }
         }

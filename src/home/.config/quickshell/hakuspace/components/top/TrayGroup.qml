@@ -60,15 +60,7 @@ Grid {
                 backer.cache: false
                 source: {
                     var _seed = Theme.trayGeneration;
-                    var iconName = modelData.icon;
-                    if (!iconName) return "";
-                    if (iconName.startsWith("file://") || iconName.startsWith("image://")) {
-                        return iconName;
-                    } else if (iconName.startsWith("/")) {
-                        return "file://" + iconName;
-                    } else {
-                        return "image://icon/" + iconName;
-                    }
+                    return DockApps.trayIconSource(modelData.icon);
                 }
             }
 
