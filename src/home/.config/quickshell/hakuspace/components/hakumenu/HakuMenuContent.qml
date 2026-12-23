@@ -29,7 +29,7 @@ Item {
     }
     function clearSearchFocus() { searchInput.focus = false }
 
-    readonly property real innerTopPad: mode === "theme" ? Theme.spaceMd : Theme.hakuMenuTopPadding + Theme.pad
+    readonly property real innerTopPad: Theme.hakuMenuTopPadding + Theme.pad
     readonly property real innerBottomPad: Theme.hakuMenuBottomPadding
     readonly property real innerLeftPad: Theme.hakuMenuLeftPadding
     readonly property real innerRightPad: Theme.hakuMenuRightPadding
