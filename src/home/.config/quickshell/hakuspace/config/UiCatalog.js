@@ -128,6 +128,7 @@ var icons = {
     batteryCheck: "󱟢",
     batteryLock: "󱞜",
     batteryUnknown: "󰂑",
+    powerPlug: "󰚥",
     gpu: "",
     hibernate: "",
     unpin: "󰐄",
@@ -174,7 +175,7 @@ function batteryIcon(capacity, state) {
     var idx = Math.max(0, Math.min(10, Math.round(pct / 10)))
     if (state === 1) return batteryChargingIcons[idx]
     if (state === 4) return icons.batteryCheck
-    if (state === 5) return icons.batteryLock
+    if (state === 5) return icons.powerPlug
     if (state === 3 || ((state === 2 || state === 6) && hasPct && pct <= 10)) return icons.batteryAlert
     if (state === 0 && !hasPct) return icons.batteryUnknown
     return batteryLevelIcons[idx]
