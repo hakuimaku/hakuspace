@@ -145,6 +145,12 @@ window-rule {
     default-column-width { proportion 0.6; }
 }
 
+// Desktop widget surfaces keep their own tonal opacity.
+layer-rule {
+    match namespace="^hakuspace-desktop-widgets$"
+    opacity 1.0
+}
+
 // Rules for desktop icons
 window-rule {
     match app-id="desktop-icons"
