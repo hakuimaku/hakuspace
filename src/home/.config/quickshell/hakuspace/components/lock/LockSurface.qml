@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Io
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 import "LockMotion.js" as LM
@@ -250,7 +251,7 @@ Item {
         width: Math.max(52, Theme.fontSize * 4)
         height: Math.max(44, Theme.fontSize * 3)
         radius: height * 0.5
-        text: "󰒲"
+        icon: UiCatalog.icons.suspend
         fontSize: Theme.fontSize + 2
         enabled: root.canSuspend
         activeFocusOnTab: enabled

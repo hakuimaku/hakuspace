@@ -65,6 +65,10 @@ QtObject {
     readonly property bool showTray: values.topbar.tray
     readonly property bool showQuickControls: values.topbar.quickControls
     readonly property bool showDrawerOptions: values.topbar.drawerOptions
+    readonly property bool clock24h: values.topbar.clock24h !== false
+    readonly property bool clockSeconds: values.topbar.clockSeconds === true
+    readonly property string weekStart: values.topbar.weekStart === "sunday" ? "sunday" : "monday"
+    readonly property int notificationTimeoutSeconds: values.chrome.notificationTimeoutSeconds || 5
     readonly property bool showClock: values.topbar.clock
     readonly property bool showNotifications: values.topbar.notifications
     readonly property bool centerPromptEnabled: values.topbar.centerPromptEnabled !== false
@@ -104,7 +108,10 @@ QtObject {
                     if (typeof schema.idle[key] === "boolean") { if (typeof value !== "boolean") return false }
                     else if (!Number.isInteger(value) || value < (key === "dimPercent" ? 1 : 10) || value > (key === "dimPercent" ? 100 : 86400) || (key.endsWith("Timeout") && value % 10 !== 0)) return false
                 }
-                if (section === "chrome") {
+                if (section === "chrome" && key === "notificationTimeoutSeconds") {
+                    if (!Number.isInteger(value) || value < 2 || value > 30) return false
+                }
+                if (section === "chrome" && key !== "notificationTimeoutSeconds") {
                     var chromeAllowed = key === "statusEdge" ? ["top", "left"]
                         : key === "barVisibilityMode" ? ["always", "autohide"]
                         : key === "notificationPopupPosition" ? ["center", "anchor"]
@@ -116,7 +123,8 @@ QtObject {
                     if (chromeAllowed.indexOf(value) < 0) return false
                 }
                 if (section === "topbar") {
-                    if (key === "cavaStyle") { if (["box", "pill", "fluid"].indexOf(value) < 0) return false }
+                    if (key === "weekStart") { if (["monday", "sunday"].indexOf(value) < 0) return false }
+                    else if (key === "cavaStyle") { if (["box", "pill", "fluid"].indexOf(value) < 0) return false }
                     else if (key === "centerPromptInterval") { if (!Number.isInteger(value) || value < 10 || value > 86400) return false }
                     else if (key === "centerPromptDuration") { if (!Number.isInteger(value) || value < 3 || value > 120) return false }
                     else if (key === "centerPromptList") { if (!Array.isArray(value) || value.some(function(v) { return typeof v !== "string" || !v.trim() || /[\r\n\0]/.test(v) }) || new Set(value).size !== value.length) return false }

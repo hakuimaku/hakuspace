@@ -47,8 +47,16 @@ class Scalar(NamedTuple):
         return self.kind == "boolean" or value in self.domain
 
 
-# This table owns the fifty cataloged scalar preferences. QML retains its existing presentation.
+# This table owns the cataloged scalar preferences. QML retains its existing presentation.
 FIELDS = {
+    'shell.topbar.clock24h': Scalar('shell.topbar.clock24h', True, (),
+        '24-hour clock', ''),
+    'shell.topbar.clockSeconds': Scalar('shell.topbar.clockSeconds', False, (),
+        'Show seconds', ''),
+    'shell.topbar.weekStart': Scalar('shell.topbar.weekStart', 'monday', ('monday', 'sunday'),
+        'Week starts on', ''),
+    'shell.chrome.notificationTimeoutSeconds': Scalar('shell.chrome.notificationTimeoutSeconds', 5, (2, 30, 1),
+        'Popup timeout', '', unit='s', ui_step=1),
     'shell.chrome.barVisibilityMode': Scalar('shell.chrome.barVisibilityMode', 'always', ('always', 'autohide'),
         'Shell visibility', 'Keep the active shell bar visible or reveal it when the pointer approaches the screen edge.', aliases=('visibility',)),
     'shell.chrome.notificationPopupPosition': Scalar('shell.chrome.notificationPopupPosition', 'center', ('center', 'anchor'),
@@ -172,7 +180,7 @@ FIELDS = {
 
 # Preserve the historical document key order as well as the values.
 def schema_defaults():
-    values = {"version": 20, "chrome": {"statusEdge": "top"}}
+    values = {"version": 21, "chrome": {"statusEdge": "top"}}
     for setting_id, field in FIELDS.items():
         _, section, key = setting_id.split(".")
         values.setdefault(section, {})[key] = field.default
@@ -274,7 +282,7 @@ def validate(values, partial=False):
         raise ValueError("expected a shell settings object with known fields")
     if not partial and set(values) != set(DEFAULTS):
         raise ValueError("missing shell settings fields")
-    if "version" in values and (type(values["version"]) is not int or values["version"] != 20):
+    if "version" in values and (type(values["version"]) is not int or values["version"] != 21):
         raise ValueError("unsupported schema version")
     for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"):
         if section not in values:
@@ -484,6 +492,15 @@ def migrate(values):
             if "hyprbarColorMode" not in values["appearance"] or mode not in ("dark", "light"):
                 values["appearance"]["hyprbarColorMode"] = DEFAULTS["appearance"]["hyprbarColorMode"]
         values["version"] = 20
+        return migrate(values)[0], True
+    if type(original_version) is int and original_version == 20:
+        values = copy.deepcopy(values)
+        for section, keys in (("topbar", ("clock24h", "clockSeconds", "weekStart")),
+                              ("chrome", ("notificationTimeoutSeconds",))):
+            if type(values.get(section)) is dict:
+                for key in keys:
+                    values[section].setdefault(key, DEFAULTS[section][key])
+        values["version"] = 21
         return validate(values), True
     return validate(values), False
 

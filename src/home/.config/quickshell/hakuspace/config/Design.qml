@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import "UiCatalog.js" as UiCatalog
 
 QtObject {
     // Fallback accentSeed before generated theme overrides.
@@ -48,7 +49,7 @@ QtObject {
     readonly property real floatingTooltipBorderLightOpacity: 0.12
 
     // Shared dropdown indicator policy tokens.
-    readonly property string dropdownArrowIcon: "\uf47e"
+    readonly property string dropdownArrowIcon: UiCatalog.icons.dropdown
     readonly property int dropdownArrowSizeDelta: 4
 
     // Fallback gap before generated theme overrides.
@@ -302,11 +303,12 @@ QtObject {
     readonly property int hakuMenuRightPadding: 30
     readonly property real hakuMenuWidthRatio: 0.40
     readonly property real hakuMenuGeneralWidthRatio: 0.38
-    readonly property real hakuMenuThemeWidthRatio: 0.36
+    readonly property real hakuMenuThemeWidthRatio: 0.49
     readonly property real hakuMenuMaxWidthRatio: 0.42
     readonly property real hakuMenuHeightRatio: 0.42
+    readonly property real hakuMenuThemeHeightRatio: 0.48
     readonly property real controlCenterWidthRatio: 0.45
-    readonly property real controlCenterHeightRatio: 0.44
+    readonly property real controlCenterHeightRatio: 0.39
     readonly property real taskManagerMiniWidthRatio: 0.43
     readonly property real taskManagerMiniHeightRatio: 0.398
     readonly property real taskManagerMiniLeftColumnRatio: 0.34

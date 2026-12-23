@@ -377,6 +377,14 @@ FocusScope {
         height: root.workspaceVertical ? root.sideGeometry.mediaRect.height : root.mediaTabHeight
     }
     // Workspace toolbar tooltips use the shared in-layer floating tooltip on every edge.
+    Item {
+        id: workspaceTooltipBounds
+        x: ScreenGeometry.contentLeftEdge + Theme.spaceXs
+        y: ScreenGeometry.topBorderThickness + Theme.spaceXs
+        width: Math.max(0, root.width - ScreenGeometry.rightInset - x - Theme.spaceXs)
+        height: Math.max(0, root.height - ScreenGeometry.bottomReservation(root.screenName) - y - Theme.spaceXs)
+    }
+
     Base.FloatingTooltip {
         id: floatingTooltip
         objectName: "wallpaper-floating-tooltip"
@@ -389,19 +397,7 @@ FocusScope {
         popupType: Popup.Item
         // Display filesystem category names literally in the shared floating bubble.
         Component.onCompleted: contentItem.textFormat = Text.PlainText
-        x: {
-            if (!target) return 0
-            var point = target.mapToItem(root, 0, 0)
-            return Math.max(ScreenGeometry.contentLeftEdge + 8,
-                Math.min(root.width - ScreenGeometry.rightInset - width - 8, point.x + (target.width - width) / 2)) - point.x
-        }
-        y: {
-            if (!target) return 0
-            var point = target.mapToItem(root, 0, 0)
-            var bottom = root.height - ScreenGeometry.bottomReservation(root.screenName) - 8
-            return point.y + target.height + height + Theme.floatingTooltipOffset <= bottom ? target.height + Theme.floatingTooltipOffset
-                : Math.max(ScreenGeometry.topBorderThickness + 8 - point.y, -height - Theme.floatingTooltipOffset)
-        }
+        boundsItem: workspaceTooltipBounds
     }
     WallpaperSettingsPopover {
         id: details
@@ -552,7 +548,6 @@ FocusScope {
                     fontSize: root.workspaceVertical ? Theme.fontSize : root.workspace ? Theme.fontSize + 1 : Theme.fontSize - 1
                     idleColor: "transparent"; selectedColor: "transparent"
                     foregroundColor: root.workspace ? Theme.fgMuted : Theme.fg
-                    hoverForegroundColor: Theme.fg
                     selectedForegroundColor: root.workspace && !root.workspaceVertical ? Theme.accent : Theme.onAccentColor
                     disabledForegroundColor: selected ? selectedForegroundColor : foregroundColor
                     disabledOpacity: 1
@@ -610,16 +605,13 @@ FocusScope {
             objectName: "wallpaper-open-workspace"
             anchors.fill: parent
             radius: width / 2
-            icon: "\uf03e"
+            icon: UiCatalog.icons.wallpaper
             iconSize: 22
             horizontalPadding: 0
             description: "Open wallpaper workspace (Ctrl+Enter)"
             showTooltip: false
             idleColor: Theme.surface
-            hoverColor: Theme.surface
-            pressedColor: Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.18))
             foregroundColor: Theme.fg
-            hoverForegroundColor: Theme.fg
             disabledForegroundColor: Theme.fg
             disabledOpacity: 1
             hoverScaleDelta: Theme.controlHoverScaleDeltaStrong
@@ -631,7 +623,7 @@ FocusScope {
                 objectName: "wallpaper-open-workspace-tooltip"
                 target: openWorkspaceButton
                 text: openWorkspaceButton.description
-                x: target ? Math.min((target.width - width) / 2, target.width - width) : 0
+                horizontalAlignment: Qt.AlignRight
                 active: openWorkspaceButton.hovered && openWorkspaceButton.enabled && openWorkspaceButton.visible
             }
         }
@@ -679,10 +671,9 @@ FocusScope {
             height: visible ? root.categoryTabHeight : 0
             radius: !root.workspace ? height / 2 : Math.min(8, height / 2)
             horizontalPadding: 6
-            icon: root.workspaceVertical ? "\uf106" : "\uf104"; description: "Previous category (Alt+Left)"
+            icon: root.workspaceVertical ? UiCatalog.icons.caretUp : UiCatalog.icons.caretLeft; description: "Previous category (Alt+Left)"
             showTooltip: root.workspace
             foregroundColor: Theme.fgMuted
-            hoverForegroundColor: Theme.fgDescription
             enabled: WallpaperLibrary.categories.indexOf(WallpaperLibrary.activeCategory) > 0
             onClicked: root.moveCategory(-1)
         }
@@ -746,13 +737,9 @@ FocusScope {
                         hoverXScaleDelta: 0
                         idleColor: "transparent"
                         selectedColor: "transparent"
-                        hoverColor: "transparent"
-                        pressedColor: "transparent"
                         focusColor: "transparent"
                         // Unselected labels use neutral dim text; the pill keeps its current contrast.
                         foregroundColor: Theme.fgMuted
-                        hoverForegroundColor: selected ? selectedForegroundColor : foregroundColor
-                        pressedForegroundColor: hoverForegroundColor
                         focusForegroundColor: hoverForegroundColor
                         disabledForegroundColor: selected ? selectedForegroundColor : foregroundColor
                         disabledOpacity: 1
@@ -813,10 +800,9 @@ FocusScope {
             height: visible ? root.categoryTabHeight : 0
             radius: !root.workspace ? height / 2 : Math.min(8, height / 2)
             horizontalPadding: 6
-            icon: root.workspaceVertical ? "\uf107" : "\uf105"; description: "Next category (Alt+Right)"
+            icon: root.workspaceVertical ? UiCatalog.icons.dropdown : UiCatalog.icons.caretRight; description: "Next category (Alt+Right)"
             showTooltip: root.workspace
             foregroundColor: Theme.fgMuted
-            hoverForegroundColor: Theme.fgDescription
             enabled: WallpaperLibrary.categories.indexOf(WallpaperLibrary.activeCategory) < WallpaperLibrary.categories.length - 1
             onClicked: root.moveCategory(1)
         }

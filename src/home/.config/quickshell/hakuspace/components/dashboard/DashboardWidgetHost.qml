@@ -169,7 +169,7 @@ Rectangle {
 
                 Text {
                     anchors.centerIn: parent
-                    text: "󰅁"
+                    text: UiCatalog.icons.caretLeft
                     font.family: Theme.iconFontFamily
                     font.pixelSize: 19
                     color: Theme.fg
@@ -206,7 +206,7 @@ Rectangle {
 
                 Text {
                     anchors.centerIn: parent
-                    text: "󰅂"
+                    text: UiCatalog.icons.caretRight
                     font.family: Theme.iconFontFamily
                     font.pixelSize: 19
                     color: Theme.fg

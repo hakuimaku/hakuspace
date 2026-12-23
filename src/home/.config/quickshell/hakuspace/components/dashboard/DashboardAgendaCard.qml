@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 import "../ui" as UI
@@ -144,10 +145,9 @@ Rectangle {
                 height: 32
                 radius: 16
                 variant: "ghost"
-                icon: "󰑐"
+                icon: UiCatalog.icons.refresh
                 iconSize: Theme.iconSm
                 foregroundColor: Theme.fgDim
-                hoverForegroundColor: Theme.fgDim
                 reducedMotion: root.reducedMotion
                 Accessible.name: "Jump to today"
                 onHoveredChanged: {
@@ -364,7 +364,7 @@ Rectangle {
                         Text {
                             anchors.centerIn: parent
                             visible: rowItem.isDone
-                            text: "󰄬"
+                            text: UiCatalog.icons.check
                             font.family: Theme.iconFontFamily
                             font.pixelSize: 14
                             color: Theme.onAccentColor
@@ -436,7 +436,7 @@ Rectangle {
 
                         Text {
                             anchors.centerIn: parent
-                            text: "󰆴"
+                            text: UiCatalog.icons.trash
                             font.family: Theme.iconFontFamily
                             font.pixelSize: 17
                             color: deleteMouse.containsMouse ? Theme.danger : Theme.fgMuted
@@ -533,7 +533,7 @@ Rectangle {
             height: 32
             radius: Math.max(6, Theme.radius - 2)
             variant: "accent"
-            icon: "󰐕"
+            icon: UiCatalog.icons.add
             iconSize: Theme.iconSm
             enabled: canAdd
             disabledColor: "transparent"

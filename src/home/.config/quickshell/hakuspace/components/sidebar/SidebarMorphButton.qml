@@ -7,8 +7,6 @@ Motion.MorphButton {
     foregroundColor: Theme.accent
     hoverColor: idleColor
     hoverForegroundColor: foregroundColor
-    pressedColor: Qt.darker(Theme.accent, 1.16)
-    pressedForegroundColor: Theme.onAccentColor
     selectedColor: Theme.accent
     selectedForegroundColor: Theme.onAccentColor
     focusColor: idleColor

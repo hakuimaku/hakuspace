@@ -47,13 +47,12 @@ Grid {
         TopModule {
             id: trayItem
             hoverAxis: root.vertical ? "vertical" : "horizontal"
+            color: hovered ? Theme.hoverMuted : Theme.surface
             implicitWidth: root.vertical ? ScreenGeometry.leftTouchSize : implicitHeight
             implicitHeight: root.vertical ? root.verticalControlHeight : Theme.fontSize * 1.8
             tooltip: root.menuOpenItem === modelData ? ""
                      : (modelData.tooltipTitle !== "" ? modelData.tooltipTitle
                         : (modelData.title !== "" ? modelData.title : modelData.id))
-
-            color: hovered ? Theme.hoverMuted : Theme.surface
 
             IconImage {
                 anchors.centerIn: parent
@@ -62,15 +61,7 @@ Grid {
                 backer.cache: false
                 source: {
                     var _seed = Theme.trayGeneration;
-                    var iconName = modelData.icon;
-                    if (!iconName) return "";
-                    if (iconName.startsWith("file://") || iconName.startsWith("image://")) {
-                        return iconName;
-                    } else if (iconName.startsWith("/")) {
-                        return "file://" + iconName;
-                    } else {
-                        return "image://icon/" + iconName;
-                    }
+                    return DockApps.trayIconSource(modelData.icon);
                 }
             }
 

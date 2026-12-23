@@ -11,10 +11,7 @@ UI.Button {
     border.width: 0
     idleColor: Theme.hoverMuted
     hoverColor: idleColor
-    pressedColor: selected ? Qt.darker(selectedColor, 1.08) : Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.18))
     focusColor: selected ? selectedColor : hoverColor
-    hoverForegroundColor: selected ? selectedForegroundColor : foregroundColor
-    pressedForegroundColor: hoverForegroundColor
     focusForegroundColor: hoverForegroundColor
     selectedOverridesHover: true
     hoverXScaleDelta: 0.08

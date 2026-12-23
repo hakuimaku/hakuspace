@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Io
+import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
 import ".." as ActionMenu
 import "../../ui" as UI
@@ -12,7 +13,7 @@ ActionMenu.ActionMenuPage {
     property string mode: ""
     property string modeTitle: "Niri Animation"
     property string modeSubtitle: "Select transition shader"
-    property string modeIcon: "󰤕"
+    property string modeIcon: UiCatalog.icons.animation
     property string currentOption: ""
     property var optionsList: []
     property var options: []

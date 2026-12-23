@@ -124,18 +124,12 @@ ActionMenu.ActionMenuPage {
                 selectedOverridesHover: true
 
                 idleColor: modelData.danger ? Theme.dangerBg : "transparent"
-                hoverColor: "transparent"
-                pressedColor: (selected || focused) ? "transparent"
-                                                    : (modelData.danger ? Qt.alpha(Theme.danger, 0.42)
-                                                                        : Theme.surfaceSubtle(1.35))
                 selectedColor: "transparent"
                 focusColor: "transparent"
                 hoverScaleDelta: 0.1
 
                 foregroundColor: (selected || focused) ? (modelData.danger ? Theme.onDangerColor : Theme.onAccentColor)
                                                        : (modelData.danger ? Theme.danger : Theme.fg)
-                hoverForegroundColor: (selected || focused) ? foregroundColor
-                                                            : (modelData.danger ? Theme.onDangerColor : Theme.fg)
                 selectedForegroundColor: modelData.danger ? Theme.onDangerColor : Theme.onAccentColor
 
                 Component.onCompleted: {

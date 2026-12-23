@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Services.Notifications
 import Quickshell.Widgets
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -56,7 +57,7 @@ Rectangle {
             }
             Text {
                 visible: !appIcon.visible
-                text: ""
+                text: UiCatalog.icons.bell
                 color: Theme.accent
                 font.family: Theme.iconFontFamily
                 font.pixelSize: Theme.iconLg
@@ -73,11 +74,13 @@ Rectangle {
                 elide: Text.ElideRight
             }
             UI.Button {
+                hoverColor: Theme.accent
+                hoverForegroundColor: Theme.onAccentColor
                 id: dismissButton
                 variant: "tonal"
                 width: Theme.controlHeight
                 height: Theme.controlHeight
-                text: "×"
+                icon: UiCatalog.icons.close
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: "Dismiss notification"
@@ -112,6 +115,8 @@ Rectangle {
             elide: Text.ElideRight
         }
         UI.Button {
+            hoverColor: Theme.accent
+            hoverForegroundColor: Theme.onAccentColor
             visible: root.record.kind === "screenshot" && !!root.record.imagePath
             variant: "accent"
             text: "Edit"

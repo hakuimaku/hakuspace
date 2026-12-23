@@ -188,12 +188,8 @@ Item {
                 selected: appList.currentIndex === appRow.index
                 selectedOverridesHover: true
                 idleColor: "transparent"
-                hoverColor: (selected || focused) ? "transparent" : root.rowHoverColor
-                pressedColor: (selected || focused) ? "transparent" : root.rowHoverColor
                 selectedColor: "transparent"
                 foregroundColor: Theme.fg
-                hoverForegroundColor: (selected || focused) ? Theme.onAccentColor : Theme.fg
-                pressedForegroundColor: (selected || focused) ? Theme.onAccentColor : Theme.fg
                 selectedForegroundColor: Theme.onAccentColor
                 hoverScaleDelta: Theme.hakuMenuHoverScaleDelta
                 pressScaleDelta: 0.012

@@ -8,7 +8,7 @@ Column {
     id: root
     property Item shortcutTarget: null
     property string errorMessage: ""
-    readonly property var swatches: UiCatalog.accentPresets.filter(function(item) { return !item.isPicker && item.hex })
+    readonly property var swatches: UiCatalog.accentPresetsForMode(Theme.isLight).filter(function(item) { return !item.isPicker && item.hex })
     readonly property string currentHex: String(Theme.accentSeed || Theme.accent || "").toUpperCase()
     readonly property bool busy: applyProc.running
     spacing: Theme.spaceMd
@@ -76,7 +76,7 @@ Column {
                 Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
                 Keys.onReturnPressed: root.applyHex(modelData.hex)
                 Keys.onSpacePressed: root.applyHex(modelData.hex)
-                scale: swatchHover.hovered ? 1.05 : 1.0
+                scale: swatchHover.hovered ? 1 + Theme.controlHoverScaleDelta : 1.0
                 Behavior on scale { NumberAnimation { duration: HAnimation.fast; easing.type: Easing.OutCubic } }
 
                 Rectangle {
@@ -93,14 +93,14 @@ Column {
                     radius: width / 2
                     color: swatch.modelData.hex
                     border.width: 1
-                    border.color: Qt.alpha(Theme.overlayInk, 0.25)
+                    border.color: Qt.alpha(Theme.fg, 0.3)
                 }
                 Text {
                     anchors.centerIn: parent
                     visible: swatch.selected
-                    text: "󰄬"
+                    text: UiCatalog.icons.check
                     color: root.contrastColor(swatch.modelData.hex)
-                    font.family: Theme.fontFamily
+                    font.family: Theme.iconFontFamily
                     font.pixelSize: Math.max(10, Theme.fontSize - 2)
                 }
                 HoverHandler { id: swatchHover; cursorShape: Qt.PointingHandCursor }
@@ -119,7 +119,7 @@ Column {
             radius: Theme.radius
             color: /^#[0-9a-fA-F]{6}$/.test(hexField.text.trim()) ? hexField.text.trim() : Theme.accent
             border.width: 1
-            border.color: Qt.alpha(Theme.overlayInk, 0.25)
+            border.color: Qt.alpha(Theme.fg, 0.3)
         }
         TextField {
             id: hexField
@@ -169,7 +169,8 @@ Column {
         SettingsActionButton {
             width: 140
             height: Theme.comfortableControlHeight
-            text: "󰈊 Pick color"
+            icon: UiCatalog.icons.eyedropper
+            text: "Pick color"
             fontSize: Math.max(10, Theme.fontSize - 1)
             enabled: !root.busy
             activeFocusOnTab: true

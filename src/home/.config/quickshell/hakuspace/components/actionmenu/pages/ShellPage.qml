@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
 import ".." as ActionMenu
 import "../../ui" as UI
@@ -12,7 +13,7 @@ ActionMenu.ActionMenuPage {
 
     title: phase === "password" ? "Authentication Required" : (phase === "restart" ? "Restart Session" : "Change Shell")
     subtitle: phase === "password" ? "Enter sudo password to change login shell" : (phase === "restart" ? "Shell changed to " + targetShell + ". Apply now?" : "Choose default login shell")
-    icon: ""
+    icon: UiCatalog.icons.terminal
     geometryProfile: "option"
     canGoBack: phase === "password"
 
@@ -261,7 +262,7 @@ ActionMenu.ActionMenuPage {
                 id: delegateBtn
                 z: 1
                 width: shellsList.width - vbar.reservedGutter
-                icon: modelData.id === "fish" ? "󰈺" : (modelData.id === "zsh" ? "" : "")
+                icon: modelData.id === "fish" ? UiCatalog.icons.fish : (modelData.id === "zsh" ? UiCatalog.icons.shellZsh : UiCatalog.icons.terminal)
                 label: modelData.id
                 secondaryText: modelData.current || modelData.id === root.currentShell ? "Active" : ""
                 badge: modelData.path || ""
@@ -397,7 +398,7 @@ ActionMenu.ActionMenuPage {
                 id: logoutBtn
                 z: 1
                 Layout.fillWidth: true
-                icon: "󰩈"
+                icon: UiCatalog.icons.exit
                 label: "Log out"
                 secondaryText: "Terminate session to apply shell"
                 badge: "Recommended"
@@ -419,7 +420,7 @@ ActionMenu.ActionMenuPage {
                 id: rebootBtn
                 z: 1
                 Layout.fillWidth: true
-                icon: ""
+                icon: UiCatalog.icons.refresh
                 label: "Reboot"
                 secondaryText: "Restart the system"
                 selected: root.selectedRestartIndex === 1
@@ -437,7 +438,7 @@ ActionMenu.ActionMenuPage {
                 id: laterBtn
                 z: 1
                 Layout.fillWidth: true
-                icon: "󰅖"
+                icon: UiCatalog.icons.close
                 label: "Later"
                 secondaryText: "Keep working, apply on next login"
                 selected: root.selectedRestartIndex === 2

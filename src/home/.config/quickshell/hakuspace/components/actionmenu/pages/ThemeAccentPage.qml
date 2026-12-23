@@ -12,7 +12,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Change Accent Color"
     subtitle: "Current: " + Theme.accentSeed
-    icon: ""
+    icon: UiCatalog.icons.palette
     geometryProfile: "option"
     canGoBack: true
 
@@ -20,7 +20,7 @@ ActionMenu.ActionMenuPage {
     property int selectedIndex: 0
     property string customHexInput: ""
 
-    readonly property var allItems: UiCatalog.accentPresets
+    readonly property var allItems: UiCatalog.accentPresetsForMode(Theme.isLight)
 
     Component.onCompleted: {
         for (var i = 1; i < allItems.length; i++) {

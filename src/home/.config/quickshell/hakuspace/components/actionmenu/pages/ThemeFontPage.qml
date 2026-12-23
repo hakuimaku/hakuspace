@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Io
+import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
 import ".." as ActionMenu
 import "../../ui" as UI
@@ -11,7 +12,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Change Font"
     subtitle: "Current: " + Theme.fontFamily
-    icon: ""
+    icon: UiCatalog.icons.font
     geometryProfile: "option"
     canGoBack: true
 
@@ -200,8 +201,8 @@ ActionMenu.ActionMenuPage {
                 spacing: Theme.actionLayerButtonSpacing
 
                 Text {
-                    text: ""
-                    font.family: Theme.fontFamily
+                    text: UiCatalog.icons.search
+                    font.family: Theme.iconFontFamily
                     font.pixelSize: Theme.fontSize + Theme.actionLayerIconOffset
                     color: Theme.fgMuted
                     horizontalAlignment: Text.AlignHCenter
@@ -333,7 +334,7 @@ ActionMenu.ActionMenuPage {
                 id: delegateBtn
                 z: 1
                 width: fontListView.width - vbar.reservedGutter
-                icon: ""
+                icon: UiCatalog.icons.font
                 label: modelData
                 secondaryText: modelData === Theme.fontFamily ? "Active" : ""
                 selected: root.selectedIndex === index

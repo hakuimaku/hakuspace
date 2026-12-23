@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Io
+import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
 import "../../shortcut" as Shortcut
 import ".." as ActionMenu
@@ -8,7 +9,7 @@ ActionMenu.ActionMenuPage {
     id: root
     title: "Add Desktop Shortcut"
     subtitle: "Choose an installed app"
-    icon: "󰀻"
+    icon: UiCatalog.icons.apps
     geometryProfile: "option"
     property string errorMessage: ""
 

@@ -1,12 +1,13 @@
 .pragma library
+.import "UiCatalog.js" as UiCatalog
 
 // Presentation metadata leaves persistence and validation with the existing stores.
-var categories = ["Wi-Fi", "Bluetooth", "Sound", "Display", "Power & Session", "Look", "Ecosystem", "Wallpaper", "Shell", "WM", "Capture", "Agent", "Advanced", "About"]
+var categories = ["Wi-Fi", "Bluetooth", "Sound", "Display", "Power & Session", "Look", "Ecosystem", "Wallpaper", "Shell", "WM", "Capture", "Shortcuts", "Agent", "Advanced", "About"]
 var categoryGroups = [
     {label: "Connectivity", items: ["Wi-Fi", "Bluetooth"]},
     {label: "System", items: ["Sound", "Display", "Power & Session"]},
     {label: "Personalization", items: ["Look", "Ecosystem", "Wallpaper", "Shell", "WM"]},
-    {label: "Tools", items: ["Capture", "Agent", "Advanced", "About"]}
+    {label: "Tools", items: ["Capture", "Shortcuts", "Agent", "Advanced", "About"]}
 ]
 var general = [
     {key: "family", id: "font-family", store: "theme", category: "General", label: "Font family", summary: "Choose a monospace font for HakuSpace.", control: "choice", restartPolicy: "live", synonyms: "typeface typography"},
@@ -56,6 +57,11 @@ general = general.map(function(item) {
 })
 // Shell and Wallpaper descriptors point directly into their existing store snapshots.
 var preferences = [
+    {"id": "shell.topbar.clock24h", "provider": "shell", "section": "topbar", "key": "clock24h", "category": "Shell", "group": "Clock & Calendar", "label": "24-hour clock", "defaultValue": true, "control": "switch"},
+    {"id": "shell.topbar.clockSeconds", "provider": "shell", "section": "topbar", "key": "clockSeconds", "category": "Shell", "group": "Clock & Calendar", "label": "Show seconds", "defaultValue": false, "control": "switch"},
+    {"id": "shell.topbar.weekStart", "provider": "shell", "section": "topbar", "key": "weekStart", "category": "Shell", "group": "Clock & Calendar", "label": "Week starts on", "defaultValue": "monday", "control": "choice", "options": [{"value": "monday", "label": "Monday"}, {"value": "sunday", "label": "Sunday"}]},
+    {"id": "shell.chrome.notificationTimeoutSeconds", "provider": "shell", "section": "chrome", "key": "notificationTimeoutSeconds", "category": "Shell", "group": "Notifications", "label": "Popup timeout", "defaultValue": 5, "control": "duration", "min": 2, "max": 30, "step": 1, "unit": "s"},
+
     {"id": "colorMode", "provider": "shell", "section": "appearance", "key": "colorMode", "category": "Look", "group": "Theme", "label": "Theme Mode", "summary": "Use a dark or light appearance for shell panels and controls.", "defaultValue": "dark", "control": "choice", "options": [{"value": "dark", "label": "Dark"}, {"value": "light", "label": "Light"}]},
     {"id": "surface", "provider": "shell", "section": "appearance", "key": "surfaceTone", "category": "Look", "group": "Theme", "label": "Surface tone", "summary": "Choose the background tone used by shell panels.", "defaultValue": "dark", "control": "choice", "options": [{"value": "ink", "label": "Ink / Pure white"}, {"value": "dark", "label": "Dark / White"}, {"value": "soft", "label": "Soft / Gray white"}]},
     {"id": "shell.appearance.workareaEdgeEmphasis", "provider": "shell", "section": "appearance", "key": "workareaEdgeEmphasis", "category": "Look", "group": "Theme", "label": "Shell edge border & shadow", "summary": "Draw a subtle border and drop shadow where the shell meets the workarea.", "defaultValue": true, "control": "switch"},
@@ -160,7 +166,7 @@ function breadcrumb(item) { return [item.category, item.group, item.label].filte
 function search(query) {
     if (!query.trim()) return []
     var words = query.trim().toLowerCase().split(/\s+/)
-    return descriptors.filter(function(item) {
+    return descriptors.concat([{id: "shortcuts-viewer", category: "Shortcuts", group: "Tools", label: "Shortcuts", summary: "Keyboard bindings", key: "shortcuts", keywords: ["keyboard", "keybindings", "hotkeys", "hyprland", "niri", "mango"]}]).filter(function(item) {
         var text = [breadcrumb(item), item.summary, item.synonyms || "", item.key, item.keywords.join(" ")].join(" ").toLowerCase()
         return words.every(function(word) { return text.indexOf(word) >= 0 })
     })
@@ -188,15 +194,15 @@ function equal(item, left, right, home) {
 var hikaiExcludedConfigFiles = ["config/hypridle.conf", "config/hyprlock.conf", "config/rounded-screen.conf"]
 var hikaiExcludedConfigPrefixes = ["config/waybar/", "config/rofi/"]
 var configMetaById = {
-    "wm/hyprland-custom.lua": {title: "Hyprland", icon: ""},
-    "wm/niri-custom.kdl": {title: "Niri", icon: ""},
-    "wm/mango-custom.conf": {title: "MangoWM", icon: ""},
-    "config/cava-layer": {title: "Cava Underbar", icon: "󰝚"},
-    "config/desktop-icons.conf": {title: "Desktop Icons", icon: ""},
-    "config/hakumenu-general.json": {title: "HakuMenu General", icon: ""},
-    "config/kitty.conf": {title: "Kitty", icon: ""},
-    "config/shell.fish": {title: "Fish Shell", icon: "󰆍"},
-    "config/taskbar-pin-apps": {title: "Pinned Apps", icon: "󰐃"}
+    "wm/hyprland-custom.lua": {title: "Hyprland", icon: UiCatalog.icons.window},
+    "wm/niri-custom.kdl": {title: "Niri", icon: UiCatalog.icons.window},
+    "wm/mango-custom.conf": {title: "MangoWM", icon: UiCatalog.icons.window},
+    "config/cava-layer": {title: "Cava Underbar", icon: UiCatalog.icons.music},
+    "config/desktop-icons.conf": {title: "Desktop Icons", icon: UiCatalog.icons.display},
+    "config/hakumenu-general.json": {title: "HakuMenu General", icon: UiCatalog.icons.general},
+    "config/kitty.conf": {title: "Kitty", icon: UiCatalog.icons.terminal},
+    "config/shell.fish": {title: "Fish Shell", icon: UiCatalog.icons.terminal},
+    "config/taskbar-pin-apps": {title: "Pinned Apps", icon: UiCatalog.icons.pin}
 }
 
 function isHikaiConfigFile(file) {
@@ -223,7 +229,7 @@ function configFileOption(file) {
         value: id,
         label: meta ? meta.title : configFileTitle(id),
         subtitle: id,
-        icon: meta ? meta.icon : (isWm ? "" : "󰏫"),
+        icon: meta ? meta.icon : (isWm ? UiCatalog.icons.window : UiCatalog.icons.edit),
         group: isWm ? "WM" : "Config"
     }
 }
@@ -278,22 +284,22 @@ descriptors.sort(function(a, b) {
 // Order presentation groups independently of provider dispatch.
 function groups(category) {
     var names = descriptors.filter(function(d) { return d.category === category }).map(function(d) { return d.group }).filter(function(v, i, a) { return a.indexOf(v) === i })
-    var preferred = ({Look: ["Theme", "Shape", "Rounded Screen", "Typography"], Ecosystem: ["Visual Ecosystem", "GTK & Icons"], Sound: ["Sound Effects"], Display: ["Night Light"], Shell: ["Layout", "Top Bar", "Notifications", "Navigation", "HakuMenu", "Action Layer", "App Bar", "Dockbar", "Cava Underbar", "Startup"], Agent: ["Trigger"], Wallpaper: ["Folders & rotation", "Video playback", "Video preparation", "Browser"], "Power & Session": ["Keep Awake", "Idle timeline", "Idle policy", "Session Exit"], Capture: ["Folders", "Recorder"]})[category] || names
+    var preferred = ({Look: ["Theme", "Shape", "Rounded Screen", "Typography"], Ecosystem: ["Visual Ecosystem", "GTK & Icons"], Sound: ["Sound Effects"], Display: ["Night Light"], Shell: ["Layout", "Top Bar", "Clock & Calendar", "Notifications", "Navigation", "HakuMenu", "Action Layer", "App Bar", "Dockbar", "Cava Underbar", "Startup"], Agent: ["Trigger"], Wallpaper: ["Folders & rotation", "Video playback", "Video preparation", "Browser"], "Power & Session": ["Keep Awake", "Idle timeline", "Idle policy", "Session Exit"], Capture: ["Folders", "Recorder"]})[category] || names
     return preferred.filter(function(name) { return names.includes(name) }).concat(names.filter(function(name) { return !preferred.includes(name) }))
 }
 
 // Map each status bar module to its preview zone and supported shell layouts.
 var statusBarModules = [
-    {key: "", label: "Logo / Navigation", icon: "󰮯", weight: 1, zone: "leading", layouts: ["topbar", "leftbar", "taskbar"]},
+    {key: "", label: "Logo / Navigation", icon: UiCatalog.icons.logo, weight: 1, zone: "leading", layouts: ["topbar", "leftbar", "taskbar"]},
     {key: "workspaces", icon: "● ● ▰", weight: 2, zone: "leading", layouts: ["topbar", "leftbar", "taskbar"]},
-    {key: "windowTitle", icon: " …", weight: 2, zone: "leading", layouts: ["topbar", "leftbar", "taskbar"]},
+    {key: "windowTitle", icon: (UiCatalog.icons.window + " …"), weight: 2, zone: "leading", layouts: ["topbar", "leftbar", "taskbar"]},
     {key: "cava", icon: "▁▃▆▂", weight: 2, zone: "center", layouts: ["topbar"]},
-    {key: "center", icon: " …", weight: 2, zone: "center", layouts: ["topbar"]},
-    {key: "tray", icon: "󰤨  󰂯", weight: 2, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
-    {key: "quickControls", icon: "     󰁹", weight: 3, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
-    {key: "drawerOptions", icon: "", weight: 1, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
+    {key: "center", icon: (UiCatalog.icons.play + " …"), weight: 2, zone: "center", layouts: ["topbar"]},
+    {key: "tray", icon: (UiCatalog.icons.wifi + "  " + UiCatalog.icons.bluetooth), weight: 2, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
+    {key: "quickControls", icon: (UiCatalog.icons.brightness + "  " + UiCatalog.icons.volumeHigh + "   " + UiCatalog.icons.batteryFull), weight: 3, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
+    {key: "drawerOptions", icon: UiCatalog.icons.caretLeft, weight: 1, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
     {key: "clock", icon: "07:10", weight: 2, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
-    {key: "notifications", icon: "", weight: 1, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]}
+    {key: "notifications", icon: UiCatalog.icons.bell, weight: 1, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]}
 ]
 
 function barPreviewZones(layout) {

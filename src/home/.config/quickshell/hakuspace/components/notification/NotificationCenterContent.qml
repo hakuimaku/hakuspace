@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -36,6 +37,8 @@ Item {
             elide: Text.ElideRight
         }
         UI.Button {
+            hoverColor: Theme.accent
+            hoverForegroundColor: Theme.onAccentColor
             id: dndButton
             variant: "tonal"
             height: Theme.comfortableControlHeight
@@ -44,7 +47,6 @@ Item {
             expandedVisual: true
             hoverXScaleDelta: 0.18
             pressXScaleDelta: 0.06
-            hoverFadeAmount: 0.18
             text: NotificationStore.dnd ? "DND On" : "DND Off"
             selected: NotificationStore.dnd
             activeFocusOnTab: true
@@ -55,6 +57,8 @@ Item {
             onClicked: NotificationStore.toggleDnd()
         }
         UI.Button {
+            hoverColor: Theme.accent
+            hoverForegroundColor: Theme.onAccentColor
             id: clearButton
             variant: "tonal"
             height: Theme.comfortableControlHeight
@@ -63,7 +67,6 @@ Item {
             expandedVisual: true
             hoverXScaleDelta: 0.24
             pressXScaleDelta: 0.08
-            hoverFadeAmount: 0.12
             text: "Clear"
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
@@ -74,6 +77,8 @@ Item {
             onClicked: NotificationStore.clearAll()
         }
         UI.Button {
+            hoverColor: Theme.accent
+            hoverForegroundColor: Theme.onAccentColor
             id: closeButton
             variant: "tonal"
             height: Theme.comfortableControlHeight
@@ -82,8 +87,7 @@ Item {
             expandedVisual: true
             hoverXScaleDelta: 0.30
             pressXScaleDelta: 0.10
-            hoverFadeAmount: 0.20
-            text: "×"
+            icon: UiCatalog.icons.close
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
             Accessible.name: "Close Notification Center"

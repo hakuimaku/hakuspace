@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../../config/SettingsCatalog.js" as Catalog
 
@@ -30,7 +31,7 @@ Row {
     }
     SettingsActionButton {
         id: browse
-        width: 100; height: Theme.comfortableControlHeight; text: "󰉋 Browse"
+        width: 100; height: Theme.comfortableControlHeight; icon: UiCatalog.icons.folder; text: "Browse"
         activeFocusOnTab: true; focused: activeFocus
         Accessible.name: "Browse " + root.label
         onClicked: { folder.lease = UiState.beginNativeDialog("settings"); folder.open() }

@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Services.SystemTray
 import Quickshell.Wayland
 import "."
 import "DockAppModel.js" as Model
@@ -128,6 +129,39 @@ QtObject {
             title)
     }
 
+    function themeIconName(icon) {
+        var raw = String(icon || "")
+        if (!raw || raw.startsWith("file://") || raw.startsWith("/")) return ""
+        if (raw.startsWith("image://icon/")) {
+            var rest = raw.slice("image://icon/".length)
+            if (!rest || rest.indexOf("?path=") >= 0 || rest.indexOf("&path=") >= 0) return ""
+            var query = rest.indexOf("?")
+            return query >= 0 ? rest.slice(0, query) : rest
+        }
+        if (raw.startsWith("image://")) return ""
+        return raw
+    }
+
+    function ensureTrayIcon(name) {
+        if (!name || trackedTrayIcons.indexOf(name) >= 0) return
+        var next = trackedTrayIcons.slice(-63)
+        next.push(name)
+        trackedTrayIcons = next
+    }
+
+    function trayIconSource(icon) {
+        var raw = String(icon || "")
+        if (!raw) return ""
+        var themeName = themeIconName(raw)
+        if (themeName) {
+            if (trackedTrayIcons.indexOf(themeName) < 0) Qt.callLater(root.ensureTrayIcon, themeName)
+            if (iconSourcesReady && iconSources[themeName]) return iconSources[themeName]
+        }
+        if (raw.startsWith("file://") || raw.startsWith("image://")) return raw
+        if (raw.startsWith("/")) return "file://" + raw
+        return "image://icon/" + raw
+    }
+
     function iconSource(icon) {
         var name = String(icon || "")
         if (iconSourcesReady) {
@@ -161,13 +195,26 @@ QtObject {
     // One event-driven icon stream avoids stale Qt theme pixmaps on every output.
     property var iconSources: ({})
     property bool iconSourcesReady: false
+    // Retain seen tray icon names (e.g. IME toggles) so rapid switches never fall back to missing Qt theme icons.
+    property var trackedTrayIcons: ["input-keyboard-symbolic", "input-keyboard"]
+    readonly property var trayIcons: {
+        var items = SystemTray.items && SystemTray.items.values ? SystemTray.items.values : []
+        var names = trackedTrayIcons.slice()
+        for (var i = 0; i < items.length; ++i) {
+            var name = themeIconName(items[i] ? items[i].icon : "")
+            if (name && names.indexOf(name) < 0) names.push(name)
+        }
+        return names
+    }
     readonly property string iconRequest: JSON.stringify({
-        icons: renderedApps.map(function(app) { return app.icon }).concat(["drive-removable-media", "user-trash", "application-x-executable"]),
+        icons: (renderedApps || []).map(function(app) { return app.icon })
+            .concat(trayIcons)
+            .concat(["drive-removable-media", "user-trash", "application-x-executable"]),
         size: ShellSettingsStore.dockIconSize
     })
     onIconRequestChanged: if (iconWatcher.running) iconWatcher.write(iconRequest + "\n")
     property Process iconWatcher: Process {
-        running: ChromeLayout.taskbarActive || ChromeLayout.dockbarActive || UiState.activePanel === "windowNavigator"
+        running: ChromeLayout.taskbarActive || ChromeLayout.dockbarActive || UiState.activePanel === "windowNavigator" || root.trayIcons.length > 0
         stdinEnabled: true
         command: ["python3", "-u", Env.binDir + "/dock_icon_watch.py"]
         onStarted: write(root.iconRequest + "\n")

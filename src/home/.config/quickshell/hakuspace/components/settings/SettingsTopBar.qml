@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 import "../../config/SettingsCatalog.js" as Catalog
@@ -19,10 +20,11 @@ Item {
     function focusSearch() { search.focusSearch() }
     Text { x: Theme.spaceLg; y: 24; text: "HakuSpace Settings"; color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize + 2; font.weight: Font.DemiBold }
     Rectangle {
+        id: compositorContext
         x: root.width - 196; y: 16; width: 84; height: 40; radius: Theme.radius; color: Theme.hoverMuted
         Text { objectName: "settings-wm-label"; anchors.fill: parent; anchors.margins: Theme.spaceSm; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: WM.displayName; color: Theme.fgMuted; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 2 }
         HoverHandler { id: contextHover }
-        SettingsTooltip { target: parent; active: contextHover.hovered; text: "Settings adapt to the active compositor" }
+        SettingsTooltip { target: compositorContext; active: contextHover.hovered; text: "Settings adapt to the active compositor" }
     }
     SettingsSearchField {
         id: search
@@ -76,12 +78,8 @@ Item {
                 selected: resultList.currentIndex === index
                 idleColor: "transparent"
                 selectedColor: "transparent"
-                hoverColor: "transparent"
-                pressedColor: "transparent"
                 focusColor: "transparent"
                 selectedOverridesHover: true
-                hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
-                pressedForegroundColor: hoverForegroundColor
                 focusForegroundColor: hoverForegroundColor
                 Accessible.name: modelData.label + ", " + modelData.category
                 onHoveredChanged: if (hovered) resultList.currentIndex = index
@@ -124,7 +122,7 @@ Item {
     }
     SettingsActionButton {
         x: parent.width - 56; y: 16
-        width: 40; height: 40; text: "×"
+        width: 40; height: 40; icon: UiCatalog.icons.close
         activeFocusOnTab: true; focused: activeFocus
         Accessible.name: "Close settings"
         onClicked: root.closeRequested()

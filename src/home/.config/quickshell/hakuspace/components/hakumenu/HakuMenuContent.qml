@@ -4,6 +4,7 @@ import Quickshell
 import "../../services"
 import "../../config/UiCatalog.js" as UiCatalog
 import "../motion" as Motion
+import "../base" as Base
 
 Item {
     id: menu
@@ -15,6 +16,7 @@ Item {
     property string query: UiState.hakuMenuQuery
     signal keyboardActivity()
     signal wallpaperRequested()
+    signal settingsRequested(string category)
     readonly property bool searchFocused: searchInput.activeFocus
     // Include search controls and both list insets in the editor's requested height.
     readonly property real editorHeight: mode === "general" && generalList.editorHeight > 0
@@ -34,7 +36,7 @@ Item {
     readonly property real innerPad: innerBottomPad
     readonly property real innerWidth: Math.max(0, width - innerLeftPad - innerRightPad)
     readonly property real stateWidth: Math.max(124, Theme.fontSize * 8.2 + 8)
-    readonly property bool showStateRegion: menu.mode === "theme"
+    readonly property bool showStateRegion: false
     readonly property color controlBg: Theme.surfaceSubtle(1.75)
     readonly property color controlHoverBg: Theme.surfaceSubtle(1.35)
     readonly property color listBg: Theme.surfaceSubtle(2.05)
@@ -103,6 +105,7 @@ Item {
                     model: modeSwitcher.modes
 
                     Motion.MorphButton {
+                        id: modeButton
                         required property var modelData
                         required property int index
                         z: 1
@@ -113,19 +116,21 @@ Item {
                         selected: menu.mode === modelData.key
                         selectedOverridesHover: true
                         idleColor: "transparent"
-                        hoverColor: "transparent"
-                        pressedColor: "transparent"
                         selectedColor: "transparent"
                         foregroundColor: Theme.fg
-                        hoverForegroundColor: Theme.fg
-                        pressedForegroundColor: Theme.fg
                         selectedForegroundColor: Theme.onAccentColor
-                        hoverScaleDelta: Theme.hakuMenuHoverScaleDelta
+                        hoverScaleDelta: Theme.controlHoverScaleDelta
                         pressScaleDelta: 0.018
                         text: modelData.icon
                         Accessible.role: Accessible.Button
                         Accessible.name: modelData.label
-                        fontSize: Theme.fontSize + 5
+                        fontFamily: Theme.iconFontFamily
+                        fontSize: Theme.iconLg
+                        Base.FloatingTooltip {
+                            target: modeButton
+                            active: modeButton.hovered && modeButton.visible
+                            text: modeButton.modelData.label
+                        }
                         onClicked: {
                             UiState.setHakuMenuQuery("")
                             UiState.setHakuMenuMode(modelData.key)
@@ -150,10 +155,8 @@ Item {
             externalHovered: searchHover.hovered
             focused: searchInput.activeFocus
             idleColor: menu.controlBg
-            hoverColor: menu.controlHoverBg
             focusColor: menu.controlHoverBg
             foregroundColor: Theme.fg
-            hoverForegroundColor: Theme.fg
             focusForegroundColor: Theme.fg
             hoverScaleDelta: 0
             pressScaleDelta: 0
@@ -261,6 +264,7 @@ Item {
                 rowSelectedColor: Theme.surfaceSubtle(1.18)
                 onHighlightedLabelChanged: label => UiState.setHakuMenuSelectionLabel(label)
                 onLaunched: UiState.closeHakuMenu()
+                onSettingsRequested: category => menu.settingsRequested(category)
             }
 
             DrunList {

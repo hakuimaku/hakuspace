@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -29,10 +30,10 @@ Item {
     Component.onDestruction: NetworkService.release()
 
     function signalIcon(signal) {
-        if (signal >= 75) return "󰤨"
-        if (signal >= 50) return "󰤥"
-        if (signal >= 25) return "󰤢"
-        return "󰤟"
+        if (signal >= 75) return UiCatalog.icons.wifi
+        if (signal >= 50) return UiCatalog.icons.wifiHigh
+        if (signal >= 25) return UiCatalog.icons.wifiMedium
+        return UiCatalog.icons.wifiLow
     }
 
     function requestConnect(net) {
@@ -109,6 +110,7 @@ Item {
                             width: 64
                             anchors.verticalCenter: parent.verticalCenter
                             enabled: NetworkService.available && !NetworkService.busy
+                            disabledOpacity: (NetworkService.available) ? 1 : Theme.disabledOpacity
                             checked: NetworkService.enabled
                             shortcutTarget: root.shortcutTarget
                             Accessible.name: "Wi-Fi radio"
@@ -122,9 +124,11 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 100
                             height: 36
-                            text: NetworkService.scanning ? "Scanning…" : "\uf01e Scan"
+                            icon: UiCatalog.icons.refresh
+                            text: NetworkService.scanning ? "Scanning…" : "Scan"
                             fontSize: Math.max(10, Theme.fontSize - 1)
                             enabled: NetworkService.available && NetworkService.enabled && !NetworkService.busy && !NetworkService.scanning
+                            disabledOpacity: (NetworkService.available && NetworkService.enabled) ? 1 : Theme.disabledOpacity
                             activeFocusOnTab: true
                             focused: activeFocus
                             onClicked: NetworkService.scan()
@@ -155,7 +159,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.signalIcon(NetworkService.active ? NetworkService.active.signal : 0)
                             color: Theme.accent
-                            font.family: Theme.fontFamily
+                            font.family: Theme.iconFontFamily
                             font.pixelSize: Theme.fontSize + 10
                         }
                         Column {
@@ -196,6 +200,7 @@ Item {
                             text: "Disconnect"
                             fontSize: Math.max(10, Theme.fontSize - 2)
                             enabled: !NetworkService.busy
+                            disabledOpacity: 1
                             onClicked: NetworkService.disconnect(NetworkService.active ? NetworkService.active.device : "")
                             Keys.onReturnPressed: clicked()
                             Keys.onSpacePressed: clicked()
@@ -207,6 +212,7 @@ Item {
                             text: "Forget"
                             fontSize: Math.max(10, Theme.fontSize - 2)
                             enabled: !NetworkService.busy && !!(NetworkService.active && NetworkService.active.saved)
+                            disabledOpacity: (!!(NetworkService.active && NetworkService.active.saved)) ? 1 : Theme.disabledOpacity
                             onClicked: NetworkService.forget(NetworkService.active.profileName || NetworkService.active.ssid)
                             Keys.onReturnPressed: clicked()
                             Keys.onSpacePressed: clicked()
@@ -278,10 +284,9 @@ Item {
                                     text: "Connect"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     idleColor: Theme.accent
-                                    hoverColor: Theme.accent
                                     foregroundColor: Theme.onAccentColor
-                                    hoverForegroundColor: Theme.onAccentColor
                                     enabled: !NetworkService.busy && passwordField.text.length > 0
+                                    disabledOpacity: (passwordField.text.length > 0) ? 1 : Theme.disabledOpacity
                                     onClicked: {
                                         var target = root.pendingSsid
                                         var pw = passwordField.text
@@ -319,7 +324,7 @@ Item {
                             width: parent.width
                             height: 54
                             radius: Theme.radius
-                            color: rowHover.hovered ? Theme.hoverMuted : "transparent"
+                            color: "transparent"
                             scale: rowHover.hovered ? 1.01 : 1.0
                             Behavior on scale { NumberAnimation { duration: HAnimation.fast; easing.type: Easing.OutCubic } }
                             HoverHandler { id: rowHover }
@@ -332,7 +337,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.signalIcon(netRow.modelData.signal)
                                     color: netRow.modelData.saved ? Theme.accent : Theme.fg
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.iconFontFamily
                                     font.pixelSize: Theme.fontSize + 6
                                 }
                                 Column {
@@ -364,6 +369,7 @@ Item {
                                     text: "Forget"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     enabled: !NetworkService.busy
+                                    disabledOpacity: 1
                                     onClicked: NetworkService.forget(netRow.modelData.ssid)
                                 }
                                 SettingsActionButton {
@@ -373,6 +379,7 @@ Item {
                                     text: "Connect"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     enabled: !NetworkService.busy
+                                    disabledOpacity: 1
                                     onClicked: root.requestConnect(netRow.modelData)
                                 }
                             }
@@ -438,10 +445,9 @@ Item {
                                     text: "Connect"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     idleColor: Theme.accent
-                                    hoverColor: Theme.accent
                                     foregroundColor: Theme.onAccentColor
-                                    hoverForegroundColor: Theme.onAccentColor
                                     enabled: !NetworkService.busy && hiddenSsidField.text.trim().length > 0
+                                    disabledOpacity: (hiddenSsidField.text.trim().length > 0) ? 1 : Theme.disabledOpacity
                                     onClicked: {
                                         var ssid = hiddenSsidField.text.trim()
                                         var pw = hiddenPassField.text
@@ -495,6 +501,7 @@ Item {
                                 text: savedRow.modelData.autoconnect ? "Disable auto" : "Enable auto"
                                 fontSize: Math.max(10, Theme.fontSize - 2)
                                 enabled: !NetworkService.busy
+                                disabledOpacity: 1
                                 onClicked: NetworkService.setAutoconnect(savedRow.modelData.name, !savedRow.modelData.autoconnect)
                             }
                             SettingsActionButton {
@@ -504,6 +511,7 @@ Item {
                                 text: "Forget"
                                 fontSize: Math.max(10, Theme.fontSize - 2)
                                 enabled: !NetworkService.busy
+                                disabledOpacity: 1
                                 onClicked: NetworkService.forget(savedRow.modelData.name)
                             }
                         }
@@ -513,7 +521,8 @@ Item {
                 SettingsActionButton {
                     width: 240
                     height: 38
-                    text: "󰒓 Advanced Network Settings"
+                    icon: UiCatalog.icons.settings
+                    text: "Advanced Network Settings"
                     fontSize: Math.max(10, Theme.fontSize - 1)
                     activeFocusOnTab: true
                     focused: activeFocus

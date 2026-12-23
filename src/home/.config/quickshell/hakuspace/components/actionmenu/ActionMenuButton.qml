@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -43,19 +44,10 @@ Motion.MorphButton {
     selectedOverridesHover: true
 
     idleColor: danger ? Theme.dangerBg : "transparent"
-    hoverColor: (selected || focused) ? "transparent"
-                                      : (danger ? Qt.alpha(Theme.danger, 0.28)
-                                                : "transparent")
-    pressedColor: (selected || focused) ? "transparent"
-                                        : (danger ? Qt.alpha(Theme.danger, 0.42)
-                                                  : Theme.hoverMuted)
     selectedColor: "transparent"
     focusColor: "transparent"
 
     foregroundColor: danger ? Theme.danger : Theme.fg
-    hoverForegroundColor: (selected || focused) ? selectedForegroundColor
-                                                : (danger ? Theme.onDangerColor : Theme.fg)
-    pressedForegroundColor: selectedForegroundColor
     selectedForegroundColor: danger ? Theme.onDangerColor : Theme.onAccentColor
     Accessible.role: Accessible.Button
     Accessible.name: label + (secondaryText ? ", " + secondaryText : "")
@@ -185,8 +177,8 @@ Motion.MorphButton {
         Text {
             id: chevronText
             visible: root.hasSubmenu
-            text: "󰅂"
-            font.family: Theme.fontFamily
+            text: UiCatalog.icons.caretRight
+            font.family: Theme.iconFontFamily
             font.pixelSize: Theme.fontSize + 2
             color: root.trailingForeground
             verticalAlignment: Text.AlignVCenter

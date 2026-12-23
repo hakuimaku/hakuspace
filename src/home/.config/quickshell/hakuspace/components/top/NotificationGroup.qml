@@ -1,4 +1,5 @@
 import QtQuick
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../"
 
@@ -37,10 +38,10 @@ Row {
         id: bell
         hoverAxis: root.compact ? "vertical" : "horizontal"
         width: root.compact ? implicitHeight : implicitWidth
-        icon: NotificationStore.dnd ? "" : ""
+        icon: NotificationStore.dnd ? UiCatalog.icons.bellOff : UiCatalog.icons.bell
         text: !root.compact && root.hasNotifications ? "+" + NotificationStore.count : ""
-        color: root.hasNotifications ? Theme.accent : hovered ? Theme.surfaceHi : Theme.surface
-        foregroundColor: root.hasNotifications || hovered ? Theme.onAccentColor : Theme.fg
+        color: hovered || root.hasNotifications ? Theme.accent : Theme.surface
+        foregroundColor: hovered || root.hasNotifications ? Theme.onAccentColor : Theme.fg
         muted: NotificationStore.dnd && !root.hasNotifications
         tooltip: NotificationStore._started
                  ? "Notifications\n" + NotificationStore.count + " notifications"

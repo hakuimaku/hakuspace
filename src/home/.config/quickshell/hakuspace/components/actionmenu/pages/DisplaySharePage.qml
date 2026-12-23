@@ -10,7 +10,7 @@ ActionMenu.ActionMenuPage {
     id: root
 
     title: "Screen Share"
-    icon: "󰍹"
+    icon: UiCatalog.icons.display
     geometryProfile: "option"
 
     property bool loading: true
@@ -224,7 +224,7 @@ ActionMenu.ActionMenuPage {
                     spacing: Theme.spaceSm
 
                     Text {
-                        text: root.connected ? "󰍹" : "󰌢"
+                        text: root.connected ? UiCatalog.icons.display : UiCatalog.icons.laptop
                         font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize + 3
                         color: root.connected ? Theme.accent : Theme.fgMuted

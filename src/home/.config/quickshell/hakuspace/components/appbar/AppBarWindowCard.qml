@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -20,7 +21,7 @@ Item {
         if (!windowEntry) return ""
         var ws = windowEntry.workspaceName ? String(windowEntry.workspaceName) : ""
         if (!ws) return ""
-        return ws.replace(/^special:/, "◇ ")
+        return ws.replace(/^special:/, (UiCatalog.icons.cube + " "))
     }
     readonly property string statusBadge: isMinimized ? "Min" : (isFullscreen ? "Full" : (isMaximized ? "Max" : ""))
     readonly property string appIcon: app && app.icon ? app.icon : "application-x-executable"
@@ -121,9 +122,9 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    text: "×"
+                    text: UiCatalog.icons.close
                     color: closeMouse.containsMouse ? Theme.onAccentColor : Theme.fg
-                    font.family: Theme.fontFamily
+                    font.family: Theme.iconFontFamily
                     font.pixelSize: Theme.fontSize + 1
                 }
 
@@ -204,9 +205,7 @@ Item {
                         height: 24
                         radius: Math.max(4, Theme.radius - 4)
                         idleColor: Theme.surface
-                        hoverColor: Theme.surfaceHi
                         foregroundColor: Theme.fg
-                        hoverForegroundColor: Theme.onAccentColor
                         onClicked: {
                             root.menuOpen = false
                             root.chosen()
@@ -226,9 +225,7 @@ Item {
                         visible: root.isMinimized || DockApps.canMinimize(root.windowEntry)
                         radius: Math.max(4, Theme.radius - 4)
                         idleColor: Theme.surface
-                        hoverColor: Theme.surfaceHi
                         foregroundColor: Theme.fg
-                        hoverForegroundColor: Theme.onAccentColor
                         onClicked: {
                             root.menuOpen = false
                             DockApps.toggleMinimizeWindow(root.windowEntry)
@@ -248,9 +245,7 @@ Item {
                         height: 24
                         radius: Math.max(4, Theme.radius - 4)
                         idleColor: Theme.surface
-                        hoverColor: Theme.dangerFill
                         foregroundColor: Theme.fg
-                        hoverForegroundColor: Theme.onAccentColor
                         onClicked: {
                             root.menuOpen = false
                             root.closeRequested()

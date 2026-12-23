@@ -10,7 +10,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Screen Recording"
     subtitle: captureTarget === "portal" ? "Select capture mode (screen chooser)" : "Select capture mode"
-    icon: "󰕧"
+    icon: UiCatalog.icons.video
     geometryProfile: "option"
 
     signal pushSubmenu(string pageUrl, var props, var seedGeom, string profile)

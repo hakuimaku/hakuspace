@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Window
 import Quickshell.Io
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "ChatText.js" as ChatText
 import "../motion" as Motion
@@ -162,18 +163,18 @@ FocusScope {
     }
 
     component ChatAction: UI.Button {
+        hoverColor: Theme.accent
+        hoverForegroundColor: Theme.onAccentColor
+        hoverScaleDelta: 0.05
         fontSize: Theme.fontMd
         fontWeight: Font.Normal
-        selectedOverridesHover: true
+        selectedOverridesHover: false
         disabledOpacity: 1
         disabledForegroundColor: root.drawer ? foregroundColor : Theme.fgMuted
         height: Theme.controlHeight
         radius: Theme.radius
         idleColor: root.subtleFill
-        hoverColor: Theme.accent
-        pressedColor: Theme.accent
         foregroundColor: root.primaryText
-        hoverForegroundColor: Theme.onAccentColor
         focusColor: Theme.accent
         focusForegroundColor: Theme.onAccentColor
     }
@@ -195,10 +196,10 @@ FocusScope {
 
         Text {
             anchors.centerIn: parent
-            text: feedback.running ? "󰄬" : "󰆏"
+            text: feedback.running ? UiCatalog.icons.check : UiCatalog.icons.copy
             font.family: Theme.iconFontFamily
             font.pixelSize: Theme.iconSm
-            color: feedback.running ? Theme.success : copyAction.foreground
+            color: copyAction.hovered ? Theme.onAccentColor : feedback.running ? Theme.success : copyAction.foreground
         }
 
         UI.Tooltip {
@@ -401,7 +402,7 @@ FocusScope {
                 font.family: Theme.iconFontFamily
                 font.pixelSize: Theme.fontSize + Theme.spaceMd
                 color: Theme.accent
-                text: "󱁷"
+                text: UiCatalog.icons.agent
             }
             Caption {
                 anchors.verticalCenter: parent.verticalCenter
@@ -442,7 +443,7 @@ FocusScope {
             spacing: root.compact ? Theme.spaceXs : Theme.spaceSm
             IconAction {
                 fontSize: tools.iconSize
-                glyph: "󰐕"
+                glyph: UiCatalog.icons.add
                 label: "New conversation"
                 visible: !root.setup
                 enabled: !AgentService.busy
@@ -450,7 +451,7 @@ FocusScope {
             }
             IconAction {
                 fontSize: tools.iconSize
-                glyph: "󰋚"
+                glyph: UiCatalog.icons.history
                 label: "Conversations"
                 visible: !root.setup
                 enabled: !AgentService.busy
@@ -459,7 +460,7 @@ FocusScope {
             }
             IconAction {
                 fontSize: tools.iconSize
-                glyph: "󰠮"
+                glyph: UiCatalog.icons.book
                 label: "Shared memory"
                 visible: !root.setup
                 enabled: !AgentService.busy
@@ -474,14 +475,14 @@ FocusScope {
                 IconAction {
                     id: quickButton
                     fontSize: tools.iconSize
-                    glyph: "󰒓"
+                    glyph: UiCatalog.icons.settings
                     label: "Quick settings"
                     tooltipEnabled: !quickSettings.visible
                     selected: quickSettings.visible
                     onClicked: quickSettings.visible ? quickSettings.close() : quickSettings.open()
                 }
             }
-            IconAction { fontSize: tools.iconSize; glyph: "󰅖"; label: "Close"; onClicked: root.requestClose() }
+            IconAction { fontSize: tools.iconSize; glyph: UiCatalog.icons.close; label: "Close"; onClicked: root.requestClose() }
         }
     }
 
@@ -503,7 +504,7 @@ FocusScope {
         x: Math.min(root.width - Theme.spaceSm - anchorLeft - width,
             Math.max(Theme.panelPadding - anchorLeft, quickAnchor.width - width + Theme.spaceMd) + Theme.spaceMd)
         y: quickAnchor.height + Theme.spaceSm
-        width: Math.min(Theme.controlHeight * 20, root.width - Theme.panelPadding * 2)
+        width: Math.min(Theme.controlHeight * 22, root.width - Theme.panelPadding * 2)
         height: implicitHeight
         padding: root.compact ? Theme.cardPadding + Theme.spaceXs : Theme.panelPadding
         topPadding: shortPanel ? Theme.cardPadding : padding
@@ -650,7 +651,8 @@ FocusScope {
                         enabled: reload ? !AgentSettingsStore.anyBusy : quickSettings.contentItem.editable
                             && AgentSettingsStore.dirty && !quickSettings.contentItem.hasOtherChanges
                         selected: enabled
-                        hoverScaleOnly: true
+                        hoverColor: Theme.accent
+                        hoverForegroundColor: Theme.onAccentColor
                         onClicked: {
                             if (!enabled) return
                             if (reload) AgentSettingsStore.reload(true)
@@ -744,6 +746,7 @@ FocusScope {
                     from: control.field?.minimum ?? 0
                     to: AgentSettingsStore.quickSliderLimit(control.modelData.section, control.modelData.key)
                     markerValue: control.field?.default ?? NaN
+                    markerHeight: Math.max(2, trackHeight - Theme.spaceXs)
                     value: {
                         const n = Number(control.draftValue)
                         return Number.isFinite(n) ? Math.max(from, Math.min(to, n)) : from
@@ -1210,7 +1213,7 @@ FocusScope {
                 color: root.subtleFill
                 Text {
                     anchors.centerIn: parent
-                    text: "󱁷"
+                    text: UiCatalog.icons.agent
                     font.family: Theme.iconFontFamily
                     font.pixelSize: Theme.iconSm
                     color: Theme.accent
@@ -1573,7 +1576,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 IconAction {
-                    glyph: "󰐕"
+                    glyph: UiCatalog.icons.add
                     label: library.notes ? "Add memory" : "New conversation"
                     enabled: !AgentService.busy
                     onClicked: {
@@ -1766,7 +1769,7 @@ FocusScope {
                     }
                     IconAction {
                         visible: !library.notes
-                        glyph: "󰍡"
+                        glyph: UiCatalog.icons.conversations
                         label: "Open conversation"
                         onClicked: {
                             AgentService.records("conversation", "show", record.modelData.id)
@@ -1775,14 +1778,14 @@ FocusScope {
                         }
                     }
                     IconAction {
-                        glyph: "󰏫"
+                        glyph: UiCatalog.icons.edit
                         label: library.notes ? "Edit memory" : "Rename"
                         onClicked: {
                             recordForm.show(record.modelData, false, record.value)
                         }
                     }
                     IconAction {
-                        glyph: "󰆴"
+                        glyph: UiCatalog.icons.trash
                         label: "Delete"
                         onClicked: recordForm.show(record.modelData, true, record.value)
                     }
@@ -1861,15 +1864,14 @@ FocusScope {
             Accessible.name: AgentService.asking ? "Cancel request" : "Send"
             selected: enabled
             selectedColor: AgentService.asking ? Theme.dangerFill : Theme.accent
-            pressedColor: selectedColor
             enabled: !AgentService.stopping && (AgentService.asking ? !AgentService.cancelling
                 : !AgentService.busy && !AgentSettingsStore.saving && !!promptInput.text.trim())
             onClicked: AgentService.asking ? AgentService.cancel() : root.submit()
 
             Text {
                 anchors.centerIn: parent
-                text: AgentService.asking ? "■" : "▲"
-                font.family: Theme.fontFamily
+                text: AgentService.asking ? UiCatalog.icons.stop : UiCatalog.icons.send
+                font.family: Theme.iconFontFamily
                 font.pixelSize: Theme.fontSize + Theme.spaceXs
                 font.bold: true
                 color: send.foreground

@@ -29,10 +29,10 @@ PanelWindow {
         if (!target || !win || !root.modelData || !win.screen || win.screen.name !== root.outputName)
             return latchedAnchorRect
         try {
-            var pt = target.mapToItem(null, 0, 0)
+            var pt = target.mapToItem(null, target.width / 2, target.height / 2)
             var mx = (win.margins && win.margins.left) ? win.margins.left : 0
             var my = (win.margins && win.margins.top) ? win.margins.top : 0
-            return { x: pt.x + mx, y: pt.y + my, width: target.width, height: target.height }
+            return { x: pt.x - target.width / 2 + mx, y: pt.y - target.height / 2 + my, width: target.width, height: target.height }
         } catch (e) {
             return latchedAnchorRect
         }

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -94,10 +95,7 @@ Item {
                 radius: Theme.radius
                 enabled: parent.visible
                 idleColor: Theme.surface
-                hoverColor: Theme.surfaceHi
-                pressedColor: Theme.surfaceHi
                 foregroundColor: Theme.fg
-                hoverForegroundColor: Theme.onAccentColor
                 onClicked: {
                     DockApps.launchNewInstance(root.app)
                     root.dismissed()
@@ -111,9 +109,9 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰏌"
+                        text: UiCatalog.icons.open
                         color: newWinBtn.foreground
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize
                     }
 
@@ -142,10 +140,7 @@ Item {
                 radius: Theme.radius
                 enabled: parent.visible
                 idleColor: Theme.surface
-                hoverColor: Theme.surfaceHi
-                pressedColor: Theme.surfaceHi
                 foregroundColor: Theme.fg
-                hoverForegroundColor: Theme.onAccentColor
                 onClicked: {
                     for (var w of root.minimizableOpen) DockApps.minimizeWindow(w)
                     root.dismissed()
@@ -159,9 +154,9 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰖰"
+                        text: UiCatalog.icons.windowMinimize
                         color: minAllBtn.foreground
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize
                     }
 
@@ -189,10 +184,7 @@ Item {
                 radius: Theme.radius
                 enabled: parent.visible
                 idleColor: Theme.surface
-                hoverColor: Theme.surfaceHi
-                pressedColor: Theme.surfaceHi
                 foregroundColor: Theme.fg
-                hoverForegroundColor: Theme.onAccentColor
                 onClicked: {
                     for (var w of root.minimizedWindows) DockApps.restoreWindow(w)
                     root.dismissed()
@@ -206,9 +198,9 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰖯"
+                        text: UiCatalog.icons.windowRestore
                         color: resAllBtn.foreground
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize
                     }
 
@@ -238,10 +230,7 @@ Item {
                 radius: Theme.radius
                 enabled: parent.visible
                 idleColor: Theme.surface
-                hoverColor: Theme.surfaceHi
-                pressedColor: Theme.surfaceHi
                 foregroundColor: Theme.fg
-                hoverForegroundColor: Theme.onAccentColor
                 onClicked: {
                     if (root.app && root.app.runningCount > 0) {
                         if (root.app.windows && root.app.windows.length > 0) {
@@ -262,9 +251,9 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰅖"
+                        text: UiCatalog.icons.close
                         color: endTaskBtn.foreground
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize
                     }
 
@@ -294,10 +283,7 @@ Item {
                 radius: Theme.radius
                 enabled: parent.enabled
                 idleColor: Theme.surface
-                hoverColor: Theme.surfaceHi
-                pressedColor: Theme.surfaceHi
                 foregroundColor: Theme.fg
-                hoverForegroundColor: Theme.onAccentColor
                 onClicked: {
                     if (root.app && root.app.type === "app" && !TaskbarPins.busy) {
                         var action = root.app.pinned ? "remove" : "add"
@@ -315,9 +301,9 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.app && root.app.pinned ? "󰤉" : "󰐃"
+                        text: root.app && root.app.pinned ? UiCatalog.icons.unpin : UiCatalog.icons.pin
                         color: pinBtn.foreground
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize
                     }
 
@@ -364,10 +350,7 @@ Item {
                 anchors.rightMargin: 4
                 radius: Theme.radius
                 idleColor: Theme.surface
-                hoverColor: Theme.surfaceHi
-                pressedColor: Theme.surfaceHi
                 foregroundColor: Theme.fg
-                hoverForegroundColor: Theme.onAccentColor
                 onClicked: {
                     UiState.settingsGroup = "appbar"
                     UiState.openSettings(root.screenName)
@@ -382,9 +365,9 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰒓"
+                        text: UiCatalog.icons.settings
                         color: settingsBtn.foreground
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize
                     }
 

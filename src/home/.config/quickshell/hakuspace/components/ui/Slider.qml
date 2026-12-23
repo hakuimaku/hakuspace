@@ -8,6 +8,7 @@ Controls.Slider {
     property bool compact: false
     property int trackHeight: 18
     property real markerValue: NaN
+    property real markerHeight: trackHeight + Theme.spaceSm
     property color trackColor: Theme.surface
     property bool playSound: true
     property bool animateStepsWhilePressed: false
@@ -48,7 +49,7 @@ Controls.Slider {
             + (handleWidth - width) / 2
         y: root.topPadding + (root.availableHeight - height) / 2
         width: 2
-        height: root.trackHeight + Theme.spaceSm
+        height: root.markerHeight
         radius: 1
         color: markerPos <= root.position ? Theme.onAccentColor : Theme.accent
     }

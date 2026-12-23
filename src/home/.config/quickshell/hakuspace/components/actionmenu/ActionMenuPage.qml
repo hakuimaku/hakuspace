@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -121,15 +122,13 @@ Item {
                 radius: Theme.radius
                 text: ""
                 idleColor: "transparent"
-                hoverColor: "transparent"
-                pressedColor: Theme.hoverMuted
                 selectedColor: Theme.accent
                 onClicked: root.requestBack()
 
                 Text {
                     anchors.centerIn: parent
-                    text: "󰁍"
-                    font.family: Theme.fontFamily
+                    text: UiCatalog.icons.back
+                    font.family: Theme.iconFontFamily
                     font.pixelSize: Theme.fontSize + 4
                     color: parent.hovered ? Theme.fg : Theme.fgMuted
                 }

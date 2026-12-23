@@ -1,4 +1,5 @@
 import QtQuick
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import ".."
 
@@ -7,9 +8,9 @@ TopModule {
     // The shared bar owns preference gating; this module owns daemon availability.
     property bool requested: true
     property bool subscribed: false
-    readonly property var icons: ({performance: "", balanced: "", "power-saver": ""})
+    readonly property var icons: ({performance: UiCatalog.icons.bolt, balanced: UiCatalog.icons.balanced, "power-saver": UiCatalog.icons.leaf})
     visible: requested && PpdProfile.profile !== ""
-    icon: icons[PpdProfile.profile] || ""
+    icon: icons[PpdProfile.profile] || UiCatalog.icons.bolt
     tooltip: "Power profile: " + PpdProfile.profile
     isAccent: false
     // Query while requested so an initially unavailable daemon can appear.

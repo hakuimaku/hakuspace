@@ -12,23 +12,23 @@ Rectangle {
     property bool interactive: true
     property bool externalHovered: false
     property bool externalPressed: false
-    property bool selectedOverridesHover: false
+    property bool selectedOverridesHover: true
     property bool hoverScaleOnly: false
     property bool customContent: false
     property string clickSound: "ui.click"
     property string hoverSound: "ui.hover"
 
     property color idleColor: Theme.surface
-    property color hoverColor: Theme.surfaceHi
-    property color pressedColor: Theme.surfaceHi
+    property color hoverColor: idleColor
+    property color pressedColor: selected ? selectedColor : idleColor
     property color selectedColor: Theme.accent
     property color focusColor: hoverColor
     property color disabledColor: idleColor
     property color disabledSelectedColor: selectedColor
 
     property color foregroundColor: Theme.fg
-    property color hoverForegroundColor: Theme.onAccentColor
-    property color pressedForegroundColor: hoverForegroundColor
+    property color hoverForegroundColor: foregroundColor
+    property color pressedForegroundColor: selected ? selectedForegroundColor : foregroundColor
     property color selectedForegroundColor: Theme.onAccentColor
     property color focusForegroundColor: foregroundColor
     property color disabledForegroundColor: Theme.fgMuted
@@ -37,6 +37,7 @@ Rectangle {
     property real hoverScaleDelta: 0.008
     property real pressScaleDelta: 0.030
     property real selectedScaleDelta: 0.0
+    property real maximumScale: Infinity
     // Optional horizontal-only expansion. When disabled, standard 2D scaling is used.
     // expandedVisual draws a dedicated centered background shell so the expansion is
     // unmistakable without changing the control's allocated layout width or hitbox.
@@ -55,15 +56,15 @@ Rectangle {
     readonly property bool pressed: interactive ? hitArea.pressed : externalPressed
     readonly property bool selectedWins: selected && selectedOverridesHover
     readonly property color targetBackground: !enabled ? (selected ? disabledSelectedColor : disabledColor)
-        : pressed ? pressedColor
         : selectedWins ? selectedColor
+        : pressed ? pressedColor
         : hovered && !hoverScaleOnly ? hoverColor
         : focused ? focusColor
         : selected ? selectedColor
         : idleColor
     readonly property color targetForeground: !enabled ? (selected ? disabledSelectedForegroundColor : disabledForegroundColor)
-        : pressed ? pressedForegroundColor
         : selectedWins ? selectedForegroundColor
+        : pressed ? pressedForegroundColor
         : hovered && !hoverScaleOnly ? hoverForegroundColor
         : focused ? focusForegroundColor
         : selected ? selectedForegroundColor
@@ -100,7 +101,7 @@ Rectangle {
 
     color: expandedVisual ? "transparent" : targetBackground
     opacity: enabled ? 1 : disabledOpacity
-    scale: motion.scale
+    scale: Math.min(maximumScale, motion.scale)
     transformOrigin: Item.Center
     transform: Scale {
         origin.x: root.width / 2

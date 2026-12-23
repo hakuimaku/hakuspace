@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../../services/WallpaperStackModel.js" as StackModel
 import "../motion" as Motion
@@ -195,7 +196,6 @@ PanelWindow {
                             radius: Theme.radius
                             border.width: 0
                             idleColor: Theme.hoverMuted
-                            hoverColor: Theme.hoverMuted
                             fontSize: root.bodyFontSize
                             text: "Cancel"
                             enabled: !ImageEditor.busy
@@ -238,7 +238,6 @@ PanelWindow {
                                 radius: Theme.radius
                                 border.width: 0
                                 idleColor: Theme.hoverMuted
-                                hoverColor: Theme.hoverMuted
                                 fontSize: root.bodyFontSize
                                 text: "Undo"
                                 enabled: !ImageEditor.busy && ImageEditor.undoStack.length > 0
@@ -252,7 +251,6 @@ PanelWindow {
                                 radius: Theme.radius
                                 border.width: 0
                                 idleColor: Theme.hoverMuted
-                                hoverColor: Theme.hoverMuted
                                 fontSize: root.bodyFontSize
                                 text: "Redo"
                                 enabled: !ImageEditor.busy && ImageEditor.redoStack.length > 0
@@ -266,7 +264,6 @@ PanelWindow {
                                 radius: Theme.radius
                                 border.width: 0
                                 idleColor: Theme.hoverMuted
-                                hoverColor: Theme.hoverMuted
                                 fontSize: root.bodyFontSize
                                 text: "Reset"
                                 enabled: !ImageEditor.busy && ImageEditor.dirty
@@ -282,7 +279,6 @@ PanelWindow {
                             radius: Theme.radius
                             border.width: 0
                             idleColor: Theme.hoverMuted
-                            hoverColor: Theme.hoverMuted
                             fontSize: root.bodyFontSize
                             text: root.savePlan.overwrite ? "Save & Apply" : "Save As & Apply"
                             enabled: root.canSave
@@ -356,12 +352,9 @@ PanelWindow {
                                         border.width: 0
                                         selectedOverridesHover: true
                                         idleColor: "transparent"
-                                        hoverColor: "transparent"
                                         selectedColor: "transparent"
-                                        pressedColor: "transparent"
                                         focusColor: "transparent"
                                         foregroundColor: Theme.fgMuted
-                                        hoverForegroundColor: selected ? selectedForegroundColor : Theme.fg
                                         selectedForegroundColor: Theme.onAccentColor
                                         selected: root.activeRatioId === modelData.id
                                         fontSize: root.bodyFontSize
@@ -386,10 +379,10 @@ PanelWindow {
                             spacing: Theme.spaceSm
                             Repeater {
                                 model: [
-                                    {label: "Rotate left", icon: "󰑥", operation: "ccw"},
-                                    {label: "Rotate right", icon: "󰑧", operation: "cw"},
-                                    {label: "Flip H", icon: "󱃧", operation: "horizontal"},
-                                    {label: "Flip V", icon: "󱃨", operation: "vertical"}
+                                    {label: "Rotate left", icon: UiCatalog.icons.rotateLeft, operation: "ccw"},
+                                    {label: "Rotate right", icon: UiCatalog.icons.rotateRight, operation: "cw"},
+                                    {label: "Flip H", icon: UiCatalog.icons.flipHorizontal, operation: "horizontal"},
+                                    {label: "Flip V", icon: UiCatalog.icons.flipVertical, operation: "vertical"}
                                 ]
                                 UI.Button {
                                     required property var modelData
@@ -399,7 +392,6 @@ PanelWindow {
                                     radius: Theme.largeRadius
                                     border.width: 0
                                     idleColor: Theme.hoverMuted
-                                    hoverColor: Theme.hoverMuted
                                     icon: modelData.icon
                                     iconSize: Theme.fontSize + 6
                                     tooltip: modelData.label
@@ -507,12 +499,9 @@ PanelWindow {
                                             border.width: 0
                                             selectedOverridesHover: true
                                             idleColor: "transparent"
-                                            hoverColor: "transparent"
                                             selectedColor: "transparent"
-                                            pressedColor: "transparent"
                                             focusColor: "transparent"
                                             foregroundColor: Theme.fgMuted
-                                            hoverForegroundColor: selected ? selectedForegroundColor : Theme.fg
                                             selectedForegroundColor: Theme.onAccentColor
                                             selected: root.outputExt === modelData.ext
                                             fontSize: root.bodyFontSize
@@ -534,9 +523,9 @@ PanelWindow {
                         Text {
                             id: resolutionInfo
                             text: ImageEditor.ready
-                                ? (ImageEditor.orientedWidth + " × " + ImageEditor.orientedHeight + "  →  "
-                                    + ImageEditor.outputSize.width + " × " + ImageEditor.outputSize.height
-                                    + (root.belowScreenResolution ? "  ·  Below " + root.screenPixelWidth + "×" + root.screenPixelHeight : ""))
+                                ? (ImageEditor.orientedWidth + (" " + UiCatalog.icons.close + " ") + ImageEditor.orientedHeight + "  →  "
+                                    + ImageEditor.outputSize.width + (" " + UiCatalog.icons.close + " ") + ImageEditor.outputSize.height
+                                    + (root.belowScreenResolution ? "  ·  Below " + root.screenPixelWidth + UiCatalog.icons.close + root.screenPixelHeight : ""))
                                 : "Loading image…"
                             textFormat: Text.PlainText
                             color: root.belowScreenResolution ? Theme.warning : Theme.fgMuted

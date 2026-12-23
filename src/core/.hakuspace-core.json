@@ -51,6 +51,7 @@
     "facade/window_navigator.sh",
     "hikai/bluetooth_ctl.py",
     "hikai/dashboard_devices_ctl.py",
+    "hikai/display_ctl.py",
     "hikai/dock_app_ctl.py",
     "hikai/dock_icon_watch.py",
     "hikai/dockbar_ctl.sh",

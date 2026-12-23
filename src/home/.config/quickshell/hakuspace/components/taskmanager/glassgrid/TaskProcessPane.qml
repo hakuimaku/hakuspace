@@ -261,7 +261,7 @@ Rectangle {
                 Layout.preferredHeight: Theme.comfortableControlHeight
                 radius: height / 2
                 border.width: 0
-                color: intervalMouse.containsMouse || intervalPill.activeFocus ? Theme.hoverMuted : Theme.surface
+                color: intervalPill.activeFocus ? Theme.hoverMuted : Theme.surface
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: "Refresh interval " + labelText
@@ -763,10 +763,6 @@ Rectangle {
                                         : (isPinAction && (root.pinnedKeys || []).includes(root.selectedKey) ? Theme.accent : Theme.fg)
                                     hoverColor: idleColor
                                     hoverForegroundColor: foregroundColor
-                                    pressedColor: isDangerConfirm
-                                        ? Qt.darker(Theme.dangerFill, 1.16)
-                                        : Qt.darker(Theme.accent, 1.16)
-                                    pressedForegroundColor: Theme.onAccentColor
                                     focusColor: idleColor
                                     focusForegroundColor: foregroundColor
                                     Accessible.role: Accessible.Button

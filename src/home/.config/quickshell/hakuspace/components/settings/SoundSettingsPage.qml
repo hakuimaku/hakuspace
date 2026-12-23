@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -24,8 +25,22 @@ Item {
         return null
     }
 
-    Component.onCompleted: DeviceHubService.acquire()
-    Component.onDestruction: DeviceHubService.release()
+    property bool subscribed: false
+    function syncSubscription() {
+        if (visible === subscribed) return
+        subscribed = visible
+        if (subscribed) DeviceHubService.acquire()
+        else DeviceHubService.release()
+    }
+    onVisibleChanged: syncSubscription()
+    Component.onCompleted: syncSubscription()
+    Component.onDestruction: if (subscribed) DeviceHubService.release()
+
+    function nextOutput(stream) {
+        var sinks = DeviceHubService.sinks
+        var index = sinks.findIndex(sink => String(sink.id) === String(stream.sinkId))
+        if (sinks.length > 1) DeviceHubService.moveStreamToSink(stream.id, sinks[(index + 1) % sinks.length].name)
+    }
 
     Column {
         anchors.fill: parent
@@ -80,8 +95,12 @@ Item {
                                 SettingsActionButton {
                                     width: Math.max(100, parent.width - 160 - parent.spacing * 2)
                                     height: 36
-                                    text: (sinkRow.modelData.isDefault ? "󰄬 " : "") + sinkRow.modelData.description
+                                    icon: sinkRow.modelData.isDefault ? UiCatalog.icons.check : ""
+                                    text: sinkRow.modelData.description
                                     fontSize: Math.max(10, Theme.fontSize - 1)
+                                    idleColor: Theme.surfaceSubtle(1.2)
+                                    selectedColor: Theme.accent
+                                    selectedForegroundColor: Theme.onAccentColor
                                     selected: !!sinkRow.modelData.isDefault
                                     onClicked: DeviceHubService.setDefaultSink(sinkRow.modelData.name)
                                 }
@@ -141,8 +160,12 @@ Item {
                                 SettingsActionButton {
                                     width: Math.max(100, parent.width - 160 - parent.spacing * 2)
                                     height: 36
-                                    text: (sourceRow.modelData.isDefault ? "󰄬 " : "") + sourceRow.modelData.description
+                                    icon: sourceRow.modelData.isDefault ? UiCatalog.icons.check : ""
+                                    text: sourceRow.modelData.description
                                     fontSize: Math.max(10, Theme.fontSize - 1)
+                                    idleColor: Theme.surfaceSubtle(1.2)
+                                    selectedColor: Theme.accent
+                                    selectedForegroundColor: Theme.onAccentColor
                                     selected: !!sourceRow.modelData.isDefault
                                     onClicked: DeviceHubService.setDefaultSource(sourceRow.modelData.name)
                                 }
@@ -181,7 +204,15 @@ Item {
                 SettingsSectionCard {
                     width: body.width
                     title: "Applications"
-                    visible: DeviceHubService.streams.length > 0
+                    Text {
+                        visible: DeviceHubService.streams.length === 0
+                        width: parent.width
+                        text: DeviceHubService.error || "No active audio streams"
+                        color: Theme.fgDescription
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize - 1
+                        wrapMode: Text.Wrap
+                    }
                     Repeater {
                         model: DeviceHubService.streams
                         delegate: Column {
@@ -242,6 +273,16 @@ Item {
                                 onPressedChanged: if (pressed) DeviceHubService.beginDrag(); else DeviceHubService.endDrag()
                                 onMoved: DeviceHubService.setStreamVolume(streamRow.modelData.id, value)
                             }
+                            SettingsActionButton {
+                                width: Math.min(parent.width, implicitWidth)
+                                height: Theme.controlHeight
+                                icon: UiCatalog.icons.volumeHigh
+                                text: streamRow.modelData.sinkName || "Output"
+                                tooltip: "Switch output"
+                                enabled: DeviceHubService.sinks.length > 1 && !DeviceHubService.actionBusy
+                                disabledOpacity: (DeviceHubService.sinks.length > 1) ? 1 : Theme.disabledOpacity
+                                onClicked: root.nextOutput(streamRow.modelData)
+                            }
                         }
                     }
                 }
@@ -262,7 +303,8 @@ Item {
                 SettingsActionButton {
                     width: 190
                     height: 38
-                    text: " Open Pavucontrol"
+                    icon: UiCatalog.icons.volumeHigh
+                    text: "Open Pavucontrol"
                     fontSize: Math.max(10, Theme.fontSize - 1)
                     activeFocusOnTab: true
                     focused: activeFocus

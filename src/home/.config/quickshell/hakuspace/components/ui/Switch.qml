@@ -7,6 +7,7 @@ Item {
 
     property string text: ""
     property bool checked: false
+    property real disabledOpacity: Theme.disabledOpacity
     property bool playSound: true
     property string hoverScale: "normal"
     property int borderWidth: Theme.controlBorderWidth
@@ -55,7 +56,7 @@ Item {
             width: 56
             height: 26
             radius: 13
-            opacity: root.enabled ? 1 : Theme.disabledOpacity
+            opacity: root.enabled ? 1 : root.disabledOpacity
             color: control.checked ? Theme.accent : Theme.hoverMuted
             border.width: control.activeFocus ? root.borderWidth : 0
             border.color: control.activeFocus ? root.focusBorderColor : root.borderColor

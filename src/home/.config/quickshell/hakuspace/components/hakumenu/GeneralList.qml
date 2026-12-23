@@ -42,6 +42,7 @@ Item {
     readonly property var visibleItems: filteredItems()
     signal restoreSearchFocus()
     signal launched()
+    signal settingsRequested(string category)
     signal highlightedLabelChanged(string label)
 
     // Normalize the General tab search prefix.
@@ -166,10 +167,7 @@ Item {
                 return
             }
             if (item.action === "settings") {
-                // Closing the menu clears its output name before Settings takes ownership.
-                var screenName = UiState.hakuMenuScreenName
-                root.launched()
-                UiState.openSettings(screenName)
+                root.settingsRequested(item.settingsCategory || "")
                 return
             }
             if (item.action === "shellSwitcher") {
@@ -318,14 +316,10 @@ Item {
                         selected: generalList.currentIndex === rowWrap.index
                         selectedOverridesHover: true
                         idleColor: "transparent"
-                        hoverColor: (selected || focused) ? "transparent" : root.rowHoverColor
-                        pressedColor: (selected || focused) ? "transparent" : root.rowHoverColor
                         selectedColor: "transparent"
                         foregroundColor: Theme.fg
-                        hoverForegroundColor: (selected || focused) ? Theme.onAccentColor : Theme.fg
-                        pressedForegroundColor: (selected || focused) ? Theme.onAccentColor : Theme.fg
                         selectedForegroundColor: Theme.onAccentColor
-                        hoverScaleDelta: Theme.hakuMenuHoverScaleDelta
+                        hoverScaleDelta: Theme.controlHoverScaleDelta
                         pressScaleDelta: 0.012
 
                         Component.onCompleted: {
@@ -360,15 +354,25 @@ Item {
                         }
 
                         Row {
+                            id: generalRowContent
                             anchors.left: parent.left
                             anchors.leftMargin: Theme.pad * 1.5
                             anchors.right: parent.right
                             anchors.rightMargin: Theme.pad * 1.5
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.spaceSm
+                            spacing: Theme.spaceMd
+                            // Keep content fixed while the row and selection surface scale around their center.
+                            transform: Scale {
+                                origin.x: row.width / 2 - (Theme.pad * 1.5)
+                                origin.y: generalRowContent.height / 2
+                                xScale: 1 / row.scale
+                                yScale: 1 / row.scale
+                            }
 
                             Text {
                                 id: generalRowIcon
+                                width: Theme.iconMd
+                                horizontalAlignment: Text.AlignHCenter
                                 visible: (rowWrap.modelData.icon || "").length > 0
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: rowWrap.modelData.icon || ""
@@ -378,7 +382,7 @@ Item {
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Math.max(0, parent.width - (generalRowIcon.visible ? generalRowIcon.implicitWidth + parent.spacing : 0))
+                                width: Math.max(0, parent.width - (generalRowIcon.visible ? generalRowIcon.width + parent.spacing : 0))
                                 text: rowWrap.modelData.label
                                 color: row.foreground
                                 font.family: Theme.fontFamily
@@ -404,14 +408,11 @@ Item {
                             objectName: "general-edit-" + rowWrap.modelData.id
                             width: 32; height: 32
                             visible: root.deleteRowId !== rowWrap.modelData.id
-                            icon: ""
+                            icon: UiCatalog.icons.edit
                             iconSize: Theme.iconMd
                             idleColor: Theme.hoverMuted
-                            hoverColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.12))
-                            pressedColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.2))
                             foregroundColor: Theme.fg
                             hoverForegroundColor: foregroundColor
-                            pressedForegroundColor: foregroundColor
                             hoverScaleDelta: Theme.hakuMenuHoverScaleDelta
                             Accessible.name: "Edit " + rowWrap.modelData.label
                             onClicked: root.openEditor(rowWrap.modelData)
@@ -422,15 +423,12 @@ Item {
                             objectName: "general-delete-" + rowWrap.modelData.id
                             width: root.deleteRowId === rowWrap.modelData.id ? 84 : 32
                             height: 32
-                            icon: root.deleteRowId === rowWrap.modelData.id ? "" : "󰆴"
+                            icon: root.deleteRowId === rowWrap.modelData.id ? "" : UiCatalog.icons.trash
                             text: root.deleteRowId === rowWrap.modelData.id ? "Delete?" : ""
                             iconSize: Theme.iconMd
                             idleColor: Theme.hoverMuted
-                            hoverColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.12))
-                            pressedColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.2))
                             foregroundColor: Theme.fg
                             hoverForegroundColor: foregroundColor
-                            pressedForegroundColor: foregroundColor
                             hoverScaleDelta: Theme.hakuMenuHoverScaleDelta
                             Accessible.name: root.deleteRowId === rowWrap.modelData.id ? "Confirm delete " + rowWrap.modelData.label : "Delete " + rowWrap.modelData.label
                             onClicked: root.deleteAction(rowWrap.modelData)
@@ -446,13 +444,10 @@ Item {
                             objectName: "general-delete-cancel-" + rowWrap.modelData.id
                             width: 32; height: 32
                             visible: root.deleteRowId === rowWrap.modelData.id
-                            text: "×"
+                            icon: UiCatalog.icons.close
                             idleColor: Theme.hoverMuted
-                            hoverColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.12))
-                            pressedColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.2))
                             foregroundColor: Theme.fg
                             hoverForegroundColor: foregroundColor
-                            pressedForegroundColor: foregroundColor
                             hoverScaleDelta: Theme.hakuMenuHoverScaleDelta
                             Accessible.name: "Cancel delete"
                             onClicked: root.deleteRowId = ""

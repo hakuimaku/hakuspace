@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -72,15 +73,13 @@ Item {
         width: 36
         height: 36
         variant: "pill"
-        icon: "󰐃"
+        icon: UiCatalog.icons.pin
         iconSize: Theme.iconSm
         selected: root.pinned
         selectedOverridesHover: true
         idleColor: Theme.surfaceSubtle(1.25)
         hoverColor: idleColor
-        pressedColor: idleColor
         foregroundColor: Theme.fgDim
-        hoverForegroundColor: Theme.fgDim
         reducedMotion: root.reducedMotion
         Accessible.name: root.pinned ? "Unpin dashboard" : "Pin dashboard"
         onHoveredChanged: {

@@ -188,15 +188,10 @@ gtk_theme_exists() {
 }
 
 icon_theme_exists() {
-    local name="$1" root
+    local name="$1" helper
     validate_theme_name "$name" || return 1
-    for root in "$HOME/.icons" "${XDG_DATA_HOME:-$HOME/.local/share}/icons" /usr/local/share/icons /usr/share/icons; do
-        if [[ -f "$root/$name/index.theme" ]]; then
-            printf '%s\n' "$root/$name"
-            return 0
-        fi
-    done
-    return 1
+    helper="$(resolve_settings_helper)" || return 1
+    python3 "$helper" icon-directory "$name"
 }
 
 cursor_theme_exists() {

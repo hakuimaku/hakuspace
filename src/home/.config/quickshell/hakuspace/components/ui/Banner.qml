@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 
 Rectangle {
@@ -54,10 +55,10 @@ Rectangle {
         : (tone === "danger" ? Theme.danger : Theme.fg)
 
     readonly property string resolvedIcon: icon.length > 0 ? icon
-        : tone === "danger" ? ""
-        : tone === "warning" ? ""
-        : tone === "success" ? "󰄬"
-        : ""
+        : tone === "danger" ? UiCatalog.icons.warning
+        : tone === "warning" ? UiCatalog.icons.warning
+        : tone === "success" ? UiCatalog.icons.check
+        : UiCatalog.icons.info
 
     radius: Theme.radiusMd
     color: emphasized ? emphasizedFill : softBg
@@ -144,7 +145,6 @@ Rectangle {
             reducedMotion: root.reducedMotion
             idleColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.16) : "transparent"
             hoverColor: idleColor
-            pressedColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.38) : Qt.alpha(root.toneColor, 0.18)
             foregroundColor: root.emphasized ? root.toneTextColor : root.toneColor
             hoverForegroundColor: foregroundColor
             onClicked: root.actionClicked()
@@ -157,10 +157,9 @@ Rectangle {
             Layout.preferredHeight: 22
             size: "sm"
             variant: "ghost"
-            text: "×"
+            icon: UiCatalog.icons.close
             reducedMotion: root.reducedMotion
             foregroundColor: root.foregroundColor
-            hoverForegroundColor: root.foregroundColor
             Accessible.name: "Dismiss"
             onClicked: root.dismissed()
         }
@@ -213,7 +212,6 @@ Rectangle {
                 reducedMotion: root.reducedMotion
                 idleColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.16) : Qt.alpha(root.toneColor, 0.12)
                 hoverColor: idleColor
-                pressedColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.38) : Qt.alpha(root.toneColor, 0.28)
                 foregroundColor: root.emphasized ? root.toneTextColor : root.toneColor
                 hoverForegroundColor: foregroundColor
                 onClicked: root.actionClicked()
@@ -226,10 +224,9 @@ Rectangle {
                 Layout.preferredHeight: Theme.compactControlHeight
                 size: "sm"
                 variant: "ghost"
-                text: "×"
+                icon: UiCatalog.icons.close
                 reducedMotion: root.reducedMotion
                 foregroundColor: root.foregroundColor
-                hoverForegroundColor: root.foregroundColor
                 Accessible.name: "Dismiss"
                 onClicked: root.dismissed()
             }

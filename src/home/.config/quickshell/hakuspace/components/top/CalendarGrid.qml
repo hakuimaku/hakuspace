@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 
 Item {
@@ -7,6 +8,7 @@ Item {
     readonly property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
     property date currentDate: new Date()
     property int monthOffset: 0
+    property string weekStart: ShellSettingsStore.weekStart
     property var payload: null
     property real maxWidth: 360
     property real maxHeight: 144
@@ -30,7 +32,7 @@ Item {
     }
 
     readonly property date firstDay: new Date(currentDate.getFullYear(), currentDate.getMonth() + monthOffset, 1)
-    readonly property int mondayOffset: (firstDay.getDay() + 6) % 7
+    readonly property int dayOffset: (firstDay.getDay() + (weekStart === "sunday" ? 0 : 6)) % 7
     readonly property int daysInMonth: new Date(firstDay.getFullYear(), firstDay.getMonth() + 1, 0).getDate()
 
     readonly property real headerHeight: showHeader ? (showNavControls ? Math.max(34, title.implicitHeight) : title.implicitHeight) : 0
@@ -96,7 +98,7 @@ Item {
             width: 32
             height: 32
             radius: 16
-            color: root.selectable ? "transparent" : (prevMouse.containsMouse ? Theme.hoverMuted : "transparent")
+            color: "transparent"
             scale: (root.selectable && prevMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
             Behavior on color { ColorAnimation { duration: HAnimation.fast } }
             Behavior on scale {
@@ -110,7 +112,7 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: "󰅁"
+                text: UiCatalog.icons.caretLeft
                 font.family: Theme.iconFontFamily
                 font.pixelSize: 19
                 color: Theme.fg
@@ -168,7 +170,7 @@ Item {
             width: 32
             height: 32
             radius: 16
-            color: root.selectable ? "transparent" : (resetMouse.containsMouse ? Theme.hoverMuted : "transparent")
+            color: "transparent"
             scale: (root.selectable && resetMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
             Behavior on color { ColorAnimation { duration: HAnimation.fast } }
             Behavior on scale {
@@ -182,7 +184,7 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: "󰑐"
+                text: UiCatalog.icons.refresh
                 font.family: Theme.iconFontFamily
                 font.pixelSize: 18
                 color: resetMouse.containsMouse ? Theme.accent : Theme.fgDim
@@ -209,7 +211,7 @@ Item {
             width: 32
             height: 32
             radius: 16
-            color: root.selectable ? "transparent" : (nextMouse.containsMouse ? Theme.hoverMuted : "transparent")
+            color: "transparent"
             scale: (root.selectable && nextMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
             Behavior on color { ColorAnimation { duration: HAnimation.fast } }
             Behavior on scale {
@@ -223,7 +225,7 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: "󰅂"
+                text: UiCatalog.icons.caretRight
                 font.family: Theme.iconFontFamily
                 font.pixelSize: 19
                 color: Theme.fg
@@ -252,7 +254,7 @@ Item {
             Text {
                 width: root.cellWidth
                 horizontalAlignment: Text.AlignHCenter
-                text: new Date(2024, 0, 1 + index).toLocaleString(Qt.locale(), "ddd")
+                text: new Date(2024, 0, (root.weekStart === "sunday" ? 7 : 1) + index).toLocaleString(Qt.locale(), "ddd")
                 color: Theme.fgDim
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.max(10, Theme.fontSize - 3)
@@ -275,7 +277,7 @@ Item {
                 id: cellItem
                 width: root.cellWidth
                 height: root.cellHeight
-                readonly property int day: index - root.mondayOffset + 1
+                readonly property int day: index - root.dayOffset + 1
                 readonly property bool isValidDay: day > 0 && day <= root.daysInMonth
                 readonly property string dateKey: isValidDay ? root.dateKeyFor(root.firstDay.getFullYear(), root.firstDay.getMonth(), day) : ""
                 readonly property bool today: isValidDay

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -51,11 +52,7 @@ Item {
             visible: root.parentPage !== null
             radius: 0
             idleColor: Theme.surface
-            hoverColor: Theme.surfaceHi
-            pressedColor: Theme.surfaceHi
             foregroundColor: Theme.fg
-            hoverForegroundColor: Theme.onAccentColor
-            pressedForegroundColor: Theme.onAccentColor
             hoverScaleDelta: 0
             pressScaleDelta: 0.010
             onClicked: root.parentPage.closeChild()
@@ -64,9 +61,9 @@ Item {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.pad
                 verticalAlignment: Text.AlignVCenter
-                text: "‹  Back"
+                text: UiCatalog.icons.back + "  Back"
                 color: backButton.foreground
-                font.family: Theme.fontFamily
+                font.family: Theme.iconFontFamily
                 font.pixelSize: Theme.fontSize
             }
         }
@@ -111,14 +108,10 @@ Item {
                             enabled: row.modelData.enabled
                             radius: 0
                             selected: row.modelData.checkState === Qt.Checked
-                            selectedOverridesHover: false
+                            selectedOverridesHover: true
                             idleColor: Theme.surface
-                            hoverColor: Theme.surfaceHi
-                            pressedColor: Theme.surfaceHi
                             selectedColor: Theme.hoverMuted
                             foregroundColor: Theme.fg
-                            hoverForegroundColor: Theme.onAccentColor
-                            pressedForegroundColor: Theme.onAccentColor
                             selectedForegroundColor: Theme.accent
                             disabledOpacity: 1
                             hoverScaleDelta: 0
@@ -144,11 +137,11 @@ Item {
                                     width: root.rowHeight * 0.8
                                     horizontalAlignment: Text.AlignHCenter
                                     text: row.modelData.buttonType === QsMenuButtonType.CheckBox
-                                          ? (row.modelData.checkState === Qt.Checked ? "☑" : "☐")
+                                          ? (row.modelData.checkState === Qt.Checked ? UiCatalog.icons.checkBox : UiCatalog.icons.uncheckedBox)
                                           : row.modelData.buttonType === QsMenuButtonType.RadioButton
-                                            ? (row.modelData.checkState === Qt.Checked ? "◉" : "○") : ""
+                                            ? (row.modelData.checkState === Qt.Checked ? UiCatalog.icons.radioOn : UiCatalog.icons.radioOff) : ""
                                     color: rowButton.foreground
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.iconFontFamily
                                     font.pixelSize: Theme.fontSize
                                 }
                                 IconImage {
@@ -168,9 +161,9 @@ Item {
                                     verticalAlignment: Text.AlignVCenter
                                 }
                                 Text {
-                                    text: row.modelData.hasChildren ? "›" : ""
+                                    text: row.modelData.hasChildren ? UiCatalog.icons.caretRight : ""
                                     color: rowButton.hovered || rowButton.pressed ? rowButton.foreground : Theme.fgDim
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.iconFontFamily
                                     font.pixelSize: Theme.fontSize
 
                                     // Animate submenu chevron indicator color on hover/press.

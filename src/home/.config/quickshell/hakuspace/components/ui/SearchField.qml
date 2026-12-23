@@ -1,11 +1,12 @@
 import QtQuick
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 
 TextField {
     id: root
 
-    leadingIcon: "⌕"
-    leadingIconFontFamily: Theme.fontFamily
+    leadingIcon: UiCatalog.icons.search
+    leadingIconFontFamily: Theme.iconFontFamily
     clearable: true
     clearOnEscape: true
     pill: false

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -27,13 +28,13 @@ Item {
 
     function deviceIcon(iconName) {
         var name = String(iconName || "").toLowerCase()
-        if (name.indexOf("audio") >= 0 || name.indexOf("head") >= 0) return "󰋋"
-        if (name.indexOf("mouse") >= 0) return "󰍽"
-        if (name.indexOf("keyboard") >= 0) return "󰌌"
-        if (name.indexOf("phone") >= 0) return "󰏲"
-        if (name.indexOf("computer") >= 0) return "󰌢"
-        if (name.indexOf("gaming") >= 0 || name.indexOf("joypad") >= 0) return "󰊴"
-        return "󰂯"
+        if (name.indexOf("audio") >= 0 || name.indexOf("head") >= 0) return UiCatalog.icons.headphones
+        if (name.indexOf("mouse") >= 0) return UiCatalog.icons.mouse
+        if (name.indexOf("keyboard") >= 0) return UiCatalog.icons.keyboard
+        if (name.indexOf("phone") >= 0) return UiCatalog.icons.phone
+        if (name.indexOf("computer") >= 0) return UiCatalog.icons.laptop
+        if (name.indexOf("gaming") >= 0 || name.indexOf("joypad") >= 0) return UiCatalog.icons.gamepad
+        return UiCatalog.icons.bluetooth
     }
 
     Column {
@@ -97,6 +98,7 @@ Item {
                             width: 64
                             anchors.verticalCenter: parent.verticalCenter
                             enabled: BluetoothService.available && !BluetoothService.busy
+                            disabledOpacity: (BluetoothService.available) ? 1 : Theme.disabledOpacity
                             checked: BluetoothService.powered
                             shortcutTarget: root.shortcutTarget
                             Accessible.name: "Bluetooth adapter power"
@@ -107,9 +109,11 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 110
                             height: 36
-                            text: BluetoothService.discovering ? "Stop scan" : "\uf01e Scan"
+                            icon: UiCatalog.icons.refresh
+                            text: BluetoothService.discovering ? "Stop scan" : "Scan"
                             fontSize: Math.max(10, Theme.fontSize - 1)
                             enabled: BluetoothService.available && BluetoothService.powered && !BluetoothService.busy
+                            disabledOpacity: (BluetoothService.available && BluetoothService.powered) ? 1 : Theme.disabledOpacity
                             activeFocusOnTab: true
                             focused: activeFocus
                             onClicked: BluetoothService.discovering ? BluetoothService.stopScan() : BluetoothService.startScan()
@@ -147,6 +151,7 @@ Item {
                             width: 64
                             anchors.verticalCenter: parent.verticalCenter
                             enabled: !BluetoothService.busy
+                            disabledOpacity: 1
                             checked: BluetoothService.discoverable
                             shortcutTarget: root.shortcutTarget
                             Accessible.name: "Bluetooth discoverable"
@@ -187,7 +192,7 @@ Item {
                             width: parent.width
                             height: 58
                             radius: Theme.radius
-                            color: devHover.hovered ? Theme.hoverMuted : "transparent"
+                            color: "transparent"
                             scale: devHover.hovered ? 1.01 : 1.0
                             Behavior on scale { NumberAnimation { duration: HAnimation.fast; easing.type: Easing.OutCubic } }
                             HoverHandler { id: devHover }
@@ -201,7 +206,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.deviceIcon(devRow.modelData.icon)
                                     color: devRow.modelData.connected ? Theme.accent : Theme.fg
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.iconFontFamily
                                     font.pixelSize: Theme.fontSize + 7
                                 }
                                 Column {
@@ -241,6 +246,7 @@ Item {
                                     text: devRow.modelData.trusted ? "Untrust" : "Trust"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     enabled: !BluetoothService.busy
+                                    disabledOpacity: 1
                                     onClicked: BluetoothService.setTrusted(devRow.modelData.address, !devRow.modelData.trusted)
                                 }
                                 SettingsActionButton {
@@ -250,6 +256,7 @@ Item {
                                     text: devRow.modelData.connected ? "Disconnect" : "Connect"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     enabled: !BluetoothService.busy
+                                    disabledOpacity: 1
                                     onClicked: devRow.modelData.connected
                                         ? BluetoothService.disconnect(devRow.modelData.address)
                                         : BluetoothService.connect(devRow.modelData.address)
@@ -261,6 +268,7 @@ Item {
                                     text: "Remove"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     enabled: !BluetoothService.busy
+                                    disabledOpacity: 1
                                     onClicked: BluetoothService.remove(devRow.modelData.address)
                                 }
                             }
@@ -304,7 +312,7 @@ Item {
                             width: parent.width
                             height: 54
                             radius: Theme.radius
-                            color: nearbyHover.hovered ? Theme.hoverMuted : "transparent"
+                            color: "transparent"
                             HoverHandler { id: nearbyHover }
 
                             Row {
@@ -316,7 +324,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.deviceIcon(nearbyRow.modelData.icon)
                                     color: Theme.fgDim
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.iconFontFamily
                                     font.pixelSize: Theme.fontSize + 7
                                 }
                                 Column {
@@ -352,6 +360,7 @@ Item {
                                     text: "Pair & Connect"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     enabled: !BluetoothService.busy
+                                    disabledOpacity: 1
                                     onClicked: BluetoothService.pair(nearbyRow.modelData.address)
                                 }
                             }
@@ -362,7 +371,8 @@ Item {
                 SettingsActionButton {
                     width: 220
                     height: 38
-                    text: "󰂯 Open Blueman Manager"
+                    icon: UiCatalog.icons.bluetooth
+                    text: "Open Blueman Manager"
                     fontSize: Math.max(10, Theme.fontSize - 1)
                     activeFocusOnTab: true
                     focused: activeFocus

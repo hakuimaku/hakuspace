@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -116,7 +117,7 @@ FocusScope {
                     Layout.preferredWidth: Theme.controlHeight * 2
                     horizontalAlignment: TextInput.AlignHCenter
                     font.family: Theme.iconFontFamily
-                    placeholderText: ""
+                    placeholderText: UiCatalog.icons.terminal
                     Accessible.name: "Icon"
                     KeyNavigation.tab: iconCatalog
                     KeyNavigation.backtab: saveButton
@@ -132,7 +133,8 @@ FocusScope {
                     objectName: "general-icon-catalog"
                     Layout.preferredWidth: Math.max(136, Theme.fontSize * 9)
                     Layout.preferredHeight: Theme.controlHeight
-                    text: "Nerd Fonts 󰏌"
+                    icon: UiCatalog.icons.open
+                    text: "Nerd Fonts"
                     enabled: !root.saving
                     Accessible.name: "Browse Nerd Fonts icons"
                     KeyNavigation.tab: nameField

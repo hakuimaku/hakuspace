@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -152,10 +153,10 @@ PanelWindow {
                         enabled: ImageEditor.ready
                         Repeater {
                             model: [
-                                {label: "Rotate left", icon: "󰑥", operation: "ccw"},
-                                {label: "Rotate right", icon: "󰑧", operation: "cw"},
-                                {label: "Flip H", icon: "󱃧", operation: "horizontal"},
-                                {label: "Flip V", icon: "󱃨", operation: "vertical"}
+                                {label: "Rotate left", icon: UiCatalog.icons.rotateLeft, operation: "ccw"},
+                                {label: "Rotate right", icon: UiCatalog.icons.rotateRight, operation: "cw"},
+                                {label: "Flip H", icon: UiCatalog.icons.flipHorizontal, operation: "horizontal"},
+                                {label: "Flip V", icon: UiCatalog.icons.flipVertical, operation: "vertical"}
                             ]
                             UI.Button {
                                 required property var modelData

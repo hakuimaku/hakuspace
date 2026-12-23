@@ -66,13 +66,9 @@ Item {
                 // Root toggle already applies disabled opacity to both pill and labels.
                 disabledOpacity: 1
                 idleColor: "transparent"
-                hoverColor: "transparent"
-                pressedColor: "transparent"
                 selectedColor: "transparent"
                 focusColor: "transparent"
                 foregroundColor: Theme.fgDim
-                hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
-                pressedForegroundColor: selected ? Theme.onAccentColor : Theme.fg
                 selectedForegroundColor: Theme.onAccentColor
                 focusForegroundColor: selected ? Theme.onAccentColor : Theme.fg
                 onClicked: root.toggled(index === 1)

@@ -442,6 +442,8 @@ PanelWindow {
 
     Rectangle {
         id: settingsBody
+        // Ancestor lookup target for dropdown popups so they stay inside the Wayland input mask.
+        readonly property Item popupHost: popupOverlay
         x: (root.width - width) / 2
         y: (root.height - height) / 2
         width: root.targetBodyWidth * root.revealProgress
@@ -588,7 +590,6 @@ PanelWindow {
                             text: modelData
                             fontSize: Math.max(10, Theme.fontSize - 1)
                             idleColor: primary ? Theme.accent : Theme.hoverMuted
-                            hoverColor: primary ? Theme.accent : Theme.surfaceHighlight(1.18)
                             foregroundColor: primary ? Theme.onAccentColor : Theme.fg
                             hoverForegroundColor: foregroundColor
                             disabledColor: Theme.hoverMuted
@@ -623,6 +624,7 @@ PanelWindow {
                 : root.selectedCategory === "Wi-Fi" ? wifiLoader.item
                 : root.selectedCategory === "Bluetooth" ? bluetoothLoader.item
                 : root.selectedCategory === "Sound" ? soundLoader.item
+                : root.selectedCategory === "Shortcuts" ? shortcutsLoader.item
                 : root.selectedCategory === "Display" ? displayLoader.item
                 : root.selectedCategory === "Shell" ? shellPage : root.selectedCategory === "Wallpaper" ? wallpaperPage
                 : root.selectedCategory === "Advanced" ? configPage : infoPage) || emptyPage
@@ -690,6 +692,18 @@ PanelWindow {
                         anchors.fill: parent
                         active: root.selectedCategory === "Sound"
                         sourceComponent: SettingsPages.SoundSettingsPage {
+                            highlightedId: root.highlightedId
+                            shortcutTarget: shortcutKeys
+                        }
+                    }
+                    Loader {
+                        id: shortcutsLoader
+                        property bool visited: false
+                        anchors.fill: parent
+                        active: visited || root.selectedCategory === "Shortcuts"
+                        visible: root.selectedCategory === "Shortcuts"
+                        onLoaded: Qt.callLater(function() { shortcutsLoader.visited = true })
+                        sourceComponent: SettingsPages.ShortcutsSettingsPage {
                             highlightedId: root.highlightedId
                             shortcutTarget: shortcutKeys
                         }
@@ -799,5 +813,11 @@ PanelWindow {
                 page: SettingsCoordinator
             }
         }
+    }
+
+    Item {
+        id: popupOverlay
+        anchors.fill: settingsBody
+        z: 1000
     }
 }

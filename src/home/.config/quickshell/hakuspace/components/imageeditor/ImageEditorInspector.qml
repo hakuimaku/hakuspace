@@ -1,4 +1,5 @@
 import QtQuick
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -35,9 +36,8 @@ Column {
             model: ["#ff3b30", "#ffcc00", "#34c759", "#007aff", "#ffffff", "#000000"]
             UI.Button {
                 required property string modelData
-                width: 48; height: 32; text: root.colorValue === modelData ? "✓" : "●"
+                width: 48; height: 32; icon: root.colorValue === modelData ? UiCatalog.icons.check : "●"
                 foregroundColor: modelData
-                hoverForegroundColor: modelData
                 Accessible.name: "Annotation color " + modelData
                 onClicked: root.style(modelData, root.strokeWidth, root.opacityValue)
             }

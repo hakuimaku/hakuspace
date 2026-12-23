@@ -11,7 +11,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Change Font Size"
     subtitle: "Current: " + Theme.fontSize + " px"
-    icon: ""
+    icon: UiCatalog.icons.fontSize
     geometryProfile: "option"
     canGoBack: true
 
@@ -125,7 +125,7 @@ ActionMenu.ActionMenuPage {
             delegate: ActionMenu.ActionMenuButton {
                 id: sizeBtn
                 Layout.fillWidth: true
-                icon: ""
+                icon: UiCatalog.icons.fontSize
                 label: modelData + " px"
                 secondaryText: modelData === Theme.fontSize ? "Active" : ""
                 selected: root.selectedIndex === index

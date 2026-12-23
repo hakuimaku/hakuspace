@@ -36,3 +36,20 @@ function gpuUsage(gpu) {
     if (Number.isFinite(gpu.usage)) return metric(gpu.usage, "%")
     return {permissionDenied: "Permission denied", unsupported: "Unsupported", warmingUp: "Warming up…"}[gpu.status] || "Unavailable"
 }
+
+function compactBytes(value) {
+    if (!Number.isFinite(value) || value < 0) return "—"
+    var units = ["B", "K", "M", "G", "T", "P", "E"]
+    var unit = 0
+    while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++ }
+    return Number(value.toFixed(unit ? 1 : 0)) + units[unit]
+}
+
+function compactCapacity(used, total) {
+    if (!Number.isFinite(used) || used < 0) return "—"
+    if (!Number.isFinite(total) || total <= 0) return bytes(used)
+    var units = ["B", "K", "M", "G", "T", "P", "E"]
+    var unit = Math.min(units.length - 1, Math.max(0, Math.floor(Math.log(total) / Math.log(1024))))
+    var divisor = Math.pow(1024, unit)
+    return Number((used / divisor).toFixed(1)) + "/" + Number((total / divisor).toFixed(1)) + units[unit]
+}

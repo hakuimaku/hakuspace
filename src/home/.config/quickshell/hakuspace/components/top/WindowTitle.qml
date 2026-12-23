@@ -106,7 +106,6 @@ Item {
         height: root.height
         color: root.hovered ? Theme.hoverMuted : Theme.surface
         radius: Theme.radius
-        // Animates background surface color on hover enter and exit.
         Behavior on color { ColorAnimation { duration: HAnimation.normal } }
     }
     
@@ -146,10 +145,10 @@ Item {
                 x: parent.width / 2 - iconMetrics.tightBoundingRect.x - iconMetrics.tightBoundingRect.width / 2
                 y: root.verticalPadding - baselineOffset - iconMetrics.tightBoundingRect.y
                 text: TitleFormatting.icon(root.activeClass)
-                font.family: Theme.fontFamily
+                font.family: Theme.iconFontFamily
                 font.pixelSize: Theme.fontSize + 4
                 font.weight: Font.Bold
-                color: root.hovered ? Theme.accent : Theme.fg
+                color: Theme.fg
             }
             Text {
                 id: verticalTitleText
@@ -162,7 +161,7 @@ Item {
                 text: inkMetrics.text
                 font: naturalTitleMetrics.font
                 wrapMode: Text.NoWrap
-                color: root.hovered ? Theme.accent : Theme.fg
+                color: Theme.fg
             }
         }
         Row {
@@ -174,10 +173,10 @@ Item {
             Text {
                 id: iconText
                 text: TitleFormatting.icon(root.activeClass)
-                font.family: Theme.fontFamily
+                font.family: Theme.iconFontFamily
                 font.pixelSize: Theme.fontSize + 3
                 font.weight: Font.Bold
-                color: root.hovered ? Theme.accent : Theme.fg
+                color: Theme.fg
                 anchors.verticalCenter: parent.verticalCenter
             }
             
@@ -191,7 +190,7 @@ Item {
                     font.family: Theme.fontFamily
                     font.pixelSize: Math.round(Theme.fontSize * 0.75)
                     font.weight: Font.Bold
-                    color: root.hovered ? Theme.accent : Theme.fgMuted
+                    color: Theme.fgMuted
                     width: implicitWidth
                 }
                 
@@ -201,7 +200,7 @@ Item {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                     font.weight: Font.Bold
-                    color: root.hovered ? Theme.accent : Theme.fg
+                    color: Theme.fg
                     width: implicitWidth
                     visible: root.activeTitle !== ""
                 }

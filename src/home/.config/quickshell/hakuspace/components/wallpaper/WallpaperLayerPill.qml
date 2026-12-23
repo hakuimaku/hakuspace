@@ -1,4 +1,5 @@
 import QtQuick
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 
 Rectangle {
@@ -36,15 +37,12 @@ Rectangle {
         radius: height / 2
         border.width: 0
         horizontalPadding: 0
-        icon: "\uf104"
+        icon: UiCatalog.icons.caretLeft
         iconSize: root.compact ? 14 : 16
         description: "Previous layer ([)"
         showTooltip: false
         idleColor: "transparent"
-        hoverColor: "transparent"
-        pressedColor: Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.18))
         foregroundColor: Theme.fg
-        hoverForegroundColor: Theme.fg
         hoverScaleDelta: Theme.controlHoverScaleDelta
         hoverXScaleDelta: 0
         pressScaleDelta: 0.03
@@ -101,15 +99,12 @@ Rectangle {
         radius: height / 2
         border.width: 0
         horizontalPadding: 0
-        icon: "\uf105"
+        icon: UiCatalog.icons.caretRight
         iconSize: root.compact ? 14 : 16
         description: "Next layer (])"
         showTooltip: false
         idleColor: "transparent"
-        hoverColor: "transparent"
-        pressedColor: Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.18))
         foregroundColor: Theme.fg
-        hoverForegroundColor: Theme.fg
         hoverScaleDelta: Theme.controlHoverScaleDelta
         hoverXScaleDelta: 0
         pressScaleDelta: 0.03

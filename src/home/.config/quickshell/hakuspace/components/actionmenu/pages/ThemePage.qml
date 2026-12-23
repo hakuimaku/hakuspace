@@ -9,7 +9,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Change Theme"
     subtitle: "Font and accent color"
-    icon: ""
+    icon: UiCatalog.icons.palette
     geometryProfile: "option"
 
     signal pushSubmenu(string pageUrl, var props, var seedGeom, string profile)

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Io
+import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
 import ".." as ActionMenu
 import "../../ui" as UI
@@ -11,7 +12,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Change Waybar Theme"
     subtitle: "Waybar variant layout"
-    icon: ""
+    icon: UiCatalog.icons.layout
     geometryProfile: "option"
     canGoBack: true
 
@@ -220,7 +221,7 @@ ActionMenu.ActionMenuPage {
                 id: delegateBtn
                 z: 1
                 width: modesList.width - vbar.reservedGutter
-                icon: ""
+                icon: UiCatalog.icons.layout
                 label: modelData
                 secondaryText: modelData === root.currentMode ? "Active" : ""
                 badge: modelData === "top" ? "Hikai" : "Classic"

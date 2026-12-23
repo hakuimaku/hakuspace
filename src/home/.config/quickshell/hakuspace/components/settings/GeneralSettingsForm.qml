@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell.Io
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../../config/SettingsCatalog.js" as Catalog
 import "SettingsNavigation.js" as Navigation
@@ -109,7 +110,7 @@ Column {
                     y: row.isSwitch ? Math.round((body.mainHeight - height) / 2) : Math.round((labelText.implicitHeight - height) / 2)
                     width: 28
                     height: 24
-                    text: "\uf01e"
+                    icon: UiCatalog.icons.refresh
                     fontSize: Math.max(10, Theme.fontSize - 1)
                     idleColor: "transparent"
                     activeFocusOnTab: visible

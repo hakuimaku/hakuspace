@@ -154,11 +154,13 @@ QtObject {
     // Keep corner paths valid when an output is smaller than the requested envelope.
     function maskRadius(width, height) { return Geometry.maskRadius(width, height, roundedRadius, borderThickness) }
     // Capture the real module footprint in output coordinates for either owning window.
-    function itemRect(item) {
-        var point = item.mapToItem(null, 0, 0)
+    function itemRect(item, centerInvariant = false) {
+        var halfW = centerInvariant ? item.width / 2 : 0
+        var halfH = centerInvariant ? item.height / 2 : 0
+        var point = item.mapToItem(null, halfW, halfH)
         var lane = item
         while (lane && lane.screenOffsetY === undefined) lane = lane.parent
-        return {x: point.x, y: point.y + (lane ? lane.screenOffsetY : 0), width: item.width, height: item.height}
+        return {x: point.x - halfW, y: point.y - halfH + (lane ? lane.screenOffsetY : 0), width: item.width, height: item.height}
     }
     // Keyboard/IPC entries have no live Item, so use the unchanged module lane.
     function topBarAnchor(x, width) {

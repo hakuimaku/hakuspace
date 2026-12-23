@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../config/UiCatalog.js" as UiCatalog
 import "../services"
 import "base" as Base
 import "base/SafeZoneGeometry.js" as SafeZoneGeometry
@@ -174,11 +175,9 @@ Item {
     property real closeReturnProgress: 0.0
     property real closeFlareProgress: 0.0
 
-    // Selection and hover are intentionally separate: selection owns accent;
-    // hover uses a neutral gray and expands the sector/icon.
     readonly property color selectedColor: Theme.accent
     readonly property color logoBaseColor: ShellHealth.degraded ? Theme.dangerFill : Theme.accent
-    readonly property color hoverColor: Theme.surfaceHighlight(1.35)
+    readonly property color hoverColor: idleColor
     readonly property color idleColor: Theme.surfaceSubtle(1.18)
     readonly property real hoverSliceScale: 1.20
     readonly property real hoverTextScale: 1.40
@@ -1164,7 +1163,7 @@ Item {
             targetHeight: root.sidebarToolHeight
             title: root.renderedSidebarTool === "clipboard" ? "Clipboard" : ""
             showHeader: root.renderedSidebarTool === "clipboard"
-            icon: root.renderedSidebarTool === "clipboard" ? "󰅌" : ""
+            icon: root.renderedSidebarTool === "clipboard" ? UiCatalog.icons.clipboard : ""
             toolContent: root.renderedSidebarTool === "clipboard" ? clipboardContent : null
             focusContent: !root.sidebarKeyboardMode && UiState.ownsInteraction("navigation", root.modelData.name)
             open: root.panelOpen && root.sidebarExpanded && root.sidebarToolOpen && !root.closing && !root.dashboardVisuallyActive
@@ -1325,9 +1324,9 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: "󰮯"
+                text: UiCatalog.icons.logo
                 color: root.blendColor(Theme.onAccentColor, root.logoBaseColor, root.logoMorphProgress)
-                font.family: Theme.fontFamily
+                font.family: Theme.iconFontFamily
                 font.weight: Font.Bold
                 font.pixelSize: Math.max(Theme.fontSize,
                                          Theme.fontSize + root.logoMorphProgress * Theme.fontSize * 0.20)
@@ -1346,7 +1345,7 @@ Item {
 
         // Intercept Esc at the window level so focused text editors release focus first before closing.
         Shortcut {
-            sequence: StandardKey.Cancel
+            sequences: [StandardKey.Cancel]
             context: Qt.WindowShortcut
             enabled: root.panelOpen && root.dashboardExpanded
                 && !(dashboardLoader.item && dashboardLoader.item.inputComposing)
@@ -1558,7 +1557,7 @@ Item {
                     visible: root.panelOpen && opacity > 0.001
 
                     property real morphAngle: root.morphAngle
-                    property color activeColor: root.hoveredIndex >= 0 ? Qt.lighter(Theme.accent, 1.15) : Theme.accent
+                    property color activeColor: Theme.accent
                     property color separatorColor: Theme.surface
 
                     onMorphAngleChanged: requestPaint()
@@ -1621,7 +1620,7 @@ Item {
                         required property var modelData
                         readonly property bool hovered: root.hoveredIndex === index
                         readonly property bool active: root.activeTargetIndex === index
-                        readonly property real baseSize: Math.max(19, Theme.fontSize * 1.35)
+                        readonly property real baseSize: Theme.iconXl
                         readonly property real hoverShift: hovered ? root.circleRadius * 0.035 : 0
                         readonly property real angleRad: modelData.labelAngle * Math.PI / 180
                         readonly property real iconOffsetX: Number.isFinite(modelData.offsetX) ? modelData.offsetX : 0
@@ -1635,9 +1634,9 @@ Item {
                         verticalAlignment: Text.AlignVCenter
                         text: modelData.icon
                         color: active ? Theme.onAccentColor : Theme.fg
-                        scale: active ? 1.08 : 1.0
-                        font.family: Theme.fontFamily
-                        font.pixelSize: baseSize * (hovered ? root.hoverTextScale : 1.0)
+                        scale: hovered ? 1 + Theme.controlHoverScaleDelta : 1.0
+                        font.family: Theme.iconFontFamily
+                        font.pixelSize: baseSize
                         font.weight: active ? Font.DemiBold : Font.Medium
                         z: 60
 

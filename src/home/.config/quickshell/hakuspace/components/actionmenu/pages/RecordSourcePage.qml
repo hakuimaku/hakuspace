@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
 import ".." as ActionMenu
 import "../../ui" as UI
@@ -12,7 +13,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Select Microphone"
     subtitle: "Input audio device"
-    icon: "󰍬"
+    icon: UiCatalog.icons.microphone
     geometryProfile: "option"
     canGoBack: true
 
@@ -211,7 +212,7 @@ ActionMenu.ActionMenuPage {
                 id: delegateBtn
                 z: 1
                 width: sourcesList.width - vbar.reservedGutter
-                icon: "󰍬"
+                icon: UiCatalog.icons.microphone
                 label: modelData.label || root.formatSourceLabel(modelData.id)
                 secondaryText: root.formatSourceSecondary(modelData)
                 selected: root.selectedIndex === index

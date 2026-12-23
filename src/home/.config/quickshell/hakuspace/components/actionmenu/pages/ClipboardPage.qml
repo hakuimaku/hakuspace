@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
 import Quickshell.Io
+import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
 import ".." as ActionMenu
 import "../../motion" as Motion
@@ -13,7 +14,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Clipboard History"
     subtitle: "Select entry to copy to clipboard"
-    icon: "󰅌"
+    icon: UiCatalog.icons.clipboard
     geometryProfile: "option"
     canGoBack: false
 
@@ -231,8 +232,8 @@ ActionMenu.ActionMenuPage {
                 spacing: Theme.actionLayerButtonSpacing
 
                 Text {
-                    text: ""
-                    font.family: Theme.fontFamily
+                    text: UiCatalog.icons.search
+                    font.family: Theme.iconFontFamily
                     font.pixelSize: Theme.fontSize + Theme.actionLayerIconOffset
                     color: Theme.fgMuted
                     horizontalAlignment: Text.AlignHCenter
@@ -393,13 +394,9 @@ ActionMenu.ActionMenuPage {
                 focused: selected
                 selectedOverridesHover: true
                 idleColor: "transparent"
-                hoverColor: "transparent"
-                pressedColor: (selected || focused) ? "transparent" : Theme.hoverMuted
                 selectedColor: "transparent"
                 focusColor: "transparent"
                 foregroundColor: Theme.fg
-                hoverForegroundColor: (selected || focused) ? selectedForegroundColor : Theme.fg
-                pressedForegroundColor: selectedForegroundColor
                 selectedForegroundColor: Theme.onAccentColor
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData.preview + (modelData.id ? (", #" + modelData.id) : "")
@@ -452,8 +449,8 @@ ActionMenu.ActionMenuPage {
 
                     Text {
                         visible: !delegateBtn.modelData.isImage
-                        text: "󰅌"
-                        font.family: Theme.fontFamily
+                        text: UiCatalog.icons.clipboard
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize + Theme.actionLayerIconOffset
                         color: delegateBtn.contentForeground
                         horizontalAlignment: Text.AlignHCenter
@@ -475,8 +472,8 @@ ActionMenu.ActionMenuPage {
                         Text {
                             anchors.centerIn: parent
                             visible: thumbImage.status !== Image.Ready
-                            text: ""
-                            font.family: Theme.fontFamily
+                            text: UiCatalog.icons.wallpaper
+                            font.family: Theme.iconFontFamily
                             font.pixelSize: Theme.fontSize + Theme.actionLayerIconOffset + 4
                             color: delegateBtn.contentForeground
                             opacity: 0.75

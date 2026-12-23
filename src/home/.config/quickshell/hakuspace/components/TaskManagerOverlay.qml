@@ -3,6 +3,7 @@ import QtQuick.Window
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
+import "../config/UiCatalog.js" as UiCatalog
 import "../services"
 import "sidebar" as Sidebar
 import "motion/PanelRevealGeometry.js" as Reveal
@@ -193,6 +194,8 @@ PanelWindow {
         opacity: 1
         enabled: root.interactionReady
         clip: true
+        // Ancestor lookup target for dropdown popups so they stay inside the Wayland input mask.
+        readonly property Item popupHost: popupOverlay
         onXChanged: root.publishRect()
         onYChanged: root.publishRect()
         onWidthChanged: root.publishRect()
@@ -289,6 +292,7 @@ PanelWindow {
                 }
 
                 Sidebar.SidebarMorphButton {
+                    fontFamily: Theme.iconFontFamily
                     objectName: "taskManagerCloseButton"
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
@@ -301,11 +305,9 @@ PanelWindow {
                     fontSize: Theme.fontSize - 1
                     idleColor: Theme.surfaceSubtle(1.4)
                     foregroundColor: Theme.fgMuted
-                    hoverColor: Theme.hoverMuted
-                    hoverForegroundColor: Theme.fg
                     focusColor: Theme.hoverMuted
                     focusForegroundColor: Theme.accent
-                    text: "×"
+                    text: UiCatalog.icons.close
                     activeFocusOnTab: true
                     focused: activeFocus
                     Accessible.role: Accessible.Button
@@ -342,7 +344,8 @@ PanelWindow {
                 HoverHandler { cursorShape: Qt.SizeFDiagCursor }
                 Text {
                     anchors.centerIn: parent
-                    text: "◢"
+                    text: UiCatalog.icons.resize
+                    font.family: Theme.iconFontFamily
                     color: Qt.alpha(Theme.fgMuted, 0.55)
                     font.pixelSize: 10
                 }
@@ -364,5 +367,11 @@ PanelWindow {
                 }
             }
         }
+    }
+
+    Item {
+        id: popupOverlay
+        anchors.fill: card
+        z: 1000
     }
 }

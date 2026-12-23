@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Io
+import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
 import ".." as ActionMenu
 import "../../ui" as UI
@@ -11,7 +12,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Emoji Picker"
     subtitle: "Select emoji to copy to clipboard"
-    icon: "󰞅"
+    icon: UiCatalog.icons.emoji
     geometryProfile: "emoji"
     canGoBack: false
 
@@ -396,8 +397,8 @@ ActionMenu.ActionMenuPage {
                 spacing: Theme.actionLayerButtonSpacing
 
                 Text {
-                    text: ""
-                    font.family: Theme.fontFamily
+                    text: UiCatalog.icons.search
+                    font.family: Theme.iconFontFamily
                     font.pixelSize: Theme.fontSize + Theme.actionLayerIconOffset
                     color: Theme.fgMuted
                     horizontalAlignment: Text.AlignHCenter
@@ -542,7 +543,7 @@ ActionMenu.ActionMenuPage {
                         scale: histDelegate.isSelected ? 1.05 : (histDelegate.isHovered ? 1.02 : 1.0)
                         color: histDelegate.isSelected
                             ? Qt.alpha(Theme.overlayInk, 0.20)
-                            : (histDelegate.isHovered ? Qt.alpha(Theme.overlayInk, 0.08) : "transparent")
+                            : "transparent"
 
                         Behavior on scale {
                             NumberAnimation {
@@ -628,7 +629,7 @@ ActionMenu.ActionMenuPage {
                     scale: delegateRoot.isSelected ? 1.05 : (delegateRoot.isHovered ? 1.02 : 1.0)
                     color: delegateRoot.isSelected
                         ? Qt.alpha(Theme.overlayInk, 0.20)
-                        : (delegateRoot.isHovered ? Qt.alpha(Theme.overlayInk, 0.08) : "transparent")
+                        : "transparent"
 
                     Behavior on scale {
                         NumberAnimation {

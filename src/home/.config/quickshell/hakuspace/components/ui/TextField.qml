@@ -1,4 +1,5 @@
 import QtQuick
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "." as UI
 
@@ -112,7 +113,7 @@ Rectangle {
         height: 24
         size: "sm"
         variant: "ghost"
-        text: "×"
+        icon: UiCatalog.icons.close
         visible: root.clearable && !root.readOnly && input.text.length > 0
         Accessible.name: "Clear text"
         onClicked: {

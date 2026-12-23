@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
 import ".." as ActionMenu
 import "../../ui" as UI
@@ -12,7 +13,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Exit Session"
     subtitle: "Active processes will be terminated"
-    icon: "󰍃"
+    icon: UiCatalog.icons.logout
     geometryProfile: "exitReport"
 
     property bool fromPower: false
@@ -336,13 +337,10 @@ ActionMenu.ActionMenuPage {
                 selectedOverridesHover: true
 
                 idleColor: (selected || focused) ? "transparent" : Theme.surfaceSubtle(1.18)
-                hoverColor: (selected || focused) ? "transparent" : Theme.surfaceSubtle(1.35)
-                pressedColor: (selected || focused) ? "transparent" : Theme.surfaceSubtle(1.55)
                 selectedColor: "transparent"
                 focusColor: "transparent"
 
                 foregroundColor: (selected || focused) ? Theme.onAccentColor : Theme.fg
-                hoverForegroundColor: (selected || focused) ? Theme.onAccentColor : Theme.fg
                 selectedForegroundColor: Theme.onAccentColor
 
                 label: "Cancel"
@@ -372,13 +370,10 @@ ActionMenu.ActionMenuPage {
                 selectedOverridesHover: true
 
                 idleColor: (selected || focused) ? "transparent" : Theme.dangerBg
-                hoverColor: (selected || focused) ? "transparent" : Qt.alpha(Theme.danger, 0.35)
-                pressedColor: (selected || focused) ? "transparent" : Qt.alpha(Theme.danger, 0.5)
                 selectedColor: "transparent"
                 focusColor: "transparent"
 
                 foregroundColor: (selected || focused) ? Theme.onDangerColor : Theme.danger
-                hoverForegroundColor: Theme.onDangerColor
                 selectedForegroundColor: Theme.onDangerColor
 
                 label: "Exit Anyway"

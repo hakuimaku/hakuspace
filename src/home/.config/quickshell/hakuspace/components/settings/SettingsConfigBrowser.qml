@@ -143,13 +143,9 @@ Item {
                                     selected: ConfigEditorStore.selectedFileId === treeRow.modelData.fileId
                                     selectedOverridesHover: true
                                     idleColor: "transparent"
-                                    hoverColor: Theme.hoverMuted
-                                    pressedColor: selected ? "transparent" : Theme.hoverMuted
                                     selectedColor: "transparent"
                                     foregroundColor: Theme.fgDim
                                     selectedForegroundColor: Theme.onAccentColor
-                                    hoverForegroundColor: Theme.fg
-                                    pressedForegroundColor: selected ? Theme.onAccentColor : Theme.fg
                                     onSelectedChanged: { if (selected) treeSelection.targetItem = fileRow }
                                     Component.onCompleted: {
                                         if (selected) treeSelection.targetItem = fileRow
@@ -214,13 +210,9 @@ Item {
                         selected: ConfigEditorStore.selectedFileId === modelData.id
                         selectedOverridesHover: true
                         idleColor: "transparent"
-                        hoverColor: Theme.hoverMuted
                         selectedColor: "transparent"
-                        pressedColor: selected ? "transparent" : Theme.hoverMuted
                         foregroundColor: Theme.fgDim
                         selectedForegroundColor: Theme.onAccentColor
-                        hoverForegroundColor: Theme.fg
-                        pressedForegroundColor: selected ? Theme.onAccentColor : Theme.fg
                         onSelectedChanged: { if (selected) buttonSelection.targetItem = fileButton }
                         Component.onCompleted: {
                             if (selected) buttonSelection.targetItem = fileButton
@@ -247,9 +239,7 @@ Item {
             height: 36
             text: "Refresh files"
             idleColor: Theme.hoverMuted
-            hoverColor: Theme.surfaceHighlight(1.18)
             foregroundColor: Theme.fg
-            hoverForegroundColor: Theme.fg
             activeFocusOnTab: true
             focused: activeFocus
             onClicked: ConfigEditorStore.refreshFiles()

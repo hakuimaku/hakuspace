@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
+import "../../config/UiCatalog.js" as UiCatalog
 import "../"
 import "../base"
 import "../../services"
@@ -90,10 +91,8 @@ Row {
 
                 Text {
                     id: iconTextBL
-                    property var icons: ["", "", "", "", "", "", "", "", ""]
-                    property int idx: Math.max(0, Math.min(8, Math.floor((root.backlight / 100) * 9)))
-                    text: icons[idx]
-                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.iconSm; font.weight: Font.Bold
+                    text: UiCatalog.icons.brightness
+                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Math.max(13, Theme.fontSize + 1); font.weight: Font.Bold
                     color: Theme.onAccentColor
                     anchors.centerIn: parent
                     scale: blMA.containsMouse ? 1.2 : 1.0
@@ -122,10 +121,10 @@ Row {
 
                 Text {
                     id: iconTextVol
-                    property var icons: ["", "", ""]
+                    property var icons: [UiCatalog.icons.volumeLow, UiCatalog.icons.volumeMedium, UiCatalog.icons.volumeHigh]
                     property int idx: root.volume > 60 ? 2 : (root.volume > 30 ? 1 : 0)
-                    text: root.muted ? "󰝟" : icons[idx]
-                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.iconSm; font.weight: Font.Bold
+                    text: root.muted ? UiCatalog.icons.volumeOff : icons[idx]
+                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Math.max(13, Theme.fontSize + 1); font.weight: Font.Bold
                     color: Theme.onAccentColor
                     anchors.centerIn: parent
                     scale: volMA.containsMouse ? 1.2 : 1.0
@@ -159,18 +158,17 @@ Row {
                 
                 property var bat: UPower.displayDevice
                 property bool isPresent: !!bat && bat.isPresent
-                property bool isCharging: !!bat && bat.state === 1
-                property int capacity: bat ? Math.round(bat.percentage * 100) : 0
+                property int state: bat ? bat.state : 0
+                property bool isCharging: state === 1
+                property int capacity: bat && isFinite(bat.percentage) ? Math.round(bat.percentage * 100) : 0
+                property string stateLabel: UiCatalog.batteryStateLabel(state)
                 
                 visible: isPresent
 
                 Text {
                     id: iconTextBat
-                    property var defIcons: ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
-                    property var chgIcons: ["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"]
-                    property int idx: Math.max(0, Math.min(10, Math.round(batItem.capacity / 10)))
-                    text: batItem.isCharging ? chgIcons[idx] : defIcons[idx]
-                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.iconSm; font.weight: Font.Bold
+                    text: UiCatalog.batteryIcon(batItem.capacity, batItem.state)
+                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Math.max(13, Theme.fontSize + 1); font.weight: Font.Bold
                     color: Theme.onAccentColor
                     anchors.centerIn: parent
                     scale: batMA.containsMouse ? 1.2 : 1.0
@@ -184,7 +182,11 @@ Row {
                     onEntered: { batTooltip.active = true; SoundEffects.play("ui.hover") }
                     onExited: batTooltip.active = false
                 }
-                HTooltip { id: batTooltip; target: batItem; text: "Battery: " + batItem.capacity + "%" + (batItem.isCharging ? " (Charging)" : "") }
+                HTooltip {
+                    id: batTooltip
+                    target: batItem
+                    text: "Battery: " + batItem.capacity + "%" + (batItem.stateLabel && batItem.state !== 2 ? " (" + batItem.stateLabel + ")" : "")
+                }
             }
         }
     }

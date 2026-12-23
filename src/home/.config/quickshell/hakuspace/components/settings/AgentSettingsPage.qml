@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 
 SettingsCategoryPage {
@@ -27,7 +28,7 @@ SettingsCategoryPage {
         "runtime.reasoning_budget": "tokens",
         "inference.max_tokens": "tokens",
         "inference.top_k": "candidates",
-        "inference.repeat_penalty": "×",
+        "inference.repeat_penalty": UiCatalog.icons.close,
         "history.max_context_tokens": "tokens",
         "memory.max_context_tokens": "tokens",
         "safety.max_temperature": "°C",
@@ -188,7 +189,7 @@ SettingsCategoryPage {
                                     visible: String(row.value) !== String(row.field.default)
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: Theme.controlHeight
-                                    text: ""
+                                    icon: UiCatalog.icons.refresh
                                     idleColor: "transparent"
                                     Accessible.name: "Reset " + row.label + " to default"
                                     onClicked: row.update(row.field.default)

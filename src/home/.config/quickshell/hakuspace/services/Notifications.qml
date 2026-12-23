@@ -16,6 +16,7 @@ QtObject {
     }).length
     property var _handles: ({})
     property var _deadlines: ({})
+    property var _popupDeadlines: ({})
     property var _bellItems: ({})
     property int _nextKey: 1
     property var _memory: null
@@ -56,6 +57,8 @@ QtObject {
 
     // Hide one popup or all popups while preserving their history entries.
     function hidePopups(key) {
+        if (key === undefined) _popupDeadlines = ({})
+        else delete _popupDeadlines[key]
         records = records.map(function(record) {
             return record.popupEligible && (key === undefined || record.key === key)
                 ? Object.assign({}, record, { popupEligible: false }) : record
@@ -186,10 +189,11 @@ QtObject {
         // This installed Quickshell 0.3.1 exposes the D-Bus timeout in ms.
         var timeoutMs = notification.expireTimeout
         if (timeoutMs < 0)
-            timeoutMs = notification.urgency === NotificationUrgency.Critical ? 10000 : 5000
+            timeoutMs = notification.urgency === NotificationUrgency.Critical ? 10000 : Math.max(5000, ShellSettingsStore.notificationTimeoutSeconds * 1000)
+        _popupDeadlines[key] = Date.now() + ShellSettingsStore.notificationTimeoutSeconds * 1000
         if (timeoutMs === 0) delete _deadlines[key]
         else _deadlines[key] = Date.now() + timeoutMs
-        expiryTimer.running = Object.keys(_deadlines).length > 0
+        expiryTimer.running = Object.keys(_deadlines).length > 0 || Object.keys(_popupDeadlines).length > 0
     }
 
     // Closes a notification, cleans up handles/deadlines, and updates status.
@@ -197,7 +201,8 @@ QtObject {
         if (_handles[key] !== notification) return
         delete _handles[key]
         delete _deadlines[key]
-        expiryTimer.running = Object.keys(_deadlines).length > 0
+        delete _popupDeadlines[key]
+        expiryTimer.running = Object.keys(_deadlines).length > 0 || Object.keys(_popupDeadlines).length > 0
         var index = indexOfKey(key)
         if (index < 0) return
         var updated = records.slice()
@@ -308,7 +313,12 @@ QtObject {
                 delete root._deadlines[key]
                 root.expire(Number(key))
             }
-            running = Object.keys(root._deadlines).length > 0
+            var popupKeys = Object.keys(root._popupDeadlines)
+            for (var j = 0; j < popupKeys.length; ++j) {
+                var popupKey = popupKeys[j]
+                if (root._popupDeadlines[popupKey] <= now) root.hidePopups(Number(popupKey))
+            }
+            running = Object.keys(root._deadlines).length > 0 || Object.keys(root._popupDeadlines).length > 0
         }
     }
 

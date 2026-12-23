@@ -10,7 +10,20 @@ SettingsActionButton {
     required property var options
     required property var value
     property Item shortcutTarget: null
-    property Item popupParent: root
+    property Item popupParent: null
+    function findAncestorPopupHost() {
+        for (let p = root.parent; p; p = p.parent) {
+            if (p.popupHost) return p.popupHost
+        }
+        return null
+    }
+    readonly property Item resolvedPopupHost: popupParent
+        || (root.Window.window ? findAncestorPopupHost() : null)
+        || root.Overlay.overlay
+        || (root.Window.window ? root.Window.window.contentItem : null) || root
+    property bool positioningMenu: false
+    property bool menuWasOpenOnPress: false
+    property double lastMenuHideMs: 0
     property bool searchable: false
     property bool opensAbove: false
     property bool popupFadeOnly: false
@@ -60,7 +73,9 @@ SettingsActionButton {
         }
         return h
     }
-    readonly property real maxPopupHeight: root.Window.window ? Math.min(320, Math.max(200, root.Window.window.height - Theme.spaceMd * 2)) : 320
+    readonly property real maxPopupHeight: resolvedPopupHost
+        ? Math.min(380, Math.max(200, resolvedPopupHost.height - Theme.spaceMd * 2))
+        : 380
     property bool autoOpenAbove: false
     property real availablePopupHeight: maxPopupHeight
     readonly property bool effectiveOpensAbove: opensAbove || autoOpenAbove
@@ -72,13 +87,19 @@ SettingsActionButton {
     readonly property bool popupOpen: menu.visible
     signal chosen(var value)
     signal refreshRequested()
-    onVisibleOptionsChanged: if (menu.visible) syncChoices()
+    onVisibleOptionsChanged: if (menu.visible) { menu.syncingChoices = true; syncMenuPosition(); syncChoices(true); menu.syncingChoices = false }
+    onResolvedPopupHostChanged: if (menu.visible) syncMenuPosition()
+    onPopupWidthChanged: if (menu.visible) syncMenuPosition()
+    onOpensAboveChanged: if (menu.visible) syncMenuPosition()
+    onWidthChanged: if (menu.visible) syncMenuPosition()
+    onHeightChanged: if (menu.visible) syncMenuPosition()
+    onXChanged: if (menu.visible) syncMenuPosition()
+    onYChanged: if (menu.visible) syncMenuPosition()
     implicitHeight: optionRowHeight
     height: implicitHeight
     text: ""
     idleColor: Theme.hoverMuted
     hoverColor: idleColor
-    pressedColor: idleColor
     focusColor: idleColor
     foregroundColor: Theme.fg
     radius: height / 2
@@ -92,7 +113,12 @@ SettingsActionButton {
     focused: activeFocus
     Accessible.name: currentSubtitle ? currentLabel + ", " + currentSubtitle : currentLabel
     Keys.forwardTo: shortcutTarget ? [shortcutTarget] : []
-    onClicked: menu.visible ? menu.close() : menu.open()
+    onPressedChanged: if (pressed) menuWasOpenOnPress = menu.visible || Date.now() - lastMenuHideMs < 80
+    onClicked: {
+        if (menu.visible || menuWasOpenOnPress) menu.close()
+        else { syncMenuPosition(); menu.open() }
+        menuWasOpenOnPress = false
+    }
     Keys.onReturnPressed: root.clicked()
     Keys.onEnterPressed: root.clicked()
     Keys.onSpacePressed: root.clicked()
@@ -129,43 +155,44 @@ SettingsActionButton {
         font.pixelSize: Theme.dropdownArrowPixelSize
         rotation: root.opensAbove ? 0 : 180
     }
-    function updatePopupPlacement() {
+    function syncMenuPosition() {
+        var host = root.resolvedPopupHost
+        if (!host || root.positioningMenu) return
+        root.positioningMenu = true
+        var edge = Theme.spaceMd
+        var gap = Theme.spaceSm
+        var center = root.mapToItem(host, root.width / 2, root.height / 2)
+        var left = center.x - root.width / 2
+        var top = center.y - root.height / 2
+        var bottom = center.y + root.height / 2
         var desired = Math.max(root.optionRowHeight, root.visibleOptions.length * (root.optionRowHeight + choices.spacing) - choices.spacing + root.groupHeadersHeight)
             + (root.searchable ? search.height + Theme.spaceSm : 0) + menu.padding * 2
-        var container = null
-        for (var p = root.parent; p; p = p.parent) {
-            if (p.contentY !== undefined && p.height > 0) {
-                container = p
-                break
-            }
-        }
-        if (!container && root.Window.window) container = root.Window.window.contentItem
-        if (!container) {
-            autoOpenAbove = false
-            availablePopupHeight = maxPopupHeight
-            return
-        }
-        var pt = root.mapToItem(container, 0, 0)
-        var margin = Theme.spaceSm + Theme.spaceMd
-        var spaceBelow = container.height - (pt.y + root.height) - margin
-        var spaceAbove = pt.y - margin
-        if (!root.opensAbove && spaceBelow < Math.min(root.maxPopupHeight, desired) && spaceAbove > spaceBelow) {
-            autoOpenAbove = true
-            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceAbove))
-        } else if (root.opensAbove) {
-            autoOpenAbove = false
-            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceAbove > 0 ? spaceAbove : root.maxPopupHeight))
-        } else {
-            autoOpenAbove = false
-            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceBelow > 0 ? spaceBelow : root.maxPopupHeight))
-        }
+        var spaceBelow = host.height - bottom - edge - gap
+        var spaceAbove = top - edge - gap
+        root.autoOpenAbove = root.opensAbove
+            || (spaceBelow < Math.min(root.maxPopupHeight, desired) && spaceAbove > spaceBelow)
+        root.availablePopupHeight = Math.max(0, Math.min(root.maxPopupHeight,
+            host.height - edge * 2, root.autoOpenAbove ? spaceAbove : spaceBelow))
+        var menuW = Math.min(Math.round(root.popupWidth > 0 ? root.popupWidth : root.width), Math.max(0, Math.floor(host.width - edge * 2)))
+        menu.width = menuW
+        var menuH = Math.min(root.availablePopupHeight, desired)
+        menu.x = Math.max(edge, Math.min(left, host.width - edge - menuW))
+        menu.y = Math.max(edge, Math.min(root.autoOpenAbove ? top - gap - menuH : bottom + gap,
+            host.height - edge - menuH))
+        root.positioningMenu = false
+    }
+
+    Connections {
+        target: root.resolvedPopupHost
+        function onWidthChanged() { if (menu.visible) root.syncMenuPosition() }
+        function onHeightChanged() { if (menu.visible) root.syncMenuPosition() }
     }
     Popup {
         id: menu
         objectName: "settings-choice-popup"
-        parent: root.popupParent || root
-        x: 0
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+        parent: root.resolvedPopupHost
+        popupType: Popup.Item
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         transformOrigin: root.effectiveOpensAbove ? Item.BottomLeft : Item.TopLeft
         enter: Transition {
             ParallelAnimation {
@@ -179,32 +206,43 @@ SettingsActionButton {
                 NumberAnimation { property: "scale"; to: root.popupFadeOnly ? 1 : 0.98; duration: root.popupFadeOnly ? 0 : 120; easing.type: Easing.OutCubic }
             }
         }
-        y: root.effectiveOpensAbove ? -height - Theme.spaceSm : root.height + Theme.spaceSm
-        width: root.popupWidth
         height: Math.min(root.availablePopupHeight, Math.max(root.optionRowHeight, root.visibleOptions.length * (root.optionRowHeight + choices.spacing) - choices.spacing + root.groupHeadersHeight)
             + (root.searchable ? search.height + Theme.spaceSm : 0) + padding * 2)
         padding: Theme.spaceMd
-        margins: Theme.spaceMd
+        margins: -1
+        onHeightChanged: if (visible) root.syncMenuPosition()
         focus: true
-        property bool hoverReady: false
+        property bool pointerMoved: false
+        property bool syncingChoices: false
+        property real lastPointerX: NaN
+        property real lastPointerY: NaN
+        property var highlightedValue: undefined
+        property var highlightedOptions: null
         onAboutToShow: {
-            hoverReady = false
+            pointerMoved = false
+            lastPointerX = NaN
+            lastPointerY = NaN
             search.text = ""
-            root.updatePopupPlacement()
+            root.syncMenuPosition()
             root.refreshRequested()
             root.syncChoices()
+            root.syncMenuPosition()
         }
         onOpened: {
             Qt.callLater(() => {
                 if (!menu.visible) return
-                if (choices.currentIndex >= 0) choices.positionViewAtIndex(choices.currentIndex, ListView.Contain)
+                menu.syncingChoices = true
+                if (!menu.pointerMoved && choices.currentIndex >= 0) choices.positionViewAtIndex(choices.currentIndex, ListView.Contain)
                 selectionPill.syncTarget(true)
-                menu.hoverReady = true
+                menu.syncingChoices = false
             })
             root.searchable ? search.focusSearch() : choices.forceActiveFocus()
         }
+        onAboutToHide: root.lastMenuHideMs = Date.now()
         onClosed: {
-            hoverReady = false
+            pointerMoved = false
+            lastPointerX = NaN
+            lastPointerY = NaN
             if (root.visible) root.forceActiveFocus()
         }
         background: Rectangle {
@@ -249,6 +287,14 @@ SettingsActionButton {
                 currentIndex: -1
                 highlightFollowsCurrentItem: false
                 boundsBehavior: Flickable.StopAtBounds
+                onCurrentIndexChanged: {
+                    if (model === menu.highlightedOptions && currentIndex >= 0 && currentIndex < root.visibleOptions.length)
+                        menu.highlightedValue = root.visibleOptions[currentIndex].value
+                }
+                onContentYChanged: if (listHover.hovered && !menu.syncingChoices) {
+                    root.selectPointerOption()
+                    Qt.callLater(root.selectPointerOption)
+                }
                 ScrollBar.vertical: Motion.HScrollBar { id: bar }
                 Keys.onReturnPressed: root.choose(currentIndex)
                 Keys.onEnterPressed: root.choose(currentIndex)
@@ -329,13 +375,9 @@ SettingsActionButton {
                         selected: choices.currentIndex === rowWrap.index
                         idleColor: "transparent"
                         selectedColor: "transparent"
-                        hoverColor: "transparent"
-                        pressedColor: "transparent"
                         focusColor: "transparent"
                         foregroundColor: Theme.fgDim
                         selectedForegroundColor: Theme.onAccentColor
-                        hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
-                        pressedForegroundColor: hoverForegroundColor
                         focusForegroundColor: hoverForegroundColor
                         selectedOverridesHover: true
                         hoverScaleOnly: root.hoverScaleOnly
@@ -344,7 +386,7 @@ SettingsActionButton {
                         Accessible.name: optionSubtitle ? rowWrap.modelData.label + ", " + optionSubtitle : rowWrap.modelData.label
                         Accessible.role: Accessible.ListItem
                         Accessible.selected: selected
-                        onHoveredChanged: if (hovered && menu.hoverReady && !root.hoverScaleOnly) choices.currentIndex = rowWrap.index
+                        onHoveredChanged: if (hovered && menu.pointerMoved && !root.hoverScaleOnly) choices.currentIndex = rowWrap.index
                         onClicked: root.choose(rowWrap.index)
                         SettingsChoiceOptionContent {
                             anchors { fill: parent; leftMargin: Theme.spaceLg; rightMargin: Theme.spaceLg }
@@ -361,14 +403,64 @@ SettingsActionButton {
                     }
                 }
             }
+            // Keep HoverHandler outside ListView so Flickable does not reparent it to contentItem.
+            Item {
+                id: choicesHover
+                anchors.fill: choices
+                HoverHandler {
+                    id: listHover
+                    onPointChanged: {
+                        if (!menu.visible || !hovered) return
+                        const x = point.position.x
+                        const y = point.position.y
+                        if (isNaN(menu.lastPointerX) || isNaN(menu.lastPointerY)) {
+                            menu.lastPointerX = x
+                            menu.lastPointerY = y
+                            return
+                        }
+                        const dx = x - menu.lastPointerX
+                        const dy = y - menu.lastPointerY
+                        if (dx * dx + dy * dy <= 1) return
+                        menu.lastPointerX = x
+                        menu.lastPointerY = y
+                        menu.pointerMoved = true
+                        root.selectPointerOption()
+                    }
+                    onHoveredChanged: {
+                        menu.lastPointerX = hovered ? point.position.x : NaN
+                        menu.lastPointerY = hovered ? point.position.y : NaN
+                        if (hovered && menu.pointerMoved) root.selectPointerOption()
+                    }
+                }
+            }
         }
     }
-    // Reset selection against the filtered model after search or an asynchronous refresh.
-    function syncChoices() {
-        var index = visibleOptions.findIndex(option => option.value === value)
+    function selectPointerOption() {
+        if (!menu.visible || !listHover.hovered || !choices.enabled || root.hoverScaleOnly) return
+        const px = listHover.point.position.x
+        const py = listHover.point.position.y
+        if (px < 0 || px >= choicesHover.width || py < 0 || py >= choicesHover.height) return
+        const contentPt = choicesHover.mapToItem(choices.contentItem, px, py)
+        const item = choices.itemAt(contentPt.x, contentPt.y)
+        const button = item && item.buttonItem ? item.buttonItem : null
+        if (!button) return
+        const local = choicesHover.mapToItem(button, px, py)
+        if (!button.contains(local)) return
+        const idx = choices.indexAt(contentPt.x, contentPt.y)
+        if (idx >= 0) choices.currentIndex = idx
+    }
+
+    function syncChoices(preserveHighlight) {
+        menu.syncingChoices = true
+        var target = preserveHighlight ? menu.highlightedValue : root.value
+        var index = visibleOptions.findIndex(option => option.value === target)
+        if (index < 0) index = visibleOptions.findIndex(option => option.value === root.value)
         choices.currentIndex = index >= 0 ? index : visibleOptions.length ? 0 : -1
-        if (choices.currentIndex >= 0) choices.positionViewAtIndex(choices.currentIndex, ListView.Contain)
+        menu.highlightedOptions = visibleOptions
+        menu.highlightedValue = choices.currentIndex >= 0 ? visibleOptions[choices.currentIndex].value : undefined
+        if (!preserveHighlight && choices.currentIndex >= 0) choices.positionViewAtIndex(choices.currentIndex, ListView.Contain)
         selectionPill.syncTarget(true)
+        menu.syncingChoices = false
     }
     // Commit a listed value once, then return focus to the selector.
     function choose(index) {

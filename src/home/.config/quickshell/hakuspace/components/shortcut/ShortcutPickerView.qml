@@ -106,12 +106,9 @@ FocusScope {
             focused: selected && root.activeFocus
             selectedOverridesHover: true
             idleColor: "transparent"
-            hoverColor: selected ? "transparent" : Theme.surfaceSubtle(1.18)
-            pressedColor: selected ? "transparent" : Theme.surfaceSubtle(1.35)
             selectedColor: "transparent"
             focusColor: "transparent"
             foregroundColor: Theme.fg
-            hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
             selectedForegroundColor: Theme.onAccentColor
             focusForegroundColor: Theme.onAccentColor
             border.width: 0

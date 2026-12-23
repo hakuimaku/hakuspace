@@ -41,15 +41,11 @@ Rectangle {
                     idleColor: "transparent"
                     // The shared pill owns selection; buttons keep only text and input.
                     selectedColor: "transparent"
-                    hoverColor: "transparent"
-                    pressedColor: "transparent"
                     focusColor: "transparent"
                     selectedOverridesHover: true
                     // Parent container already dims disabled controls; avoid double-fading labels over the accent pill.
                     disabledOpacity: 1
                     selectedForegroundColor: Theme.onAccentColor
-                    hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
-                    pressedForegroundColor: hoverForegroundColor
                     focusForegroundColor: hoverForegroundColor
                     activeFocusOnTab: true; focused: activeFocus
                     Accessible.role: Accessible.RadioButton
