@@ -32,7 +32,7 @@ Item {
     readonly property real swatchDiameter: compactHeight ? 24 : (compactWidth ? 28 : 34)
     readonly property real quickBtnSize: compactHeight ? 30 : 36
     readonly property bool showAccent: matches("Accent Color Eyedropper Wallpaper Font Theme")
-    readonly property bool showAppearance: matches("Appearance Dark Light Layout Shell Topbar Leftbar Taskbar")
+    readonly property bool showAppearance: matches("Appearance Dark Light Layout Shell Backend Hikai Classic Topbar Leftbar Taskbar")
     readonly property bool showSurface: matches("Surface Dockbar Desktop Icons Desktop Widgets Clock Calendar Note Random Wallpaper")
     readonly property bool showCava: matches("Cava Underbar Position Top Bottom Left Right Auto Dynamic Color Surface Accent")
     property string actionError: ""
@@ -365,6 +365,18 @@ Item {
                             enabled: root.hikaiBackend && root.runtimeReady && ShellSettingsStore.ready
                             opacity: root.hikaiBackend && ShellSettingsStore.ready ? 1 : Theme.disabledOpacity
                             onChosen: value => SettingsCoordinator.set("layout", value)
+                        }
+                        BentoSegment {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: root.controlHeight
+                            options: UiCatalog.actionMenuShellBackends.map(item => ({value: item.id, label: item.label, icon: item.icon}))
+                            value: AppState.shellBackend
+                            onChosen: value => {
+                                if (!value || value === AppState.shellBackend) return
+                                Quickshell.execDetached([Env.binDir + "/haku_backend.sh", "set", value])
+                                root.launched(true)
+                            }
                         }
                     }
                 }
