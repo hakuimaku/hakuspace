@@ -69,7 +69,6 @@ CONFIG_DIR = os.path.expanduser("~/hakucfg/config")
 # Icon positions are persistent user layout, independent of generated thumbnails.
 POSITIONS_FILE = str(state_path("desktop.icons.positions.json"))
 WIDGETS_LAYOUT_FILE = str(state_path("desktop.widgets.layout.json"))
-WIDGETS_ENABLED_FILE = str(state_path("desktop.widgets.enabled"))
 CONF_FILE = os.path.join(CONFIG_DIR, "desktop-icons.conf")
 
 # Exceed ~/.config/gtk-3.0/gtk.css (PRIORITY_USER) so startup-cached @define-color tokens cannot block hot reload.
@@ -148,19 +147,19 @@ menu.desktop-context-menu {
     background-color: @panel_bg;
     color: @text;
     border-style: solid;
-    border-width: 2px;
-    border-color: @border_light @border_dark @border_dark @border_light;
-    padding: 3px;
+    border-width: 1px;
+    border-color: @border_dark;
+    padding: 6px;
 }
 
 menu.desktop-context-menu separator {
-    background-color: @border_dark;
-    min-height: 2px;
-    margin: 3px 2px;
+    background-color: alpha(@border_dark, 0.32);
+    min-height: 1px;
+    margin: 5px 10px;
 }
 
 menu.desktop-context-menu menuitem {
-    padding: 4px 8px;
+    padding: 6px 14px;
     color: @text;
     background-color: transparent;
 }
@@ -394,6 +393,8 @@ def _load_hikai_theme_tokens():
         "on_accent": on_accent,
         "surface": surface,
         "hover_muted": hover_muted,
+        "fg": "#111111" if is_light else "#eeeeee",
+        "overlay_ink": "#000000" if is_light else "#ffffff",
         "fg_muted": fg_muted,
         "danger": "#b32020" if is_light else "#ff6b6b",
         "radius": min(base_radius, 12),
@@ -496,29 +497,49 @@ def build_hikai_css(black_labels=None):
     opacity: 1.0;
 }}
 
+window.popup,
+window.popup.background,
+window.popup decoration {{
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+}}
+
 menu.desktop-context-menu {{
     background-color: {t['surface']};
-    color: {accent};
-    border: 1px solid {_hex_to_rgba_css(accent, 0.28)};
-    border-radius: {radius}px;
-    padding: 4px;
+    color: {t['fg']};
+    border: 1px solid {_hex_to_rgba_css(t['overlay_ink'], 0.09)};
+    border-radius: {max(14, radius)}px;
+    padding: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
     font-family: "{t['font_family']}";
     font-size: {t['font_size']}px;
 }}
 menu.desktop-context-menu separator {{
-    background-color: {t['hover_muted']};
+    background-color: {_hex_to_rgba_css(t['overlay_ink'], 0.06)};
     min-height: 1px;
-    margin: 4px 6px;
+    margin: 6px 10px;
 }}
 menu.desktop-context-menu menuitem {{
-    padding: 5px 10px;
-    border-radius: {item_radius}px;
-    color: {accent};
+    padding: 7px 14px;
+    border-radius: {max(10, radius - 4)}px;
+    margin: 2px 0;
+    color: {t['fg']};
     background-color: transparent;
 }}
 menu.desktop-context-menu menuitem:hover {{
-    background-color: {accent};
-    color: {t['on_accent']};
+    background-color: {_hex_to_rgba_css(accent, 0.14)};
+    color: {accent};
+}}
+menu.desktop-context-menu menuitem check,
+menu.desktop-context-menu menuitem arrow {{
+    color: {t['fg_muted']};
+}}
+menu.desktop-context-menu menuitem check:checked,
+menu.desktop-context-menu menuitem:hover check,
+menu.desktop-context-menu menuitem:hover arrow {{
+    color: {accent};
 }}
 menu.desktop-context-menu menuitem:disabled label {{
     color: {t['fg_muted']};
@@ -813,6 +834,7 @@ USER_DIRS_FIRST = True
 SHOW_HIDDEN = False
 AUTO_ARRANGE = True
 SHOW_DESKTOP_ICONS = True
+SHOW_DESKTOP_WIDGETS = True
 BLACK_LABELS = False
 MONITOR_MODE = 'primary'
 GRID_DIRECTION = 'column'
@@ -829,25 +851,44 @@ VALID_GRID_DIRECTIONS = ('column', 'row')
 
 def save_setting(key, value):
     try:
-        if not os.path.exists(CONF_FILE):
-            return
-        with open(CONF_FILE, 'r') as f:
-            lines = f.readlines()
-            
-        found = False
-        for i, line in enumerate(lines):
-            if line.strip().startswith(f"{key} ") or line.strip().startswith(f"{key}="):
-                lines[i] = f"{key} = {value}\n"
-                found = True
-                break
-                
-        if not found:
-            lines.append(f"{key} = {value}\n")
-            
-        with open(CONF_FILE, 'w') as f:
-            f.writelines(lines)
+        path = Path(CONF_FILE)
+        lines = path.read_text().splitlines(keepends=True) if path.exists() else []
+        start = next((i for i, line in enumerate(lines) if line.strip() == '[Settings]'), None)
+        if start is None:
+            if lines and not lines[-1].endswith('\n'):
+                lines[-1] += '\n'
+            lines.extend(['[Settings]\n', f"{key} = {value}\n"])
+        else:
+            end = next((i for i in range(start + 1, len(lines))
+                        if lines[i].strip().startswith('[')), len(lines))
+            for i in range(start + 1, end):
+                if lines[i].strip().split('=', 1)[0].strip() == key:
+                    lines[i] = f"{key} = {value}\n"
+                    break
+            else:
+                if end and not lines[end - 1].endswith('\n'):
+                    lines[end - 1] += '\n'
+                lines.insert(end, f"{key} = {value}\n")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(''.join(lines))
     except Exception as e:
         print(f"Failed to save setting {key}: {e}")
+
+def set_desktop_visibility(layouts, key, visible):
+    global SHOW_DESKTOP_ICONS, SHOW_DESKTOP_WIDGETS
+    if key == 'show_desktop_icons':
+        SHOW_DESKTOP_ICONS = visible
+    elif key == 'show_desktop_widgets':
+        SHOW_DESKTOP_WIDGETS = visible
+    else:
+        raise ValueError('invalid')
+    save_setting(key, visible)
+    for layout in layouts:
+        if key == 'show_desktop_icons':
+            layout.reposition_icons()
+        layout.update_input_region()
+        layout.queue_draw()
+
 
 def _read_active_font_size():
     """Return active font size from Classic fonts.css or Hikai quickshell.json."""
@@ -896,7 +937,7 @@ def get_effective_top_inset():
 def load_config():
     global ICON_SIZE, CELL_WIDTH, CELL_HEIGHT, ACTION_MODES, KEYBINDINGS
     global SORT_BY, SORT_REVERSE, FOLDERS_FIRST, SHOW_HOME, SHOW_TRASH, SHOW_COMPUTER
-    global SHOW_HIDDEN, USER_DIRS_FIRST, AUTO_ARRANGE, SHOW_DESKTOP_ICONS, BLACK_LABELS
+    global SHOW_HIDDEN, USER_DIRS_FIRST, AUTO_ARRANGE, SHOW_DESKTOP_ICONS, SHOW_DESKTOP_WIDGETS, BLACK_LABELS
     global MONITOR_MODE, GRID_DIRECTION, TOP_INSET_AUTO, SHOW_PINNED_BADGE
 
     ICON_SIZE = 70
@@ -910,6 +951,7 @@ def load_config():
     SHOW_HIDDEN = False
     AUTO_ARRANGE = True
     SHOW_DESKTOP_ICONS = True
+    SHOW_DESKTOP_WIDGETS = True
     BLACK_LABELS = False
     MONITOR_MODE = 'primary'
     GRID_DIRECTION = 'column'
@@ -954,6 +996,9 @@ auto_arrange = {AUTO_ARRANGE}
 
 # Show all desktop icons
 show_desktop_icons = {SHOW_DESKTOP_ICONS}
+
+# Show Hikai desktop widgets independently of icons
+show_desktop_widgets = {SHOW_DESKTOP_WIDGETS}
 
 # Use black text color for labels
 black_labels = {BLACK_LABELS}
@@ -1010,6 +1055,7 @@ show_pinned_badge = {SHOW_PINNED_BADGE}
                     AUTO_ARRANGE = s.getboolean('auto_arrange')
                 if 'show_desktop_icons' in s:
                     SHOW_DESKTOP_ICONS = s.getboolean('show_desktop_icons')
+                SHOW_DESKTOP_WIDGETS = s.getboolean('show_desktop_widgets', fallback=True)
                 if 'black_labels' in s:
                     BLACK_LABELS = s.getboolean('black_labels')
                 if 'monitor_mode' in s:
@@ -1098,13 +1144,6 @@ def load_widgets_layout_safe():
         return desktop_grid.load_widgets_layout(WIDGETS_LAYOUT_FILE)
     except (OSError, ValueError):
         return {'version': 1, 'monitors': {}}
-
-
-def widgets_enabled():
-    try:
-        return Path(WIDGETS_ENABLED_FILE).read_text().strip() == "1"
-    except (OSError, UnicodeError):
-        return False
 
 
 def save_grid_transaction(positions, widgets):
@@ -3028,6 +3067,19 @@ class DesktopLayout(Gtk.Fixed):
         finally:
             self._is_sorting = False
 
+    def append_visibility_items(self, menu):
+        show_icons_item = Gtk.CheckMenuItem(label="Show Desktop Icons")
+        show_icons_item.set_active(SHOW_DESKTOP_ICONS)
+        show_icons_item.connect("toggled", lambda item: set_desktop_visibility(
+            self.window.get_application().layouts, 'show_desktop_icons', item.get_active()))
+        menu.append(show_icons_item)
+        if read_shell_backend() == 'hikai':
+            show_widgets_item = Gtk.CheckMenuItem(label="Show Desktop Widgets")
+            show_widgets_item.set_active(SHOW_DESKTOP_WIDGETS)
+            show_widgets_item.connect("toggled", lambda item: set_desktop_visibility(
+                self.window.get_application().layouts, 'show_desktop_widgets', item.get_active()))
+            menu.append(show_widgets_item)
+
     def show_desktop_context_menu(self, event):
         menu = Gtk.Menu()
         menu.get_style_context().add_class('desktop-context-menu')
@@ -3208,19 +3260,8 @@ class DesktopLayout(Gtk.Fixed):
 
         icons_menu.append(Gtk.SeparatorMenuItem())
 
-        hide_icons_item = Gtk.MenuItem(label="Hide Desktop Icons")
-        def _hide_desktop_icons(_w):
-            save_setting('show_desktop_icons', True)
-            manager_bin = bin_dir() / "desktop_icons_manager.sh"
-            if manager_bin.is_file():
-                spawn_detached([str(manager_bin), "--set", "disabled"], delay_ms=40)
-            else:
-                app = self.window.get_application()
-                if app is not None:
-                    app.quit()
-        hide_icons_item.connect("activate", _hide_desktop_icons)
-        icons_menu.append(hide_icons_item)
-        
+        self.append_visibility_items(icons_menu)
+
         icons_item.set_submenu(icons_menu)
         menu.append(icons_item)
 
@@ -3481,8 +3522,6 @@ class DesktopLayout(Gtk.Fixed):
                                                  insets, CELL_WIDTH, CELL_HEIGHT, PADDING)
 
     def effective_widgets(self):
-        if read_shell_backend() != 'classic' and not widgets_enabled():
-            return {}
         metrics = self.grid_metrics()
         requested = desktop_grid.extract_monitor_widgets(load_widgets_layout_safe(), self.canonical_monitor_key())
         return desktop_grid.effective_monitor_widgets(requested, metrics.cols, metrics.rows)
@@ -3495,7 +3534,7 @@ class DesktopLayout(Gtk.Fixed):
         if not callable(getattr(window, 'input_shape_combine_region', None)):
             return
         region = None
-        if (read_shell_backend() == 'hikai' and widgets_enabled()
+        if (read_shell_backend() == 'hikai' and SHOW_DESKTOP_WIDGETS
                 and not getattr(self, '_rubber_banding', False)
                 and self.last_alloc_width > 0 and self.last_alloc_height > 0):
             widgets = self.effective_widgets()
@@ -3572,6 +3611,15 @@ class DesktopLayout(Gtk.Fixed):
         return True
 
     def reposition_icons(self):
+        if not SHOW_DESKTOP_ICONS:
+            self.clear_selection()
+            self._effective_positions = {}
+            for icon_widget in self.icons.values():
+                icon_widget.set_visible(False)
+            self.update_input_region()
+            self.queue_draw()
+            return False
+
         if self.last_alloc_width <= 0 or self.last_alloc_height <= 0:
             self.update_input_region()
             return False
@@ -3958,8 +4006,6 @@ class DesktopManager:
 
     def sync_layout(self, layout):
         """Populate a newly added monitor layout with current Desktop and virtual icons."""
-        if not SHOW_DESKTOP_ICONS:
-            return
         if os.path.exists(self.desktop_dir):
             enumerator = self.gfile.enumerate_children(
                 "standard::*,thumbnail::path", Gio.FileQueryInfoFlags.NONE, None
@@ -3982,8 +4028,6 @@ class DesktopManager:
         layout.reposition_icons()
 
     def load_initial_files(self):
-        if not SHOW_DESKTOP_ICONS:
-            return
         if not os.path.exists(self.desktop_dir):
             return
 
@@ -4057,10 +4101,6 @@ class DesktopManager:
 
     def _process_file_changes(self):
         self._debounce_timer = 0
-        if not SHOW_DESKTOP_ICONS:
-            self._pending_changes.clear()
-            return GLib.SOURCE_REMOVE
-
         pending = list(self._pending_changes)
         self._pending_changes.clear()
         for event_type, filepath, other_path in pending:
@@ -4140,7 +4180,9 @@ class DesktopGridIpcServer:
                 width=layout.last_alloc_width, height=layout.last_alloc_height,
                 effectiveWidgets=layout.effective_widgets(),
                 requestedWidgets=desktop_grid.extract_monitor_widgets(raw, layout.canonical_monitor_key()))
-        return dict(ok=True, backend=read_shell_backend(), widgetsEnabled=widgets_enabled(),
+        return dict(ok=True, backend=read_shell_backend(), widgetsEnabled=read_shell_backend() == 'hikai',
+                    iconsVisible=SHOW_DESKTOP_ICONS,
+                    widgetsVisible=(read_shell_backend() == 'hikai' and SHOW_DESKTOP_WIDGETS),
                     monitors=monitors, catalog=deepcopy(desktop_grid.WIDGET_CATALOG))
 
     @staticmethod
@@ -4177,6 +4219,13 @@ class DesktopGridIpcServer:
         op = request.get('op')
         if op == 'get_state':
             return self.state()
+        if op == 'set_widgets_visible':
+            if type(request.get('visible')) is not bool:
+                raise ValueError('invalid')
+            if read_shell_backend() != 'hikai':
+                return dict(ok=False, reason='classic_locked')
+            set_desktop_visibility(self.app.layouts, 'show_desktop_widgets', request['visible'])
+            return dict(ok=True, state=self.state())
         if op == 'set_geometry':
             monitors = request['monitors']
             if not isinstance(monitors, dict):
@@ -4233,10 +4282,8 @@ class DesktopGridIpcServer:
                 return dict(ok=False, reason='not_found')
             layout.commit_grid_move(effective, icons, remove_id=wid)
         else:
-            if not widgets_enabled():
-                return dict(ok=False, reason='widgets_disabled')
             if op in ('add_widget', 'duplicate_widget'):
-                wid, result = desktop_grid.solve_add_widget(
+                wid, result = desktop_grid.place_widget_addition(
                     requested, effective, icons, request, metrics.cols, metrics.rows, GRID_DIRECTION)
                 if not result[0]:
                     return dict(ok=False, reason=result[3])
@@ -4914,7 +4961,6 @@ class ThemeWatcher:
             Path(os.path.expanduser(os.environ.get("HAKUSPACE_THEME_FONTS") or "~/.local/state/hakuspace/theme/fonts.css")),
             state_path("shell.backend"),
             Path(WIDGETS_LAYOUT_FILE),
-            Path(WIDGETS_ENABLED_FILE),
         )
         by_dir = {}
         for path in targets:

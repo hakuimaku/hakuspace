@@ -13,6 +13,10 @@ import tempfile
 
 
 WIDGET_CATALOG = {
+    'cava': dict(title='Cava', colSpan=3, rowSpan=2, maxInstances=1, defaultConfig={}),
+    'media': dict(title='Media', colSpan=4, rowSpan=2, maxInstances=1, defaultConfig={}),
+    'storage': dict(title='Storage', colSpan=4, rowSpan=3, maxInstances=1, defaultConfig={}),
+    'performance': dict(title='Performance', colSpan=3, rowSpan=2, maxInstances=1, defaultConfig={}),
     'clock': dict(title='Clock', colSpan=2, rowSpan=2, maxInstances=1, defaultConfig={}),
     'calendar': dict(title='Calendar', colSpan=4, rowSpan=3, maxInstances=1,
                      defaultConfig={'monthOffset': 0}),
@@ -433,41 +437,49 @@ def prepare_widget_addition(requested, request):
     return wid, record, request
 
 
-def solve_add_widget(requested, effective, icons, request, cols, rows, direction='column'):
-    """Insert at the nearest vacant widget block, relocating covered icons atomically."""
+def solve_add_widget(widgets, icons, widget_id, record, cols, rows, direction='column'):
+    """Lock a new widget's target and relocate colliding widgets and icons atomically."""
+    try:
+        _validate_widgets({widget_id: record})
+        if widget_id in widgets or not _validate_move_state(widgets, icons, cols, rows):
+            return False, widgets, icons, 'invalid'
+    except (ValueError, TypeError):
+        return False, widgets, icons, 'invalid'
+    target = _widget_cells(record)
+    if any(not _in_bounds(cell, cols, rows) for cell in target):
+        return False, widgets, icons, 'bounds'
+    new_widgets, new_icons = deepcopy(widgets), dict(icons)
+    new_widgets[widget_id] = deepcopy(record)
+    colliding = [key for key, widget in widgets.items() if _widget_cells(widget) & target]
+    if (not _relocate_widgets(new_widgets, colliding, set(target), new_icons, cols, rows, direction)
+            or not _relocate_icons(new_widgets, new_icons, set(), cols, rows, direction)):
+        return False, widgets, icons, 'no_space'
+    return True, new_widgets, new_icons, 'ok'
+
+
+def place_widget_addition(requested, effective, icons, request, cols, rows, direction='column'):
+    """Normalize requests; auto-placement prefers blocks that leave icons untouched."""
     source_id = request.get('id') if request.get('op') == 'duplicate_widget' else None
     wid, record, request = prepare_widget_addition(requested, request)
+    if 'col' in request:
+        return wid, solve_add_widget(effective, icons, wid, record, cols, rows, direction)
     if source_id in effective:
         request['_near'] = (effective[source_id]['col'], effective[source_id]['row'])
-    positions = list(iter_grid_cells(cols, rows, direction))
     near = request.get('_near', (0, 0))
-    positions.sort(key=lambda cell: abs(cell[0] - near[0]) + abs(cell[1] - near[1]))
-    if 'col' in request:
-        positions = [(record['col'], record['row'])]
+    locked = reserved_cells_for_widgets(effective)
+    positions = [pos for pos in iter_grid_cells(cols - record['colSpan'] + 1,
+                                               rows - record['rowSpan'] + 1, direction)
+                 if not _widget_cells(record, pos) & locked]
+    icon_cells = set(icons.values())
+    positions.sort(key=lambda pos: (
+        bool(_widget_cells(record, pos) & icon_cells),
+        abs(pos[0] - near[0]) + abs(pos[1] - near[1])))
     for col, row in positions:
-        if col + record['colSpan'] > cols or row + record['rowSpan'] > rows:
-            continue
         candidate = dict(record, col=col, row=row)
-        occupied = reserved_cells_for_widgets({wid: candidate})
-        if occupied & reserved_cells_for_widgets(effective):
-            continue
-        remaining = {key: cell for key, cell in icons.items() if cell not in occupied}
-        all_widgets = dict(effective, **{wid: candidate})
-        blocked = reserved_cells_for_widgets(all_widgets) | set(remaining.values())
-        for key, cell in icons.items():
-            if cell not in occupied:
-                continue
-            free = find_nearest_free_cell(*cell, cols, rows, blocked, direction)
-            if free is None:
-                break
-            remaining[key] = free
-            blocked.add(free)
-        else:
-            result = solve_move_widget(all_widgets, remaining, wid, col, row, cols, rows, direction)
-            if result[0]:
-                return wid, result
-    reason = 'bounds' if (record['col'] + record['colSpan'] > cols
-                          or record['row'] + record['rowSpan'] > rows) else 'no_space'
+        result = solve_add_widget(effective, icons, wid, candidate, cols, rows, direction)
+        if result[0]:
+            return wid, result
+    reason = 'bounds' if record['colSpan'] > cols or record['rowSpan'] > rows else 'no_space'
     return wid, (False, effective, icons, reason)
 
 

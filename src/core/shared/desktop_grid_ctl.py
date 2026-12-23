@@ -12,14 +12,13 @@ import os
 from pathlib import Path
 import socket
 import sys
-import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 import desktop_grid as grid
 from haku_state import state_path
 
 OPS = {'get_state', 'set_geometry', 'add_widget', 'duplicate_widget', 'move_widget',
-       'update_widget', 'remove_widget', 'reload_widgets'}
+       'update_widget', 'remove_widget', 'reload_widgets', 'set_widgets_visible'}
 
 
 def read_flag(key, default=''):
@@ -88,7 +87,12 @@ def standalone_locked(request, layout_path):
             raise ValueError('invalid')
         raw = grid.merge_monitor_aliases(raw, aliases)
     backend = 'hikai' if read_flag('shell.backend') == 'hikai' else 'classic'
-    enabled = read_flag('desktop.widgets.enabled') == '1'
+    icons_enabled = read_flag('desktop.icons.enabled') == '1'
+    conf_path = Path.home() / 'hakucfg/config/desktop-icons.conf'
+    conf = configparser.ConfigParser()
+    conf.read(conf_path)
+    icons_visible = conf.getboolean('Settings', 'show_desktop_icons', fallback=True)
+    widgets_visible = conf.getboolean('Settings', 'show_desktop_widgets', fallback=True)
     sizes = request.get('screenSizes', {})
     insets = request.get('insets', request.get('monitors', {}))
     if not isinstance(sizes, dict) or not isinstance(insets, dict):
@@ -110,14 +114,29 @@ def standalone_locked(request, layout_path):
                                   insets={edge: getattr(metric, edge) for edge in ('left', 'right', 'top', 'bottom')},
                                   width=sizes[name]['width'], height=sizes[name]['height'],
                                   requestedWidgets=requested,
-                                  effectiveWidgets=grid.effective_monitor_widgets(requested, metric.cols, metric.rows)
-                                  if enabled or backend == 'classic' else {})
-        return dict(ok=True, backend=backend, widgetsEnabled=enabled, monitors=monitors,
+                                  effectiveWidgets=grid.effective_monitor_widgets(requested, metric.cols, metric.rows))
+        return dict(ok=True, backend=backend, widgetsEnabled=(backend == 'hikai' and icons_enabled), monitors=monitors,
+                    iconsVisible=icons_visible, widgetsVisible=(backend == 'hikai' and widgets_visible),
                     catalog=deepcopy(grid.WIDGET_CATALOG), standalone=True)
 
     op = request['op']
+    if op == 'set_widgets_visible':
+        if type(request.get('visible')) is not bool:
+            raise ValueError('invalid')
+        if backend != 'hikai':
+            raise ValueError('classic_locked')
+        widgets_visible = request['visible']
+        if not conf.has_section('Settings'):
+            conf.add_section('Settings')
+        conf.set('Settings', 'show_desktop_widgets', str(widgets_visible))
+        conf_path.parent.mkdir(parents=True, exist_ok=True)
+        with conf_path.open('w', encoding='utf-8') as stream:
+            conf.write(stream)
+        return dict(ok=True, state=state())
     if op in ('get_state', 'set_geometry', 'reload_widgets'):
         return state()
+    if not icons_enabled:
+        raise ValueError('icons_disabled')
     if backend != 'hikai':
         raise ValueError('classic_locked')
     name = request['monitor']
@@ -136,10 +155,8 @@ def standalone_locked(request, layout_path):
             raise ValueError('not_found')
         del requested[wid]
     else:
-        if not enabled:
-            raise ValueError('widgets_disabled')
         if op in ('add_widget', 'duplicate_widget'):
-            wid, result = grid.solve_add_widget(requested, effective, {}, request, metric.cols, metric.rows)
+            wid, result = grid.place_widget_addition(requested, effective, {}, request, metric.cols, metric.rows)
         else:
             if wid not in effective:
                 raise ValueError('not_found')
@@ -159,32 +176,11 @@ def standalone_locked(request, layout_path):
     return response
 
 
-def set_enabled(enabled):
-    if type(enabled) is not bool:
-        raise ValueError('invalid')
-    path = state_path('desktop.widgets.enabled')
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as stream:
-            temporary = stream.name
-            stream.write('1\n' if enabled else '0\n')
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-    finally:
-        if temporary and os.path.exists(temporary):
-            os.unlink(temporary)
-
-
 def dispatch(request):
     if not isinstance(request, dict):
         raise ValueError('invalid')
     op = request.get('op')
-    if op == 'set_enabled':
-        set_enabled(request['enabled'])
-        request = dict(request, op='reload_widgets')
-    elif op not in OPS:
+    if op not in OPS:
         raise ValueError('unknown_op')
     response = forward(request)
     return response if response is not None else standalone(request)
@@ -208,7 +204,7 @@ def main():
     except (KeyError, TypeError, OverflowError, AttributeError, RecursionError, configparser.Error):
         response = dict(ok=False, reason='invalid')
     except ValueError as error:
-        reasons = {'unknown_op', 'classic_locked', 'monitor_not_found', 'not_found', 'widgets_disabled',
+        reasons = {'unknown_op', 'classic_locked', 'monitor_not_found', 'not_found', 'icons_disabled',
                    'max_instances', 'already_exists', 'unsupported_type', 'bounds', 'no_space', 'invalid',
                    'invalid_arguments', 'socket_closed', 'response_too_large', 'invalid_response'}
         response = dict(ok=False, reason=str(error) if str(error) in reasons else 'invalid')

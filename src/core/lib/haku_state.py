@@ -15,7 +15,6 @@ STATE_FILES = {
     'desktop.taskbar.requested': '[desktop].taskbar.requested',
     'desktop.dockbar.requested': '[desktop].dockbar.requested',
     'desktop.icons.enabled': '[desktop].icons.enabled',
-    'desktop.widgets.enabled': '[desktop].widgets.enabled',
     'desktop.widgets.layout.json': '[desktop].widgets.layout.json',
     'desktop.icons.positions.json': '[desktop].icons.positions.json',
     'desktop.wallpaper.current.json': '[desktop].wallpaper.current.json',
