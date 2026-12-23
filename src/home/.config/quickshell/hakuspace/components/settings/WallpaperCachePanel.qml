@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Io
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 import "../wallpaper" as Wallpaper
@@ -107,7 +108,7 @@ Column {
                     objectName: "wallpaper-cache-entry-details"
                     width: parent.width
                     text: (cacheRow.modelData.profile === "low-memory" ? "720p" : cacheRow.modelData.profile === "screen" ? "Screen" : "Unknown quality")
-                        + ((cacheRow.modelData.render || {}).width ? " · " + cacheRow.modelData.render.width + " × " + cacheRow.modelData.render.height : "")
+                        + ((cacheRow.modelData.render || {}).width ? " · " + cacheRow.modelData.render.width + (" " + UiCatalog.icons.close + " ") + cacheRow.modelData.render.height : "")
                         + ((cacheRow.modelData.render || {}).fps > 0 ? " · " + Number(Number(cacheRow.modelData.render.fps).toFixed(2)) + " FPS" : "")
                         + " · " + root.cacheSize(cacheRow.modelData.bytes)
                     elide: Text.ElideRight; color: Theme.fgDescription; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 1

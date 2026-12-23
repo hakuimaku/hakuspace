@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Window
 import Quickshell.Io
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "ChatText.js" as ChatText
 import "../motion" as Motion
@@ -192,7 +193,7 @@ FocusScope {
 
         Text {
             anchors.centerIn: parent
-            text: feedback.running ? "󰄬" : "󰆏"
+            text: feedback.running ? UiCatalog.icons.check : UiCatalog.icons.copy
             font.family: Theme.iconFontFamily
             font.pixelSize: Theme.iconSm
             color: feedback.running ? Theme.success : copyAction.foreground
@@ -398,7 +399,7 @@ FocusScope {
                 font.family: Theme.iconFontFamily
                 font.pixelSize: Theme.fontSize + Theme.spaceMd
                 color: Theme.accent
-                text: "󱁷"
+                text: UiCatalog.icons.agent
             }
             Caption {
                 anchors.verticalCenter: parent.verticalCenter
@@ -439,7 +440,7 @@ FocusScope {
             spacing: root.compact ? Theme.spaceXs : Theme.spaceSm
             IconAction {
                 fontSize: tools.iconSize
-                glyph: "󰐕"
+                glyph: UiCatalog.icons.add
                 label: "New conversation"
                 visible: !root.setup
                 enabled: !AgentService.busy
@@ -447,7 +448,7 @@ FocusScope {
             }
             IconAction {
                 fontSize: tools.iconSize
-                glyph: "󰋚"
+                glyph: UiCatalog.icons.history
                 label: "Conversations"
                 visible: !root.setup
                 enabled: !AgentService.busy
@@ -456,7 +457,7 @@ FocusScope {
             }
             IconAction {
                 fontSize: tools.iconSize
-                glyph: "󰠮"
+                glyph: UiCatalog.icons.book
                 label: "Shared memory"
                 visible: !root.setup
                 enabled: !AgentService.busy
@@ -471,14 +472,14 @@ FocusScope {
                 IconAction {
                     id: quickButton
                     fontSize: tools.iconSize
-                    glyph: "󰒓"
+                    glyph: UiCatalog.icons.settings
                     label: "Quick settings"
                     tooltipEnabled: !quickSettings.visible
                     selected: quickSettings.visible
                     onClicked: quickSettings.visible ? quickSettings.close() : quickSettings.open()
                 }
             }
-            IconAction { fontSize: tools.iconSize; glyph: "󰅖"; label: "Close"; onClicked: root.requestClose() }
+            IconAction { fontSize: tools.iconSize; glyph: UiCatalog.icons.close; label: "Close"; onClicked: root.requestClose() }
         }
     }
 
@@ -1208,7 +1209,7 @@ FocusScope {
                 color: root.subtleFill
                 Text {
                     anchors.centerIn: parent
-                    text: "󱁷"
+                    text: UiCatalog.icons.agent
                     font.family: Theme.iconFontFamily
                     font.pixelSize: Theme.iconSm
                     color: Theme.accent
@@ -1571,7 +1572,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 IconAction {
-                    glyph: "󰐕"
+                    glyph: UiCatalog.icons.add
                     label: library.notes ? "Add memory" : "New conversation"
                     enabled: !AgentService.busy
                     onClicked: {
@@ -1764,7 +1765,7 @@ FocusScope {
                     }
                     IconAction {
                         visible: !library.notes
-                        glyph: "󰍡"
+                        glyph: UiCatalog.icons.conversations
                         label: "Open conversation"
                         onClicked: {
                             AgentService.records("conversation", "show", record.modelData.id)
@@ -1773,14 +1774,14 @@ FocusScope {
                         }
                     }
                     IconAction {
-                        glyph: "󰏫"
+                        glyph: UiCatalog.icons.edit
                         label: library.notes ? "Edit memory" : "Rename"
                         onClicked: {
                             recordForm.show(record.modelData, false, record.value)
                         }
                     }
                     IconAction {
-                        glyph: "󰆴"
+                        glyph: UiCatalog.icons.trash
                         label: "Delete"
                         onClicked: recordForm.show(record.modelData, true, record.value)
                     }
@@ -1865,8 +1866,8 @@ FocusScope {
 
             Text {
                 anchors.centerIn: parent
-                text: AgentService.asking ? "■" : "▲"
-                font.family: Theme.fontFamily
+                text: AgentService.asking ? UiCatalog.icons.stop : UiCatalog.icons.send
+                font.family: Theme.iconFontFamily
                 font.pixelSize: Theme.fontSize + Theme.spaceXs
                 font.bold: true
                 color: send.foreground

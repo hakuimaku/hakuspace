@@ -12,7 +12,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Change Accent Color"
     subtitle: "Current: " + Theme.accentSeed
-    icon: ""
+    icon: UiCatalog.icons.palette
     geometryProfile: "option"
     canGoBack: true
 

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Wayland
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -133,8 +134,8 @@ PanelWindow {
                         enabled: ImageEditor.ready
                         // Keep orientation actions separate from the drawing-tool rail.
                         Repeater {
-                            model: [{label: "Rotate left 90°", icon: "󰑥", operation: "ccw"}, {label: "Rotate right 90°", icon: "󰑧", operation: "cw"},
-                                {label: "Flip horizontal", icon: "󱃧", operation: "horizontal"}, {label: "Flip vertical", icon: "󱃨", operation: "vertical"}]
+                            model: [{label: "Rotate left 90°", icon: UiCatalog.icons.rotateLeft, operation: "ccw"}, {label: "Rotate right 90°", icon: UiCatalog.icons.rotateRight, operation: "cw"},
+                                {label: "Flip horizontal", icon: UiCatalog.icons.flipHorizontal, operation: "horizontal"}, {label: "Flip vertical", icon: UiCatalog.icons.flipVertical, operation: "vertical"}]
                             UI.Button {
                                 required property var modelData
                                 height: 40

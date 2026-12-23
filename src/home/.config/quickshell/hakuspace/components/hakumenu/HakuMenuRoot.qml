@@ -192,7 +192,7 @@ FocusScope {
                     required property string modelData
                     required property int index
                     readonly property string tabIcon: index === 0 ? Catalog.taskManagerIcons.menu
-                        : index === 1 ? "󰀻" : Catalog.taskManagerIcons.overview
+                        : index === 1 ? Catalog.icons.dashboard : Catalog.taskManagerIcons.overview
                     readonly property alias underlineTarget: underlineAnchor
                     z: 1
                     x: index * (width + Theme.gap)

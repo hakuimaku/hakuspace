@@ -1,4 +1,5 @@
 import QtQuick
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../base"
 
@@ -16,7 +17,7 @@ Item {
     readonly property bool active: (hakuMenuActive || mode !== "idle") && maximumWidth >= Theme.fontSize * 3
     readonly property bool mediaMode: !hakuMenuActive && displayedMode === "media"
     readonly property bool promptMode: !hakuMenuActive && displayedMode === "prompt"
-    readonly property string icon: promptMode ? "H A K U ● " : (Media.playing ? "󰐊" : "󰏤")
+    readonly property string icon: promptMode ? "H A K U ● " : (Media.playing ? UiCatalog.icons.play : UiCatalog.icons.pause)
     readonly property string caption: promptMode ? CenterState.activePromptText : (Media.artist ? Media.title + " · " + Media.artist : Media.title)
     property string displayedBreadcrumb: ""
     property real breadcrumbOffset: 0
@@ -166,7 +167,7 @@ Item {
                 anchors.centerIn: parent
                 text: root.hakuMenuActive ? "" : root.icon
                 color: root.mediaMode ? Theme.onAccentColor : Theme.accent
-                font.family: Theme.fontFamily
+                font.family: root.promptMode ? Theme.fontFamily : Theme.iconFontFamily
                 font.pixelSize: root.mediaMode ? Theme.fontSize + 3 : Theme.fontSize
                 font.weight: Font.Bold
                 Behavior on color { ColorAnimation { duration: HAnimation.normal } }

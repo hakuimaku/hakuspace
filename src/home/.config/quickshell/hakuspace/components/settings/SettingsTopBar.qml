@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 import "../../config/SettingsCatalog.js" as Catalog
@@ -120,7 +121,7 @@ Item {
     }
     SettingsActionButton {
         x: parent.width - 56; y: 16
-        width: 40; height: 40; text: "×"
+        width: 40; height: 40; icon: UiCatalog.icons.close
         activeFocusOnTab: true; focused: activeFocus
         Accessible.name: "Close settings"
         onClicked: root.closeRequested()

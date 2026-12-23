@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 import "../motion" as Motion
@@ -39,13 +40,13 @@ FocusScope {
 
     function deviceIcon(iconName) {
         var name = String(iconName || "").toLowerCase()
-        if (name.indexOf("audio") >= 0 || name.indexOf("head") >= 0) return "󰋋"
-        if (name.indexOf("mouse") >= 0) return "󰍽"
-        if (name.indexOf("keyboard") >= 0) return "󰌌"
-        if (name.indexOf("phone") >= 0) return "󰏲"
-        if (name.indexOf("computer") >= 0) return "󰌢"
-        if (name.indexOf("gaming") >= 0 || name.indexOf("joypad") >= 0) return "󰊴"
-        return "󰂯"
+        if (name.indexOf("audio") >= 0 || name.indexOf("head") >= 0) return UiCatalog.icons.headphones
+        if (name.indexOf("mouse") >= 0) return UiCatalog.icons.mouse
+        if (name.indexOf("keyboard") >= 0) return UiCatalog.icons.keyboard
+        if (name.indexOf("phone") >= 0) return UiCatalog.icons.phone
+        if (name.indexOf("computer") >= 0) return UiCatalog.icons.laptop
+        if (name.indexOf("gaming") >= 0 || name.indexOf("joypad") >= 0) return UiCatalog.icons.gamepad
+        return UiCatalog.icons.bluetooth
     }
 
     onOpenChanged: {
@@ -102,7 +103,7 @@ FocusScope {
             spacing: Theme.spaceSm
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "󰂯"
+                text: UiCatalog.icons.bluetooth
                 font.family: Theme.iconFontFamily
                 font.pixelSize: Theme.iconMd
                 color: Theme.accent
@@ -119,7 +120,7 @@ FocusScope {
             }
             CompactButton {
                 id: scanButton
-                icon: "󰑐"
+                icon: UiCatalog.icons.refresh
                 tooltip: BluetoothService.discovering ? "Stop" : "Scan"
                 enabled: BluetoothService.powered && (!BluetoothService.busy || BluetoothService.discovering || BluetoothService._scanRequested)
                 onClicked: BluetoothService.discovering || BluetoothService._scanRequested ? BluetoothService.stopScan() : BluetoothService.startScan()
@@ -137,7 +138,7 @@ FocusScope {
             }
             CompactButton {
                 id: closeButton
-                icon: "󰅖"
+                icon: UiCatalog.icons.close
                 tooltip: "Close"
                 onClicked: root.closeRequested()
             }

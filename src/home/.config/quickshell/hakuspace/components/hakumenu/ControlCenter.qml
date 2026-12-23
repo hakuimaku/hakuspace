@@ -53,11 +53,9 @@ FocusScope {
     readonly property int backendVolume: Audio.volume
     readonly property bool backlightAvailable: backendBrightness >= 0
     readonly property bool audioAvailable: backendVolume >= 0
-    readonly property var brightnessIcons: ["", "", "", "", "", "", "", "", ""]
-    readonly property string brightnessIcon: brightnessIcons[Math.max(0, Math.min(8, Math.floor((displayBrightness / 100) * 9)))]
-    readonly property string volumeIcon: Audio.muted ? "󰝟"
-        : displayVolume > 60 ? "" : (displayVolume > 30 ? "" : "")
-    readonly property var powerProfileIcons: ({performance: "", balanced: "", "power-saver": ""})
+    readonly property string volumeIcon: Audio.muted ? UiCatalog.icons.volumeOff
+        : displayVolume > 60 ? UiCatalog.icons.volumeHigh : (displayVolume > 30 ? UiCatalog.icons.volumeMedium : UiCatalog.icons.volumeLow)
+    readonly property var powerProfileIcons: ({performance: UiCatalog.icons.bolt, balanced: UiCatalog.icons.balanced, "power-saver": UiCatalog.icons.leaf})
     readonly property string powerProfileLabel: PpdProfile.profile === "performance" ? "Performance"
         : PpdProfile.profile === "balanced" ? "Balanced"
         : PpdProfile.profile === "power-saver" ? "Power Saver"
@@ -472,7 +470,7 @@ FocusScope {
                         onClicked: { root.selectedIndex = actionCell.index + 1; actionCell.index === 0 ? root.toggleWifiMenu() : root.toggleBluetoothMenu() }
                         Text {
                             anchors.centerIn: parent
-                            text: "󰍝"
+                            text: UiCatalog.icons.dropdown
                             font.family: Theme.iconFontFamily
                             font.pixelSize: Math.round(Theme.iconLg * 1.75)
                             font.bold: true
@@ -497,7 +495,7 @@ FocusScope {
             height: root.cellHeight
             title: "Backlight"
             onSettingsRequested: root.settingsRequested("Display")
-            icon: root.backlightAvailable ? root.brightnessIcon : ""
+            icon: UiCatalog.icons.brightness
             valueText: root.backlightAvailable ? root.displayBrightness + "%" : "Unavailable"
             value: root.displayBrightness
             available: root.backlightAvailable
@@ -582,7 +580,7 @@ FocusScope {
                         spacing: 10
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "󰐥"
+                            text: UiCatalog.icons.power
                             font.family: Theme.iconFontFamily
                             font.pixelSize: Math.max(32, Math.round(Theme.fontSize * 2.4))
                             color: powerButton.foreground
@@ -590,7 +588,7 @@ FocusScope {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.verticalCenterOffset: 1
-                            text: "󰅀"
+                            text: UiCatalog.icons.dropdown
                             font.family: Theme.iconFontFamily
                             font.pixelSize: Math.max(22, Math.round(Theme.fontSize * 1.65))
                             color: powerButton.foreground
@@ -611,7 +609,7 @@ FocusScope {
             ControlTile {
                 width: root.cellWidth * 2 + root.cellSpacing
                 readonly property bool cursor: root.keyboardCursor && root.activeFocus && root.selectedIndex === 12
-                tileIcon: root.powerProfileIcons[PpdProfile.profile] || ""
+                tileIcon: root.powerProfileIcons[PpdProfile.profile] || UiCatalog.icons.bolt
                 tileLabel: "Power · " + root.powerProfileLabel
                 settingsCategory: "Power & Session"
                 enabled: PpdProfile.profile !== ""
@@ -627,7 +625,7 @@ FocusScope {
             ControlTile {
                 width: root.cellWidth * 2 + root.cellSpacing
                 readonly property bool cursor: root.keyboardCursor && root.activeFocus && root.selectedIndex === 13
-                tileIcon: "󰒓"
+                tileIcon: UiCatalog.icons.settings
                 tileLabel: "Settings"
                 selected: cursor
                 focused: cursor

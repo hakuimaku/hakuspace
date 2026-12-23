@@ -42,11 +42,11 @@ Item {
             HoverHandler { id: modeHover }
             Text {
                 objectName: "wallpaper-mode-icon"
-                text: "\uf03e"
+                text: UiCatalog.icons.wallpaper
                 height: toolbar.controlHeight
                 verticalAlignment: Text.AlignVCenter
                 color: Theme.fg
-                font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 24
+                font.family: Theme.iconFontFamily; font.pixelSize: 24
                 Accessible.name: "Wallpaper"
             }
             Text {
@@ -83,7 +83,7 @@ Item {
                     height: toolbar.stacked ? toolbar.controlHeight : toolbar.controlHeight - 4
                     radius: toolbar.stacked ? toolbar.controlRadius : Math.min(8, height / 2)
                     idleColor: toolbar.stacked ? Theme.hoverMuted : "transparent"
-                    caption: "Shuffle"; icon: "\uf074"; description: "Shuffle selection"
+                    caption: "Shuffle"; icon: UiCatalog.icons.shuffle; description: "Shuffle selection"
                     fontSize: toolbar.libraryFontSize
                     iconSize: toolbar.stacked ? Theme.fontSize + 2 : toolbar.dense ? 14 : 18
                     horizontalPadding: toolbar.dense ? 8 : 12
@@ -96,7 +96,7 @@ Item {
                     height: toolbar.stacked ? toolbar.controlHeight : toolbar.controlHeight - 4
                     radius: toolbar.stacked ? toolbar.controlRadius : Math.min(8, height / 2)
                     idleColor: toolbar.stacked ? Theme.hoverMuted : "transparent"
-                    caption: "Refresh"; icon: "\uf021"; description: "Refresh wallpaper library"
+                    caption: "Refresh"; icon: UiCatalog.icons.refresh; description: "Refresh wallpaper library"
                     fontSize: toolbar.libraryFontSize
                     iconSize: toolbar.stacked ? Theme.fontSize + 2 : toolbar.dense ? 14 : 18
                     horizontalPadding: toolbar.dense ? 8 : 12
@@ -285,7 +285,7 @@ Item {
                     iconSize: toolbar.stacked ? Theme.fontSize + 2 : 20
                     idleColor: toolbar.stacked ? Theme.hoverMuted : "transparent"
                     caption: toolbar.compact && !toolbar.stacked ? "" : "Playback"
-                    icon: toolbar.compact ? "\uf144" : ""
+                    icon: toolbar.compact ? UiCatalog.icons.playCircle : ""
                     description: "Video playback settings"
                     disabledOpacity: 1
                     selected: root.settingsSection === "playback"
@@ -299,7 +299,7 @@ Item {
                     iconSize: toolbar.stacked ? Theme.fontSize + 2 : 20
                     idleColor: toolbar.stacked ? Theme.hoverMuted : "transparent"
                     caption: toolbar.compact && !toolbar.stacked ? "" : "Cache"
-                    icon: toolbar.compact ? "\uf1c0" : ""
+                    icon: toolbar.compact ? UiCatalog.icons.storage : ""
                     description: "Video cache settings"
                     disabledOpacity: 1
                     selected: root.settingsSection === "cache"
@@ -314,7 +314,7 @@ Item {
             parent: toolbar.stacked ? headerTools : rightTools
             height: toolbar.controlHeight
             width: toolbar.stacked ? toolbar.controlHeight : implicitWidth
-            icon: "\uf013"; description: "All wallpaper settings"
+            icon: UiCatalog.icons.settings; description: "All wallpaper settings"
             fontSize: Theme.fontSize + 2
             onClicked: root.settingsRequested()
         }
@@ -325,7 +325,7 @@ Item {
             parent: toolbar.stacked ? headerTools : rightTools
             height: toolbar.controlHeight
             width: toolbar.stacked ? toolbar.controlHeight : implicitWidth
-            icon: "\uf00d"; description: "Close wallpaper workspace"
+            icon: UiCatalog.icons.close; description: "Close wallpaper workspace"
             fontSize: Theme.fontSize + 4
             onClicked: root.dismiss()
         }
@@ -338,7 +338,7 @@ Item {
             height: toolbar.controlHeight
             readonly property bool preparingSelection: WallpaperService.busy && !!root.selected && WallpaperService.requestedPath === root.selected.path
             caption: toolbar.dense && !toolbar.stacked ? "" : preparingSelection ? "Preparing…" : WallpaperService.error ? "Retry apply" : "Apply"
-            icon: toolbar.dense ? (preparingSelection ? "\uf110" : WallpaperService.error ? "\uf071" : "\uf00c") : ""
+            icon: toolbar.dense ? (preparingSelection ? UiCatalog.icons.spinner : WallpaperService.error ? UiCatalog.icons.warning : UiCatalog.icons.check) : ""
             description: WallpaperService.error || "Apply selected wallpaper"
             selected: true
             enabled: !!root.selected

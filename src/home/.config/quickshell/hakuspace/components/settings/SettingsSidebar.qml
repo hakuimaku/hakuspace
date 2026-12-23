@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 import "../../config/SettingsCatalog.js" as Catalog
@@ -78,9 +79,9 @@ Rectangle {
                                 anchors { left: parent.left; leftMargin: Theme.spaceLg; verticalCenter: parent.verticalCenter }
                                 width: 24
                                 horizontalAlignment: Text.AlignHCenter
-                                text: ({"Wi-Fi": "󰖩", Bluetooth: "󰂯", Sound: "󰕾", Display: "󰍹", Look: "󰏘", Ecosystem: "󰔎", Shell: "󰆍", WM: "", Agent: "󱁷", Wallpaper: "󰸉", "Power & Session": "󰐥", Capture: "󰄀", Shortcuts: "󰌌", Advanced: "󰒓", About: "󰋽"})[categoryButton.modelData]
+                                text: ({"Wi-Fi": UiCatalog.icons.wifi, Bluetooth: UiCatalog.icons.bluetooth, Sound: UiCatalog.icons.volumeHigh, Display: UiCatalog.icons.display, Look: UiCatalog.icons.palette, Ecosystem: UiCatalog.icons.colorMode, Shell: UiCatalog.icons.terminal, WM: UiCatalog.icons.window, Agent: UiCatalog.icons.agent, Wallpaper: UiCatalog.icons.wallpaper, "Power & Session": UiCatalog.icons.power, Capture: UiCatalog.icons.camera, Shortcuts: UiCatalog.icons.keyboard, Advanced: UiCatalog.icons.settings, About: UiCatalog.icons.info})[categoryButton.modelData]
                                 color: categoryButton.foreground
-                                font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize + 7
+                                font.family: Theme.iconFontFamily; font.pixelSize: Theme.fontSize + 7
                             }
                             Text {
                                 id: caption

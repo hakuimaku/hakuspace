@@ -1,4 +1,5 @@
 import QtQuick
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 
 Rectangle {
@@ -36,7 +37,7 @@ Rectangle {
         radius: height / 2
         border.width: 0
         horizontalPadding: 0
-        icon: "\uf104"
+        icon: UiCatalog.icons.caretLeft
         iconSize: root.compact ? 14 : 16
         description: "Previous layer ([)"
         showTooltip: false
@@ -98,7 +99,7 @@ Rectangle {
         radius: height / 2
         border.width: 0
         horizontalPadding: 0
-        icon: "\uf105"
+        icon: UiCatalog.icons.caretRight
         iconSize: root.compact ? 14 : 16
         description: "Next layer (])"
         showTooltip: false

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../appbar" as AppBar
 import "DockGeometry.js" as Geometry
@@ -97,7 +98,8 @@ Item {
         width: root.iconRect.width
         height: width
         visible: image.status === Image.Error || image.source.toString() === ""
-        text: root.icon === "user-trash" ? "♲" : root.icon === "view-app-grid" ? "▦" : "◇"
+        font.family: Theme.iconFontFamily
+        text: root.icon === "user-trash" ? UiCatalog.icons.trash : root.icon === "view-app-grid" ? UiCatalog.icons.apps : UiCatalog.icons.cube
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         color: Theme.accent

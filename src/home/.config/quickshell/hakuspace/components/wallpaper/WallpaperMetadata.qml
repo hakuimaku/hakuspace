@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Io
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 
 QtObject {
@@ -20,7 +21,7 @@ QtObject {
         var metadata = selectedMetadata
         var lines = [selected.kind === "video" ? "Lively Wallpaper" : "Image Wallpaper"]
         if (metadata.width > 0 && metadata.height > 0)
-            lines.push("Original: " + metadata.width + " × " + metadata.height + (selected.kind === "video" && metadata.fps > 0 ? " · " + Number(metadata.fps.toFixed(2)) + " FPS" : ""))
+            lines.push("Original: " + metadata.width + (" " + UiCatalog.icons.close + " ") + metadata.height + (selected.kind === "video" && metadata.fps > 0 ? " · " + Number(metadata.fps.toFixed(2)) + " FPS" : ""))
         var bytes = metadata.fileSize || selected.fileSize
         if (bytes > 0) {
             var unit = bytes >= 1073741824 ? "GiB" : bytes >= 1048576 ? "MiB" : bytes >= 1024 ? "KiB" : "B"

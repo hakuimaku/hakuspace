@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 import "../motion" as Motion
@@ -64,7 +65,7 @@ FocusScope {
     }
 
     function signalIcon(signal) {
-        return signal >= 75 ? "󰤨" : signal >= 50 ? "󰤥" : signal >= 25 ? "󰤢" : "󰤟"
+        return signal >= 75 ? UiCatalog.icons.wifi : signal >= 50 ? UiCatalog.icons.wifiHigh : signal >= 25 ? UiCatalog.icons.wifiMedium : UiCatalog.icons.wifiLow
     }
 
     onOpenChanged: {
@@ -118,7 +119,7 @@ FocusScope {
             spacing: Theme.spaceSm
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: NetworkService.enabled ? "󰤨" : "󰤭"
+                text: NetworkService.enabled ? UiCatalog.icons.wifi : UiCatalog.icons.wifiOff
                 font.family: Theme.iconFontFamily
                 font.pixelSize: Theme.iconMd
                 color: Theme.accent
@@ -135,7 +136,7 @@ FocusScope {
             }
             CompactButton {
                 id: scanButton
-                icon: "󰑐"
+                icon: UiCatalog.icons.refresh
                 tooltip: NetworkService.scanning ? "Scanning" : "Scan"
                 enabled: NetworkService.enabled && !NetworkService.busy && !NetworkService.scanning
                 onClicked: NetworkService.scan()
@@ -150,7 +151,7 @@ FocusScope {
             }
             CompactButton {
                 id: closeButton
-                icon: "󰅖"
+                icon: UiCatalog.icons.close
                 tooltip: "Close"
                 onClicked: root.closeRequested()
             }
@@ -175,7 +176,7 @@ FocusScope {
             }
             CompactButton {
                 id: eyeButton
-                icon: root.showPassword ? "󰈉" : "󰈈"
+                icon: root.showPassword ? UiCatalog.icons.eyeOff : UiCatalog.icons.eye
                 tooltip: root.showPassword ? "Hide password" : "Show password"
                 onClicked: root.showPassword = !root.showPassword
             }
@@ -257,7 +258,7 @@ FocusScope {
                             id: lockIcon
                             anchors.verticalCenter: parent.verticalCenter
                             visible: !!networkRow.modelData.secured
-                            text: "󰌾"
+                            text: UiCatalog.icons.lock
                             font.family: Theme.iconFontFamily
                             font.pixelSize: Theme.iconSm
                             color: networkButton.foreground

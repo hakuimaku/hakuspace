@@ -1,4 +1,5 @@
 .pragma library
+.import "../../config/UiCatalog.js" as UiCatalog
 
 // Place the utility rail next to the radial controller without rotating its controls.
 function rail(horizontal, diameter, thickness, length, screenWidth, screenHeight) {
@@ -19,15 +20,15 @@ function bridge(horizontal, diameter, railRect) {
 // Left dividers point to 12/4/8 o’clock; semantic indices stay stable across layouts.
 function regions(edge) {
     if (edge === "left") return [
-        {key: "dashboard", icon: "", startDeg: 150, endDeg: 270, labelAngle: 210, labelRadius: 0.46, offsetX: -5, offsetY: 0},
-        {key: "sidebar", icon: "", startDeg: 270, endDeg: 390, labelAngle: 330, labelRadius: 0.50, offsetX: 0, offsetY: 0},
-        {key: "settings", icon: "", startDeg: 30, endDeg: 150, labelAngle: 90, labelRadius: 0.50, offsetX: 0, offsetY: 0}
+        {key: "dashboard", icon: UiCatalog.icons.dashboard, startDeg: 150, endDeg: 270, labelAngle: 210, labelRadius: 0.46, offsetX: -5, offsetY: 0},
+        {key: "sidebar", icon: UiCatalog.icons.menu, startDeg: 270, endDeg: 390, labelAngle: 330, labelRadius: 0.50, offsetX: 0, offsetY: 0},
+        {key: "settings", icon: UiCatalog.icons.settings, startDeg: 30, endDeg: 150, labelAngle: 90, labelRadius: 0.50, offsetX: 0, offsetY: 0}
     ]
     var items = [
-        {key: "dashboard", icon: "", startDeg: 210, endDeg: 330, labelAngle: 270, labelRadius: 0.46, offsetX: -5, offsetY: 0},
-        {key: "sidebar", icon: "", startDeg: 90, endDeg: 210,
+        {key: "dashboard", icon: UiCatalog.icons.dashboard, startDeg: 210, endDeg: 330, labelAngle: 270, labelRadius: 0.46, offsetX: -5, offsetY: 0},
+        {key: "sidebar", icon: UiCatalog.icons.menu, startDeg: 90, endDeg: 210,
             labelAngle: 150, labelRadius: 0.50, offsetX: -4, offsetY: 0},
-        {key: "settings", icon: "", startDeg: 330, endDeg: 450,
+        {key: "settings", icon: UiCatalog.icons.settings, startDeg: 330, endDeg: 450,
             labelAngle: 30, labelRadius: 0.50, offsetX: 0, offsetY: 0}
     ]
     return edge !== "bottom" ? items : items.map(function(item) {

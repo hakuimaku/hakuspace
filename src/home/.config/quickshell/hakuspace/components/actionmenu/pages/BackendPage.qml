@@ -11,7 +11,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Shell Backend"
     subtitle: "Current: " + (currentBackend === "hikai" ? "Hikai" : "Classic")
-    icon: "󰆧"
+    icon: UiCatalog.icons.backend
     geometryProfile: degraded ? "exitReport" : "option"
 
     readonly property var backends: UiCatalog.actionMenuShellBackends
@@ -126,7 +126,7 @@ ActionMenu.ActionMenuPage {
             variant: "card"
             emphasized: true
             clickable: true
-            icon: ""
+            icon: UiCatalog.icons.bug
             title: "Hikai degraded mode (" + root.issues.length + " issue" + (root.issues.length === 1 ? "" : "s") + ")"
             message: "Recommended: switch back to Classic mode until these errors are resolved.\n"
                 + (copied ? "Copied log path: " : "Click box to copy log path: ")

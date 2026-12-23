@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -176,8 +177,8 @@ Motion.MorphButton {
         Text {
             id: chevronText
             visible: root.hasSubmenu
-            text: "󰅂"
-            font.family: Theme.fontFamily
+            text: UiCatalog.icons.caretRight
+            font.family: Theme.iconFontFamily
             font.pixelSize: Theme.fontSize + 2
             color: root.trailingForeground
             verticalAlignment: Text.AlignVCenter

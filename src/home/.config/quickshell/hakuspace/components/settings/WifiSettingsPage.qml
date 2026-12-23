@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -29,10 +30,10 @@ Item {
     Component.onDestruction: NetworkService.release()
 
     function signalIcon(signal) {
-        if (signal >= 75) return "󰤨"
-        if (signal >= 50) return "󰤥"
-        if (signal >= 25) return "󰤢"
-        return "󰤟"
+        if (signal >= 75) return UiCatalog.icons.wifi
+        if (signal >= 50) return UiCatalog.icons.wifiHigh
+        if (signal >= 25) return UiCatalog.icons.wifiMedium
+        return UiCatalog.icons.wifiLow
     }
 
     function requestConnect(net) {
@@ -122,7 +123,8 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 100
                             height: 36
-                            text: NetworkService.scanning ? "Scanning…" : "\uf01e Scan"
+                            icon: UiCatalog.icons.refresh
+                            text: NetworkService.scanning ? "Scanning…" : "Scan"
                             fontSize: Math.max(10, Theme.fontSize - 1)
                             enabled: NetworkService.available && NetworkService.enabled && !NetworkService.busy && !NetworkService.scanning
                             activeFocusOnTab: true
@@ -155,7 +157,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.signalIcon(NetworkService.active ? NetworkService.active.signal : 0)
                             color: Theme.accent
-                            font.family: Theme.fontFamily
+                            font.family: Theme.iconFontFamily
                             font.pixelSize: Theme.fontSize + 10
                         }
                         Column {
@@ -330,7 +332,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.signalIcon(netRow.modelData.signal)
                                     color: netRow.modelData.saved ? Theme.accent : Theme.fg
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.iconFontFamily
                                     font.pixelSize: Theme.fontSize + 6
                                 }
                                 Column {
@@ -509,7 +511,8 @@ Item {
                 SettingsActionButton {
                     width: 240
                     height: 38
-                    text: "󰒓 Advanced Network Settings"
+                    icon: UiCatalog.icons.settings
+                    text: "Advanced Network Settings"
                     fontSize: Math.max(10, Theme.fontSize - 1)
                     activeFocusOnTab: true
                     focused: activeFocus

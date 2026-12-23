@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../base"
 
@@ -39,7 +40,7 @@ Item {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: FocusTimer.running ? "󱎫" : "󰏤"
+            text: FocusTimer.running ? UiCatalog.icons.timer : UiCatalog.icons.pause
             font.family: Theme.iconFontFamily
             font.pixelSize: Theme.fontSize
             color: FocusTimer.running ? Theme.accent : Theme.fgDim

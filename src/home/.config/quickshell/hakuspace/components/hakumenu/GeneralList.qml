@@ -408,7 +408,7 @@ Item {
                             objectName: "general-edit-" + rowWrap.modelData.id
                             width: 32; height: 32
                             visible: root.deleteRowId !== rowWrap.modelData.id
-                            icon: ""
+                            icon: UiCatalog.icons.edit
                             iconSize: Theme.iconMd
                             idleColor: Theme.hoverMuted
                             foregroundColor: Theme.fg
@@ -423,7 +423,7 @@ Item {
                             objectName: "general-delete-" + rowWrap.modelData.id
                             width: root.deleteRowId === rowWrap.modelData.id ? 84 : 32
                             height: 32
-                            icon: root.deleteRowId === rowWrap.modelData.id ? "" : "󰆴"
+                            icon: root.deleteRowId === rowWrap.modelData.id ? "" : UiCatalog.icons.trash
                             text: root.deleteRowId === rowWrap.modelData.id ? "Delete?" : ""
                             iconSize: Theme.iconMd
                             idleColor: Theme.hoverMuted
@@ -444,7 +444,7 @@ Item {
                             objectName: "general-delete-cancel-" + rowWrap.modelData.id
                             width: 32; height: 32
                             visible: root.deleteRowId === rowWrap.modelData.id
-                            text: "×"
+                            icon: UiCatalog.icons.close
                             idleColor: Theme.hoverMuted
                             foregroundColor: Theme.fg
                             hoverForegroundColor: foregroundColor

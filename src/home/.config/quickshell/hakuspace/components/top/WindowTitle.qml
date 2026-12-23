@@ -145,7 +145,7 @@ Item {
                 x: parent.width / 2 - iconMetrics.tightBoundingRect.x - iconMetrics.tightBoundingRect.width / 2
                 y: root.verticalPadding - baselineOffset - iconMetrics.tightBoundingRect.y
                 text: TitleFormatting.icon(root.activeClass)
-                font.family: Theme.fontFamily
+                font.family: Theme.iconFontFamily
                 font.pixelSize: Theme.fontSize + 4
                 font.weight: Font.Bold
                 color: root.hovered ? Theme.accent : Theme.fg
@@ -173,7 +173,7 @@ Item {
             Text {
                 id: iconText
                 text: TitleFormatting.icon(root.activeClass)
-                font.family: Theme.fontFamily
+                font.family: Theme.iconFontFamily
                 font.pixelSize: Theme.fontSize + 3
                 font.weight: Font.Bold
                 color: root.hovered ? Theme.accent : Theme.fg

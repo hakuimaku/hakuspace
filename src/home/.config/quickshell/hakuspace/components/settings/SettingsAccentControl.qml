@@ -98,9 +98,9 @@ Column {
                 Text {
                     anchors.centerIn: parent
                     visible: swatch.selected
-                    text: "󰄬"
+                    text: UiCatalog.icons.check
                     color: root.contrastColor(swatch.modelData.hex)
-                    font.family: Theme.fontFamily
+                    font.family: Theme.iconFontFamily
                     font.pixelSize: Math.max(10, Theme.fontSize - 2)
                 }
                 HoverHandler { id: swatchHover; cursorShape: Qt.PointingHandCursor }
@@ -169,7 +169,8 @@ Column {
         SettingsActionButton {
             width: 140
             height: Theme.comfortableControlHeight
-            text: "󰈊 Pick color"
+            icon: UiCatalog.icons.eyedropper
+            text: "Pick color"
             fontSize: Math.max(10, Theme.fontSize - 1)
             enabled: !root.busy
             activeFocusOnTab: true

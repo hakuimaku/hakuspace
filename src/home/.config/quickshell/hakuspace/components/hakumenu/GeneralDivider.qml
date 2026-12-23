@@ -1,4 +1,5 @@
 import QtQuick
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -25,7 +26,7 @@ Item {
         height: root.height
         visible: root.showAdd
         variant: "ghost"
-        icon: ""
+        icon: UiCatalog.icons.add
         iconSize: Theme.iconMd
         hoverScaleDelta: Theme.hakuMenuHoverScaleDelta
         Accessible.name: "Add custom action"

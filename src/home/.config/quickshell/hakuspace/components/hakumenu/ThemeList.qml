@@ -211,7 +211,7 @@ Item {
                         BentoCaption { text: "Appearance"; Layout.fillWidth: true }
                         BentoSegment {
                             Layout.preferredWidth: Math.min(260, appearance.width * 0.48)
-                            options: [{value: "dark", label: "Dark", icon: "󰖔"}, {value: "light", label: "Light", icon: "󰖙"}]
+                            options: [{value: "dark", label: "Dark", icon: UiCatalog.icons.moon}, {value: "light", label: "Light", icon: UiCatalog.icons.sun}]
                             value: Theme.isLight ? "light" : "dark"
                             enabled: ShellSettingsStore.ready && !ShellSettingsStore.loading && !ShellSettingsStore.saving
                             onChosen: value => ShellSettingsStore.applyColorMode(value)
@@ -257,7 +257,7 @@ Item {
                             }
                         }
                         BentoButton {
-                            icon: "󰈊"; tooltip: "Eyedropper"
+                            icon: UiCatalog.icons.eyedropper; tooltip: "Eyedropper"
                             Layout.preferredWidth: root.controlHeight
                             onClicked: {
                                 if (SettingsCoordinator.read("ACCENT_COLOR_BASED_ON_WALLPAPER") === true)
@@ -267,12 +267,12 @@ Item {
                             }
                         }
                         BentoButton {
-                            icon: "󰏜"; tooltip: "Wallpaper"
+                            icon: UiCatalog.icons.wallpaper; tooltip: "Wallpaper"
                             Layout.preferredWidth: root.controlHeight
                             onClicked: root.wallpaperRequested()
                         }
                         BentoButton {
-                            icon: ""; tooltip: "Font / Theme"
+                            icon: UiCatalog.icons.font; tooltip: "Font / Theme"
                             Layout.preferredWidth: root.controlHeight
                             onClicked: {
                                 var screenName = UiState.hakuMenuScreenName
@@ -309,21 +309,21 @@ Item {
                         spacing: Theme.spaceMd
                         BentoButton {
                             Layout.fillWidth: true
-                            icon: "󰧨"; text: "Dockbar"
+                            icon: UiCatalog.icons.dockbar; text: "Dockbar"
                             enabled: root.hikaiBackend && !ChromeLayout.taskbarMode && root.runtimeReady
                             selected: AppState.dockbarManualState
                             onClicked: SettingsCoordinator.set("dockbar", !AppState.dockbarManualState, false)
                         }
                         BentoButton {
                             Layout.fillWidth: true
-                            icon: ""; text: "Desktop Icons"
+                            icon: UiCatalog.icons.display; text: "Desktop Icons"
                             selected: iconsState.text().trim() === "1"
                             enabled: !actionProcess.running
                             onClicked: root.runAction("Desktop Icons")
                         }
                         BentoButton {
                             Layout.fillWidth: true
-                            icon: ""; text: "Random Wallpaper"
+                            icon: UiCatalog.icons.shuffle; text: "Random Wallpaper"
                             selected: randomState.text().trim() === "1"
                             enabled: !actionProcess.running
                             onClicked: root.runAction("Auto Random Wallpaper")
@@ -341,7 +341,7 @@ Item {
                     anchors.margins: Theme.cardPadding
                     spacing: Theme.spaceMd
                     BentoButton {
-                        icon: "󰝚"; text: "Cava"
+                        icon: UiCatalog.icons.music; text: "Cava"
                         Layout.preferredWidth: Theme.fontSize * 6
                         selected: AppState.cavaLayerState
                         enabled: root.runtimeReady

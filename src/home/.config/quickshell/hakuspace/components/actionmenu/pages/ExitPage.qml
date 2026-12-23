@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
 import ".." as ActionMenu
 import "../../ui" as UI
@@ -12,7 +13,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Exit Session"
     subtitle: "Active processes will be terminated"
-    icon: "󰍃"
+    icon: UiCatalog.icons.logout
     geometryProfile: "exitReport"
 
     property bool fromPower: false

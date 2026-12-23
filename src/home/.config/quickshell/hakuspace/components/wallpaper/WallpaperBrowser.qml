@@ -609,7 +609,7 @@ FocusScope {
             objectName: "wallpaper-open-workspace"
             anchors.fill: parent
             radius: width / 2
-            icon: "\uf03e"
+            icon: UiCatalog.icons.wallpaper
             iconSize: 22
             horizontalPadding: 0
             description: "Open wallpaper workspace (Ctrl+Enter)"
@@ -675,7 +675,7 @@ FocusScope {
             height: visible ? root.categoryTabHeight : 0
             radius: !root.workspace ? height / 2 : Math.min(8, height / 2)
             horizontalPadding: 6
-            icon: root.workspaceVertical ? "\uf106" : "\uf104"; description: "Previous category (Alt+Left)"
+            icon: root.workspaceVertical ? UiCatalog.icons.caretUp : UiCatalog.icons.caretLeft; description: "Previous category (Alt+Left)"
             showTooltip: root.workspace
             foregroundColor: Theme.fgMuted
             enabled: WallpaperLibrary.categories.indexOf(WallpaperLibrary.activeCategory) > 0
@@ -804,7 +804,7 @@ FocusScope {
             height: visible ? root.categoryTabHeight : 0
             radius: !root.workspace ? height / 2 : Math.min(8, height / 2)
             horizontalPadding: 6
-            icon: root.workspaceVertical ? "\uf107" : "\uf105"; description: "Next category (Alt+Right)"
+            icon: root.workspaceVertical ? UiCatalog.icons.dropdown : UiCatalog.icons.caretRight; description: "Next category (Alt+Right)"
             showTooltip: root.workspace
             foregroundColor: Theme.fgMuted
             enabled: WallpaperLibrary.categories.indexOf(WallpaperLibrary.activeCategory) < WallpaperLibrary.categories.length - 1

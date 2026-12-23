@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../config/UiCatalog.js" as UiCatalog
 import "../services"
 import "base" as Base
 import "base/SafeZoneGeometry.js" as SafeZoneGeometry
@@ -1162,7 +1163,7 @@ Item {
             targetHeight: root.sidebarToolHeight
             title: root.renderedSidebarTool === "clipboard" ? "Clipboard" : ""
             showHeader: root.renderedSidebarTool === "clipboard"
-            icon: root.renderedSidebarTool === "clipboard" ? "󰅌" : ""
+            icon: root.renderedSidebarTool === "clipboard" ? UiCatalog.icons.clipboard : ""
             toolContent: root.renderedSidebarTool === "clipboard" ? clipboardContent : null
             focusContent: !root.sidebarKeyboardMode && UiState.ownsInteraction("navigation", root.modelData.name)
             open: root.panelOpen && root.sidebarExpanded && root.sidebarToolOpen && !root.closing && !root.dashboardVisuallyActive
@@ -1323,9 +1324,9 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: "󰮯"
+                text: UiCatalog.icons.logo
                 color: root.blendColor(Theme.onAccentColor, root.logoBaseColor, root.logoMorphProgress)
-                font.family: Theme.fontFamily
+                font.family: Theme.iconFontFamily
                 font.weight: Font.Bold
                 font.pixelSize: Math.max(Theme.fontSize,
                                          Theme.fontSize + root.logoMorphProgress * Theme.fontSize * 0.20)

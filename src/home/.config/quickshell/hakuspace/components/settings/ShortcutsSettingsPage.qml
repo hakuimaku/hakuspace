@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell.Io
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../../services/WM"
 import "../ui" as UI
@@ -87,7 +88,7 @@ Item {
                 clearable: true
                 clearOnEscape: true
                 placeholderText: "Search shortcuts"
-                leadingIcon: "󰌌"
+                leadingIcon: UiCatalog.icons.keyboard
                 shortcutTarget: root.shortcutTarget
                 onTextChanged: scroll.contentY = 0
             }

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 
 Item {
@@ -111,7 +112,7 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: "󰅁"
+                text: UiCatalog.icons.caretLeft
                 font.family: Theme.iconFontFamily
                 font.pixelSize: 19
                 color: Theme.fg
@@ -183,7 +184,7 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: "󰑐"
+                text: UiCatalog.icons.refresh
                 font.family: Theme.iconFontFamily
                 font.pixelSize: 18
                 color: resetMouse.containsMouse ? Theme.accent : Theme.fgDim
@@ -224,7 +225,7 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                text: "󰅂"
+                text: UiCatalog.icons.caretRight
                 font.family: Theme.iconFontFamily
                 font.pixelSize: 19
                 color: Theme.fg

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../base"
 import "../motion" as Motion
@@ -73,7 +74,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.controlHeight
                 height: Theme.controlHeight
-                text: "×"
+                icon: UiCatalog.icons.close
                 idleColor: "transparent"
                 activeFocusOnTab: true
                 focused: activeFocus

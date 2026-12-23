@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Io
+import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
 import ".." as ActionMenu
 
@@ -10,7 +11,7 @@ ActionMenu.ActionMenuPage {
 
     title: "Niri Animation"
     subtitle: "Window transition shaders"
-    icon: "󰤕"
+    icon: UiCatalog.icons.animation
     geometryProfile: "option"
 
     signal pushSubmenu(string pageUrl, var props, var seedGeom, string profile)
@@ -74,7 +75,7 @@ ActionMenu.ActionMenuPage {
                         map[m] = {
                             id: m,
                             label: m === "WindowOpen" ? "Window Open Animation" : (m === "WindowClose" ? "Window Close Animation" : m),
-                            icon: m === "WindowOpen" ? "󰐕" : (m === "WindowClose" ? "󰅖" : "󰤕"),
+                            icon: m === "WindowOpen" ? UiCatalog.icons.add : (m === "WindowClose" ? UiCatalog.icons.close : UiCatalog.icons.animation),
                             activeOption: "",
                             options: []
                         };

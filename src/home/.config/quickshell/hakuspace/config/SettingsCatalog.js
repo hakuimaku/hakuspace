@@ -1,4 +1,5 @@
 .pragma library
+.import "UiCatalog.js" as UiCatalog
 
 // Presentation metadata leaves persistence and validation with the existing stores.
 var categories = ["Wi-Fi", "Bluetooth", "Sound", "Display", "Power & Session", "Look", "Ecosystem", "Wallpaper", "Shell", "WM", "Capture", "Shortcuts", "Agent", "Advanced", "About"]
@@ -193,15 +194,15 @@ function equal(item, left, right, home) {
 var hikaiExcludedConfigFiles = ["config/hypridle.conf", "config/hyprlock.conf", "config/rounded-screen.conf"]
 var hikaiExcludedConfigPrefixes = ["config/waybar/", "config/rofi/"]
 var configMetaById = {
-    "wm/hyprland-custom.lua": {title: "Hyprland", icon: ""},
-    "wm/niri-custom.kdl": {title: "Niri", icon: ""},
-    "wm/mango-custom.conf": {title: "MangoWM", icon: ""},
-    "config/cava-layer": {title: "Cava Underbar", icon: "󰝚"},
-    "config/desktop-icons.conf": {title: "Desktop Icons", icon: ""},
-    "config/hakumenu-general.json": {title: "HakuMenu General", icon: ""},
-    "config/kitty.conf": {title: "Kitty", icon: ""},
-    "config/shell.fish": {title: "Fish Shell", icon: "󰆍"},
-    "config/taskbar-pin-apps": {title: "Pinned Apps", icon: "󰐃"}
+    "wm/hyprland-custom.lua": {title: "Hyprland", icon: UiCatalog.icons.window},
+    "wm/niri-custom.kdl": {title: "Niri", icon: UiCatalog.icons.window},
+    "wm/mango-custom.conf": {title: "MangoWM", icon: UiCatalog.icons.window},
+    "config/cava-layer": {title: "Cava Underbar", icon: UiCatalog.icons.music},
+    "config/desktop-icons.conf": {title: "Desktop Icons", icon: UiCatalog.icons.display},
+    "config/hakumenu-general.json": {title: "HakuMenu General", icon: UiCatalog.icons.general},
+    "config/kitty.conf": {title: "Kitty", icon: UiCatalog.icons.terminal},
+    "config/shell.fish": {title: "Fish Shell", icon: UiCatalog.icons.terminal},
+    "config/taskbar-pin-apps": {title: "Pinned Apps", icon: UiCatalog.icons.pin}
 }
 
 function isHikaiConfigFile(file) {
@@ -228,7 +229,7 @@ function configFileOption(file) {
         value: id,
         label: meta ? meta.title : configFileTitle(id),
         subtitle: id,
-        icon: meta ? meta.icon : (isWm ? "" : "󰏫"),
+        icon: meta ? meta.icon : (isWm ? UiCatalog.icons.window : UiCatalog.icons.edit),
         group: isWm ? "WM" : "Config"
     }
 }
@@ -289,16 +290,16 @@ function groups(category) {
 
 // Map each status bar module to its preview zone and supported shell layouts.
 var statusBarModules = [
-    {key: "", label: "Logo / Navigation", icon: "󰮯", weight: 1, zone: "leading", layouts: ["topbar", "leftbar", "taskbar"]},
+    {key: "", label: "Logo / Navigation", icon: UiCatalog.icons.logo, weight: 1, zone: "leading", layouts: ["topbar", "leftbar", "taskbar"]},
     {key: "workspaces", icon: "● ● ▰", weight: 2, zone: "leading", layouts: ["topbar", "leftbar", "taskbar"]},
-    {key: "windowTitle", icon: " …", weight: 2, zone: "leading", layouts: ["topbar", "leftbar", "taskbar"]},
+    {key: "windowTitle", icon: (UiCatalog.icons.window + " …"), weight: 2, zone: "leading", layouts: ["topbar", "leftbar", "taskbar"]},
     {key: "cava", icon: "▁▃▆▂", weight: 2, zone: "center", layouts: ["topbar"]},
-    {key: "center", icon: " …", weight: 2, zone: "center", layouts: ["topbar"]},
-    {key: "tray", icon: "󰤨  󰂯", weight: 2, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
-    {key: "quickControls", icon: "     󰁹", weight: 3, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
-    {key: "drawerOptions", icon: "", weight: 1, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
+    {key: "center", icon: (UiCatalog.icons.play + " …"), weight: 2, zone: "center", layouts: ["topbar"]},
+    {key: "tray", icon: (UiCatalog.icons.wifi + "  " + UiCatalog.icons.bluetooth), weight: 2, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
+    {key: "quickControls", icon: (UiCatalog.icons.brightness + "  " + UiCatalog.icons.volumeHigh + "   " + UiCatalog.icons.batteryFull), weight: 3, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
+    {key: "drawerOptions", icon: UiCatalog.icons.caretLeft, weight: 1, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
     {key: "clock", icon: "07:10", weight: 2, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]},
-    {key: "notifications", icon: "", weight: 1, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]}
+    {key: "notifications", icon: UiCatalog.icons.bell, weight: 1, zone: "trailing", layouts: ["topbar", "leftbar", "taskbar"]}
 ]
 
 function barPreviewZones(layout) {

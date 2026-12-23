@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import ".."
 
@@ -17,7 +18,7 @@ TopModule {
         + "\nmm" + (ShellSettingsStore.clockSeconds ? "\nss" : "")
     
     text: ""
-    icon: compact && !vertical ? "" : ""
+    icon: compact && !vertical ? UiCatalog.icons.clock : ""
     
     implicitHeight: vertical ? Math.max(ScreenGeometry.leftModuleTouchSize, verticalClock.implicitHeight + ScreenGeometry.leftModuleInset * 2) : Theme.fontSize * 1.8
     implicitWidth: vertical ? ScreenGeometry.leftTouchSize : compact ? implicitHeight : Math.max(implicitHeight, contentRow.implicitWidth + Theme.pad * 2 + (hovered ? 20 : 0))

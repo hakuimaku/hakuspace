@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -94,7 +95,8 @@ Item {
                                 SettingsActionButton {
                                     width: Math.max(100, parent.width - 160 - parent.spacing * 2)
                                     height: 36
-                                    text: (sinkRow.modelData.isDefault ? "󰄬 " : "") + sinkRow.modelData.description
+                                    icon: sinkRow.modelData.isDefault ? UiCatalog.icons.check : ""
+                                    text: sinkRow.modelData.description
                                     fontSize: Math.max(10, Theme.fontSize - 1)
                                     idleColor: Theme.surfaceSubtle(1.2)
                                     selectedColor: Theme.accent
@@ -158,7 +160,8 @@ Item {
                                 SettingsActionButton {
                                     width: Math.max(100, parent.width - 160 - parent.spacing * 2)
                                     height: 36
-                                    text: (sourceRow.modelData.isDefault ? "󰄬 " : "") + sourceRow.modelData.description
+                                    icon: sourceRow.modelData.isDefault ? UiCatalog.icons.check : ""
+                                    text: sourceRow.modelData.description
                                     fontSize: Math.max(10, Theme.fontSize - 1)
                                     idleColor: Theme.surfaceSubtle(1.2)
                                     selectedColor: Theme.accent
@@ -273,7 +276,8 @@ Item {
                             SettingsActionButton {
                                 width: Math.min(parent.width, implicitWidth)
                                 height: Theme.controlHeight
-                                text: "󰕾 " + (streamRow.modelData.sinkName || "Output")
+                                icon: UiCatalog.icons.volumeHigh
+                                text: streamRow.modelData.sinkName || "Output"
                                 tooltip: "Switch output"
                                 enabled: DeviceHubService.sinks.length > 1 && !DeviceHubService.actionBusy
                                 onClicked: root.nextOutput(streamRow.modelData)
@@ -298,7 +302,8 @@ Item {
                 SettingsActionButton {
                     width: 190
                     height: 38
-                    text: " Open Pavucontrol"
+                    icon: UiCatalog.icons.volumeHigh
+                    text: "Open Pavucontrol"
                     fontSize: Math.max(10, Theme.fontSize - 1)
                     activeFocusOnTab: true
                     focused: activeFocus

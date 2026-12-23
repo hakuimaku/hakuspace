@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Services.UPower
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 
 SettingsCategoryPage {
@@ -37,11 +38,11 @@ SettingsCategoryPage {
                 title: "Battery"
                 Text {
                     width: parent.width
-                    text: (root.batteryState === 1 ? "󰂄  " : "󰁹  ")
+                    text: (root.batteryState === 1 ? (UiCatalog.icons.batteryCharging + "  ") : (UiCatalog.icons.batteryFull + "  "))
                         + (root.battery && isFinite(root.battery.percentage) ? Math.round(root.battery.percentage * 100) + "%" : "—")
                         + " · " + ({1: "Charging", 2: "Discharging", 4: "Full"}[root.batteryState] || "Pending")
                     color: Theme.fg
-                    font.family: Theme.fontFamily
+                    font.family: Theme.iconFontFamily
                     font.pixelSize: Theme.fontLg
                     font.weight: Font.Medium
                     wrapMode: Text.Wrap

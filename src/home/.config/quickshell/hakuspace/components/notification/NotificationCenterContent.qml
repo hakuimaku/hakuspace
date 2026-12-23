@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -80,7 +81,7 @@ Item {
             expandedVisual: true
             hoverXScaleDelta: 0.30
             pressXScaleDelta: 0.10
-            text: "×"
+            icon: UiCatalog.icons.close
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
             Accessible.name: "Close Notification Center"

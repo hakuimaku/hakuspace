@@ -744,9 +744,9 @@ FocusScope {
 
                         Text {
                             anchors.centerIn: parent
-                            text: "‹"
+                            text: Catalog.icons.caretLeft
                             color: Theme.fg
-                            font.family: Theme.fontFamily
+                            font.family: Theme.iconFontFamily
                             font.pixelSize: Math.round(Theme.fontSize * 1.4)
                             font.bold: true
                             Accessible.ignored: true
@@ -953,9 +953,9 @@ FocusScope {
 
                         Text {
                             anchors.centerIn: parent
-                            text: "›"
+                            text: Catalog.icons.caretRight
                             color: Theme.fg
-                            font.family: Theme.fontFamily
+                            font.family: Theme.iconFontFamily
                             font.pixelSize: Math.round(Theme.fontSize * 1.4)
                             font.bold: true
                             Accessible.ignored: true
@@ -1209,9 +1209,9 @@ FocusScope {
 
                                     Text {
                                         anchors.centerIn: parent
-                                        text: root.showAutoProcesses ? Catalog.taskManagerIcons.pin : "×"
+                                        text: root.showAutoProcesses ? Catalog.taskManagerIcons.pin : Catalog.icons.close
                                         color: unpinMouse.containsMouse ? (root.showAutoProcesses ? Theme.accent : Theme.danger) : Theme.fgMuted
-                                        font.family: root.showAutoProcesses ? Theme.iconFontFamily : Theme.fontFamily
+                                        font.family: Theme.iconFontFamily
                                         font.pixelSize: Theme.iconSm
                                         font.bold: true
                                         Accessible.ignored: true

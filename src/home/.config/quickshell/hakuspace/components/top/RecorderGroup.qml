@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import ".."
 
@@ -11,7 +12,7 @@ TopModule {
     property bool isRecording: Recorder.isRecording
     property string recordTime: Recorder.recordTime
     
-    icon: isRecording ? "" : ""
+    icon: isRecording ? UiCatalog.icons.recordStop : UiCatalog.icons.video
     text: (!compact && isRecording && recordTime !== "") ? " " + recordTime + " " : ""
     tooltip: isRecording ? "Recording Time: " + recordTime : "Screen Recorder"
     

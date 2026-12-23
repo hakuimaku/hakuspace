@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -72,7 +73,7 @@ Item {
         width: 36
         height: 36
         variant: "pill"
-        icon: "󰐃"
+        icon: UiCatalog.icons.pin
         iconSize: Theme.iconSm
         selected: root.pinned
         selectedOverridesHover: true

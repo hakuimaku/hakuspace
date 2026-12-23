@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -108,9 +109,9 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰏌"
+                        text: UiCatalog.icons.open
                         color: newWinBtn.foreground
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize
                     }
 
@@ -153,9 +154,9 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰖰"
+                        text: UiCatalog.icons.windowMinimize
                         color: minAllBtn.foreground
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize
                     }
 
@@ -197,9 +198,9 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰖯"
+                        text: UiCatalog.icons.windowRestore
                         color: resAllBtn.foreground
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize
                     }
 
@@ -250,9 +251,9 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰅖"
+                        text: UiCatalog.icons.close
                         color: endTaskBtn.foreground
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize
                     }
 
@@ -300,9 +301,9 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.app && root.app.pinned ? "󰤉" : "󰐃"
+                        text: root.app && root.app.pinned ? UiCatalog.icons.unpin : UiCatalog.icons.pin
                         color: pinBtn.foreground
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize
                     }
 
@@ -364,9 +365,9 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "󰒓"
+                        text: UiCatalog.icons.settings
                         color: settingsBtn.foreground
-                        font.family: Theme.fontFamily
+                        font.family: Theme.iconFontFamily
                         font.pixelSize: Theme.fontSize
                     }
 

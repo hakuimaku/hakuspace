@@ -1,4 +1,5 @@
 import QtQuick
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import ".."
 
@@ -12,7 +13,7 @@ TopModule {
     compactVisual: compact
 
     // Render custom centered row on horizontal bars so icon/label padding matches Logo and Workspaces.
-    icon: compact ? "" : ""
+    icon: compact ? UiCatalog.icons.bug : ""
     text: ""
     implicitWidth: verticalPresentation
         ? ScreenGeometry.leftModuleTouchSize
@@ -43,7 +44,7 @@ TopModule {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: ""
+            text: UiCatalog.icons.bug
             font.family: Theme.iconFontFamily
             font.pixelSize: Theme.fontSize
             font.weight: Font.Bold

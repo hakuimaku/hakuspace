@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../base" as Base
 import "../settings" as Settings
@@ -89,7 +90,7 @@ Item {
             WallpaperToolbarButton {
                 objectName: "wallpaper-section-close"
                 width: 32; height: 32
-                icon: "\uf00d"; description: "Close wallpaper settings section"
+                icon: UiCatalog.icons.close; description: "Close wallpaper settings section"
                 useSettingsTooltip: true
                 onClicked: root.closeRequested()
             }

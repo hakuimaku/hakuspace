@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -87,8 +88,8 @@ Rectangle {
 
             Text {
                 anchors.centerIn: parent
-                text: ""
-                font.family: Theme.fontFamily
+                text: UiCatalog.icons.music
+                font.family: Theme.iconFontFamily
                 font.pixelSize: Math.round(artBox.width * 0.38)
                 color: Theme.fgDim
             }
@@ -354,7 +355,7 @@ Rectangle {
                 radius: 18
                 anchors.verticalCenter: parent.verticalCenter
                 variant: "ghost"
-                icon: "󰒮"
+                icon: UiCatalog.icons.previous
                 iconSize: Theme.iconMd
                 enabled: Media.available && Media.canGoPrevious
                 disabledOpacity: 0.35
@@ -375,7 +376,7 @@ Rectangle {
                 height: 44
                 anchors.verticalCenter: parent.verticalCenter
                 variant: "pill"
-                icon: Media.playing ? "󰏤" : "󰐊"
+                icon: Media.playing ? UiCatalog.icons.pause : UiCatalog.icons.play
                 iconSize: Theme.iconLg
                 idleColor: Theme.surfaceSubtle(1.25)
                 hoverColor: idleColor
@@ -399,7 +400,7 @@ Rectangle {
                 radius: 18
                 anchors.verticalCenter: parent.verticalCenter
                 variant: "ghost"
-                icon: "󰒭"
+                icon: UiCatalog.icons.next
                 iconSize: Theme.iconMd
                 enabled: Media.available && Media.canGoNext
                 disabledOpacity: 0.35

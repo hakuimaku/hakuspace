@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -27,13 +28,13 @@ Item {
 
     function deviceIcon(iconName) {
         var name = String(iconName || "").toLowerCase()
-        if (name.indexOf("audio") >= 0 || name.indexOf("head") >= 0) return "󰋋"
-        if (name.indexOf("mouse") >= 0) return "󰍽"
-        if (name.indexOf("keyboard") >= 0) return "󰌌"
-        if (name.indexOf("phone") >= 0) return "󰏲"
-        if (name.indexOf("computer") >= 0) return "󰌢"
-        if (name.indexOf("gaming") >= 0 || name.indexOf("joypad") >= 0) return "󰊴"
-        return "󰂯"
+        if (name.indexOf("audio") >= 0 || name.indexOf("head") >= 0) return UiCatalog.icons.headphones
+        if (name.indexOf("mouse") >= 0) return UiCatalog.icons.mouse
+        if (name.indexOf("keyboard") >= 0) return UiCatalog.icons.keyboard
+        if (name.indexOf("phone") >= 0) return UiCatalog.icons.phone
+        if (name.indexOf("computer") >= 0) return UiCatalog.icons.laptop
+        if (name.indexOf("gaming") >= 0 || name.indexOf("joypad") >= 0) return UiCatalog.icons.gamepad
+        return UiCatalog.icons.bluetooth
     }
 
     Column {
@@ -107,7 +108,8 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 110
                             height: 36
-                            text: BluetoothService.discovering ? "Stop scan" : "\uf01e Scan"
+                            icon: UiCatalog.icons.refresh
+                            text: BluetoothService.discovering ? "Stop scan" : "Scan"
                             fontSize: Math.max(10, Theme.fontSize - 1)
                             enabled: BluetoothService.available && BluetoothService.powered && !BluetoothService.busy
                             activeFocusOnTab: true
@@ -201,7 +203,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.deviceIcon(devRow.modelData.icon)
                                     color: devRow.modelData.connected ? Theme.accent : Theme.fg
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.iconFontFamily
                                     font.pixelSize: Theme.fontSize + 7
                                 }
                                 Column {
@@ -316,7 +318,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.deviceIcon(nearbyRow.modelData.icon)
                                     color: Theme.fgDim
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.iconFontFamily
                                     font.pixelSize: Theme.fontSize + 7
                                 }
                                 Column {
@@ -362,7 +364,8 @@ Item {
                 SettingsActionButton {
                     width: 220
                     height: 38
-                    text: "󰂯 Open Blueman Manager"
+                    icon: UiCatalog.icons.bluetooth
+                    text: "Open Blueman Manager"
                     fontSize: Math.max(10, Theme.fontSize - 1)
                     activeFocusOnTab: true
                     focused: activeFocus

@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import "UiCatalog.js" as UiCatalog
 
 QtObject {
     // Fallback accentSeed before generated theme overrides.
@@ -48,7 +49,7 @@ QtObject {
     readonly property real floatingTooltipBorderLightOpacity: 0.12
 
     // Shared dropdown indicator policy tokens.
-    readonly property string dropdownArrowIcon: "\uf47e"
+    readonly property string dropdownArrowIcon: UiCatalog.icons.dropdown
     readonly property int dropdownArrowSizeDelta: 4
 
     // Fallback gap before generated theme overrides.

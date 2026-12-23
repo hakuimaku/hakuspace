@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../../services/WallpaperStackModel.js" as StackModel
 import "../motion" as Motion
@@ -378,10 +379,10 @@ PanelWindow {
                             spacing: Theme.spaceSm
                             Repeater {
                                 model: [
-                                    {label: "Rotate left", icon: "󰑥", operation: "ccw"},
-                                    {label: "Rotate right", icon: "󰑧", operation: "cw"},
-                                    {label: "Flip H", icon: "󱃧", operation: "horizontal"},
-                                    {label: "Flip V", icon: "󱃨", operation: "vertical"}
+                                    {label: "Rotate left", icon: UiCatalog.icons.rotateLeft, operation: "ccw"},
+                                    {label: "Rotate right", icon: UiCatalog.icons.rotateRight, operation: "cw"},
+                                    {label: "Flip H", icon: UiCatalog.icons.flipHorizontal, operation: "horizontal"},
+                                    {label: "Flip V", icon: UiCatalog.icons.flipVertical, operation: "vertical"}
                                 ]
                                 UI.Button {
                                     required property var modelData
@@ -522,9 +523,9 @@ PanelWindow {
                         Text {
                             id: resolutionInfo
                             text: ImageEditor.ready
-                                ? (ImageEditor.orientedWidth + " × " + ImageEditor.orientedHeight + "  →  "
-                                    + ImageEditor.outputSize.width + " × " + ImageEditor.outputSize.height
-                                    + (root.belowScreenResolution ? "  ·  Below " + root.screenPixelWidth + "×" + root.screenPixelHeight : ""))
+                                ? (ImageEditor.orientedWidth + (" " + UiCatalog.icons.close + " ") + ImageEditor.orientedHeight + "  →  "
+                                    + ImageEditor.outputSize.width + (" " + UiCatalog.icons.close + " ") + ImageEditor.outputSize.height
+                                    + (root.belowScreenResolution ? "  ·  Below " + root.screenPixelWidth + UiCatalog.icons.close + root.screenPixelHeight : ""))
                                 : "Loading image…"
                             textFormat: Text.PlainText
                             color: root.belowScreenResolution ? Theme.warning : Theme.fgMuted

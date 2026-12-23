@@ -1,4 +1,5 @@
 .pragma library
+.import "../../config/UiCatalog.js" as UiCatalog
 
 // Keep Unicode code points intact when abbreviating the shared title label.
 function shorten(value, limit) {
@@ -12,11 +13,11 @@ function title(value, appClass) { return value || appClass || "...hakushell..." 
 // Both orientations share the existing application glyph mapping.
 function icon(appClass) {
     var name = (appClass || "").toLowerCase()
-    if (name.includes("kitty") || name.includes("terminal")) return ""
-    if (["firefox", "browser", "chrome", "zen"].some(value => name.includes(value))) return ""
-    if (name.includes("code")) return "󰨞"
-    if (name.includes("discord")) return ""
-    if (name.includes("spotify")) return ""
-    if (name.includes("thunar") || name.includes("file")) return ""
-    return ""
+    if (name.includes("kitty") || name.includes("terminal")) return UiCatalog.icons.terminal
+    if (["firefox", "browser", "chrome", "zen"].some(value => name.includes(value))) return UiCatalog.icons.browser
+    if (name.includes("code")) return UiCatalog.icons.code
+    if (name.includes("discord")) return UiCatalog.icons.discord
+    if (name.includes("spotify")) return UiCatalog.icons.spotify
+    if (name.includes("thunar") || name.includes("file")) return UiCatalog.icons.folder
+    return UiCatalog.icons.cube
 }

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
+import "../../config/UiCatalog.js" as UiCatalog
 import "../"
 import "../base"
 import "../../services"
@@ -90,9 +91,7 @@ Row {
 
                 Text {
                     id: iconTextBL
-                    property var icons: ["", "", "", "", "", "", "", "", ""]
-                    property int idx: Math.max(0, Math.min(8, Math.floor((root.backlight / 100) * 9)))
-                    text: icons[idx]
+                    text: UiCatalog.icons.brightness
                     font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.iconSm; font.weight: Font.Bold
                     color: Theme.onAccentColor
                     anchors.centerIn: parent
@@ -122,9 +121,9 @@ Row {
 
                 Text {
                     id: iconTextVol
-                    property var icons: ["", "", ""]
+                    property var icons: [UiCatalog.icons.volumeLow, UiCatalog.icons.volumeMedium, UiCatalog.icons.volumeHigh]
                     property int idx: root.volume > 60 ? 2 : (root.volume > 30 ? 1 : 0)
-                    text: root.muted ? "󰝟" : icons[idx]
+                    text: root.muted ? UiCatalog.icons.volumeOff : icons[idx]
                     font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.iconSm; font.weight: Font.Bold
                     color: Theme.onAccentColor
                     anchors.centerIn: parent
@@ -166,8 +165,8 @@ Row {
 
                 Text {
                     id: iconTextBat
-                    property var defIcons: ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
-                    property var chgIcons: ["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"]
+                    property var defIcons: [UiCatalog.icons.batteryEmpty, UiCatalog.icons.battery10, UiCatalog.icons.battery20, UiCatalog.icons.battery30, UiCatalog.icons.battery40, UiCatalog.icons.battery50, UiCatalog.icons.battery60, UiCatalog.icons.battery70, UiCatalog.icons.battery80, UiCatalog.icons.battery90, UiCatalog.icons.batteryFull]
+                    property var chgIcons: [UiCatalog.icons.batteryChargingEmpty, UiCatalog.icons.batteryCharging10, UiCatalog.icons.batteryCharging20, UiCatalog.icons.batteryCharging30, UiCatalog.icons.batteryCharging40, UiCatalog.icons.batteryCharging50, UiCatalog.icons.batteryCharging60, UiCatalog.icons.batteryCharging70, UiCatalog.icons.batteryCharging80, UiCatalog.icons.batteryCharging90, UiCatalog.icons.batteryCharging]
                     property int idx: Math.max(0, Math.min(10, Math.round(batItem.capacity / 10)))
                     text: batItem.isCharging ? chgIcons[idx] : defIcons[idx]
                     font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.iconSm; font.weight: Font.Bold

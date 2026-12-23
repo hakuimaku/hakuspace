@@ -24,7 +24,7 @@ Item {
     readonly property var scaleOptions: {
         var values = [1, 1.25, 1.5, 1.75, 2]
         if (selectedMonitor && !values.includes(Number(selectedMonitor.scale))) values.push(Number(selectedMonitor.scale))
-        return values.sort((a, b) => a - b).map(v => ({value: v, label: v.toFixed(2).replace(/0$/, "") + "×"}))
+        return values.sort((a, b) => a - b).map(v => ({value: v, label: v.toFixed(2).replace(/0$/, "") + UiCatalog.icons.close}))
     }
     function resetDraft() {
         draftMode = liveMode || (selectedMonitor && selectedMonitor.modes[0]) || ""

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -142,7 +143,7 @@ Rectangle {
                     width: 36
                     height: 36
                     variant: "pill"
-                    icon: FocusTimer.running ? "󰏤" : "󰐊"
+                    icon: FocusTimer.running ? UiCatalog.icons.pause : UiCatalog.icons.play
                     iconSize: Theme.iconMd
                     selected: FocusTimer.running
                     selectedOverridesHover: true
@@ -167,7 +168,7 @@ Rectangle {
                     width: 32
                     height: 32
                     variant: "pill"
-                    icon: "󰑐"
+                    icon: UiCatalog.icons.refresh
                     iconSize: Theme.iconSm
                     idleColor: Theme.surfaceSubtle(1.25)
                     hoverColor: idleColor
@@ -194,10 +195,10 @@ Rectangle {
 
                 Repeater {
                     model: [
-                        { delta: -5, icon: "󰄽", tip: "Decrease 5 min" },
-                        { delta: -1, icon: "󰅁", tip: "Decrease 1 min" },
-                        { delta: 1,  icon: "󰅂", tip: "Increase 1 min" },
-                        { delta: 5,  icon: "󰄾", tip: "Increase 5 min" }
+                        { delta: -5, icon: UiCatalog.icons.previousFast, tip: "Decrease 5 min" },
+                        { delta: -1, icon: UiCatalog.icons.caretLeft, tip: "Decrease 1 min" },
+                        { delta: 1,  icon: UiCatalog.icons.caretRight, tip: "Increase 1 min" },
+                        { delta: 5,  icon: UiCatalog.icons.nextFast, tip: "Increase 5 min" }
                     ]
 
                     delegate: Rectangle {

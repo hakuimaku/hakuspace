@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import Quickshell.Wayland
+import "../config/UiCatalog.js" as UiCatalog
 import "../services"
 import "sidebar" as Sidebar
 import "flare" as Flare
@@ -245,11 +246,12 @@ PanelWindow {
             }
 
             Sidebar.SidebarMorphButton {
+                fontFamily: Theme.iconFontFamily
                 anchors { top: parent.top; right: parent.right; margins: 16 }
                 width: Theme.controlHeight
                 height: Theme.controlHeight
                 radius: Theme.controlHeight / 2
-                text: "×"
+                text: UiCatalog.icons.close
                 fontSize: 16
                 activeFocusOnTab: true
                 focused: activeFocus

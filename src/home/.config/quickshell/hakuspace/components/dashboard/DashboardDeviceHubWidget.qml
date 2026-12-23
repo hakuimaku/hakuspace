@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 import "../ui" as UI
@@ -360,7 +361,7 @@ Item {
             width: 32
             height: 32
             variant: "pill"
-            icon: "󰑐"
+            icon: UiCatalog.icons.refresh
             iconSize: Theme.iconSm
             idleColor: Theme.surfaceSubtle(1.25)
             hoverColor: idleColor
@@ -589,7 +590,7 @@ Item {
 
                             Text {
                                 anchors.centerIn: parent
-                                text: streamCard.isMuted ? "󰝟" : "󰕾"
+                                text: streamCard.isMuted ? UiCatalog.icons.volumeOff : UiCatalog.icons.volumeHigh
                                 font.family: Theme.iconFontFamily
                                 font.pixelSize: 19
                                 color: streamCard.isMuted ? Theme.danger : Theme.fg
@@ -915,7 +916,7 @@ Item {
                             Text {
                                 visible: deviceCard.isDefault
                                 anchors.centerIn: parent
-                                text: "󰄬"
+                                text: UiCatalog.icons.check
                                 font.family: Theme.iconFontFamily
                                 font.pixelSize: 14
                                 color: Theme.onAccentColor
@@ -990,8 +991,8 @@ Item {
                             Text {
                                 anchors.centerIn: parent
                                 text: root.audioTab === "output"
-                                    ? (deviceCard.isMuted ? "󰝟" : "󰕾")
-                                    : (deviceCard.isMuted ? "󰍭" : "󰍬")
+                                    ? (deviceCard.isMuted ? UiCatalog.icons.volumeOff : UiCatalog.icons.volumeHigh)
+                                    : (deviceCard.isMuted ? UiCatalog.icons.microphoneOff : UiCatalog.icons.microphone)
                                 font.family: Theme.iconFontFamily
                                 font.pixelSize: 19
                                 color: deviceCard.isMuted ? Theme.danger : Theme.fg

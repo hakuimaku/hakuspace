@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Io
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
 
@@ -187,9 +188,9 @@ FocusScope {
                 anchors.margins: 8
                 spacing: 8
                 Text {
-                    text: modelData.isImage ? "󰋩" : "󰉿"
+                    text: modelData.isImage ? UiCatalog.icons.wallpaper : UiCatalog.icons.textFile
                     color: parent.parent.foreground
-                    font.family: Theme.fontFamily
+                    font.family: Theme.iconFontFamily
                     font.pixelSize: Theme.fontSize + 2
                 }
                 Text {
@@ -207,11 +208,12 @@ FocusScope {
     }
 
     SidebarMorphButton {
+        fontFamily: Theme.iconFontFamily
         id: fullMenuButton
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 36
         radius: Theme.radius
-        text: "󰅌  View all clipboard"
+        text: (UiCatalog.icons.clipboard + "  View all clipboard")
         fontSize: Math.max(10, Theme.fontSize - 1)
         selected: root.fullMenuSelected
         focused: root.fullMenuSelected && root.activeFocus

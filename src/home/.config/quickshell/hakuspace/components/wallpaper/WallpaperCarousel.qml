@@ -1,4 +1,5 @@
 import QtQuick
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
@@ -536,7 +537,7 @@ PathView {
                 objectName: "wallpaper-topbar-edit"
                 anchors.fill: parent
                 radius: width / 2
-                icon: "\uf044"
+                icon: UiCatalog.icons.edit
                 iconSize: 22
                 horizontalPadding: 0
                 description: "Edit wallpaper (E)"
@@ -665,7 +666,7 @@ PathView {
                 objectName: "wallpaper-leftbar-edit"
                 anchors.fill: parent
                 radius: width / 2
-                icon: "\uf044"
+                icon: UiCatalog.icons.edit
                 iconSize: 21
                 horizontalPadding: 0
                 description: "Edit wallpaper (E)"
@@ -741,7 +742,7 @@ PathView {
                 objectName: "wallpaper-card-edit"
                 anchors.fill: parent
                 radius: width / 2
-                icon: "\uf044"
+                icon: UiCatalog.icons.edit
                 iconSize: 26
                 horizontalPadding: 0
                 description: "Edit wallpaper (E)"

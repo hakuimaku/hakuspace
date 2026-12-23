@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 
 Rectangle {
@@ -54,10 +55,10 @@ Rectangle {
         : (tone === "danger" ? Theme.danger : Theme.fg)
 
     readonly property string resolvedIcon: icon.length > 0 ? icon
-        : tone === "danger" ? ""
-        : tone === "warning" ? ""
-        : tone === "success" ? "󰄬"
-        : ""
+        : tone === "danger" ? UiCatalog.icons.warning
+        : tone === "warning" ? UiCatalog.icons.warning
+        : tone === "success" ? UiCatalog.icons.check
+        : UiCatalog.icons.info
 
     radius: Theme.radiusMd
     color: emphasized ? emphasizedFill : softBg
@@ -156,7 +157,7 @@ Rectangle {
             Layout.preferredHeight: 22
             size: "sm"
             variant: "ghost"
-            text: "×"
+            icon: UiCatalog.icons.close
             reducedMotion: root.reducedMotion
             foregroundColor: root.foregroundColor
             Accessible.name: "Dismiss"
@@ -223,7 +224,7 @@ Rectangle {
                 Layout.preferredHeight: Theme.compactControlHeight
                 size: "sm"
                 variant: "ghost"
-                text: "×"
+                icon: UiCatalog.icons.close
                 reducedMotion: root.reducedMotion
                 foregroundColor: root.foregroundColor
                 Accessible.name: "Dismiss"

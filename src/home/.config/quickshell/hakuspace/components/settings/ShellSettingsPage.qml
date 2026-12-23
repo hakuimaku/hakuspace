@@ -1,4 +1,5 @@
 import QtQuick
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../../config/SettingsCatalog.js" as Catalog
 
@@ -18,7 +19,7 @@ SettingsCategoryPage {
             implicitHeight: Theme.controlHeight
             SettingsActionButton {
                 text: "Shell Backend"
-                icon: "󰆧"
+                icon: UiCatalog.icons.backend
                 width: implicitWidth
                 height: Theme.controlHeight
                 activeFocusOnTab: true

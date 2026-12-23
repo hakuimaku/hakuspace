@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell.Widgets
+import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 
 Item {
@@ -138,9 +139,10 @@ Item {
         radius: root.cornerRadius
         color: Theme.hoverMuted
         Text {
+            font.family: Theme.iconFontFamily
             anchors.centerIn: parent
             visible: preview.status !== Image.Ready && !root.rolling
-            text: root.currentLayer.kind === "video" ? "▶" : "◇"
+            text: root.currentLayer.kind === "video" ? UiCatalog.icons.play : UiCatalog.icons.wallpaper
             color: Theme.fgMuted; font.pixelSize: 32
         }
         Image {
@@ -195,9 +197,10 @@ Item {
             visible: opacity > 0
         }
         Text {
+            font.family: Theme.iconFontFamily
             x: 12; y: 8
             visible: root.activeWallpaper
-            text: "✓"; color: Theme.accent; font.pixelSize: 20
+            text: UiCatalog.icons.check; color: Theme.accent; font.pixelSize: 20
         }
     }
     Rectangle {
