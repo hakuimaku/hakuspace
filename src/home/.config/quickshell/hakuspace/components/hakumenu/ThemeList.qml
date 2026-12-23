@@ -32,7 +32,8 @@ Item {
     readonly property real swatchDiameter: compactHeight ? 24 : (compactWidth ? 28 : 34)
     readonly property real quickBtnSize: compactHeight ? 30 : 36
     readonly property bool showAccent: matches("Accent Color Eyedropper Wallpaper Font Theme")
-    readonly property bool showAppearance: matches("Appearance Dark Light Layout Shell Backend Hikai Classic Topbar Leftbar Taskbar")
+    readonly property bool showAppearance: matches("Appearance Dark Light Layout Shell Topbar Leftbar Taskbar")
+    readonly property bool showBackend: matches("Shell Backend Hikai Classic")
     readonly property bool showSurface: matches("Surface Dockbar Desktop Icons Desktop Widgets Clock Calendar Note Random Wallpaper")
     readonly property bool showCava: matches("Cava Underbar Position Top Bottom Left Right Auto Dynamic Color Surface Accent")
     property string actionError: ""
@@ -249,7 +250,7 @@ Item {
                         id: accentContents
                         anchors.fill: parent
                         anchors.margins: root.cardPad
-                        spacing: Theme.spaceXs
+                        spacing: Theme.spaceSm
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Theme.spaceXs
@@ -345,7 +346,7 @@ Item {
                         id: appearanceContents
                         anchors.fill: parent
                         anchors.margins: root.cardPad
-                        spacing: Theme.spaceXs
+                        spacing: Theme.spaceSm
                         BentoSegment {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -365,18 +366,6 @@ Item {
                             enabled: root.hikaiBackend && root.runtimeReady && ShellSettingsStore.ready
                             opacity: root.hikaiBackend && ShellSettingsStore.ready ? 1 : Theme.disabledOpacity
                             onChosen: value => SettingsCoordinator.set("layout", value)
-                        }
-                        BentoSegment {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.minimumHeight: root.controlHeight
-                            options: UiCatalog.actionMenuShellBackends.map(item => ({value: item.id, label: item.label, icon: item.icon}))
-                            value: AppState.shellBackend
-                            onChosen: value => {
-                                if (!value || value === AppState.shellBackend) return
-                                Quickshell.execDetached([Env.binDir + "/haku_backend.sh", "set", value])
-                                root.launched(true)
-                            }
                         }
                     }
                 }
@@ -404,8 +393,8 @@ Item {
                         anchors.fill: parent
                         anchors.margins: root.cardPad
                         columns: surfaceCard.stacked ? 1 : 2
-                        rowSpacing: Theme.spaceXs
-                        columnSpacing: Theme.spaceXs
+                        rowSpacing: Theme.spaceSm
+                        columnSpacing: Theme.spaceSm
                         BentoButton {
                             id: dockButton
                             Layout.fillWidth: true
@@ -467,7 +456,7 @@ Item {
                         id: cavaContents
                         anchors.fill: parent
                         anchors.margins: root.cardPad
-                        spacing: Theme.spaceXs
+                        spacing: Theme.spaceSm
                         RowLayout {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -505,6 +494,24 @@ Item {
                     }
                 }
             }
+            BentoCard {
+                Layout.fillWidth: true
+                Layout.minimumHeight: backendButton.implicitHeight + root.cardPad * 2
+                visible: root.showBackend
+                BentoButton {
+                    id: backendButton
+                    anchors.fill: parent
+                    anchors.margins: root.cardPad
+                    implicitHeight: root.controlHeight
+                    icon: UiCatalog.icons.backend
+                    text: "Shell Backend · " + (root.hikaiBackend ? "Hikai" : "Classic")
+                    onClicked: {
+                        var screenName = UiState.hakuMenuScreenName
+                        root.launched(true)
+                        UiState.openActionMenu(screenName, "backend")
+                    }
+                }
+            }
             UI.Banner {
                 Layout.fillWidth: true
                 visible: message.length > 0
@@ -514,7 +521,7 @@ Item {
             }
             BentoCaption {
                 Layout.alignment: Qt.AlignHCenter
-                visible: !root.showAccent && !root.showAppearance && !root.showSurface && !root.showCava
+                visible: !root.showAccent && !root.showAppearance && !root.showSurface && !root.showCava && !root.showBackend
                 text: "No Theme actions"
             }
         }
