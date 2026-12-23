@@ -23,7 +23,8 @@ Item {
     readonly property var swatches: UiCatalog.accentPresetsForMode(Theme.isLight).filter(item => !item.isPicker && item.hex)
     readonly property string search: query.trim().replace(/^~/, "").trim().toLowerCase()
     readonly property bool runtimeReady: !SettingsCoordinator.busy && !SettingsCoordinator.runtimeError
-    readonly property real controlHeight: Theme.compactControlHeight
+    readonly property real controlHeight: Math.max(42, Theme.comfortableControlHeight)
+    readonly property real swatchSize: 36
     readonly property bool showAccent: matches("Accent Color Eyedropper Wallpaper Font Theme")
     readonly property bool showAppearance: matches("Appearance Dark Light Layout Shell Topbar Leftbar Taskbar")
     readonly property bool showSurface: matches("Surface Dockbar Desktop Icons Random Wallpaper")
@@ -126,14 +127,19 @@ Item {
     component BentoButton: UI.Button {
         id: button
         property bool themeControl: true
-        size: "sm"
-        fontSize: Theme.fontSize
+        size: "lg"
+        fontSize: Theme.fontSize + 1
+        iconSize: Theme.iconMd
+        horizontalPadding: Theme.spaceMd
         height: root.controlHeight
         Layout.preferredHeight: root.controlHeight
         hoverScaleDelta: Theme.controlHoverScaleDelta
         hoverColor: idleColor
         hoverScaleOnly: true
-        focused: activeFocus || root.currentControl === this
+        bordered: false
+        border.width: 0
+        expandedBorderWidth: 0
+        focused: false
         onHoveredChanged: if (hovered) root.select(this)
         onActiveFocusChanged: if (activeFocus) root.select(this)
     }
@@ -143,13 +149,13 @@ Item {
         property string value: ""
         signal chosen(string value)
         implicitHeight: root.controlHeight
-        implicitWidth: (labelMetrics.width + (options.some(item => item.icon) ? Theme.iconSm + Theme.spaceXs : 0)) * options.length
+        implicitWidth: (labelMetrics.width + (options.some(item => item.icon) ? Theme.iconMd + Theme.spaceSm : 0) + Theme.spaceSm * 2) * options.length
             + Theme.spaceXs * Math.max(0, options.length - 1)
         height: implicitHeight
         TextMetrics {
             id: labelMetrics
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSize
+            font.pixelSize: Theme.fontSize + 1
             font.weight: Font.Medium
             text: segment.options.reduce((longest, item) => item.label.length > longest.length ? item.label : longest, "")
         }
@@ -174,8 +180,8 @@ Item {
                 height: segment.height
                 text: modelData.label
                 icon: modelData.icon || ""
-                horizontalPadding: 0
-                iconSize: Theme.iconSm
+                horizontalPadding: Theme.spaceSm
+                iconSize: Theme.iconMd
                 selected: segment.value === modelData.value
                 idleColor: "transparent"
                 selectedColor: "transparent"
@@ -289,7 +295,7 @@ Item {
                                     readonly property bool activeSwatch: String(Theme.accentSeed || Theme.accent).toLowerCase() === modelData.hex.toLowerCase()
                                     Rectangle {
                                         anchors.centerIn: parent
-                                        width: root.controlHeight - 2
+                                        width: root.swatchSize
                                         height: width
                                         radius: width / 2
                                         color: swatchButton.modelData.hex
@@ -298,7 +304,7 @@ Item {
                                     }
                                     Rectangle {
                                         anchors.centerIn: parent
-                                        width: root.controlHeight + 2
+                                        width: root.swatchSize + 4
                                         height: width
                                         radius: width / 2
                                         color: "transparent"

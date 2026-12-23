@@ -13,13 +13,15 @@ UI.Button {
     fontSize: Theme.fontMd
     fontWeight: Font.Normal
     // Moderate corners and quiet tonal fills keep small actions distinct from pills.
-    radius: Math.min(10, height / 3)
+    radius: Theme.radiusMd
     idleColor: Theme.surfaceQuiet
+    hoverColor: idleColor
     focusColor: selected ? selectedColor : idleColor
     focusForegroundColor: hoverForegroundColor
     // Transparent controls let their shared selection pill own the surface.
     readonly property bool flat: idleColor.a === 0 && selectedColor.a === 0
     border.width: 0
+    expandedBorderWidth: 0
     border.color: activeFocus ? Theme.borderFocus : Theme.hoverMuted
     // An inset underline keeps keyboard focus visible without another pill outline.
     Rectangle {

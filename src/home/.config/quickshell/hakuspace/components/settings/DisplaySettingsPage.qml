@@ -247,9 +247,8 @@ Item {
                             Accessible.name: "Scale"
                             onChosen: value => root.draftScale = Number(value)
                         }
-                        UI.Button {
+                        SettingsActionButton {
                             text: DisplayService.busy ? "Applying…" : "Apply"
-                            variant: "accent"
                             hoverScaleDelta: Theme.controlHoverScaleDelta
                             enabled: !!root.selectedMonitor && !!root.draftMode && !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
                                 && (root.draftMode !== root.liveMode || root.draftScale !== Number(root.selectedMonitor.scale))
@@ -279,9 +278,8 @@ Item {
                         Accessible.name: "Display Projection"
                         onChosen: value => root.projectionMode = value
                     }
-                    UI.Button {
+                    SettingsActionButton {
                         text: root.projectionBusy ? "Applying…" : "Apply"
-                        variant: "accent"
                         hoverScaleDelta: Theme.controlHoverScaleDelta
                         enabled: !root.projectionBusy && !DisplayService.busy && !DisplayService.loading && !projectionCheck.running
                             && root.projectionMode !== root.projectionStatus.activeMode

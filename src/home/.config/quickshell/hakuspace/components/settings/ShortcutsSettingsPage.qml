@@ -92,7 +92,7 @@ Item {
                 shortcutTarget: root.shortcutTarget
                 onTextChanged: scroll.contentY = 0
             }
-            UI.Button {
+            SettingsActionButton {
                 id: refreshButton
                 text: "Refresh"
                 enabled: !reader.running

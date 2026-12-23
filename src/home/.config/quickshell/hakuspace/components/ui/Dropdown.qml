@@ -24,7 +24,13 @@ Motion.MorphButton {
     property color focusBorderColor: Theme.borderFocus
     property bool showTriggerSubtitle: true
     property real popupWidth: width
-    property Item popupParent: root
+    property Item popupParent: null
+    readonly property Item resolvedPopupHost: popupParent || root.Controls.Overlay.overlay
+        || (root.Window.window ? root.Window.window.contentItem : null) || root
+    property bool positioningMenu: false
+    property bool keyboardOpened: false
+    property bool menuWasOpenOnPress: false
+    property double lastMenuHideMs: 0
     property Item shortcutTarget: null
     property bool loading: false
     property string statusMessage: ""
@@ -122,11 +128,26 @@ Motion.MorphButton {
     Accessible.name: currentSubtitle ? currentLabel + ", " + currentSubtitle : currentLabel
     Keys.forwardTo: shortcutTarget ? [shortcutTarget] : []
 
-    onVisibleOptionsChanged: if (menu.visible) syncChoices()
-    onClicked: menu.visible ? menu.close() : menu.open()
-    Keys.onReturnPressed: if (enabled) root.clicked()
-    Keys.onEnterPressed: if (enabled) root.clicked()
-    Keys.onSpacePressed: if (enabled) root.clicked()
+    onVisibleOptionsChanged: if (menu.visible) { syncMenuPosition(); syncChoices() }
+    onResolvedPopupHostChanged: if (menu.visible) syncMenuPosition()
+    onPopupWidthChanged: if (menu.visible) syncMenuPosition()
+    onOpensAboveChanged: if (menu.visible) syncMenuPosition()
+    onWidthChanged: if (menu.visible) syncMenuPosition()
+    onHeightChanged: if (menu.visible) syncMenuPosition()
+    onXChanged: if (menu.visible) syncMenuPosition()
+    onYChanged: if (menu.visible) syncMenuPosition()
+    onPressedChanged: if (pressed) {
+        keyboardOpened = false
+        menuWasOpenOnPress = menu.visible || Date.now() - lastMenuHideMs < 80
+    }
+    onClicked: {
+        if (menu.visible || menuWasOpenOnPress) menu.close()
+        else { syncMenuPosition(); menu.open() }
+        menuWasOpenOnPress = false
+    }
+    Keys.onReturnPressed: if (enabled) { root.keyboardOpened = true; root.clicked() }
+    Keys.onEnterPressed: if (enabled) { root.keyboardOpened = true; root.clicked() }
+    Keys.onSpacePressed: if (enabled) { root.keyboardOpened = true; root.clicked() }
 
     RowLayout {
         id: triggerContent
@@ -202,36 +223,37 @@ Motion.MorphButton {
         }
     }
 
-    function updatePopupPlacement() {
+    function syncMenuPosition() {
+        var host = root.resolvedPopupHost
+        if (!host || root.positioningMenu) return
+        root.positioningMenu = true
+        var edge = Theme.spaceMd
+        var gap = Theme.spaceSm
+        var center = root.mapToItem(host, root.width / 2, root.height / 2)
+        var left = center.x - root.width / 2
+        var top = center.y - root.height / 2
+        var bottom = center.y + root.height / 2
         var desired = Math.max(root.optionRowHeight, root.visibleOptions.length * (root.optionRowHeight + choices.spacing) - choices.spacing + root.groupHeadersHeight)
             + (root.searchable ? searchField.height + Theme.spaceSm : 0) + menu.padding * 2
-        var container = null
-        for (var p = root.parent; p; p = p.parent) {
-            if (p.contentY !== undefined && p.height > 0) {
-                container = p
-                break
-            }
-        }
-        if (!container && root.Window.window) container = root.Window.window.contentItem
-        if (!container) {
-            autoOpenAbove = false
-            availablePopupHeight = maxPopupHeight
-            return
-        }
-        var pt = root.mapToItem(container, 0, 0)
-        var margin = Theme.spaceSm + Theme.spaceMd
-        var spaceBelow = container.height - (pt.y + root.height) - margin
-        var spaceAbove = pt.y - margin
-        if (!root.opensAbove && spaceBelow < Math.min(root.maxPopupHeight, desired) && spaceAbove > spaceBelow) {
-            autoOpenAbove = true
-            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceAbove))
-        } else if (root.opensAbove) {
-            autoOpenAbove = false
-            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceAbove > 0 ? spaceAbove : root.maxPopupHeight))
-        } else {
-            autoOpenAbove = false
-            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceBelow > 0 ? spaceBelow : root.maxPopupHeight))
-        }
+        var spaceBelow = host.height - bottom - edge - gap
+        var spaceAbove = top - edge - gap
+        root.autoOpenAbove = root.opensAbove
+            || (spaceBelow < Math.min(root.maxPopupHeight, desired) && spaceAbove > spaceBelow)
+        root.availablePopupHeight = Math.max(0, Math.min(root.maxPopupHeight,
+            host.height - edge * 2, root.autoOpenAbove ? spaceAbove : spaceBelow))
+        var menuW = Math.min(Math.round(root.popupWidth > 0 ? root.popupWidth : root.width), Math.max(0, Math.floor(host.width - edge * 2)))
+        menu.width = menuW
+        var menuH = Math.min(root.availablePopupHeight, desired)
+        menu.x = Math.max(edge, Math.min(left, host.width - edge - menuW))
+        menu.y = Math.max(edge, Math.min(root.autoOpenAbove ? top - gap - menuH : bottom + gap,
+            host.height - edge - menuH))
+        root.positioningMenu = false
+    }
+
+    Connections {
+        target: root.resolvedPopupHost
+        function onWidthChanged() { if (menu.visible) root.syncMenuPosition() }
+        function onHeightChanged() { if (menu.visible) root.syncMenuPosition() }
     }
 
     function syncChoices() {
@@ -250,10 +272,8 @@ Motion.MorphButton {
 
     Controls.Popup {
         id: menu
-        parent: root.popupParent || root
-        x: 0
-        y: root.effectiveOpensAbove ? -height - Theme.spaceSm : root.height + Theme.spaceSm
-        width: Math.max(root.popupWidth, 120)
+        parent: root.resolvedPopupHost
+        popupType: Controls.Popup.Item
         height: Math.min(
             root.availablePopupHeight,
             Math.max(root.optionRowHeight, root.visibleOptions.length * (root.optionRowHeight + choices.spacing) - choices.spacing + root.groupHeadersHeight)
@@ -261,9 +281,10 @@ Motion.MorphButton {
                 + padding * 2
         )
         padding: Theme.spaceSm
-        margins: Theme.spaceMd
+        margins: -1
+        onHeightChanged: if (visible) root.syncMenuPosition()
         focus: true
-        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
         transformOrigin: root.effectiveOpensAbove ? Item.BottomLeft : Item.TopLeft
 
         property bool hoverReady: false
@@ -285,9 +306,10 @@ Motion.MorphButton {
         onAboutToShow: {
             hoverReady = false
             searchField.text = ""
-            root.updatePopupPlacement()
+            root.syncMenuPosition()
             root.refreshRequested()
             root.syncChoices()
+            root.syncMenuPosition()
         }
 
         onOpened: {
@@ -304,9 +326,11 @@ Motion.MorphButton {
             }
         }
 
+        onAboutToHide: root.lastMenuHideMs = Date.now()
         onClosed: {
             hoverReady = false
-            if (root.visible) root.forceActiveFocus()
+            if (root.visible && root.keyboardOpened) root.forceActiveFocus()
+            else root.focus = false
         }
 
         background: Rectangle {

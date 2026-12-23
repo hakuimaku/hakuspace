@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Window
 import Quickshell
 import "../../../services"
 import "TaskManagerMotion.js" as Motion
@@ -10,6 +11,49 @@ ComboBox {
     property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
     property alias unfurlProgress: dropdownPopup.unfurlProgress
     property bool popupOpen: false
+    readonly property Item resolvedPopupHost: root.Overlay.overlay
+        || (root.Window.window ? root.Window.window.contentItem : null) || root
+    property bool positioningMenu: false
+    property bool autoOpenAbove: false
+    property real availablePopupHeight: 320
+    readonly property real desiredPopupHeight: Math.max(Theme.controlHeight + Theme.spaceMd,
+        Math.min(180, root.count * (Theme.controlHeight + 2) - 2) + Theme.spaceMd)
+
+    function syncMenuPosition() {
+        var host = root.resolvedPopupHost
+        if (!host || root.positioningMenu) return
+        root.positioningMenu = true
+        var edge = Theme.spaceMd
+        var gap = Theme.spaceXs
+        var center = root.mapToItem(host, root.width / 2, root.height / 2)
+        var left = center.x - root.width / 2
+        var top = center.y - root.height / 2
+        var bottom = center.y + root.height / 2
+        var spaceBelow = host.height - bottom - edge - gap
+        var spaceAbove = top - edge - gap
+        root.autoOpenAbove = spaceBelow < root.desiredPopupHeight && spaceAbove > spaceBelow
+        root.availablePopupHeight = Math.max(0, Math.min(host.height - edge * 2,
+            root.autoOpenAbove ? spaceAbove : spaceBelow))
+        var menuW = Math.min(Math.round(Math.max(root.width, 120)), Math.max(0, Math.floor(host.width - edge * 2)))
+        dropdownPopup.width = menuW
+        var menuH = dropdownPopup.height
+        dropdownPopup.x = Math.max(edge, Math.min(left, host.width - edge - menuW))
+        dropdownPopup.y = Math.max(edge, Math.min(root.autoOpenAbove ? top - gap - menuH : bottom + gap,
+            host.height - edge - menuH))
+        root.positioningMenu = false
+    }
+
+    onResolvedPopupHostChanged: if (dropdownPopup.visible) syncMenuPosition()
+    onDesiredPopupHeightChanged: if (dropdownPopup.visible) syncMenuPosition()
+    onWidthChanged: if (dropdownPopup.visible) syncMenuPosition()
+    onHeightChanged: if (dropdownPopup.visible) syncMenuPosition()
+    onXChanged: if (dropdownPopup.visible) syncMenuPosition()
+    onYChanged: if (dropdownPopup.visible) syncMenuPosition()
+    Connections {
+        target: root.resolvedPopupHost
+        function onWidthChanged() { if (dropdownPopup.visible) root.syncMenuPosition() }
+        function onHeightChanged() { if (dropdownPopup.visible) root.syncMenuPosition() }
+    }
     readonly property bool popupClosing: dropdownPopup.visible && !root.popupOpen
     property double _lastAboutToHideMs: 0
     property bool _wasOpenOnPress: false
@@ -52,6 +96,7 @@ ComboBox {
         }
         onClicked: {
             if (!root._wasOpenOnPress && !root.popupOpen) {
+                root.syncMenuPosition()
                 root.popup.open()
             }
             root._wasOpenOnPress = false
@@ -164,10 +209,12 @@ ComboBox {
         id: dropdownPopup
         objectName: "taskDropdownPopup"
         property real unfurlProgress: 0.0
-        readonly property int targetFullHeight: Math.max(Theme.controlHeight + Theme.spaceMd, dropdownList.implicitHeight + Theme.spaceMd)
-        y: root.height + Theme.spaceXs
-        width: Math.max(root.width, 120)
-        height: Math.max(0, Math.round(targetFullHeight * dropdownPopup.unfurlProgress))
+        readonly property real targetFullHeight: Math.min(root.availablePopupHeight, root.desiredPopupHeight)
+        parent: root.resolvedPopupHost
+        popupType: Popup.Item
+        margins: -1
+        onHeightChanged: if (visible) root.syncMenuPosition()
+        height: Math.min(targetFullHeight, Math.max(0, Math.round(targetFullHeight * dropdownPopup.unfurlProgress)))
         implicitHeight: targetFullHeight
         padding: 0
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -193,6 +240,7 @@ ComboBox {
         }
 
         onAboutToShow: {
+            root.syncMenuPosition()
             root.popupOpen = true
             if (root.reducedMotion) {
                 dropdownPopup.unfurlProgress = 1.0
@@ -219,7 +267,7 @@ ComboBox {
                 x: Theme.spaceSm
                 y: Theme.spaceXs
                 width: dropdownPopup.width - Theme.spaceMd
-                height: implicitHeight
+                height: Math.max(0, parent.height - Theme.spaceXs * 2)
                 clip: true
                 spacing: 2
                 implicitHeight: Math.min(180, contentHeight)

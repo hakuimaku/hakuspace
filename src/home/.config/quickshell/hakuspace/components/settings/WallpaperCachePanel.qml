@@ -5,7 +5,6 @@ import Quickshell.Io
 import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../motion" as Motion
-import "../wallpaper" as Wallpaper
 
 Column {
     id: root
@@ -43,11 +42,10 @@ Column {
             id: prepareAllTarget
             width: prepareAll.implicitWidth; height: 36
             readonly property string reason: root.originalQuality ? "Original quality uses source files. Choose Save memory or Match screen to prepare copies." : library.running ? "Reading video library…" : WallpaperService.busy || WallpaperService.cacheBusy ? "Wait for the current wallpaper operation to finish" : "Prepare all video wallpapers"
-            Wallpaper.WallpaperToolbarButton {
+            SettingsActionButton {
                 id: prepareAll
                 objectName: "wallpaper-prepare-library"
-                anchors.fill: parent; caption: "Prepare all videos"; description: prepareAllTarget.reason
-                useSettingsTooltip: true; showTooltip: false
+                anchors.fill: parent; text: "Prepare all videos"; Accessible.name: prepareAllTarget.reason
                 enabled: !root.originalQuality && !library.running && !WallpaperService.busy && !WallpaperService.cacheBusy
                 onClicked: library.running = true
             }
@@ -58,18 +56,17 @@ Column {
             id: prepareTarget
             width: prepareCurrent.implicitWidth; height: 36
             readonly property string reason: WallpaperService.current.kind !== "video" ? "Current wallpaper is not a video" : root.originalQuality || WallpaperService.current.profile === "original" ? "Original quality uses the source video without a prepared copy" : !root.sourceAvailable ? "Source unavailable" : WallpaperService.busy || WallpaperService.cacheBusy ? "Renderer or video preparation is busy" : "Prepare the current video"
-            Wallpaper.WallpaperToolbarButton {
+            SettingsActionButton {
                 id: prepareCurrent
-                anchors.fill: parent; caption: "Prepare current"; description: prepareTarget.reason
-                useSettingsTooltip: true; showTooltip: false
+                anchors.fill: parent; text: "Prepare current"; Accessible.name: prepareTarget.reason
                 enabled: WallpaperService.current.kind === "video" && !root.originalQuality && WallpaperService.current.profile !== "original" && root.sourceAvailable && !WallpaperService.busy && !WallpaperService.cacheBusy
                 onClicked: WallpaperService.rebuild()
             }
             HoverHandler { id: prepareHover }
             SettingsTooltip { target: prepareTarget; active: prepareHover.hovered || prepareCurrent.activeFocus; text: prepareTarget.reason }
         }
-        Wallpaper.WallpaperToolbarButton { height: 36; caption: "Open cache"; useSettingsTooltip: true; onClicked: WallpaperService.openCache() }
-        Wallpaper.WallpaperToolbarButton { height: 36; caption: "Refresh"; useSettingsTooltip: true; onClicked: { root.checkedPath = ""; root.checkSource(); WallpaperService.refreshCache() } }
+        SettingsActionButton { height: 36; text: "Open cache"; onClicked: WallpaperService.openCache() }
+        SettingsActionButton { height: 36; text: "Refresh"; onClicked: { root.checkedPath = ""; root.checkSource(); WallpaperService.refreshCache() } }
     }
     Rectangle {
         visible: !cacheList.count
@@ -119,10 +116,9 @@ Column {
         }
     }
     GeneralSettingsForm { width: parent.width; category: "Wallpaper"; onlyIds: ["wallpaper.proxy.maxCacheMiB"]; shortcutTarget: root.shortcutTarget }
-    Wallpaper.WallpaperToolbarButton {
+    SettingsActionButton {
         objectName: "wallpaper-clear-unused"
-        height: 36; caption: "Clear unused cache…"; description: "Remove unused prepared copies while keeping active wallpapers and original files"
-        useSettingsTooltip: true
+        height: 36; text: "Clear unused cache…"; tooltip: "Remove unused prepared copies while keeping active wallpapers and original files"
         enabled: !WallpaperService.busy && !WallpaperService.cacheBusy && cacheList.count > 0
         onClicked: clearDialog.open()
     }

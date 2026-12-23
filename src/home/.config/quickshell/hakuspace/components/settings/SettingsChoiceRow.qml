@@ -10,7 +10,12 @@ SettingsActionButton {
     required property var options
     required property var value
     property Item shortcutTarget: null
-    property Item popupParent: root
+    property Item popupParent: null
+    readonly property Item resolvedPopupHost: popupParent || root.Overlay.overlay
+        || (root.Window.window ? root.Window.window.contentItem : null) || root
+    property bool positioningMenu: false
+    property bool menuWasOpenOnPress: false
+    property double lastMenuHideMs: 0
     property bool searchable: false
     property bool opensAbove: false
     property bool popupFadeOnly: false
@@ -72,7 +77,14 @@ SettingsActionButton {
     readonly property bool popupOpen: menu.visible
     signal chosen(var value)
     signal refreshRequested()
-    onVisibleOptionsChanged: if (menu.visible) syncChoices()
+    onVisibleOptionsChanged: if (menu.visible) { syncMenuPosition(); syncChoices() }
+    onResolvedPopupHostChanged: if (menu.visible) syncMenuPosition()
+    onPopupWidthChanged: if (menu.visible) syncMenuPosition()
+    onOpensAboveChanged: if (menu.visible) syncMenuPosition()
+    onWidthChanged: if (menu.visible) syncMenuPosition()
+    onHeightChanged: if (menu.visible) syncMenuPosition()
+    onXChanged: if (menu.visible) syncMenuPosition()
+    onYChanged: if (menu.visible) syncMenuPosition()
     implicitHeight: optionRowHeight
     height: implicitHeight
     text: ""
@@ -91,7 +103,12 @@ SettingsActionButton {
     focused: activeFocus
     Accessible.name: currentSubtitle ? currentLabel + ", " + currentSubtitle : currentLabel
     Keys.forwardTo: shortcutTarget ? [shortcutTarget] : []
-    onClicked: menu.visible ? menu.close() : menu.open()
+    onPressedChanged: if (pressed) menuWasOpenOnPress = menu.visible || Date.now() - lastMenuHideMs < 80
+    onClicked: {
+        if (menu.visible || menuWasOpenOnPress) menu.close()
+        else { syncMenuPosition(); menu.open() }
+        menuWasOpenOnPress = false
+    }
     Keys.onReturnPressed: root.clicked()
     Keys.onEnterPressed: root.clicked()
     Keys.onSpacePressed: root.clicked()
@@ -128,43 +145,44 @@ SettingsActionButton {
         font.pixelSize: Theme.dropdownArrowPixelSize
         rotation: root.opensAbove ? 0 : 180
     }
-    function updatePopupPlacement() {
+    function syncMenuPosition() {
+        var host = root.resolvedPopupHost
+        if (!host || root.positioningMenu) return
+        root.positioningMenu = true
+        var edge = Theme.spaceMd
+        var gap = Theme.spaceSm
+        var center = root.mapToItem(host, root.width / 2, root.height / 2)
+        var left = center.x - root.width / 2
+        var top = center.y - root.height / 2
+        var bottom = center.y + root.height / 2
         var desired = Math.max(root.optionRowHeight, root.visibleOptions.length * (root.optionRowHeight + choices.spacing) - choices.spacing + root.groupHeadersHeight)
             + (root.searchable ? search.height + Theme.spaceSm : 0) + menu.padding * 2
-        var container = null
-        for (var p = root.parent; p; p = p.parent) {
-            if (p.contentY !== undefined && p.height > 0) {
-                container = p
-                break
-            }
-        }
-        if (!container && root.Window.window) container = root.Window.window.contentItem
-        if (!container) {
-            autoOpenAbove = false
-            availablePopupHeight = maxPopupHeight
-            return
-        }
-        var pt = root.mapToItem(container, 0, 0)
-        var margin = Theme.spaceSm + Theme.spaceMd
-        var spaceBelow = container.height - (pt.y + root.height) - margin
-        var spaceAbove = pt.y - margin
-        if (!root.opensAbove && spaceBelow < Math.min(root.maxPopupHeight, desired) && spaceAbove > spaceBelow) {
-            autoOpenAbove = true
-            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceAbove))
-        } else if (root.opensAbove) {
-            autoOpenAbove = false
-            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceAbove > 0 ? spaceAbove : root.maxPopupHeight))
-        } else {
-            autoOpenAbove = false
-            availablePopupHeight = Math.max(root.optionRowHeight * 2, Math.min(root.maxPopupHeight, spaceBelow > 0 ? spaceBelow : root.maxPopupHeight))
-        }
+        var spaceBelow = host.height - bottom - edge - gap
+        var spaceAbove = top - edge - gap
+        root.autoOpenAbove = root.opensAbove
+            || (spaceBelow < Math.min(root.maxPopupHeight, desired) && spaceAbove > spaceBelow)
+        root.availablePopupHeight = Math.max(0, Math.min(root.maxPopupHeight,
+            host.height - edge * 2, root.autoOpenAbove ? spaceAbove : spaceBelow))
+        var menuW = Math.min(Math.round(root.popupWidth > 0 ? root.popupWidth : root.width), Math.max(0, Math.floor(host.width - edge * 2)))
+        menu.width = menuW
+        var menuH = Math.min(root.availablePopupHeight, desired)
+        menu.x = Math.max(edge, Math.min(left, host.width - edge - menuW))
+        menu.y = Math.max(edge, Math.min(root.autoOpenAbove ? top - gap - menuH : bottom + gap,
+            host.height - edge - menuH))
+        root.positioningMenu = false
+    }
+
+    Connections {
+        target: root.resolvedPopupHost
+        function onWidthChanged() { if (menu.visible) root.syncMenuPosition() }
+        function onHeightChanged() { if (menu.visible) root.syncMenuPosition() }
     }
     Popup {
         id: menu
         objectName: "settings-choice-popup"
-        parent: root.popupParent || root
-        x: 0
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+        parent: root.resolvedPopupHost
+        popupType: Popup.Item
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         transformOrigin: root.effectiveOpensAbove ? Item.BottomLeft : Item.TopLeft
         enter: Transition {
             ParallelAnimation {
@@ -178,20 +196,20 @@ SettingsActionButton {
                 NumberAnimation { property: "scale"; to: root.popupFadeOnly ? 1 : 0.98; duration: root.popupFadeOnly ? 0 : 120; easing.type: Easing.OutCubic }
             }
         }
-        y: root.effectiveOpensAbove ? -height - Theme.spaceSm : root.height + Theme.spaceSm
-        width: root.popupWidth
         height: Math.min(root.availablePopupHeight, Math.max(root.optionRowHeight, root.visibleOptions.length * (root.optionRowHeight + choices.spacing) - choices.spacing + root.groupHeadersHeight)
             + (root.searchable ? search.height + Theme.spaceSm : 0) + padding * 2)
         padding: Theme.spaceMd
-        margins: Theme.spaceMd
+        margins: -1
+        onHeightChanged: if (visible) root.syncMenuPosition()
         focus: true
         property bool hoverReady: false
         onAboutToShow: {
             hoverReady = false
             search.text = ""
-            root.updatePopupPlacement()
+            root.syncMenuPosition()
             root.refreshRequested()
             root.syncChoices()
+            root.syncMenuPosition()
         }
         onOpened: {
             Qt.callLater(() => {
@@ -202,6 +220,7 @@ SettingsActionButton {
             })
             root.searchable ? search.focusSearch() : choices.forceActiveFocus()
         }
+        onAboutToHide: root.lastMenuHideMs = Date.now()
         onClosed: {
             hoverReady = false
             if (root.visible) root.forceActiveFocus()
