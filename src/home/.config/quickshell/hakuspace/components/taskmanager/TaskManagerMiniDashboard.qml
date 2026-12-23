@@ -154,18 +154,20 @@ FocusScope {
         return Catalog.taskManagerIcons.gpu
     }
 
-    function detailRowsForMetric(metricId) {
+    function detailRowsForMetric(metricId, compact) {
         if (metricId === "ram") {
             var m = root.memory
             var usedVal = (Number.isFinite(m.used) && Number.isFinite(m.total))
-                ? (Logic.bytes(m.used) + " / " + Logic.bytes(m.total)) : "—"
-            var availVal = Number.isFinite(m.availableBytes) ? Logic.bytes(m.availableBytes) : "—"
-            var cacheVal = Number.isFinite(m.cache) ? Logic.bytes(m.cache) : "—"
+                ? (compact ? Logic.compactCapacity(m.used, m.total) : (Logic.bytes(m.used) + " / " + Logic.bytes(m.total))) : "—"
+            var availVal = Number.isFinite(m.availableBytes)
+                ? (compact ? Logic.compactBytes(m.availableBytes) : Logic.bytes(m.availableBytes)) : "—"
+            var cacheVal = Number.isFinite(m.cache)
+                ? (compact ? Logic.compactBytes(m.cache) : Logic.bytes(m.cache)) : "—"
             var swapVal = (Number.isFinite(m.swapTotal) && m.swapTotal > 0)
-                ? (Logic.bytes(m.swapUsed || 0) + " / " + Logic.bytes(m.swapTotal)) : "—"
+                ? (compact ? Logic.compactCapacity(m.swapUsed || 0, m.swapTotal) : (Logic.bytes(m.swapUsed || 0) + " / " + Logic.bytes(m.swapTotal))) : "—"
             return [
                 { label: "Used", value: usedVal },
-                { label: "Available", value: availVal },
+                { label: compact ? "Avail" : "Available", value: availVal },
                 { label: "Cache", value: cacheVal },
                 { label: "Swap", value: swapVal }
             ]
@@ -176,11 +178,12 @@ FocusScope {
             var freqRaw = c.frequencyHighestMHz !== undefined && c.frequencyHighestMHz !== null
                 ? c.frequencyHighestMHz
                 : (c.frequencyMHz !== undefined && c.frequencyMHz !== null ? c.frequencyMHz : c.frequencyAverageMHz)
-            var freqVal = Number.isFinite(freqRaw) ? (Math.round(freqRaw) + " MHz") : "—"
+            var freqVal = Number.isFinite(freqRaw)
+                ? (compact && freqRaw >= 1000 ? (freqRaw / 1000).toFixed(1) + " GHz" : Math.round(freqRaw) + " MHz") : "—"
             var loadVal = Array.isArray(c.load) && c.load.length > 0
-                ? c.load.slice(0, 3).map(function(v) { return Number.isFinite(v) ? v.toFixed(2) : "—" }).join(" / ")
+                ? c.load.slice(0, compact ? 2 : 3).map(function(v) { return Number.isFinite(v) ? v.toFixed(2) : "—" }).join(" / ")
                 : "—"
-            var coresVal = Array.isArray(c.cores) && c.cores.length > 0 ? (c.cores.length + " threads") : "—"
+            var coresVal = Array.isArray(c.cores) && c.cores.length > 0 ? (c.cores.length + (compact ? "t" : " threads")) : "—"
             return [
                 { label: "Temp", value: tempVal },
                 { label: "Freq", value: freqVal },
@@ -194,7 +197,9 @@ FocusScope {
         var vramVal = g.memoryType === "shared"
             ? "Shared"
             : (Number.isFinite(g.memoryUsed)
-                ? (Logic.bytes(g.memoryUsed) + (Number.isFinite(g.memoryTotal) && g.memoryTotal > 0 ? " / " + Logic.bytes(g.memoryTotal) : ""))
+                ? (compact && Number.isFinite(g.memoryTotal) && g.memoryTotal > 0
+                    ? Logic.compactCapacity(g.memoryUsed, g.memoryTotal)
+                    : (Logic.bytes(g.memoryUsed) + (Number.isFinite(g.memoryTotal) && g.memoryTotal > 0 ? " / " + Logic.bytes(g.memoryTotal) : "")))
                 : "—")
         var cpParts = []
         if (Number.isFinite(g.clockMHz)) cpParts.push(Math.round(g.clockMHz) + " MHz")
@@ -204,7 +209,7 @@ FocusScope {
             { label: "Device", value: devVal },
             { label: "Temp", value: gTempVal },
             { label: "VRAM", value: vramVal },
-            { label: "Clock / Power", value: cpVal }
+            { label: compact ? "Clk/Pwr" : "Clock / Power", value: cpVal }
         ]
     }
 
@@ -234,17 +239,19 @@ FocusScope {
         id: mainGrid
         objectName: "taskManagerMiniTwoColumnGrid"
         anchors.fill: parent
-        spacing: Theme.spaceLg
+        readonly property bool compactWidth: width < 680
+        readonly property bool compactHeight: height < 280
+        spacing: compactWidth ? Theme.spaceMd : Theme.spaceLg
 
         Item {
             id: leftColumnHost
             objectName: "taskManagerMiniLeftColumn"
-            Layout.preferredWidth: Math.round(mainGrid.width * Theme.taskManagerMiniLeftColumnRatio)
-            Layout.minimumWidth: Math.round(Theme.fontSize * 10.5)
+            Layout.preferredWidth: Math.round(mainGrid.width * (mainGrid.compactWidth ? 0.31 : Theme.taskManagerMiniLeftColumnRatio))
+            Layout.minimumWidth: Math.round(Theme.fontSize * 9.5)
             Layout.fillHeight: true
 
-            readonly property int slotSpacing: Theme.spaceMd
-            readonly property real pillHeight: Math.max(36, (height - slotSpacing * 3) / 4)
+            readonly property int slotSpacing: mainGrid.compactHeight ? Theme.spaceSm : Theme.spaceMd
+            readonly property real pillHeight: Math.max(30, (height - slotSpacing * 3) / 4)
 
             Motion.MorphButton {
                 id: performancePinButton
@@ -690,12 +697,13 @@ FocusScope {
                 id: waterCarouselCard
                 objectName: "taskManagerMiniWaterCarousel"
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(138, Math.round(rightColumn.height * 0.46))
+                Layout.preferredHeight: Math.max(mainGrid.compactHeight ? 114 : 138, Math.round(rightColumn.height * (mainGrid.compactHeight ? 0.48 : 0.46)))
                 radius: Theme.largeRadius
                 color: Theme.surfaceSubtle(1.6)
                 border.width: 0
                 z: cardHovered ? 2 : 0
                 readonly property bool cardHovered: cardHover.hovered || prevCarouselMouse.containsMouse || nextCarouselMouse.containsMouse
+                readonly property int navButtonSize: mainGrid.compactWidth ? 24 : Theme.controlHeight - 4
                 scale: (cardHovered && !root.reducedMotion) ? 1 + Theme.controlHoverScaleDelta : 1.0
 
                 HoverHandler { id: cardHover }
@@ -711,15 +719,15 @@ FocusScope {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: Theme.spaceMd
-                    anchors.rightMargin: Theme.spaceMd
-                    spacing: Theme.spaceSm
+                    anchors.leftMargin: mainGrid.compactWidth ? Theme.spaceSm : Theme.spaceMd
+                    anchors.rightMargin: mainGrid.compactWidth ? Theme.spaceSm : Theme.spaceMd
+                    spacing: mainGrid.compactWidth ? Theme.spaceXs : Theme.spaceSm
 
                     Rectangle {
                         id: prevCarouselBtn
                         objectName: "taskManagerMiniCarouselPrev"
-                        Layout.preferredWidth: Theme.controlHeight - 4
-                        Layout.preferredHeight: Theme.controlHeight - 4
+                        Layout.preferredWidth: waterCarouselCard.navButtonSize
+                        Layout.preferredHeight: waterCarouselCard.navButtonSize
                         Layout.alignment: Qt.AlignVCenter
                         radius: height / 2
                         border.width: 0
@@ -801,23 +809,29 @@ FocusScope {
 
                                 readonly property real metricVal: root.metricValueNumber(modelData)
                                 readonly property bool metricAvail: Number.isFinite(metricVal)
-                                readonly property real gaugeSize: Math.max(64, Math.min(118,
-                                    carouselViewport.height - Theme.spaceMd * 2,
-                                    Math.round(carouselViewport.width * 0.36)))
-                                readonly property var detailRows: root.detailRowsForMetric(modelData)
+                                readonly property bool tightSlide: carouselViewport.width < 380
+                                readonly property bool showGauge: carouselViewport.width >= 210
+                                readonly property real gaugeSize: showGauge
+                                    ? Math.max(52, Math.min(114,
+                                        carouselViewport.height - (tightSlide ? Theme.spaceXs : Theme.spaceMd) * 2,
+                                        Math.round(carouselViewport.width * (tightSlide ? 0.27 : 0.34)),
+                                        Math.max(52, carouselViewport.width - 175)))
+                                    : 0
+                                readonly property var detailRows: root.detailRowsForMetric(modelData, tightSlide)
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: Theme.spaceMd
-                                    anchors.rightMargin: Theme.spaceMd
+                                    anchors.leftMargin: slideSlot.tightSlide ? Theme.spaceXs : Theme.spaceMd
+                                    anchors.rightMargin: slideSlot.tightSlide ? Theme.spaceXs : Theme.spaceMd
                                     anchors.topMargin: Theme.spaceSm
                                     anchors.bottomMargin: Theme.spaceSm
-                                    spacing: Theme.spaceXl + Theme.spaceSm
+                                    spacing: slideSlot.tightSlide ? Theme.spaceMd : Theme.spaceLg
 
                                     Item {
                                         id: gaugeHoverSlot
-                                        Layout.preferredWidth: waterGauge.diameter
-                                        Layout.preferredHeight: waterGauge.diameter
+                                        visible: slideSlot.showGauge
+                                        Layout.preferredWidth: visible ? waterGauge.diameter : 0
+                                        Layout.preferredHeight: visible ? waterGauge.diameter : 0
                                         Layout.alignment: Qt.AlignVCenter
 
                                         HoverHandler { id: gaugeHover }
@@ -852,12 +866,14 @@ FocusScope {
                                     ColumnLayout {
                                         objectName: "taskManagerMiniWaterDetails_" + slideSlot.modelData
                                         Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
                                         Layout.alignment: Qt.AlignVCenter
-                                        spacing: 3
+                                        spacing: slideSlot.tightSlide ? 2 : 3
 
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            spacing: Theme.spaceMd
+                                            Layout.minimumWidth: 0
+                                            spacing: slideSlot.tightSlide ? Theme.spaceXs : Theme.spaceMd
 
                                             Text {
                                                 text: root.metricIconGlyph(slideSlot.modelData)
@@ -883,7 +899,7 @@ FocusScope {
                                                 text: waterGauge.percentText
                                                 color: Theme.accent
                                                 font.family: Theme.fontFamily
-                                                font.pixelSize: Math.round(Theme.fontSize * 1.35)
+                                                font.pixelSize: slideSlot.tightSlide ? Math.round(Theme.fontSize * 1.15) : Math.round(Theme.fontSize * 1.35)
                                                 font.bold: true
                                             }
                                         }
@@ -896,13 +912,14 @@ FocusScope {
                                                 required property int index
                                                 objectName: "taskManagerMiniWaterDetailRow_" + slideSlot.modelData + "_" + index
                                                 Layout.fillWidth: true
-                                                spacing: Theme.spaceSm
+                                                Layout.minimumWidth: 0
+                                                spacing: slideSlot.tightSlide ? Theme.spaceXs : Theme.spaceSm
 
                                                 Text {
                                                     text: modelData.label
                                                     color: Theme.fgMuted
                                                     font.family: Theme.fontFamily
-                                                    font.pixelSize: Math.max(11, Theme.fontSize - 2)
+                                                    font.pixelSize: Math.max(10, Theme.fontSize - (slideSlot.tightSlide ? 3 : 2))
                                                 }
 
                                                 Text {
@@ -913,7 +930,7 @@ FocusScope {
                                                     text: modelData.value
                                                     color: Theme.fg
                                                     font.family: Theme.fontFamily
-                                                    font.pixelSize: Math.max(11, Theme.fontSize - 2)
+                                                    font.pixelSize: Math.max(10, Theme.fontSize - (slideSlot.tightSlide ? 3 : 2))
                                                     elide: Text.ElideRight
                                                 }
                                             }
@@ -927,8 +944,8 @@ FocusScope {
                     Rectangle {
                         id: nextCarouselBtn
                         objectName: "taskManagerMiniCarouselNext"
-                        Layout.preferredWidth: Theme.controlHeight - 4
-                        Layout.preferredHeight: Theme.controlHeight - 4
+                        Layout.preferredWidth: waterCarouselCard.navButtonSize
+                        Layout.preferredHeight: waterCarouselCard.navButtonSize
                         Layout.alignment: Qt.AlignVCenter
                         radius: height / 2
                         border.width: 0
