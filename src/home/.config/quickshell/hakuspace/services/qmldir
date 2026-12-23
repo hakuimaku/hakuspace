@@ -66,3 +66,4 @@ singleton AgentSettingsStore 1.0 AgentSettingsStore.qml
 singleton AgentService 1.0 AgentService.qml
 singleton GeometrySettingsState 1.0 GeometrySettingsState.qml
 singleton ChromeSettingsState 1.0 ChromeSettingsState.qml
+singleton DesktopWidgetService 1.0 DesktopWidgetService.qml

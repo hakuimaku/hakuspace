@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -19,6 +19,7 @@ Item {
     property color rowHoverColor: Theme.hoverMuted
     property color rowSelectedColor: Theme.accent
     property var currentControl: null
+    readonly property string targetScreen: UiState.hakuMenuScreenName || (Quickshell.screens.length ? Quickshell.screens[0].name : "")
     readonly property bool hikaiBackend: AppState.shellBackend === "hikai"
     readonly property var swatches: UiCatalog.accentPresetsForMode(Theme.isLight).filter(item => !item.isPicker && item.hex)
     readonly property string search: query.trim().replace(/^~/, "").trim().toLowerCase()
@@ -32,7 +33,7 @@ Item {
     readonly property real quickBtnSize: compactHeight ? 30 : 36
     readonly property bool showAccent: matches("Accent Color Eyedropper Wallpaper Font Theme")
     readonly property bool showAppearance: matches("Appearance Dark Light Layout Shell Topbar Leftbar Taskbar")
-    readonly property bool showSurface: matches("Surface Dockbar Desktop Icons Random Wallpaper")
+    readonly property bool showSurface: matches("Surface Dockbar Desktop Icons Desktop Widgets Clock Calendar Note Random Wallpaper")
     readonly property bool showCava: matches("Cava Underbar Position Top Bottom Left Right Auto Dynamic Color Surface Accent")
     property string actionError: ""
 
@@ -221,7 +222,7 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
         clip: true
-        ScrollBar.vertical: Motion.HScrollBar { id: scrollbar }
+        Controls.ScrollBar.vertical: Motion.HScrollBar { id: scrollbar }
         ColumnLayout {
             id: cards
             width: scroll.width - scrollbar.reservedGutter
@@ -382,10 +383,10 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 44
-                    Layout.minimumWidth: Math.max(dockButton.implicitWidth, desktopButton.implicitWidth, randomButton.implicitWidth) + root.cardPad * 2
+                    Layout.minimumWidth: Math.max(dockButton.implicitWidth, desktopButton.implicitWidth, widgetsButton.implicitWidth, randomButton.implicitWidth, widgetActions.visible ? widgetActions.implicitWidth : 0) + root.cardPad * 2
                     Layout.minimumHeight: surfaceContents.implicitHeight + root.cardPad * 2
                     visible: root.showSurface
-                    readonly property bool stacked: width - root.cardPad * 2 < dockButton.implicitWidth + desktopButton.implicitWidth + Theme.spaceXs
+                    readonly property bool stacked: width - root.cardPad * 2 < desktopButton.implicitWidth + widgetsButton.implicitWidth + Theme.spaceXs
                     GridLayout {
                         id: surfaceContents
                         anchors.fill: parent
@@ -395,6 +396,7 @@ Item {
                         columnSpacing: Theme.spaceXs
                         BentoButton {
                             id: dockButton
+                            Layout.columnSpan: surfaceCard.stacked ? 1 : 2
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.minimumHeight: root.controlHeight
@@ -415,6 +417,37 @@ Item {
                             selected: iconsState.text().trim() === "1"
                             enabled: !actionProcess.running
                             onClicked: root.runAction("Desktop Icons")
+                        }
+                        BentoButton {
+                            id: widgetsButton
+                            Layout.fillWidth: true
+                            Layout.minimumHeight: root.controlHeight
+                            icon: UiCatalog.icons.dashboard
+                            text: "Desktop Widgets"
+                            selected: DesktopWidgetService.enabled
+                            enabled: root.hikaiBackend
+                            onClicked: DesktopWidgetService.toggleEnabled()
+                        }
+                        RowLayout {
+                            id: widgetActions
+                            Layout.columnSpan: surfaceCard.stacked ? 1 : 2
+                            Layout.fillWidth: true
+                            visible: root.hikaiBackend && DesktopWidgetService.enabled
+                            spacing: Theme.spaceXs
+                            Repeater {
+                                model: [{type: "clock", label: "+ Clock"}, {type: "calendar", label: "+ Calendar"}, {type: "sticky_note", label: "+ Note"}]
+                                BentoButton {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    Layout.minimumHeight: Theme.compactControlHeight
+                                    Layout.preferredHeight: Theme.compactControlHeight
+                                    fontSize: Theme.fontXs
+                                    horizontalPadding: Theme.spaceXs
+                                    text: modelData.label + (modelData.type === "sticky_note" ? " (" + DesktopWidgetService.countType(root.targetScreen, "sticky_note") + "/3)" : "")
+                                    enabled: DesktopWidgetService.canAddType(root.targetScreen, modelData.type)
+                                    onClicked: DesktopWidgetService.addWidget(root.targetScreen, modelData.type)
+                                }
+                            }
                         }
                         BentoButton {
                             id: randomButton

@@ -14,6 +14,8 @@ QtObject {
     readonly property string stateDesktopWaybarRequested: stateDir + "/[desktop].waybar.requested"
     readonly property string stateDesktopTaskbarRequested: stateDir + "/[desktop].taskbar.requested"
     readonly property string stateDesktopDockbarRequested: stateDir + "/[desktop].dockbar.requested"
+    readonly property string stateDesktopWidgetsEnabled: stateDir + "/[desktop].widgets.enabled"
+    readonly property string stateDesktopWidgetsLayout: stateDir + "/[desktop].widgets.layout.json"
     readonly property string stateDesktopIconsEnabled: stateDir + "/[desktop].icons.enabled"
     readonly property string stateWallpaperCurrent: stateDir + "/[desktop].wallpaper.current.json"
     readonly property string stateWallpaperRuntime: stateDir + "/[desktop].wallpaper.runtime.json"
