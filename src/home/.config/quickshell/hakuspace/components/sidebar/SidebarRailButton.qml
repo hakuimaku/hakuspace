@@ -9,6 +9,10 @@ SidebarMorphButton {
     radius: width / 2
     fontFamily: Theme.iconFontFamily
     fontSize: Math.max(Theme.iconMd, Math.round(width * 0.5))
+    hoverColor: Theme.accent
+    hoverForegroundColor: Theme.onAccentColor
+    pressedColor: Theme.accent
+    pressedForegroundColor: Theme.onAccentColor
     selectedOverridesHover: true
 
     Base.FloatingTooltip {
