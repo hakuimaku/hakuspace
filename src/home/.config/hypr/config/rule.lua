@@ -116,13 +116,6 @@ local window_rules = {
         opacity = 0.9,
         enabled = true,
     },
-    {
-        var = "hakuSpaceOpacityRule",
-        name = "opacity-haku",
-        match = { class = any_of({ "seycmd", "seyclock", "seylavat", "seycava" }) },
-        opacity = 0.8,
-        enabled = true,
-    },
 
     -- Floating windows
     {
@@ -150,17 +143,6 @@ local window_rules = {
         enabled = true,
     },
 
-    -- Haku Space
-    {
-        name = "haku-left",
-        match = { class = "seycmd" },
-        scrolling_width = 0.6,
-    },
-    {
-        name = "haku-right",
-        match = { class = any_of({ "seyclock", "seylavat", "seycava" }) },
-        scrolling_width = 0.4,
-    },
     {
         name = "haku-desktop-icons",
         match = { title = any_of({ "Rename.*", "Create.*" }) },
@@ -206,6 +188,7 @@ local layer_rules = {
     { name = "haku-window-navigator",   match = { namespace = "hakuspace-window-navigator" },   no_anim = true },
     { name = "haku-menu",               match = { namespace = "hakuspace-hakumenu.*" },       no_anim = true },
     { name = "haku-notification-popup", match = { namespace = "hakuspace-notification-popup.*" }, no_anim = true },
+    { name = "haku-widget-drawer", match = { namespace = "hakuspace-widget-drawer" }, no_anim = true },
     { name = "haku-desktop-widgets",    match = { namespace = "hakuspace-desktop-widgets" },       no_anim = true },
     { name = "haku-desktop-icons",      match = { namespace = "desktop-icons" },                no_anim = true },
 }

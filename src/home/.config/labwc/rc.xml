@@ -849,19 +849,7 @@
         </windowRules>
     -->
 
-    <!-- Haku Space Rules-->
     <windowRules>
-        <windowRule identifier="seycmd">
-            <action name="SnapToEdge" direction="left" />
-        </windowRule>
-        <windowRule identifier="seyclock">
-            <skipWindowSwitcher>yes</skipWindowSwitcher>
-            <action name="SnapToEdge" direction="up-right" />
-        </windowRule>
-        <windowRule identifier="seycava">
-            <skipWindowSwitcher>yes</skipWindowSwitcher>
-            <action name="SnapToEdge" direction="down-right" />
-        </windowRule>
         <windowRule identifier="xdg-desktop-portal-*">
             <action name="AutoPlace" policy="center" />
         </windowRule>
