@@ -56,6 +56,8 @@ PanelWindow {
     readonly property int headerGap: (cardWidth < 760 || cardHeight < 500) ? 8 : ((cardWidth < 880 || cardHeight < 580) ? 12 : 15)
     // Expose the inner content for focused lifecycle probes.
     readonly property alias content: content
+    // Keep dropdown popups inside the masked card so they stay within the Wayland input region.
+    readonly property Item popupHost: popupOverlay
     // Acknowledge a transfer only after this presentation owns its subscription.
     property bool serviceLeaseHeld: false
     property string outputName: ""
@@ -365,5 +367,11 @@ PanelWindow {
                 }
             }
         }
+    }
+
+    Item {
+        id: popupOverlay
+        anchors.fill: card
+        z: 1000
     }
 }

@@ -25,7 +25,9 @@ Motion.MorphButton {
     property bool showTriggerSubtitle: true
     property real popupWidth: width
     property Item popupParent: null
-    readonly property Item resolvedPopupHost: popupParent || root.Controls.Overlay.overlay
+    readonly property Item resolvedPopupHost: popupParent
+        || (root.Window.window && root.Window.window.popupHost ? root.Window.window.popupHost : null)
+        || root.Controls.Overlay.overlay
         || (root.Window.window ? root.Window.window.contentItem : null) || root
     property bool positioningMenu: false
     property bool keyboardOpened: false
@@ -99,8 +101,8 @@ Motion.MorphButton {
         return h
     }
 
-    readonly property real maxPopupHeight: root.Window.window
-        ? Math.min(380, Math.max(200, root.Window.window.height - Theme.spaceMd * 2))
+    readonly property real maxPopupHeight: resolvedPopupHost
+        ? Math.min(380, Math.max(200, resolvedPopupHost.height - Theme.spaceMd * 2))
         : 380
     property bool autoOpenAbove: false
     property real availablePopupHeight: maxPopupHeight

@@ -11,7 +11,9 @@ SettingsActionButton {
     required property var value
     property Item shortcutTarget: null
     property Item popupParent: null
-    readonly property Item resolvedPopupHost: popupParent || root.Overlay.overlay
+    readonly property Item resolvedPopupHost: popupParent
+        || (root.Window.window && root.Window.window.popupHost ? root.Window.window.popupHost : null)
+        || root.Overlay.overlay
         || (root.Window.window ? root.Window.window.contentItem : null) || root
     property bool positioningMenu: false
     property bool menuWasOpenOnPress: false
@@ -65,7 +67,9 @@ SettingsActionButton {
         }
         return h
     }
-    readonly property real maxPopupHeight: root.Window.window ? Math.min(380, Math.max(200, root.Window.window.height - Theme.spaceMd * 2)) : 380
+    readonly property real maxPopupHeight: resolvedPopupHost
+        ? Math.min(380, Math.max(200, resolvedPopupHost.height - Theme.spaceMd * 2))
+        : 380
     property bool autoOpenAbove: false
     property real availablePopupHeight: maxPopupHeight
     readonly property bool effectiveOpensAbove: opensAbove || autoOpenAbove
