@@ -25,8 +25,14 @@ Motion.MorphButton {
     property bool showTriggerSubtitle: true
     property real popupWidth: width
     property Item popupParent: null
+    function findAncestorPopupHost() {
+        for (let p = root.parent; p; p = p.parent) {
+            if (p.popupHost) return p.popupHost
+        }
+        return null
+    }
     readonly property Item resolvedPopupHost: popupParent
-        || (root.Window.window && root.Window.window.popupHost ? root.Window.window.popupHost : null)
+        || (root.Window.window ? findAncestorPopupHost() : null)
         || root.Controls.Overlay.overlay
         || (root.Window.window ? root.Window.window.contentItem : null) || root
     property bool positioningMenu: false

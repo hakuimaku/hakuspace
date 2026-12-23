@@ -14,8 +14,6 @@ PanelWindow {
     id: root
     // Release only after the surface has finished its visual close.
     readonly property bool releaseReady: !panelOpen && !morphAnim.running && morphProgress === 0
-    // Keep dropdown popups inside the masked body so they stay within the Wayland input region.
-    readonly property Item popupHost: popupOverlay
     required property var modelData
     property string selectedCategory: "Look"
     property string highlightedId: ""
@@ -444,6 +442,8 @@ PanelWindow {
 
     Rectangle {
         id: settingsBody
+        // Ancestor lookup target for dropdown popups so they stay inside the Wayland input mask.
+        readonly property Item popupHost: popupOverlay
         x: (root.width - width) / 2
         y: (root.height - height) / 2
         width: root.targetBodyWidth * root.revealProgress

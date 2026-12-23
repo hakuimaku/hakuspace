@@ -11,7 +11,14 @@ ComboBox {
     property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
     property alias unfurlProgress: dropdownPopup.unfurlProgress
     property bool popupOpen: false
-    readonly property Item resolvedPopupHost: root.Overlay.overlay
+    function findAncestorPopupHost() {
+        for (let p = root.parent; p; p = p.parent) {
+            if (p.popupHost) return p.popupHost
+        }
+        return null
+    }
+    readonly property Item resolvedPopupHost: (root.Window.window ? findAncestorPopupHost() : null)
+        || root.Overlay.overlay
         || (root.Window.window ? root.Window.window.contentItem : null) || root
     property bool positioningMenu: false
     property bool autoOpenAbove: false

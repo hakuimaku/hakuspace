@@ -11,8 +11,14 @@ SettingsActionButton {
     required property var value
     property Item shortcutTarget: null
     property Item popupParent: null
+    function findAncestorPopupHost() {
+        for (let p = root.parent; p; p = p.parent) {
+            if (p.popupHost) return p.popupHost
+        }
+        return null
+    }
     readonly property Item resolvedPopupHost: popupParent
-        || (root.Window.window && root.Window.window.popupHost ? root.Window.window.popupHost : null)
+        || (root.Window.window ? findAncestorPopupHost() : null)
         || root.Overlay.overlay
         || (root.Window.window ? root.Window.window.contentItem : null) || root
     property bool positioningMenu: false
