@@ -24,12 +24,18 @@ Motion.MorphButton {
     expandedVisual: false
     hoverXScaleDelta: 0
     pressXScaleDelta: 0
-    hoverScaleDelta: 0
-    pressScaleDelta: 0
+    hoverScaleDelta: 0.05
+    pressScaleDelta: Theme.controlPressScaleDelta
     radius: Math.min(8, height / 2)
     idleColor: "transparent"
-    focusColor: selected ? selectedColor : idleColor
-    focusForegroundColor: hoverForegroundColor
+    hoverColor: Theme.accent
+    hoverForegroundColor: Theme.onAccentColor
+    pressedColor: Theme.accent
+    pressedForegroundColor: Theme.onAccentColor
+    selectedColor: Theme.accent
+    selectedForegroundColor: Theme.onAccentColor
+    focusColor: selected ? selectedColor : hoverColor
+    focusForegroundColor: selected ? selectedForegroundColor : hoverForegroundColor
     selectedOverridesHover: true
     border.width: 0
     activeFocusOnTab: enabled && interactive
