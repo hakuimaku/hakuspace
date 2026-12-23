@@ -48,7 +48,7 @@ HDrawer {
     }
 
     Grid {
-        columns: root.vertical ? 1 : 3
+        columns: root.vertical ? 1 : (DesktopWidgetService.enabled ? 4 : 3)
         spacing: root.vertical ? ScreenGeometry.leftModuleGap : Theme.gap
 
         PowerProfileGroup {
@@ -58,6 +58,11 @@ HDrawer {
         }
 
         WallpaperGroup {
+            hoverAxis: root.vertical ? "vertical" : "horizontal"
+            screenName: root.screenName
+        }
+
+        DesktopWidgetsGroup {
             hoverAxis: root.vertical ? "vertical" : "horizontal"
             screenName: root.screenName
         }

@@ -59,10 +59,6 @@ REC_OPTS="-f 60" # gpu-screen-recorder options, you can customize them as needed
 
 
 
-# ====== Haku Idle Space Settings (haku.sh) ======
-HAKU_CLOCK_FONT_SIZE=10
-HAKU_GENERAL_FONT_SIZE=11
-HAKU_TERMINAL_FONT_SIZE=14
 
 
 

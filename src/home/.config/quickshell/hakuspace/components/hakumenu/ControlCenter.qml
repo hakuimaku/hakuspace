@@ -426,7 +426,7 @@ FocusScope {
                     y: index < 5 ? 0 : root.cellHeight + root.cellSpacing
                     width: index === 0 || index === 2 ? root.splitTileWidth : root.cellWidth
                     height: root.cellHeight
-                    visible: index !== 1 && index !== 3
+                    visible: index !== 1 && index !== 3 && !(index >= 5 && (root.wifiMenuOpen || root.bluetoothMenuOpen))
 
                     ControlTile {
                         id: actionTile

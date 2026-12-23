@@ -6,6 +6,25 @@ import "../services"
 Scope {
     id: root
 
+    readonly property var desktopWidgetBridge: DesktopWidgetService
+    function widgetScreen(name) {
+        return name || (Quickshell.screens.length ? Quickshell.screens[0].name : "")
+    }
+
+    IpcHandler {
+        target: "desktopWidgets"
+        function openDrawer(screenName: string) { UiState.openDesktopWidgetDrawer(root.widgetScreen(screenName)) }
+        function closeDrawer() { UiState.closeDesktopWidgetDrawer() }
+        function toggleDrawer(screenName: string) { UiState.toggleDesktopWidgetDrawer(root.widgetScreen(screenName)) }
+        function add(type: string, screenName: string) { DesktopWidgetService.addWidget(root.widgetScreen(screenName), type) }
+        function addAt(type: string, screenName: string, col: int, row: int) { DesktopWidgetService.addWidgetAt(root.widgetScreen(screenName), type, col, row) }
+        function duplicate(id: string, screenName: string) { DesktopWidgetService.duplicateWidget(root.widgetScreen(screenName), id) }
+        function move(id: string, screenName: string, col: int, row: int) { DesktopWidgetService.moveWidget(root.widgetScreen(screenName), id, col, row) }
+        function updateText(id: string, screenName: string, text: string) { DesktopWidgetService.updateWidgetConfig(root.widgetScreen(screenName), id, {text: text}) }
+        function remove(id: string, screenName: string) { DesktopWidgetService.removeWidget(root.widgetScreen(screenName), id) }
+        function status(): string { return JSON.stringify(DesktopWidgetService.status()) }
+    }
+
     IpcHandler {
         target: "taskManager"
         function open(screenName: string) {

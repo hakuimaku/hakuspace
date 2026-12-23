@@ -3,7 +3,7 @@
   "providers": {
     "hakuspace.general.settings": {
       "controller": "shared/setting_ctl.py",
-      "sha256": "7ed822a187b180ea05bc3fcab351e5bb0461d851b5615e71c1ccba9f6f20ee92"
+      "sha256": "2f247ab7d8873c7bb521684c72b5b81842b218103f25aad5252197d0d6369cda"
     },
     "hakuspace.hikai.runtime": {
       "controller": "hikai/hikai_runtime_state_ctl.py",

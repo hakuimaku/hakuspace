@@ -130,19 +130,10 @@ layer-rule {
     }
 }
 
-// Rules for hakuspace
-window-rule {
-    match app-id=r#"seycava"#
-    match app-id=r#"seylavat"#
-    match app-id=r#"seyclock"#
-
-    default-column-width { proportion 0.4; }
-}
-
-window-rule {
-    match app-id=r#"seycmd"#
-
-    default-column-width { proportion 0.6; }
+// Desktop widget surfaces keep their own tonal opacity.
+layer-rule {
+    match namespace="^hakuspace-desktop-widgets$"
+    opacity 1.0
 }
 
 // Rules for desktop icons
@@ -163,4 +154,9 @@ window-rule {
     open-floating true
     min-width 600
     min-height 800
+}
+
+layer-rule {
+    match namespace="^hakuspace-widget-drawer$"
+    opacity 1.0
 }

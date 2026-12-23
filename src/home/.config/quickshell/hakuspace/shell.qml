@@ -6,6 +6,7 @@ import Quickshell.Io
 import "services"
 import "components"
 import "components/wallpaper" as Wallpaper
+import "components/desktop" as Desktop
 
 import "ipc" as Ipc
 
@@ -144,6 +145,16 @@ ShellRoot {
         id: ephemeralHosts
         model: root.hikaiScreenModel
         EphemeralSurfaces {}
+    }
+
+    Variants {
+        model: root.hikaiScreenModel
+        LazyLoader {
+            id: desktopWidgetsLoader
+            required property var modelData
+            active: AppState.shellBackend === "hikai" && DesktopWidgetService.enabled
+            Desktop.DesktopWidgetsWindow { modelData: desktopWidgetsLoader.modelData }
+        }
     }
 
     // Persistent wallpaper renderers are independent from browser visibility.

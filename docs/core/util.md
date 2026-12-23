@@ -11,11 +11,6 @@ Over time, applications dump a lot of cache and system logs that silently eat up
 - **What it does:** It forcefully wipes out everything in your `~/.cache` folder, intelligently clears unneeded package files based on your distro (gracefully handling `yay`, `dnf`, and `nix-collect-garbage`), and vacuums up `systemd` journal logs that are older than two weeks.
 - **Safety:** It prompts for your confirmation (`y/n`) in the terminal before nuking anything, ensuring you don't accidentally wipe data while you're working.
 
-### `haku.sh` (Desktop Widgets)
-Ever wanted some cool, floating widgets integrated directly into your desktop?
-- **What it does:** It spawns instances of the Kitty terminal running purely aesthetic CLI tools (such as `cava` for audio visualization, `tty-clock` for a giant retro clock, and `lavat` for a lava lamp effect). 
-- **Usage:** You can pass the `--clear` argument to gracefully hunt down and kill the PIDs of all these floating windows when you're done looking at them.
-
 ### `open_browser.sh` & `open_config.sh` (Quick Access)
 Shortcuts designed to get you into your workflow faster.
 - **`open_browser.sh`:** Queries your `xdg-mime` settings to find your default web browser and launches it. If it can't definitively find one, it falls back to a generic `xdg-open https:` command to let the system handle the routing.

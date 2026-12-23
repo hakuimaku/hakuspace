@@ -47,7 +47,6 @@ if status is-interactive
     # Common commands
     abbr c 'clear'
     abbr h 'history'
-    abbr haku '~/.local/bin/haku.sh'
     abbr menu '~/.local/bin/hakumenu.sh'
     abbr pacsize 'expac -H M "%m\t%n" $(\pacman -Qeq) | sort -h -r'
     abbr pacsizefull 'expac -H M "%m\t%n" | sort -h -r'

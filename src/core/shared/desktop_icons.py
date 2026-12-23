@@ -4,6 +4,9 @@
 # HAKU-TAGS: icons, desktop, files
 """Hakuspace desktop icon manager."""
 
+import tempfile
+from copy import deepcopy
+import math
 import concurrent.futures
 import json
 import os
@@ -22,6 +25,7 @@ import sys
 from pathlib import Path
 # Support repository modules and the flattened installed bin directory.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import desktop_grid
 from haku_state import bin_dir, state_path
 from haku_state_migrate import migrate_cached_state
 
@@ -64,6 +68,7 @@ PADDING = 6
 CONFIG_DIR = os.path.expanduser("~/hakucfg/config")
 # Icon positions are persistent user layout, independent of generated thumbnails.
 POSITIONS_FILE = str(state_path("desktop.icons.positions.json"))
+WIDGETS_LAYOUT_FILE = str(state_path("desktop.widgets.layout.json"))
 CONF_FILE = os.path.join(CONFIG_DIR, "desktop-icons.conf")
 
 # Exceed ~/.config/gtk-3.0/gtk.css (PRIORITY_USER) so startup-cached @define-color tokens cannot block hot reload.
@@ -142,19 +147,19 @@ menu.desktop-context-menu {
     background-color: @panel_bg;
     color: @text;
     border-style: solid;
-    border-width: 2px;
-    border-color: @border_light @border_dark @border_dark @border_light;
-    padding: 3px;
+    border-width: 1px;
+    border-color: @border_dark;
+    padding: 6px;
 }
 
 menu.desktop-context-menu separator {
-    background-color: @border_dark;
-    min-height: 2px;
-    margin: 3px 2px;
+    background-color: alpha(@border_dark, 0.32);
+    min-height: 1px;
+    margin: 5px 10px;
 }
 
 menu.desktop-context-menu menuitem {
-    padding: 4px 8px;
+    padding: 6px 14px;
     color: @text;
     background-color: transparent;
 }
@@ -388,6 +393,8 @@ def _load_hikai_theme_tokens():
         "on_accent": on_accent,
         "surface": surface,
         "hover_muted": hover_muted,
+        "fg": "#111111" if is_light else "#eeeeee",
+        "overlay_ink": "#000000" if is_light else "#ffffff",
         "fg_muted": fg_muted,
         "danger": "#b32020" if is_light else "#ff6b6b",
         "radius": min(base_radius, 12),
@@ -490,29 +497,49 @@ def build_hikai_css(black_labels=None):
     opacity: 1.0;
 }}
 
+window.popup,
+window.popup.background,
+window.popup decoration {{
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+}}
+
 menu.desktop-context-menu {{
     background-color: {t['surface']};
-    color: {accent};
-    border: 1px solid {_hex_to_rgba_css(accent, 0.28)};
-    border-radius: {radius}px;
-    padding: 4px;
+    color: {t['fg']};
+    border: 1px solid {_hex_to_rgba_css(t['overlay_ink'], 0.09)};
+    border-radius: {max(14, radius)}px;
+    padding: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
     font-family: "{t['font_family']}";
     font-size: {t['font_size']}px;
 }}
 menu.desktop-context-menu separator {{
-    background-color: {t['hover_muted']};
+    background-color: {_hex_to_rgba_css(t['overlay_ink'], 0.06)};
     min-height: 1px;
-    margin: 4px 6px;
+    margin: 6px 10px;
 }}
 menu.desktop-context-menu menuitem {{
-    padding: 5px 10px;
-    border-radius: {item_radius}px;
-    color: {accent};
+    padding: 7px 14px;
+    border-radius: {max(10, radius - 4)}px;
+    margin: 2px 0;
+    color: {t['fg']};
     background-color: transparent;
 }}
 menu.desktop-context-menu menuitem:hover {{
-    background-color: {accent};
-    color: {t['on_accent']};
+    background-color: {_hex_to_rgba_css(accent, 0.14)};
+    color: {accent};
+}}
+menu.desktop-context-menu menuitem check,
+menu.desktop-context-menu menuitem arrow {{
+    color: {t['fg_muted']};
+}}
+menu.desktop-context-menu menuitem check:checked,
+menu.desktop-context-menu menuitem:hover check,
+menu.desktop-context-menu menuitem:hover arrow {{
+    color: {accent};
 }}
 menu.desktop-context-menu menuitem:disabled label {{
     color: {t['fg_muted']};
@@ -807,6 +834,7 @@ USER_DIRS_FIRST = True
 SHOW_HIDDEN = False
 AUTO_ARRANGE = True
 SHOW_DESKTOP_ICONS = True
+SHOW_DESKTOP_WIDGETS = True
 BLACK_LABELS = False
 MONITOR_MODE = 'primary'
 GRID_DIRECTION = 'column'
@@ -823,25 +851,44 @@ VALID_GRID_DIRECTIONS = ('column', 'row')
 
 def save_setting(key, value):
     try:
-        if not os.path.exists(CONF_FILE):
-            return
-        with open(CONF_FILE, 'r') as f:
-            lines = f.readlines()
-            
-        found = False
-        for i, line in enumerate(lines):
-            if line.strip().startswith(f"{key} ") or line.strip().startswith(f"{key}="):
-                lines[i] = f"{key} = {value}\n"
-                found = True
-                break
-                
-        if not found:
-            lines.append(f"{key} = {value}\n")
-            
-        with open(CONF_FILE, 'w') as f:
-            f.writelines(lines)
+        path = Path(CONF_FILE)
+        lines = path.read_text().splitlines(keepends=True) if path.exists() else []
+        start = next((i for i, line in enumerate(lines) if line.strip() == '[Settings]'), None)
+        if start is None:
+            if lines and not lines[-1].endswith('\n'):
+                lines[-1] += '\n'
+            lines.extend(['[Settings]\n', f"{key} = {value}\n"])
+        else:
+            end = next((i for i in range(start + 1, len(lines))
+                        if lines[i].strip().startswith('[')), len(lines))
+            for i in range(start + 1, end):
+                if lines[i].strip().split('=', 1)[0].strip() == key:
+                    lines[i] = f"{key} = {value}\n"
+                    break
+            else:
+                if end and not lines[end - 1].endswith('\n'):
+                    lines[end - 1] += '\n'
+                lines.insert(end, f"{key} = {value}\n")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(''.join(lines))
     except Exception as e:
         print(f"Failed to save setting {key}: {e}")
+
+def set_desktop_visibility(layouts, key, visible):
+    global SHOW_DESKTOP_ICONS, SHOW_DESKTOP_WIDGETS
+    if key == 'show_desktop_icons':
+        SHOW_DESKTOP_ICONS = visible
+    elif key == 'show_desktop_widgets':
+        SHOW_DESKTOP_WIDGETS = visible
+    else:
+        raise ValueError('invalid')
+    save_setting(key, visible)
+    for layout in layouts:
+        if key == 'show_desktop_icons':
+            layout.reposition_icons()
+        layout.update_input_region()
+        layout.queue_draw()
+
 
 def _read_active_font_size():
     """Return active font size from Classic fonts.css or Hikai quickshell.json."""
@@ -890,7 +937,7 @@ def get_effective_top_inset():
 def load_config():
     global ICON_SIZE, CELL_WIDTH, CELL_HEIGHT, ACTION_MODES, KEYBINDINGS
     global SORT_BY, SORT_REVERSE, FOLDERS_FIRST, SHOW_HOME, SHOW_TRASH, SHOW_COMPUTER
-    global SHOW_HIDDEN, USER_DIRS_FIRST, AUTO_ARRANGE, SHOW_DESKTOP_ICONS, BLACK_LABELS
+    global SHOW_HIDDEN, USER_DIRS_FIRST, AUTO_ARRANGE, SHOW_DESKTOP_ICONS, SHOW_DESKTOP_WIDGETS, BLACK_LABELS
     global MONITOR_MODE, GRID_DIRECTION, TOP_INSET_AUTO, SHOW_PINNED_BADGE
 
     ICON_SIZE = 70
@@ -904,6 +951,7 @@ def load_config():
     SHOW_HIDDEN = False
     AUTO_ARRANGE = True
     SHOW_DESKTOP_ICONS = True
+    SHOW_DESKTOP_WIDGETS = True
     BLACK_LABELS = False
     MONITOR_MODE = 'primary'
     GRID_DIRECTION = 'column'
@@ -948,6 +996,9 @@ auto_arrange = {AUTO_ARRANGE}
 
 # Show all desktop icons
 show_desktop_icons = {SHOW_DESKTOP_ICONS}
+
+# Show Hikai desktop widgets independently of icons
+show_desktop_widgets = {SHOW_DESKTOP_WIDGETS}
 
 # Use black text color for labels
 black_labels = {BLACK_LABELS}
@@ -1004,6 +1055,7 @@ show_pinned_badge = {SHOW_PINNED_BADGE}
                     AUTO_ARRANGE = s.getboolean('auto_arrange')
                 if 'show_desktop_icons' in s:
                     SHOW_DESKTOP_ICONS = s.getboolean('show_desktop_icons')
+                SHOW_DESKTOP_WIDGETS = s.getboolean('show_desktop_widgets', fallback=True)
                 if 'black_labels' in s:
                     BLACK_LABELS = s.getboolean('black_labels')
                 if 'monitor_mode' in s:
@@ -1067,10 +1119,73 @@ def load_positions():
         print(f"Failed to load positions from {POSITIONS_FILE}: {error}")
         return {}
 
-def save_positions(positions):
-    os.makedirs(os.path.dirname(POSITIONS_FILE), exist_ok=True)
-    with open(POSITIONS_FILE, "w") as positions_file:
-        json.dump(positions, positions_file, indent=4)
+def _write_json_atomic(path, payload):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as stream:
+            temporary = stream.name
+            json.dump(payload, stream, indent=4, allow_nan=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None and os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def save_positions(positions, *, path=None):
+    _write_json_atomic(path or POSITIONS_FILE, positions)
+
+
+def load_widgets_layout_safe():
+    try:
+        return desktop_grid.load_widgets_layout(WIDGETS_LAYOUT_FILE)
+    except (OSError, ValueError):
+        return {'version': 1, 'monitors': {}}
+
+
+def save_grid_transaction(positions, widgets):
+    """Stage both payloads before publishing; restore replaced files on I/O failure.
+
+    Two independent paths cannot provide crash-atomic visibility to other processes.
+    The GLib writer does not dispatch another operation during this commit.
+    """
+    if read_shell_backend() != 'hikai':
+        raise ValueError('classic_locked')
+    paths = [Path(POSITIONS_FILE), Path(WIDGETS_LAYOUT_FILE)]
+    previous = [path.read_bytes() if path.exists() else None for path in paths]
+    staged, published = [], []
+    try:
+        for path in paths:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd, name = tempfile.mkstemp(dir=path.parent, prefix='.' + path.name)
+            os.close(fd)
+            staged.append(name)
+        save_positions(positions, path=staged[0])
+        desktop_grid.save_widgets_layout_atomic(staged[1], widgets)
+        for index, path in enumerate(paths):
+            os.replace(staged[index], path)
+            published.append(index)
+    except OSError:
+        for index in reversed(published):
+            if previous[index] is None:
+                paths[index].unlink(missing_ok=True)
+            else:
+                # A separate temp file also keeps rollback readers from seeing partial JSON.
+                fd, name = tempfile.mkstemp(dir=paths[index].parent)
+                staged.append(name)
+                with os.fdopen(fd, 'wb') as stream:
+                    stream.write(previous[index])
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(name, paths[index])
+        raise
+    finally:
+        for name in staged:
+            if os.path.exists(name):
+                os.unlink(name)
 
 
 def get_monitor_key(monitor):
@@ -1131,7 +1246,9 @@ def merge_monitor_positions(raw_data, monitor_key, monitor_map):
     return {"version": 2, "monitors": monitors}
 
 
-def get_grid_pos(x, y, top_margin=0):
+def get_grid_pos(x, y, top_margin=0, metrics=None):
+    if metrics is not None:
+        return desktop_grid.hit_test(metrics, x, y)
     col = max(0, int((x - PADDING) / (CELL_WIDTH + PADDING)))
     row = max(0, int((y - PADDING - top_margin) / (CELL_HEIGHT + PADDING)))
     return col, row
@@ -1183,91 +1300,24 @@ def _take_next_sequential_cell(cell_iter, occupied, cols, rows):
     return fallback
 
 
-def compute_auto_grid_positions(keys, cols, rows, direction='column'):
-    """Assign dynamic auto-arrange coordinates without persisting to positions.json."""
-    cols = max(1, cols)
-    rows = max(1, rows)
-    result = {}
-    for index, key in enumerate(keys):
-        if direction == 'row':
-            c = index % cols
-            r = index // cols
-        else:
-            c = index // rows
-            r = index % rows
-        result[key] = (min(c, cols - 1), min(r, rows - 1))
-    return result
+def compute_auto_grid_positions(keys, cols, rows, direction='column', reserved=None):
+    return desktop_grid.compute_auto_grid_positions(keys, max(1, cols), max(1, rows), direction, reserved)
 
 
-def compute_manual_grid_layout(virtual_keys, normal_keys, saved_map, cols, rows, direction='column'):
-    """Preserve saved icon positions, insert unsaved special dirs at (0, 0) via chain-push, and place new files."""
-    cols = max(1, cols)
-    rows = max(1, rows)
-    grid_cells = list(iter_grid_cells(cols, rows, direction))
-
-    saved_normals = [k for k in normal_keys if k in saved_map]
-    saved_virtuals = [k for k in virtual_keys if k in saved_map]
-    unsaved_virtuals = [k for k in virtual_keys if k not in saved_map]
-
-    occupied = set()
-    placements = {}
-    cell_owner = {}
-    new_entries = {}
-
-    for key in saved_normals + saved_virtuals:
-        sc = saved_map[key]["col"]
-        sr = saved_map[key]["row"]
-        eff_c, eff_r = find_nearest_free_cell(sc, sr, cols, rows, occupied, direction)
-        occupied.add((eff_c, eff_r))
-        placements[key] = (eff_c, eff_r)
-        cell_owner[(eff_c, eff_r)] = key
-
-    shifted_keys = set()
-    # Insert in reverse order at grid_cells[0] so newly enabled special dirs claim the leading cells in order.
-    for vkey in reversed(unsaved_virtuals):
-        carry_key = vkey
-        idx = 0
-        while carry_key is not None and idx < len(grid_cells):
-            cell = grid_cells[idx]
-            prev_owner = cell_owner.get(cell)
-            cell_owner[cell] = carry_key
-            placements[carry_key] = cell
-            occupied.add(cell)
-            if prev_owner is not None:
-                shifted_keys.add(prev_owner)
-            carry_key = prev_owner
-            idx += 1
-        if carry_key is not None:
-            fc, fr = find_nearest_free_cell(cols - 1, rows - 1, cols, rows, occupied, direction)
-            placements[carry_key] = (fc, fr)
-            occupied.add((fc, fr))
-            shifted_keys.add(carry_key)
-
-    for key in unsaved_virtuals:
-        c, r = placements[key]
-        new_entries[key] = {"col": c, "row": r}
-    for key in shifted_keys:
-        if key not in unsaved_virtuals:
-            c, r = placements[key]
-            new_entries[key] = {"col": c, "row": r}
-
-    cell_iter = iter_grid_cells(cols, rows, direction)
-    for key in normal_keys:
-        if key in placements:
-            continue
-        c, r = _take_next_sequential_cell(cell_iter, occupied, cols, rows)
-        placements[key] = (c, r)
-        new_entries[key] = {"col": c, "row": r}
-
-    return placements, new_entries
+def compute_manual_grid_layout(virtual_keys, normal_keys, saved_map, cols, rows, direction='column', reserved=None):
+    return desktop_grid.compute_manual_grid_layout(
+        virtual_keys, normal_keys, saved_map, max(1, cols), max(1, rows), direction, reserved)
 
 
-def resolve_internal_drop(saved_map, dragged_keys, origin_key, target_col, target_row, cols, rows, direction='column', current_effective=None):
+def resolve_internal_drop(saved_map, dragged_keys, origin_key, target_col, target_row, cols, rows, direction='column', current_effective=None, reserved=None):
     """Update saved_map for internal drag-and-drop across all desktop icons including special dirs."""
     updated = {k: dict(v) for k, v in saved_map.items()}
     tc = min(max(0, target_col), cols - 1)
     tr = min(max(0, target_row), rows - 1)
     eff = current_effective or {}
+    if (tc, tr) in (reserved or ()):
+        return updated
+    nearest = desktop_grid.find_nearest_free_cell if reserved else find_nearest_free_cell
 
     movable_keys = [k for k in dragged_keys if k]
     if not movable_keys:
@@ -1276,7 +1326,7 @@ def resolve_internal_drop(saved_map, dragged_keys, origin_key, target_col, targe
     if len(movable_keys) == 1:
         key = movable_keys[0]
         old_pos = updated.get(key)
-        if old_pos is None and key in eff:
+        if key in eff and (old_pos is None or reserved):
             old_pos = {"col": eff[key][0], "row": eff[key][1]}
 
         occupant = None
@@ -1299,36 +1349,43 @@ def resolve_internal_drop(saved_map, dragged_keys, origin_key, target_col, targe
 
         updated[key] = {"col": tc, "row": tr}
         if occupant is not None:
-            if old_pos is not None and (old_pos["col"], old_pos["row"]) != (tc, tr):
+            if (old_pos is not None and (old_pos["col"], old_pos["row"]) != (tc, tr)
+                    and (old_pos["col"], old_pos["row"]) not in (reserved or ())):
                 updated[occupant] = {"col": old_pos["col"], "row": old_pos["row"]}
             else:
-                occupied = set()
+                occupied = set(reserved or ())
                 for k, v in updated.items():
                     if k != occupant:
                         occupied.add((min(max(0, v["col"]), cols - 1), min(max(0, v["row"]), rows - 1)))
-                nc, nr = find_nearest_free_cell(tc, tr, cols, rows, occupied, direction)
+                free = nearest(tc, tr, cols, rows, occupied, direction)
+                if free is None:
+                    return {k: dict(v) for k, v in saved_map.items()}
+                nc, nr = free
                 updated[occupant] = {"col": nc, "row": nr}
         if eff:
             for stale_key, pos in list(updated.items()):
                 if stale_key == key or stale_key in eff:
                     continue
                 if min(max(0, pos["col"]), cols - 1) == tc and min(max(0, pos["row"]), rows - 1) == tr:
-                    occupied = set()
+                    occupied = set(reserved or ())
                     for k, v in updated.items():
                         if k != stale_key:
                             occupied.add((min(max(0, v["col"]), cols - 1), min(max(0, v["row"]), rows - 1)))
-                    nc, nr = find_nearest_free_cell(tc, tr, cols, rows, occupied, direction)
+                    free = nearest(tc, tr, cols, rows, occupied, direction)
+                    if free is None:
+                        return {k: dict(v) for k, v in saved_map.items()}
+                    nc, nr = free
                     updated[stale_key] = {"col": nc, "row": nr}
         return updated
 
     dragged_set = set(movable_keys)
     origin_pos = updated.get(origin_key)
-    if origin_pos is None and origin_key in eff:
+    if origin_key in eff and (origin_pos is None or reserved):
         origin_pos = {"col": eff[origin_key][0], "row": eff[origin_key][1]}
     if origin_pos is None:
         origin_pos = {"col": tc, "row": tr}
 
-    occupied = set()
+    occupied = set(reserved or ())
     for k, v in updated.items():
         if k not in dragged_set:
             occupied.add((min(max(0, v["col"]), cols - 1), min(max(0, v["row"]), rows - 1)))
@@ -1338,13 +1395,18 @@ def resolve_internal_drop(saved_map, dragged_keys, origin_key, target_col, targe
 
     for key in movable_keys:
         pos = updated.get(key)
-        if pos is None and key in eff:
+        if key in eff and (pos is None or reserved):
             pos = {"col": eff[key][0], "row": eff[key][1]}
         if pos is None:
             pos = origin_pos
         dc = tc + (pos["col"] - origin_pos["col"])
         dr = tr + (pos["row"] - origin_pos["row"])
-        fc, fr = find_nearest_free_cell(dc, dr, cols, rows, occupied, direction)
+        if (dc, dr) in (reserved or ()):
+            return {k: dict(v) for k, v in saved_map.items()}
+        free = nearest(dc, dr, cols, rows, occupied, direction)
+        if free is None:
+            return {k: dict(v) for k, v in saved_map.items()}
+        fc, fr = free
         occupied.add((fc, fr))
         updated[key] = {"col": fc, "row": fr}
 
@@ -2308,6 +2370,7 @@ class DesktopIcon(Gtk.EventBox):
 
     def on_drag_end(self, widget, drag_context):
         window = self.get_toplevel()
+        on_drag_leave(window, drag_context, 0)
         window._multi_drag_paths = None
         window._multi_drag_origin = None
         if hasattr(window, '_internal_drop_handled'):
@@ -2655,6 +2718,10 @@ class DesktopLayout(Gtk.Fixed):
         self._selection_anchor = None
         self._selection_focus = None
         self.drop_target_cell = None
+        self.drag_active = False
+        self.drop_target_forbidden = False
+        self._rubber_banding = False
+        self._geometry_insets = None
         self._effective_positions = {}
         self._transient_positions = None
 
@@ -2716,6 +2783,8 @@ class DesktopLayout(Gtk.Fixed):
         self.window.grab_focus()
         
         if event.button == 1:
+            self._rubber_banding = True
+            self.update_input_region()
             self._rubber_start = (event.x, event.y)
             self._rubber_active = False
             self._rubber_ctrl = bool(event.state & Gdk.ModifierType.CONTROL_MASK)
@@ -2772,6 +2841,8 @@ class DesktopLayout(Gtk.Fixed):
             
             self._rubber_start = None
             self._rubber_active = False
+            self._rubber_banding = False
+            self.update_input_region()
             self.rubber_band_rect = None
             self._icon_alloc_cache = None
             
@@ -2974,12 +3045,12 @@ class DesktopLayout(Gtk.Fixed):
         
         final_list = virtual_icons + normal_icons
 
-        top_margin = self.top_margin()
-        self.cols = max(1, (self.last_alloc_width - PADDING) // (CELL_WIDTH + PADDING))
-        self.rows = max(1, (self.last_alloc_height - top_margin - PADDING) // (CELL_HEIGHT + PADDING))
+        metrics = self.grid_metrics()
+        self.cols, self.rows = metrics.cols, metrics.rows
+        reserved = self.reserved_cells()
 
         keys = [item['icon_widget'].position_key() for item in final_list]
-        auto_map = compute_auto_grid_positions(keys, self.cols, self.rows, GRID_DIRECTION)
+        auto_map = compute_auto_grid_positions(keys, self.cols, self.rows, GRID_DIRECTION, reserved=reserved)
 
         self._is_sorting = True
         try:
@@ -2995,6 +3066,19 @@ class DesktopLayout(Gtk.Fixed):
             self.reposition_icons()
         finally:
             self._is_sorting = False
+
+    def append_visibility_items(self, menu):
+        show_icons_item = Gtk.CheckMenuItem(label="Show Desktop Icons")
+        show_icons_item.set_active(SHOW_DESKTOP_ICONS)
+        show_icons_item.connect("toggled", lambda item: set_desktop_visibility(
+            self.window.get_application().layouts, 'show_desktop_icons', item.get_active()))
+        menu.append(show_icons_item)
+        if read_shell_backend() == 'hikai':
+            show_widgets_item = Gtk.CheckMenuItem(label="Show Desktop Widgets")
+            show_widgets_item.set_active(SHOW_DESKTOP_WIDGETS)
+            show_widgets_item.connect("toggled", lambda item: set_desktop_visibility(
+                self.window.get_application().layouts, 'show_desktop_widgets', item.get_active()))
+            menu.append(show_widgets_item)
 
     def show_desktop_context_menu(self, event):
         menu = Gtk.Menu()
@@ -3176,19 +3260,8 @@ class DesktopLayout(Gtk.Fixed):
 
         icons_menu.append(Gtk.SeparatorMenuItem())
 
-        hide_icons_item = Gtk.MenuItem(label="Hide Desktop Icons")
-        def _hide_desktop_icons(_w):
-            save_setting('show_desktop_icons', True)
-            manager_bin = bin_dir() / "desktop_icons_manager.sh"
-            if manager_bin.is_file():
-                spawn_detached([str(manager_bin), "--set", "disabled"], delay_ms=40)
-            else:
-                app = self.window.get_application()
-                if app is not None:
-                    app.quit()
-        hide_icons_item.connect("activate", _hide_desktop_icons)
-        icons_menu.append(hide_icons_item)
-        
+        self.append_visibility_items(icons_menu)
+
         icons_item.set_submenu(icons_menu)
         menu.append(icons_item)
 
@@ -3433,8 +3506,122 @@ class DesktopLayout(Gtk.Fixed):
     def top_margin(self):
         return get_effective_top_inset()
 
+    def canonical_monitor_key(self):
+        aliases = load_widgets_layout_safe().get('aliases', {}).copy()
+        app = self.window.get_application() if self.window is not None else None
+        live_aliases = getattr(app, '_monitor_aliases', {})
+        if isinstance(live_aliases, dict):
+            aliases.update(live_aliases)
+        return aliases.get(self.monitor_key, self.monitor_key)
+
+    def grid_metrics(self):
+        insets = {'left': 0, 'right': 0, 'top': self.top_margin(), 'bottom': 0}
+        if read_shell_backend() == 'hikai' and getattr(self, '_geometry_insets', None) is not None:
+            insets = self._geometry_insets
+        return desktop_grid.compute_grid_metrics(self.last_alloc_width, self.last_alloc_height,
+                                                 insets, CELL_WIDTH, CELL_HEIGHT, PADDING)
+
+    def effective_widgets(self):
+        metrics = self.grid_metrics()
+        requested = desktop_grid.extract_monitor_widgets(load_widgets_layout_safe(), self.canonical_monitor_key())
+        return desktop_grid.effective_monitor_widgets(requested, metrics.cols, metrics.rows)
+
+    def reserved_cells(self):
+        return desktop_grid.reserved_cells_for_widgets(self.effective_widgets())
+
+    def update_input_region(self):
+        window = getattr(self, 'window', None)
+        if not callable(getattr(window, 'input_shape_combine_region', None)):
+            return
+        region = None
+        if (read_shell_backend() == 'hikai' and SHOW_DESKTOP_WIDGETS
+                and not getattr(self, '_rubber_banding', False)
+                and self.last_alloc_width > 0 and self.last_alloc_height > 0):
+            widgets = self.effective_widgets()
+            if widgets:
+                metrics = self.grid_metrics()
+                region = cairo.Region(cairo.RectangleInt(0, 0, int(self.last_alloc_width), int(self.last_alloc_height)))
+                for record in widgets.values():
+                    rect = desktop_grid.cell_rect(metrics, record['col'], record['row'],
+                                                  record['colSpan'], record['rowSpan'])
+                    region.subtract(cairo.RectangleInt(*map(int, rect)))
+        window.input_shape_combine_region(region)
+
+    def commit_grid_move(self, widgets, icons, *, remove_id=None, added_id=None):
+        raw_widgets = load_widgets_layout_safe()
+        canonical = self.canonical_monitor_key()
+        requested = desktop_grid.extract_monitor_widgets(raw_widgets, canonical)
+        effective = self.effective_widgets()
+        if remove_id is not None:
+            requested.pop(remove_id, None)
+        for key, record in widgets.items():
+            if key == remove_id:
+                continue
+            # Preserve requested coordinates for clamped/hidden widgets that did not move.
+            if key == added_id or key not in effective or record != effective[key]:
+                requested[key] = deepcopy(record)
+        raw_positions = load_positions()
+        saved = extract_monitor_positions(raw_positions, self.monitor_key)
+        for key, cell in icons.items():
+            if cell != self._effective_positions.get(key):
+                saved[key] = dict(col=cell[0], row=cell[1])
+        raw_widgets = desktop_grid.merge_monitor_widgets(raw_widgets, canonical, requested)
+        raw_widgets = desktop_grid.merge_monitor_aliases(raw_widgets, {self.monitor_key: canonical})
+        save_grid_transaction(merge_monitor_positions(raw_positions, self.monitor_key, saved), raw_widgets)
+        self.reposition_icons()
+        self.update_input_region()
+
+    def move_icons_to(self, keys, origin, target):
+        icons = dict(self._effective_positions)
+        if not keys or any(key not in icons for key in keys) or origin not in icons:
+            return False
+        start = icons[origin]
+        moves = {key: (target[0] + icons[key][0] - start[0],
+                       target[1] + icons[key][1] - start[1]) for key in keys}
+        metrics = self.grid_metrics()
+        if any(not (0 <= c < metrics.cols and 0 <= r < metrics.rows) for c, r in moves.values()):
+            return False
+        widgets = self.effective_widgets()
+        classic = read_shell_backend() == 'classic'
+        reserved = desktop_grid.reserved_cells_for_widgets(widgets)
+        if classic and any(cell in reserved for cell in moves.values()):
+            return False
+        if any(cell in reserved for cell in moves.values()):
+            ok, updated_widgets, updated_icons, _ = desktop_grid.solve_move_icons(
+                widgets, icons, moves, metrics.cols, metrics.rows, direction=GRID_DIRECTION,
+                allow_push_widgets=not classic)
+            if not ok:
+                return False
+            try:
+                self.commit_grid_move(updated_widgets, updated_icons)
+            except OSError:
+                return False
+        else:
+            raw = load_positions()
+            saved = extract_monitor_positions(raw, self.monitor_key)
+            updated = resolve_internal_drop(saved, keys, origin, *target, metrics.cols, metrics.rows,
+                                            GRID_DIRECTION, current_effective=icons, reserved=reserved)
+            if reserved:
+                if updated == saved and any(moves[key] != icons[key] for key in keys):
+                    return False
+                if any((pos['col'], pos['row']) in reserved for key, pos in updated.items() if key in keys):
+                    return False
+            save_positions(merge_monitor_positions(raw, self.monitor_key, updated))
+            self.reposition_icons()
+        return True
+
     def reposition_icons(self):
-        if self.last_alloc_width < 200 or self.last_alloc_height < 200:
+        if not SHOW_DESKTOP_ICONS:
+            self.clear_selection()
+            self._effective_positions = {}
+            for icon_widget in self.icons.values():
+                icon_widget.set_visible(False)
+            self.update_input_region()
+            self.queue_draw()
+            return False
+
+        if self.last_alloc_width <= 0 or self.last_alloc_height <= 0:
+            self.update_input_region()
             return False
 
         if getattr(self, '_is_sorting', False):
@@ -3443,9 +3630,9 @@ class DesktopLayout(Gtk.Fixed):
             self.sort_icons()
             return False
 
-        top_margin = self.top_margin()
-        self.cols = max(1, (self.last_alloc_width - PADDING) // (CELL_WIDTH + PADDING))
-        self.rows = max(1, (self.last_alloc_height - top_margin - PADDING) // (CELL_HEIGHT + PADDING))
+        metrics = self.grid_metrics()
+        self.cols, self.rows = metrics.cols, metrics.rows
+        reserved = self.reserved_cells()
 
         order = {"virtual://home": 0, "virtual://computer": 1, "virtual://trash": 2}
         virtuals = []
@@ -3469,13 +3656,13 @@ class DesktopLayout(Gtk.Fixed):
             saved_map = extract_monitor_positions(raw_positions, self.monitor_key)
             if not saved_map and self.icons and not AUTO_ARRANGE:
                 auto_keys = virtual_keys + sorted(normal_keys, key=str.lower)
-                auto_map = compute_auto_grid_positions(auto_keys, self.cols, self.rows, GRID_DIRECTION)
+                auto_map = compute_auto_grid_positions(auto_keys, self.cols, self.rows, GRID_DIRECTION, reserved=reserved)
                 placements = auto_map
                 new_saved = {k: {'col': c, 'row': r} for k, (c, r) in auto_map.items()}
                 save_positions(merge_monitor_positions(raw_positions, self.monitor_key, new_saved))
             else:
                 placements, new_entries = compute_manual_grid_layout(
-                    virtual_keys, normal_keys, saved_map, self.cols, self.rows, GRID_DIRECTION
+                    virtual_keys, normal_keys, saved_map, self.cols, self.rows, GRID_DIRECTION, reserved=reserved
                 )
                 if new_entries:
                     saved_map.update(new_entries)
@@ -3484,13 +3671,17 @@ class DesktopLayout(Gtk.Fixed):
         self._effective_positions = dict(placements)
         for key, icon_widget in by_key.items():
             icon_widget.set_size_request(CELL_WIDTH, CELL_HEIGHT)
-            c, r = placements.get(key, (0, 0))
-            x = PADDING + c * (CELL_WIDTH + PADDING)
-            y = PADDING + top_margin + r * (CELL_HEIGHT + PADDING)
+            icon_widget.set_visible(key in placements)
+            if key not in placements:
+                continue
+            c, r = placements[key]
+            x, y, _, _ = desktop_grid.cell_rect(metrics, c, r)
             alloc = icon_widget.get_allocation()
             if alloc.x != x or alloc.y != y:
                 self.move(icon_widget, x, y)
 
+        self.update_input_region()
+        self.queue_draw()
         return False
 
     def select_icon(self, icon_widget, ctrl=False):
@@ -3661,9 +3852,10 @@ class DesktopLayout(Gtk.Fixed):
             self.queue_draw()
 
     def clear_drop_target(self):
-        if self.drop_target_cell is not None:
-            self.drop_target_cell = None
-            self.queue_draw()
+        self.drag_active = False
+        self.drop_target_forbidden = False
+        self.drop_target_cell = None
+        self.queue_draw()
 
     def on_draw_overlay(self, widget, cr):
         style = get_overlay_style()
@@ -3678,12 +3870,29 @@ class DesktopLayout(Gtk.Fixed):
             cr.rectangle(x + 0.5, y + 0.5, max(w - 1, 0), max(h - 1, 0))
             cr.stroke()
 
-        if self.drop_target_cell is None:
+        metrics = self.grid_metrics()
+        if read_shell_backend() == 'classic' and (self.drag_active or self.drop_target_cell is not None):
+            for record in self.effective_widgets().values():
+                x, y, w, h = desktop_grid.cell_rect(metrics, record['col'], record['row'],
+                                                   record['colSpan'], record['rowSpan'])
+                cell = self.drop_target_cell
+                hovered = cell is not None and (record['col'] <= cell[0] < record['col'] + record['colSpan']
+                                                and record['row'] <= cell[1] < record['row'] + record['rowSpan'])
+                cr.save()
+                cr.set_source_rgba(0.95, 0.35, 0.12, 0.30 if hovered else 0.12)
+                cr.rectangle(x, y, w, h)
+                cr.fill()
+                cr.set_source_rgba(0.95, 0.35, 0.12, 0.95 if hovered else 0.60)
+                cr.set_dash([6, 4])
+                cr.set_line_width(2)
+                cr.rectangle(x + 1, y + 1, max(0, w - 2), max(0, h - 2))
+                cr.stroke()
+                cr.restore()
+        if self.drop_target_cell is None or self.drop_target_forbidden:
             return False
 
         col, row = self.drop_target_cell
-        x = PADDING + col * (CELL_WIDTH + PADDING)
-        y = PADDING + self.top_margin() + row * (CELL_HEIGHT + PADDING)
+        x, y, _, _ = desktop_grid.cell_rect(metrics, col, row)
         radius = style["radius"]
 
         cr.set_source_rgba(*style["drop_fill"])
@@ -3797,8 +4006,6 @@ class DesktopManager:
 
     def sync_layout(self, layout):
         """Populate a newly added monitor layout with current Desktop and virtual icons."""
-        if not SHOW_DESKTOP_ICONS:
-            return
         if os.path.exists(self.desktop_dir):
             enumerator = self.gfile.enumerate_children(
                 "standard::*,thumbnail::path", Gio.FileQueryInfoFlags.NONE, None
@@ -3821,8 +4028,6 @@ class DesktopManager:
         layout.reposition_icons()
 
     def load_initial_files(self):
-        if not SHOW_DESKTOP_ICONS:
-            return
         if not os.path.exists(self.desktop_dir):
             return
 
@@ -3896,10 +4101,6 @@ class DesktopManager:
 
     def _process_file_changes(self):
         self._debounce_timer = 0
-        if not SHOW_DESKTOP_ICONS:
-            self._pending_changes.clear()
-            return GLib.SOURCE_REMOVE
-
         pending = list(self._pending_changes)
         self._pending_changes.clear()
         for event_type, filepath, other_path in pending:
@@ -3940,6 +4141,240 @@ class DesktopManager:
 # Functions to handle data dropped directly onto the main window/grid.
 ################################################################################
 
+class DesktopGridIpcServer:
+    """Bounded, asynchronous JSON-line requests on the desktop's GLib context."""
+
+    def __init__(self, app, socket_path=None):
+        self.app = app
+        if not hasattr(app, '_monitor_aliases'):
+            app._monitor_aliases = load_widgets_layout_safe().get('aliases', {}).copy()
+        self.path = socket_path or os.path.join(os.environ.get('XDG_RUNTIME_DIR', '/tmp'),
+                                               'hakuspace', 'desktop-grid.sock')
+        self.connections = {}
+        self.service = Gio.SocketService.new()
+        parent = Path(self.path).parent
+        parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+        os.chmod(parent, 0o700)
+        Path(self.path).unlink(missing_ok=True)
+        try:
+            self.service.add_address(Gio.UnixSocketAddress.new(self.path), Gio.SocketType.STREAM,
+                                     Gio.SocketProtocol.DEFAULT, None)
+            os.chmod(self.path, 0o600)
+            self.service.connect('incoming', self._incoming)
+            self.service.start()
+        except (GLib.Error, OSError):
+            self.service.close()
+            Path(self.path).unlink(missing_ok=True)
+            raise
+
+    def state(self):
+        monitors = {}
+        raw = load_widgets_layout_safe()
+        for layout in self.app.layouts:
+            metrics = layout.grid_metrics()
+            monitors[layout.canonical_monitor_key()] = dict(
+                monitorKey=layout.monitor_key,
+                cols=metrics.cols, rows=metrics.rows, cellW=metrics.cell_w, cellH=metrics.cell_h,
+                gapX=metrics.gap_x, gapY=metrics.gap_y,
+                insets={key: getattr(metrics, key) for key in ('left', 'right', 'top', 'bottom')},
+                width=layout.last_alloc_width, height=layout.last_alloc_height,
+                effectiveWidgets=layout.effective_widgets(),
+                requestedWidgets=desktop_grid.extract_monitor_widgets(raw, layout.canonical_monitor_key()))
+        return dict(ok=True, backend=read_shell_backend(), widgetsEnabled=read_shell_backend() == 'hikai',
+                    iconsVisible=SHOW_DESKTOP_ICONS,
+                    widgetsVisible=(read_shell_backend() == 'hikai' and SHOW_DESKTOP_WIDGETS),
+                    monitors=monitors, catalog=deepcopy(desktop_grid.WIDGET_CATALOG))
+
+    @staticmethod
+    def _integer(request, key, minimum=0):
+        value = request[key]
+        if type(value) is not int or value < minimum:
+            raise ValueError('invalid')
+        return value
+
+    def dispatch(self, request):
+        try:
+            return self._dispatch(request)
+        except ValueError as error:
+            reason = str(error)
+            return dict(ok=False, reason=reason if reason in (
+                'not_found', 'unsupported_type', 'already_exists', 'max_instances', 'unknown_type') else 'invalid')
+        except (TypeError, KeyError, OverflowError):
+            return dict(ok=False, reason='invalid')
+        except OSError:
+            return dict(ok=False, reason='io_error')
+
+    def _dispatch(self, request):
+        if not isinstance(request, dict):
+            raise ValueError('invalid')
+        if 'aliases' in request:
+            aliases = request['aliases']
+            if (not isinstance(aliases, dict)
+                    or any(not isinstance(key, str) or not isinstance(value, str)
+                           for key, value in aliases.items())):
+                raise ValueError('invalid')
+            current = getattr(self.app, '_monitor_aliases', {}).copy()
+            current.update({key: value for key, value in aliases.items() if key and value})
+            self.app._monitor_aliases = current
+        op = request.get('op')
+        if op == 'get_state':
+            return self.state()
+        if op == 'set_widgets_visible':
+            if type(request.get('visible')) is not bool:
+                raise ValueError('invalid')
+            if read_shell_backend() != 'hikai':
+                return dict(ok=False, reason='classic_locked')
+            set_desktop_visibility(self.app.layouts, 'show_desktop_widgets', request['visible'])
+            return dict(ok=True, state=self.state())
+        if op == 'set_geometry':
+            monitors = request['monitors']
+            if not isinstance(monitors, dict):
+                raise ValueError('invalid')
+            updates = {}
+            for key, insets in monitors.items():
+                if not isinstance(key, str) or not isinstance(insets, dict):
+                    raise ValueError('invalid')
+                edges = {edge: insets.get(edge, 0) for edge in ('left', 'right', 'top', 'bottom')}
+                if any(type(value) not in (int, float) or not math.isfinite(value) or value < 0
+                       for value in edges.values()):
+                    raise ValueError('invalid')
+                updates[key] = edges
+            for layout in self.app.layouts:
+                insets = updates.get(layout.canonical_monitor_key(), updates.get(layout.monitor_key))
+                if insets is not None:
+                    layout._geometry_insets = insets
+                    layout.reposition_icons()
+                    layout.update_input_region()
+            return self.state()
+        if op == 'reload_widgets':
+            for layout in self.app.layouts:
+                layout.reposition_icons()
+                layout.update_input_region()
+                layout.queue_draw()
+            return dict(ok=True, state=self.state())
+        if op not in ('add_widget', 'duplicate_widget', 'move_widget', 'update_widget', 'remove_widget'):
+            return dict(ok=False, reason='unknown_op')
+        if read_shell_backend() != 'hikai':
+            return dict(ok=False, reason='classic_locked')
+        key, wid = request['monitor'], request.get('id', '')
+        if not isinstance(key, str) or not isinstance(wid, str) or (not wid and op != 'add_widget'):
+            raise ValueError('invalid')
+        layout = next((layout for layout in self.app.layouts if layout.monitor_key == key
+                       or layout.canonical_monitor_key() == key), None)
+        if layout is None:
+            return dict(ok=False, reason='monitor_not_found')
+        raw = load_widgets_layout_safe()
+        canonical = layout.canonical_monitor_key()
+        requested = desktop_grid.extract_monitor_widgets(raw, canonical)
+        if op == 'update_widget':
+            updated = desktop_grid.update_widget_config(requested, wid, request['config'])
+            desktop_grid.save_widgets_layout_atomic(
+                WIDGETS_LAYOUT_FILE, desktop_grid.merge_monitor_aliases(
+                    desktop_grid.merge_monitor_widgets(raw, canonical, updated),
+                    {layout.monitor_key: canonical}))
+            layout.queue_draw()
+            return dict(ok=True, state=self.state())
+        metrics = layout.grid_metrics()
+        effective = layout.effective_widgets()
+        icons = dict(layout._effective_positions)
+        if op == 'remove_widget':
+            if wid not in requested:
+                return dict(ok=False, reason='not_found')
+            layout.commit_grid_move(effective, icons, remove_id=wid)
+        else:
+            if op in ('add_widget', 'duplicate_widget'):
+                wid, result = desktop_grid.place_widget_addition(
+                    requested, effective, icons, request, metrics.cols, metrics.rows, GRID_DIRECTION)
+                if not result[0]:
+                    return dict(ok=False, reason=result[3])
+            else:
+                if wid not in effective:
+                    return dict(ok=False, reason='not_found')
+                result = desktop_grid.solve_move_widget(
+                    effective, icons, wid, self._integer(request, 'col'), self._integer(request, 'row'),
+                    metrics.cols, metrics.rows, GRID_DIRECTION)
+                if not result[0]:
+                    return dict(ok=False, reason=result[3])
+            layout.commit_grid_move(result[1], result[2], added_id=wid)
+        response = dict(ok=True, state=self.state())
+        if op in ('add_widget', 'duplicate_widget'):
+            response['id'] = wid
+        return response
+
+    def _close(self, connection):
+        state = self.connections.pop(connection, None)
+        if state is not None:
+            state['cancel'].cancel()
+            if state['timer']:
+                GLib.source_remove(state['timer'])
+        try:
+            connection.close(None)
+        except GLib.Error:
+            pass
+        return GLib.SOURCE_REMOVE
+
+    def _incoming(self, service, connection, source):
+        if len(self.connections) >= 32:
+            connection.close(None)
+            return True
+        state = dict(buffer=b'', cancel=Gio.Cancellable(), timer=0)
+        self.connections[connection] = state
+        state['timer'] = GLib.timeout_add_seconds(10, self._expire, connection)
+        self._read(connection)
+        return True
+
+    def _expire(self, connection):
+        if connection in self.connections:
+            self.connections[connection]['timer'] = 0
+        return self._close(connection)
+
+    def _read(self, connection):
+        state = self.connections.get(connection)
+        if state is None:
+            return
+        if b'\n' in state['buffer']:
+            line, state['buffer'] = state['buffer'].split(b'\n', 1)
+            try:
+                response = self.dispatch(json.loads(line))
+            except (ValueError, UnicodeError):
+                response = dict(ok=False, reason='invalid_json')
+            payload = (json.dumps(response, allow_nan=False) + '\n').encode()
+            connection.get_output_stream().write_all_async(payload, GLib.PRIORITY_DEFAULT,
+                                                           state['cancel'], self._written, connection)
+        else:
+            connection.get_input_stream().read_bytes_async(4096, GLib.PRIORITY_DEFAULT,
+                                                           state['cancel'], self._received, connection)
+
+    def _received(self, stream, result, connection):
+        try:
+            data = stream.read_bytes_finish(result).get_data()
+            state = self.connections.get(connection)
+            if not data or state is None:
+                self._close(connection)
+                return
+            state['buffer'] += data
+            if len(state['buffer']) > 65536:
+                self._close(connection)
+                return
+            self._read(connection)
+        except GLib.Error:
+            self._close(connection)
+
+    def _written(self, stream, result, connection):
+        try:
+            stream.write_all_finish(result)
+            self._read(connection)
+        except GLib.Error:
+            self._close(connection)
+
+    def shutdown(self):
+        self.service.stop()
+        self.service.close()
+        for connection in list(self.connections):
+            self._close(connection)
+        Path(self.path).unlink(missing_ok=True)
+
+
 def on_drag_data_received(widget, drag_context, x, y, data, info, time):
     layout = getattr(widget, 'layout_container', None)
     if layout is not None:
@@ -3961,31 +4396,40 @@ def on_drag_data_received(widget, drag_context, x, y, data, info, time):
     rows = layout.rows if layout is not None else 1
     effective_map = layout._effective_positions if layout is not None else {}
 
+    metrics = layout.grid_metrics() if layout is not None else None
+    if metrics is not None:
+        cols, rows = metrics.cols, metrics.rows
+    target = get_grid_pos(x, y, top_margin, metrics=metrics)
+    if layout is not None and read_shell_backend() == 'classic' and target in layout.reserved_cells():
+        widget._internal_drop_handled = True
+        widget._multi_drag_paths = None
+        widget._multi_drag_origin = None
+        Gtk.drag_finish(drag_context, False, False, time)
+        return
     multi_paths = getattr(widget, '_multi_drag_paths', None)
     multi_origin = getattr(widget, '_multi_drag_origin', None)
     widget._multi_drag_paths = None
     widget._multi_drag_origin = None
-
+    keys = []
+    for uri in uris:
+        if uri.startswith('virtual://'):
+            keys.append(uri.rstrip('/').rsplit('/', 1)[-1])
+        elif uri.startswith('file://'):
+            path = urllib.parse.unquote(uri[7:])
+            if os.path.dirname(path) == desktop_dir:
+                keys.append(os.path.basename(path))
     if multi_paths and multi_origin:
+        keys = [p.rstrip('/').rsplit('/', 1)[-1] for p in multi_paths if p]
+        origin = multi_origin.rstrip('/').rsplit('/', 1)[-1]
+    else:
+        origin = keys[0] if keys else None
+    if keys and layout is not None:
         widget._internal_drop_handled = True
-
-        if AUTO_ARRANGE:
-            Gtk.drag_finish(drag_context, False, False, time)
-            return
-
-        raw_positions = load_positions()
-        saved_map = extract_monitor_positions(raw_positions, monitor_key)
-        base_col, base_row = get_grid_pos(x, y, top_margin)
-        dragged_keys = [os.path.basename(p) for p in multi_paths if p]
-        origin_key = os.path.basename(multi_origin)
-        updated_map = resolve_internal_drop(
-            saved_map, dragged_keys, origin_key, base_col, base_row,
-            cols, rows, GRID_DIRECTION, current_effective=effective_map,
-        )
-        save_positions(merge_monitor_positions(raw_positions, monitor_key, updated_map))
-        if layout is not None:
-            layout.reposition_icons()
-        Gtk.drag_finish(drag_context, True, False, time)
+        try:
+            ok = not AUTO_ARRANGE and layout.move_icons_to(keys, origin, target)
+        except OSError:
+            ok = False
+        Gtk.drag_finish(drag_context, ok, False, time)
         return
 
     success = False
@@ -4041,6 +4485,13 @@ def on_drag_data_received(widget, drag_context, x, y, data, info, time):
             print(f"Skipped: {dest_path} already exists")
             continue
 
+        external_target = target
+        if layout is not None:
+            occupied = set(layout._effective_positions.values()) | layout.reserved_cells()
+            external_target = desktop_grid.find_nearest_free_cell(*target, cols, rows, occupied, GRID_DIRECTION)
+            if external_target is None:
+                continue
+
         is_folder = os.path.isdir(source_path)
         action_key, mode = resolve_external_drop_mode(source_path, is_folder)
 
@@ -4051,15 +4502,14 @@ def on_drag_data_received(widget, drag_context, x, y, data, info, time):
             print(f"[{action_key}={mode}] {source_path} -> {dest_path}")
 
             if not AUTO_ARRANGE:
-                col, row = get_grid_pos(x, y, top_margin)
                 filename = os.path.basename(dest_path)
                 raw_positions = load_positions()
                 saved_map = extract_monitor_positions(raw_positions, monitor_key)
-                updated_map = resolve_internal_drop(
-                    saved_map, [filename], filename, col, row,
-                    cols, rows, GRID_DIRECTION, current_effective=effective_map,
-                )
-                save_positions(merge_monitor_positions(raw_positions, monitor_key, updated_map))
+                saved_map[filename] = dict(col=external_target[0], row=external_target[1])
+                save_positions(merge_monitor_positions(raw_positions, monitor_key, saved_map))
+            if layout is not None:
+                # Reserve successive files before the directory monitor adds their widgets.
+                layout._effective_positions[os.path.basename(dest_path)] = external_target
 
             success = True
         elif mode == 'none':
@@ -4070,12 +4520,16 @@ def on_drag_data_received(widget, drag_context, x, y, data, info, time):
     Gtk.drag_finish(drag_context, success, False, time)
 
 def on_drag_motion(widget, drag_context, x, y, time):
-    if hasattr(widget, 'layout_container'):
-        layout = widget.layout_container
-        col, row = get_grid_pos(x, y, layout.top_margin())
-        col = min(col, layout.cols - 1)
-        row = min(row, layout.rows - 1)
+    layout = getattr(widget, 'layout_container', None)
+    if layout is not None:
+        col, row = desktop_grid.hit_test(layout.grid_metrics(), x, y)
+        layout.drag_active = True
+        layout.drop_target_forbidden = read_shell_backend() == 'classic' and (col, row) in layout.reserved_cells()
         layout.set_drop_target(col, row)
+        layout.queue_draw()
+        if layout.drop_target_forbidden:
+            Gdk.drag_status(drag_context, 0, time)
+            return True
     return False
 
 def on_drag_leave(widget, drag_context, time):
@@ -4506,6 +4960,7 @@ class ThemeWatcher:
             Path(os.path.expanduser(os.environ.get("HAKUSPACE_CLASSIC_PALETTE") or "~/.local/state/hakuspace/theme/classic/palette.css")),
             Path(os.path.expanduser(os.environ.get("HAKUSPACE_THEME_FONTS") or "~/.local/state/hakuspace/theme/fonts.css")),
             state_path("shell.backend"),
+            Path(WIDGETS_LAYOUT_FILE),
         )
         by_dir = {}
         for path in targets:
@@ -4618,6 +5073,8 @@ def hot_reload_app(app):
     else:
         _refresh_all_pin_badges(app)
     for layout in getattr(app, 'layouts', []):
+        layout.reposition_icons()
+        layout.update_input_region()
         layout.queue_draw()
     print("[desktop-icons] Hot-reloaded desktop icons", flush=True)
 
@@ -4626,6 +5083,9 @@ def _cleanup_resources(app):
     if getattr(app, '_cleaned_up', False):
         return
     app._cleaned_up = True
+    server = getattr(app, '_grid_ipc', None)
+    if server is not None:
+        server.shutdown()
     theme_watcher = getattr(app, '_theme_watcher', None)
     if theme_watcher is not None:
         theme_watcher.shutdown()
@@ -4653,6 +5113,7 @@ def on_activate(app):
     app._cleaned_up = False
     app.layouts = []
     app._monitor_windows = {}
+    app._monitor_aliases = load_widgets_layout_safe().get('aliases', {}).copy()
     app._css_provider = None
     app.hot_reload = lambda: hot_reload_app(app)
 
@@ -4665,6 +5126,7 @@ def on_activate(app):
         display.connect("monitor-removed", lambda *_args: reconcile_monitors(app))
 
     app.manager = DesktopManager(app.layouts)
+    app._grid_ipc = DesktopGridIpcServer(app)
     app._pin_watcher = PinWatcher(lambda ids: _refresh_all_pin_badges(app, ids))
     _refresh_all_pin_badges(app, app._pin_watcher.pinned_ids)
     app._theme_watcher = ThemeWatcher(lambda: hot_reload_app(app))

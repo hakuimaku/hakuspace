@@ -80,10 +80,10 @@ FocusScope {
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.tint(Theme.surfaceElevated, Qt.alpha(Theme.accent, Theme.isLight ? 0.04 : 0.06))
+        color: Theme.isLight ? Theme.hoverMuted : Theme.surfaceSubtle(1.18)
         radius: Theme.largeRadius
-        border.width: Theme.controlBorderWidth
-        border.color: Theme.border !== "transparent" ? Theme.border : Theme.borderSubtle
+        border.width: 2
+        border.color: Theme.accent
     }
     MouseArea {
         anchors.fill: parent
@@ -164,8 +164,10 @@ FocusScope {
             width: parent.width
             height: Math.max(0, parent.height - y)
             clip: true
-            topMargin: Theme.spaceXs
-            bottomMargin: Theme.spaceXs
+            topMargin: Theme.spaceSm
+            bottomMargin: Theme.spaceSm
+            leftMargin: Theme.spaceSm
+            rightMargin: Theme.spaceSm + scrollBar.reservedGutter
             spacing: Theme.spaceMd
             model: root.entries
             boundsBehavior: Flickable.StopAtBounds
@@ -175,8 +177,7 @@ FocusScope {
                 id: deviceRow
                 required property var modelData
                 required property int index
-                x: Theme.spaceXs
-                width: Math.max(0, devices.width - Theme.spaceXs * 2 - scrollBar.reservedGutter)
+                width: Math.max(0, devices.width - devices.leftMargin - devices.rightMargin)
                 spacing: Theme.spaceMd
                 readonly property bool connected: !!modelData.connected
                 readonly property bool paired: !!modelData.paired

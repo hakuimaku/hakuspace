@@ -167,7 +167,6 @@ return {
             },
         })
         if opacityCertainApps then opacityCertainApps:set_enabled(false) end
-        if hakuSpaceOpacityRule then hakuSpaceOpacityRule:set_enabled(false) end
         if rofiAnimation then rofiAnimation:set_enabled(false) end
         hl.layer_rule({
             name = "rofi-classic",

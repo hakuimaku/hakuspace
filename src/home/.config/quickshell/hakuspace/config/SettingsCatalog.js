@@ -24,9 +24,6 @@ var general = [
     {key: "SCREENREC_SAVE_DIR", category: "Recording", label: "Recording folder", summary: "Save screen recordings in this folder.", control: "path"},
     {key: "REC_COMMAND", category: "Recording", label: "Recorder command", summary: "Customize gpu-screen-recorder command path.", control: "text"},
     {key: "REC_OPTS", category: "Recording", label: "Recording options", summary: "Customize additional gpu-screen-recorder options.", control: "text"},
-    {key: "HAKU_CLOCK_FONT_SIZE", category: "Appearance", label: "Widget clock size", summary: "Clock font size for the Haku widget.", control: "number", min: 1, max: 256, step: 1},
-    {key: "HAKU_GENERAL_FONT_SIZE", category: "Appearance", label: "Widget text size", summary: "Text font size for the Haku widget.", control: "number", min: 1, max: 256, step: 1},
-    {key: "HAKU_TERMINAL_FONT_SIZE", category: "Appearance", label: "Widget terminal size", summary: "Terminal font size for the Haku widget.", control: "number", min: 1, max: 256, step: 1},
     {key: "RAM_THRESHOLD_MB", category: "Session", label: "RAM warning threshold", summary: "Flag apps using at least this much RAM in the exit dialog.", control: "number", min: 0, max: 2048, step: 1, unit: "MB"},
     {key: "EXIT_APP_LIST_USER", category: "Session", label: "Apps to close on exit", summary: "Ask these applications to close before ending your desktop session (avoid zombie processes).", control: "list", entryLabel: "Application name"}
 ].map(function(item) {
@@ -40,7 +37,6 @@ var generalDefaults = {
     ACCENT_COLOR_BASED_ON_WALLPAPER: true, ACCENT_COLOR_MODE: "vivid",
     AWWW_OPTS: "--transition-type random --transition-step 90 --transition-fps 60",
     SCREENREC_SAVE_DIR: "$HOME/Videos", REC_COMMAND: "gpu-screen-recorder", REC_OPTS: "-f 60",
-    HAKU_CLOCK_FONT_SIZE: 10, HAKU_GENERAL_FONT_SIZE: 11, HAKU_TERMINAL_FONT_SIZE: 14,
     RAM_THRESHOLD_MB: 300, EXIT_APP_LIST_USER: []
 }
 general = general.map(function(item) {
