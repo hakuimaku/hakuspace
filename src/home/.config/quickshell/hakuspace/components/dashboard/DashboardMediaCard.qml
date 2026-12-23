@@ -379,7 +379,6 @@ Rectangle {
                 iconSize: Theme.iconLg
                 idleColor: Theme.surfaceSubtle(1.25)
                 hoverColor: idleColor
-                pressedColor: idleColor
                 enabled: Media.available && Media.canTogglePlaying
                 disabledOpacity: 0.35
                 disabledForegroundColor: Theme.fgDim

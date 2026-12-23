@@ -41,21 +41,17 @@ Motion.MorphButton {
         : variant === "danger" ? Theme.dangerFill
         : variant === "ghost" ? "transparent"
         : Theme.surfaceControl
+    selectedOverridesHover: true
     hoverColor: idleColor
-    pressedColor: variant === "accent" ? Qt.darker(Theme.accent, 1.12)
-        : variant === "danger" ? Qt.darker(Theme.dangerFill, 1.12)
-        : variant === "ghost" ? Theme.surfaceControl
-        : Theme.hoverMuted
+    pressedColor: selected ? selectedColor : idleColor
     selectedColor: variant === "danger" ? Theme.dangerFill : Theme.accent
     focusColor: idleColor
 
     foregroundColor: variant === "accent" ? Theme.onAccentColor
         : variant === "danger" ? Theme.onDangerColor
         : Theme.fg
-    hoverForegroundColor: variant === "accent" ? Theme.onAccentColor
-        : variant === "danger" ? Theme.onDangerColor
-        : Theme.fg
-    pressedForegroundColor: hoverForegroundColor
+    hoverForegroundColor: foregroundColor
+    pressedForegroundColor: selected ? selectedForegroundColor : foregroundColor
     selectedForegroundColor: variant === "danger" ? Theme.onDangerColor : Theme.onAccentColor
     focusForegroundColor: hoverForegroundColor
 

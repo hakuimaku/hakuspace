@@ -187,7 +187,7 @@ Item {
                             width: parent.width
                             height: 58
                             radius: Theme.radius
-                            color: devHover.hovered ? Theme.hoverMuted : "transparent"
+                            color: "transparent"
                             scale: devHover.hovered ? 1.01 : 1.0
                             Behavior on scale { NumberAnimation { duration: HAnimation.fast; easing.type: Easing.OutCubic } }
                             HoverHandler { id: devHover }
@@ -304,7 +304,7 @@ Item {
                             width: parent.width
                             height: 54
                             radius: Theme.radius
-                            color: nearbyHover.hovered ? Theme.hoverMuted : "transparent"
+                            color: "transparent"
                             HoverHandler { id: nearbyHover }
 
                             Row {

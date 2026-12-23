@@ -53,7 +53,7 @@ Grid {
                      : (modelData.tooltipTitle !== "" ? modelData.tooltipTitle
                         : (modelData.title !== "" ? modelData.title : modelData.id))
 
-            color: hovered ? Theme.hoverMuted : Theme.surface
+            color: Theme.surface
 
             IconImage {
                 anchors.centerIn: parent

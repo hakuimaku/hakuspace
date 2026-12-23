@@ -170,10 +170,7 @@ FocusScope {
         height: Theme.controlHeight
         radius: Theme.radius
         idleColor: root.subtleFill
-        hoverColor: Theme.accent
-        pressedColor: Theme.accent
         foregroundColor: root.primaryText
-        hoverForegroundColor: Theme.onAccentColor
         focusColor: Theme.accent
         focusForegroundColor: Theme.onAccentColor
     }
@@ -1862,7 +1859,6 @@ FocusScope {
             Accessible.name: AgentService.asking ? "Cancel request" : "Send"
             selected: enabled
             selectedColor: AgentService.asking ? Theme.dangerFill : Theme.accent
-            pressedColor: selectedColor
             enabled: !AgentService.stopping && (AgentService.asking ? !AgentService.cancelling
                 : !AgentService.busy && !AgentSettingsStore.saving && !!promptInput.text.trim())
             onClicked: AgentService.asking ? AgentService.cancel() : root.submit()

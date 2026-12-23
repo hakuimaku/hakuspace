@@ -542,10 +542,7 @@ PathView {
                 description: "Edit wallpaper (E)"
                 showTooltip: false
                 idleColor: Theme.hoverMuted
-                hoverColor: Theme.hoverMuted
-                pressedColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.22))
                 foregroundColor: Theme.fg
-                hoverForegroundColor: Theme.fg
                 disabledForegroundColor: Theme.fg
                 disabledOpacity: 1
                 border.width: 0
@@ -674,10 +671,7 @@ PathView {
                 description: "Edit wallpaper (E)"
                 showTooltip: false
                 idleColor: Theme.hoverMuted
-                hoverColor: Theme.hoverMuted
-                pressedColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.22))
                 foregroundColor: Theme.fg
-                hoverForegroundColor: Theme.fg
                 disabledForegroundColor: Theme.fg
                 disabledOpacity: 1
                 border.width: 0
@@ -753,10 +747,7 @@ PathView {
                 description: "Edit wallpaper (E)"
                 showTooltip: false
                 idleColor: Theme.surface
-                hoverColor: Theme.surface
-                pressedColor: Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.18))
                 foregroundColor: Theme.fg
-                hoverForegroundColor: Theme.fg
                 disabledForegroundColor: Theme.fg
                 disabledOpacity: 1
                 border.width: 0

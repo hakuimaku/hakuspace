@@ -148,7 +148,6 @@ Rectangle {
                     selectedOverridesHover: true
                     idleColor: Theme.surfaceSubtle(1.25)
                     hoverColor: idleColor
-                    pressedColor: idleColor
                     reducedMotion: root.reducedMotion
                     Accessible.name: FocusTimer.running ? "Pause focus timer" : (FocusTimer.paused ? "Resume focus timer" : "Start focus timer")
                     onHoveredChanged: {
@@ -172,9 +171,7 @@ Rectangle {
                     iconSize: Theme.iconSm
                     idleColor: Theme.surfaceSubtle(1.25)
                     hoverColor: idleColor
-                    pressedColor: idleColor
                     foregroundColor: Theme.fgDim
-                    hoverForegroundColor: Theme.fgDim
                     reducedMotion: root.reducedMotion
                     Accessible.name: "Reset focus timer"
                     onHoveredChanged: {

@@ -104,9 +104,8 @@ Item {
         anchors.centerIn: parent
         width: root.vertical ? ScreenGeometry.leftVisualSize : root.width
         height: root.height
-        color: root.hovered ? Theme.hoverMuted : Theme.surface
+        color: Theme.surface
         radius: Theme.radius
-        // Animates background surface color on hover enter and exit.
         Behavior on color { ColorAnimation { duration: HAnimation.normal } }
     }
     

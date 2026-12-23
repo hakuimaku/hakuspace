@@ -39,8 +39,8 @@ Row {
         width: root.compact ? implicitHeight : implicitWidth
         icon: NotificationStore.dnd ? "" : ""
         text: !root.compact && root.hasNotifications ? "+" + NotificationStore.count : ""
-        color: root.hasNotifications ? Theme.accent : hovered ? Theme.surfaceHi : Theme.surface
-        foregroundColor: root.hasNotifications || hovered ? Theme.onAccentColor : Theme.fg
+        color: root.hasNotifications ? Theme.accent : Theme.surface
+        foregroundColor: root.hasNotifications ? Theme.onAccentColor : Theme.fg
         muted: NotificationStore.dnd && !root.hasNotifications
         tooltip: NotificationStore._started
                  ? "Notifications\n" + NotificationStore.count + " notifications"

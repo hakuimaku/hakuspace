@@ -364,7 +364,6 @@ Item {
             iconSize: Theme.iconSm
             idleColor: Theme.surfaceSubtle(1.25)
             hoverColor: idleColor
-            pressedColor: idleColor
             foregroundColor: DeviceHubService.loading ? Theme.accent : Theme.fgDim
             hoverForegroundColor: foregroundColor
             reducedMotion: root.reducedMotion

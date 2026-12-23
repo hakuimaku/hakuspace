@@ -86,14 +86,10 @@ Rectangle {
                     selectedOverridesHover: true
                     disabledOpacity: 1
                     idleColor: "transparent"
-                    hoverColor: "transparent"
-                    pressedColor: "transparent"
                     selectedColor: "transparent"
                     focusColor: "transparent"
                     foregroundColor: Theme.fgDim
                     selectedForegroundColor: Theme.onAccentColor
-                    hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
-                    pressedForegroundColor: hoverForegroundColor
                     focusForegroundColor: hoverForegroundColor
                     hoverScaleDelta: Theme.hoverScaleDelta(root.hoverScale)
                     pressScaleDelta: Theme.controlPressScaleDelta

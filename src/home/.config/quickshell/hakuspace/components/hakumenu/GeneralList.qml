@@ -316,12 +316,8 @@ Item {
                         selected: generalList.currentIndex === rowWrap.index
                         selectedOverridesHover: true
                         idleColor: "transparent"
-                        hoverColor: (selected || focused) ? "transparent" : root.rowHoverColor
-                        pressedColor: (selected || focused) ? "transparent" : root.rowHoverColor
                         selectedColor: "transparent"
                         foregroundColor: Theme.fg
-                        hoverForegroundColor: (selected || focused) ? Theme.onAccentColor : Theme.fg
-                        pressedForegroundColor: (selected || focused) ? Theme.onAccentColor : Theme.fg
                         selectedForegroundColor: Theme.onAccentColor
                         hoverScaleDelta: Theme.controlHoverScaleDelta
                         pressScaleDelta: 0.012
@@ -415,11 +411,8 @@ Item {
                             icon: ""
                             iconSize: Theme.iconMd
                             idleColor: Theme.hoverMuted
-                            hoverColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.12))
-                            pressedColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.2))
                             foregroundColor: Theme.fg
                             hoverForegroundColor: foregroundColor
-                            pressedForegroundColor: foregroundColor
                             hoverScaleDelta: Theme.hakuMenuHoverScaleDelta
                             Accessible.name: "Edit " + rowWrap.modelData.label
                             onClicked: root.openEditor(rowWrap.modelData)
@@ -434,11 +427,8 @@ Item {
                             text: root.deleteRowId === rowWrap.modelData.id ? "Delete?" : ""
                             iconSize: Theme.iconMd
                             idleColor: Theme.hoverMuted
-                            hoverColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.12))
-                            pressedColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.2))
                             foregroundColor: Theme.fg
                             hoverForegroundColor: foregroundColor
-                            pressedForegroundColor: foregroundColor
                             hoverScaleDelta: Theme.hakuMenuHoverScaleDelta
                             Accessible.name: root.deleteRowId === rowWrap.modelData.id ? "Confirm delete " + rowWrap.modelData.label : "Delete " + rowWrap.modelData.label
                             onClicked: root.deleteAction(rowWrap.modelData)
@@ -456,11 +446,8 @@ Item {
                             visible: root.deleteRowId === rowWrap.modelData.id
                             text: "×"
                             idleColor: Theme.hoverMuted
-                            hoverColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.12))
-                            pressedColor: Qt.tint(Theme.hoverMuted, Qt.alpha(Theme.accent, 0.2))
                             foregroundColor: Theme.fg
                             hoverForegroundColor: foregroundColor
-                            pressedForegroundColor: foregroundColor
                             hoverScaleDelta: Theme.hakuMenuHoverScaleDelta
                             Accessible.name: "Cancel delete"
                             onClicked: root.deleteRowId = ""

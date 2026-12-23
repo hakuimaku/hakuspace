@@ -37,7 +37,6 @@ Column {
                 required property string modelData
                 width: 48; height: 32; text: root.colorValue === modelData ? "✓" : "●"
                 foregroundColor: modelData
-                hoverForegroundColor: modelData
                 Accessible.name: "Annotation color " + modelData
                 onClicked: root.style(modelData, root.strokeWidth, root.opacityValue)
             }

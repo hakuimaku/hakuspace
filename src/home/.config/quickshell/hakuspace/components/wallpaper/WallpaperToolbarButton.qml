@@ -28,11 +28,7 @@ Motion.MorphButton {
     pressScaleDelta: 0
     radius: Math.min(8, height / 2)
     idleColor: "transparent"
-    hoverColor: Theme.surfaceHighlight(1.3)
-    pressedColor: selected ? Qt.darker(selectedColor, 1.08) : Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.18))
     focusColor: selected ? selectedColor : idleColor
-    hoverForegroundColor: selected ? selectedForegroundColor : foregroundColor
-    pressedForegroundColor: hoverForegroundColor
     focusForegroundColor: hoverForegroundColor
     selectedOverridesHover: true
     border.width: 0

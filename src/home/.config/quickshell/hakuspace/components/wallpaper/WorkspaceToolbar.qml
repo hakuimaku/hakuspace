@@ -243,8 +243,6 @@ Item {
                         fontSize: Math.max(11, Theme.fontSize - 2)
                         disabledOpacity: root.filter === "video" ? 0.45 : 1
                         selectedColor: "transparent"
-                        hoverColor: "transparent"
-                        pressedColor: "transparent"
                         focusColor: "transparent"
                         hoverScaleDelta: Theme.controlHoverScaleDelta
                         pressScaleDelta: 0.04

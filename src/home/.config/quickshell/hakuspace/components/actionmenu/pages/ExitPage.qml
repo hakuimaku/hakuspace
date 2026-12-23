@@ -336,13 +336,10 @@ ActionMenu.ActionMenuPage {
                 selectedOverridesHover: true
 
                 idleColor: (selected || focused) ? "transparent" : Theme.surfaceSubtle(1.18)
-                hoverColor: (selected || focused) ? "transparent" : Theme.surfaceSubtle(1.35)
-                pressedColor: (selected || focused) ? "transparent" : Theme.surfaceSubtle(1.55)
                 selectedColor: "transparent"
                 focusColor: "transparent"
 
                 foregroundColor: (selected || focused) ? Theme.onAccentColor : Theme.fg
-                hoverForegroundColor: (selected || focused) ? Theme.onAccentColor : Theme.fg
                 selectedForegroundColor: Theme.onAccentColor
 
                 label: "Cancel"
@@ -372,13 +369,10 @@ ActionMenu.ActionMenuPage {
                 selectedOverridesHover: true
 
                 idleColor: (selected || focused) ? "transparent" : Theme.dangerBg
-                hoverColor: (selected || focused) ? "transparent" : Qt.alpha(Theme.danger, 0.35)
-                pressedColor: (selected || focused) ? "transparent" : Qt.alpha(Theme.danger, 0.5)
                 selectedColor: "transparent"
                 focusColor: "transparent"
 
                 foregroundColor: (selected || focused) ? Theme.onDangerColor : Theme.danger
-                hoverForegroundColor: Theme.onDangerColor
                 selectedForegroundColor: Theme.onDangerColor
 
                 label: "Exit Anyway"

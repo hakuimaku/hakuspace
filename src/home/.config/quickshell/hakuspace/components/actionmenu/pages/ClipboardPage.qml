@@ -393,13 +393,9 @@ ActionMenu.ActionMenuPage {
                 focused: selected
                 selectedOverridesHover: true
                 idleColor: "transparent"
-                hoverColor: "transparent"
-                pressedColor: (selected || focused) ? "transparent" : Theme.hoverMuted
                 selectedColor: "transparent"
                 focusColor: "transparent"
                 foregroundColor: Theme.fg
-                hoverForegroundColor: (selected || focused) ? selectedForegroundColor : Theme.fg
-                pressedForegroundColor: selectedForegroundColor
                 selectedForegroundColor: Theme.onAccentColor
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData.preview + (modelData.id ? (", #" + modelData.id) : "")

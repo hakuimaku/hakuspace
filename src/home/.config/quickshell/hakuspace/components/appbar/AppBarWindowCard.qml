@@ -204,9 +204,7 @@ Item {
                         height: 24
                         radius: Math.max(4, Theme.radius - 4)
                         idleColor: Theme.surface
-                        hoverColor: Theme.surfaceHi
                         foregroundColor: Theme.fg
-                        hoverForegroundColor: Theme.onAccentColor
                         onClicked: {
                             root.menuOpen = false
                             root.chosen()
@@ -226,9 +224,7 @@ Item {
                         visible: root.isMinimized || DockApps.canMinimize(root.windowEntry)
                         radius: Math.max(4, Theme.radius - 4)
                         idleColor: Theme.surface
-                        hoverColor: Theme.surfaceHi
                         foregroundColor: Theme.fg
-                        hoverForegroundColor: Theme.onAccentColor
                         onClicked: {
                             root.menuOpen = false
                             DockApps.toggleMinimizeWindow(root.windowEntry)
@@ -248,9 +244,7 @@ Item {
                         height: 24
                         radius: Math.max(4, Theme.radius - 4)
                         idleColor: Theme.surface
-                        hoverColor: Theme.dangerFill
                         foregroundColor: Theme.fg
-                        hoverForegroundColor: Theme.onAccentColor
                         onClicked: {
                             root.menuOpen = false
                             root.closeRequested()

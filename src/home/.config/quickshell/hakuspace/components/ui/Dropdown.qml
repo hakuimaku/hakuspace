@@ -107,11 +107,8 @@ Motion.MorphButton {
     radius: pill ? height / 2 : Theme.radiusMd
     idleColor: Theme.surfaceControl
     hoverColor: idleColor
-    pressedColor: Theme.hoverMuted
     focusColor: idleColor
     foregroundColor: Theme.fg
-    hoverForegroundColor: Theme.fg
-    pressedForegroundColor: Theme.fg
     focusForegroundColor: Theme.fg
     hoverScaleDelta: Theme.hoverScaleDelta(hoverScale)
     pressScaleDelta: Theme.controlPressScaleDelta
@@ -456,13 +453,9 @@ Motion.MorphButton {
                         selectedOverridesHover: true
                         idleColor: "transparent"
                         selectedColor: "transparent"
-                        hoverColor: "transparent"
-                        pressedColor: "transparent"
                         focusColor: "transparent"
                         foregroundColor: Theme.fgDim
                         selectedForegroundColor: Theme.onAccentColor
-                        hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
-                        pressedForegroundColor: hoverForegroundColor
                         focusForegroundColor: hoverForegroundColor
                         hoverScaleDelta: 0
                         hoverXScaleDelta: 0

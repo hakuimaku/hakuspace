@@ -44,7 +44,6 @@ Item {
             expandedVisual: true
             hoverXScaleDelta: 0.18
             pressXScaleDelta: 0.06
-            hoverFadeAmount: 0.18
             text: NotificationStore.dnd ? "DND On" : "DND Off"
             selected: NotificationStore.dnd
             activeFocusOnTab: true
@@ -63,7 +62,6 @@ Item {
             expandedVisual: true
             hoverXScaleDelta: 0.24
             pressXScaleDelta: 0.08
-            hoverFadeAmount: 0.12
             text: "Clear"
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
@@ -82,7 +80,6 @@ Item {
             expandedVisual: true
             hoverXScaleDelta: 0.30
             pressXScaleDelta: 0.10
-            hoverFadeAmount: 0.20
             text: "×"
             activeFocusOnTab: true
             Accessible.role: Accessible.Button

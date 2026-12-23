@@ -130,8 +130,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.radius
-        color: root.hovered ? Theme.surfaceHi : Theme.surface
-        // Animates background surface color between idle and hovered states.
+        color: Theme.surface
         Behavior on color { ColorAnimation { duration: HAnimation.slow; easing.bezierCurve: HAnimation.moduleCurve } }
     }
 
@@ -179,7 +178,7 @@ Item {
             width: Math.max(0, content.width - iconBox.width - content.spacing)
             height: parent.height
             text: root.shownCaption
-            color: root.hovered ? Theme.onAccentColor : Theme.fg
+            color: Theme.fg
             fontFamily: Theme.fontFamily
             fontPixelSize: root.mediaMode ? Theme.fontSize - 1 : Theme.fontSize
             fontWeight: Font.Bold

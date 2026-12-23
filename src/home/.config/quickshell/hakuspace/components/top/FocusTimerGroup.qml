@@ -24,7 +24,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.radius
-        color: root.hovered ? Theme.surfaceHi : Theme.surface
+        color: Theme.surface
 
         Behavior on color {
             enabled: !root.reducedMotion
@@ -42,7 +42,7 @@ Item {
             text: FocusTimer.running ? "󱎫" : "󰏤"
             font.family: Theme.iconFontFamily
             font.pixelSize: Theme.fontSize
-            color: root.hovered ? Theme.onAccentColor : (FocusTimer.running ? Theme.accent : Theme.fgDim)
+            color: FocusTimer.running ? Theme.accent : Theme.fgDim
 
             Behavior on color {
                 enabled: !root.reducedMotion
@@ -56,7 +56,7 @@ Item {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
             font.weight: Font.Bold
-            color: root.hovered ? Theme.onAccentColor : (FocusTimer.running ? Theme.accent : Theme.fgDim)
+            color: FocusTimer.running ? Theme.accent : Theme.fgDim
 
             Behavior on color {
                 enabled: !root.reducedMotion

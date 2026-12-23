@@ -41,10 +41,7 @@ Rectangle {
         description: "Previous layer ([)"
         showTooltip: false
         idleColor: "transparent"
-        hoverColor: "transparent"
-        pressedColor: Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.18))
         foregroundColor: Theme.fg
-        hoverForegroundColor: Theme.fg
         hoverScaleDelta: Theme.controlHoverScaleDelta
         hoverXScaleDelta: 0
         pressScaleDelta: 0.03
@@ -106,10 +103,7 @@ Rectangle {
         description: "Next layer (])"
         showTooltip: false
         idleColor: "transparent"
-        hoverColor: "transparent"
-        pressedColor: Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.18))
         foregroundColor: Theme.fg
-        hoverForegroundColor: Theme.fg
         hoverScaleDelta: Theme.controlHoverScaleDelta
         hoverXScaleDelta: 0
         pressScaleDelta: 0.03

@@ -542,7 +542,7 @@ ActionMenu.ActionMenuPage {
                         scale: histDelegate.isSelected ? 1.05 : (histDelegate.isHovered ? 1.02 : 1.0)
                         color: histDelegate.isSelected
                             ? Qt.alpha(Theme.overlayInk, 0.20)
-                            : (histDelegate.isHovered ? Qt.alpha(Theme.overlayInk, 0.08) : "transparent")
+                            : "transparent"
 
                         Behavior on scale {
                             NumberAnimation {
@@ -628,7 +628,7 @@ ActionMenu.ActionMenuPage {
                     scale: delegateRoot.isSelected ? 1.05 : (delegateRoot.isHovered ? 1.02 : 1.0)
                     color: delegateRoot.isSelected
                         ? Qt.alpha(Theme.overlayInk, 0.20)
-                        : (delegateRoot.isHovered ? Qt.alpha(Theme.overlayInk, 0.08) : "transparent")
+                        : "transparent"
 
                     Behavior on scale {
                         NumberAnimation {

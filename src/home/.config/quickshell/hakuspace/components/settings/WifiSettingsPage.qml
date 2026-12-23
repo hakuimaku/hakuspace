@@ -278,9 +278,7 @@ Item {
                                     text: "Connect"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     idleColor: Theme.accent
-                                    hoverColor: Theme.accent
                                     foregroundColor: Theme.onAccentColor
-                                    hoverForegroundColor: Theme.onAccentColor
                                     enabled: !NetworkService.busy && passwordField.text.length > 0
                                     onClicked: {
                                         var target = root.pendingSsid
@@ -319,7 +317,7 @@ Item {
                             width: parent.width
                             height: 54
                             radius: Theme.radius
-                            color: rowHover.hovered ? Theme.hoverMuted : "transparent"
+                            color: "transparent"
                             scale: rowHover.hovered ? 1.01 : 1.0
                             Behavior on scale { NumberAnimation { duration: HAnimation.fast; easing.type: Easing.OutCubic } }
                             HoverHandler { id: rowHover }
@@ -438,9 +436,7 @@ Item {
                                     text: "Connect"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     idleColor: Theme.accent
-                                    hoverColor: Theme.accent
                                     foregroundColor: Theme.onAccentColor
-                                    hoverForegroundColor: Theme.onAccentColor
                                     enabled: !NetworkService.busy && hiddenSsidField.text.trim().length > 0
                                     onClicked: {
                                         var ssid = hiddenSsidField.text.trim()

@@ -116,12 +116,8 @@ Item {
                         selected: menu.mode === modelData.key
                         selectedOverridesHover: true
                         idleColor: "transparent"
-                        hoverColor: "transparent"
-                        pressedColor: "transparent"
                         selectedColor: "transparent"
                         foregroundColor: Theme.fg
-                        hoverForegroundColor: Theme.fg
-                        pressedForegroundColor: Theme.fg
                         selectedForegroundColor: Theme.onAccentColor
                         hoverScaleDelta: Theme.controlHoverScaleDelta
                         pressScaleDelta: 0.018
@@ -159,10 +155,8 @@ Item {
             externalHovered: searchHover.hovered
             focused: searchInput.activeFocus
             idleColor: menu.controlBg
-            hoverColor: menu.controlHoverBg
             focusColor: menu.controlHoverBg
             foregroundColor: Theme.fg
-            hoverForegroundColor: Theme.fg
             focusForegroundColor: Theme.fg
             hoverScaleDelta: 0
             pressScaleDelta: 0

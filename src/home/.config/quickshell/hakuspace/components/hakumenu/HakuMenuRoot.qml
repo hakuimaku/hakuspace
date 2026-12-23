@@ -4,6 +4,7 @@ import "../../services"
 import "../motion" as Motion
 import "../taskmanager" as TaskManager
 import "../../config/UiCatalog.js" as Catalog
+import "HakuMenuGeometry.js" as Geometry
 
 FocusScope {
     id: root
@@ -19,6 +20,7 @@ FocusScope {
     readonly property bool underlineStyle: tabStyle === "underline"
     readonly property bool pillStyle: tabStyle === "pill"
     readonly property int tabIndex: UiState.hakuPanelTabs.indexOf(tab)
+    readonly property real heightRatio: Geometry.menuHeightRatio(tab, mode, Theme)
     readonly property bool controlTab: tab === "controlCenter"
     readonly property bool taskManagerTab: tab === "taskManager"
     readonly property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
@@ -200,12 +202,8 @@ FocusScope {
                     selected: root.tabIndex === index
                     selectedOverridesHover: root.pillStyle
                     idleColor: "transparent"
-                    hoverColor: "transparent"
-                    pressedColor: "transparent"
                     selectedColor: "transparent"
                     foregroundColor: Theme.fgMuted
-                    hoverForegroundColor: root.pillStyle ? Theme.fg : Theme.fgMuted
-                    pressedForegroundColor: hoverForegroundColor
                     selectedForegroundColor: root.pillStyle ? Theme.onAccentColor : Theme.accent
                     hoverScaleDelta: root.underlineStyle ? 0 : Theme.hakuMenuHoverScaleDelta
                     pressScaleDelta: root.underlineStyle ? 0 : 0.018

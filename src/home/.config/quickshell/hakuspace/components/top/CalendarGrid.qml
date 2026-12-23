@@ -97,7 +97,7 @@ Item {
             width: 32
             height: 32
             radius: 16
-            color: root.selectable ? "transparent" : (prevMouse.containsMouse ? Theme.hoverMuted : "transparent")
+            color: "transparent"
             scale: (root.selectable && prevMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
             Behavior on color { ColorAnimation { duration: HAnimation.fast } }
             Behavior on scale {
@@ -169,7 +169,7 @@ Item {
             width: 32
             height: 32
             radius: 16
-            color: root.selectable ? "transparent" : (resetMouse.containsMouse ? Theme.hoverMuted : "transparent")
+            color: "transparent"
             scale: (root.selectable && resetMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
             Behavior on color { ColorAnimation { duration: HAnimation.fast } }
             Behavior on scale {
@@ -210,7 +210,7 @@ Item {
             width: 32
             height: 32
             radius: 16
-            color: root.selectable ? "transparent" : (nextMouse.containsMouse ? Theme.hoverMuted : "transparent")
+            color: "transparent"
             scale: (root.selectable && nextMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
             Behavior on color { ColorAnimation { duration: HAnimation.fast } }
             Behavior on scale {

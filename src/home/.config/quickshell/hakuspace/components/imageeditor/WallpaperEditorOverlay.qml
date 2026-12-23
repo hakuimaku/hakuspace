@@ -195,7 +195,6 @@ PanelWindow {
                             radius: Theme.radius
                             border.width: 0
                             idleColor: Theme.hoverMuted
-                            hoverColor: Theme.hoverMuted
                             fontSize: root.bodyFontSize
                             text: "Cancel"
                             enabled: !ImageEditor.busy
@@ -238,7 +237,6 @@ PanelWindow {
                                 radius: Theme.radius
                                 border.width: 0
                                 idleColor: Theme.hoverMuted
-                                hoverColor: Theme.hoverMuted
                                 fontSize: root.bodyFontSize
                                 text: "Undo"
                                 enabled: !ImageEditor.busy && ImageEditor.undoStack.length > 0
@@ -252,7 +250,6 @@ PanelWindow {
                                 radius: Theme.radius
                                 border.width: 0
                                 idleColor: Theme.hoverMuted
-                                hoverColor: Theme.hoverMuted
                                 fontSize: root.bodyFontSize
                                 text: "Redo"
                                 enabled: !ImageEditor.busy && ImageEditor.redoStack.length > 0
@@ -266,7 +263,6 @@ PanelWindow {
                                 radius: Theme.radius
                                 border.width: 0
                                 idleColor: Theme.hoverMuted
-                                hoverColor: Theme.hoverMuted
                                 fontSize: root.bodyFontSize
                                 text: "Reset"
                                 enabled: !ImageEditor.busy && ImageEditor.dirty
@@ -282,7 +278,6 @@ PanelWindow {
                             radius: Theme.radius
                             border.width: 0
                             idleColor: Theme.hoverMuted
-                            hoverColor: Theme.hoverMuted
                             fontSize: root.bodyFontSize
                             text: root.savePlan.overwrite ? "Save & Apply" : "Save As & Apply"
                             enabled: root.canSave
@@ -356,12 +351,9 @@ PanelWindow {
                                         border.width: 0
                                         selectedOverridesHover: true
                                         idleColor: "transparent"
-                                        hoverColor: "transparent"
                                         selectedColor: "transparent"
-                                        pressedColor: "transparent"
                                         focusColor: "transparent"
                                         foregroundColor: Theme.fgMuted
-                                        hoverForegroundColor: selected ? selectedForegroundColor : Theme.fg
                                         selectedForegroundColor: Theme.onAccentColor
                                         selected: root.activeRatioId === modelData.id
                                         fontSize: root.bodyFontSize
@@ -399,7 +391,6 @@ PanelWindow {
                                     radius: Theme.largeRadius
                                     border.width: 0
                                     idleColor: Theme.hoverMuted
-                                    hoverColor: Theme.hoverMuted
                                     icon: modelData.icon
                                     iconSize: Theme.fontSize + 6
                                     tooltip: modelData.label
@@ -507,12 +498,9 @@ PanelWindow {
                                             border.width: 0
                                             selectedOverridesHover: true
                                             idleColor: "transparent"
-                                            hoverColor: "transparent"
                                             selectedColor: "transparent"
-                                            pressedColor: "transparent"
                                             focusColor: "transparent"
                                             foregroundColor: Theme.fgMuted
-                                            hoverForegroundColor: selected ? selectedForegroundColor : Theme.fg
                                             selectedForegroundColor: Theme.onAccentColor
                                             selected: root.outputExt === modelData.ext
                                             fontSize: root.bodyFontSize

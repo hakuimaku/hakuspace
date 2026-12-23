@@ -147,7 +147,6 @@ Rectangle {
                 icon: "󰑐"
                 iconSize: Theme.iconSm
                 foregroundColor: Theme.fgDim
-                hoverForegroundColor: Theme.fgDim
                 reducedMotion: root.reducedMotion
                 Accessible.name: "Jump to today"
                 onHoveredChanged: {

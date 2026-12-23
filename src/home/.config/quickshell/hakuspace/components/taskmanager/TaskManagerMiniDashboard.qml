@@ -260,11 +260,8 @@ FocusScope {
                 selected: UiState.hakuMenuPerformancePinned
                 idleColor: Theme.surfaceSubtle(1.75)
                 hoverColor: idleColor
-                pressedColor: Theme.surfaceSubtle(1.2)
                 selectedColor: Theme.accent
                 foregroundColor: Theme.fgMuted
-                hoverForegroundColor: Theme.fg
-                pressedForegroundColor: Theme.fg
                 selectedForegroundColor: Theme.onAccentColor
                 hoverScaleDelta: Theme.controlHoverScaleDelta
                 hoverXScaleDelta: 0

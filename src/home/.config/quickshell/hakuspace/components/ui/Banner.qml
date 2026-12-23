@@ -144,7 +144,6 @@ Rectangle {
             reducedMotion: root.reducedMotion
             idleColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.16) : "transparent"
             hoverColor: idleColor
-            pressedColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.38) : Qt.alpha(root.toneColor, 0.18)
             foregroundColor: root.emphasized ? root.toneTextColor : root.toneColor
             hoverForegroundColor: foregroundColor
             onClicked: root.actionClicked()
@@ -160,7 +159,6 @@ Rectangle {
             text: "×"
             reducedMotion: root.reducedMotion
             foregroundColor: root.foregroundColor
-            hoverForegroundColor: root.foregroundColor
             Accessible.name: "Dismiss"
             onClicked: root.dismissed()
         }
@@ -213,7 +211,6 @@ Rectangle {
                 reducedMotion: root.reducedMotion
                 idleColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.16) : Qt.alpha(root.toneColor, 0.12)
                 hoverColor: idleColor
-                pressedColor: root.emphasized ? Qt.alpha(root.toneTextColor, 0.38) : Qt.alpha(root.toneColor, 0.28)
                 foregroundColor: root.emphasized ? root.toneTextColor : root.toneColor
                 hoverForegroundColor: foregroundColor
                 onClicked: root.actionClicked()
@@ -229,7 +226,6 @@ Rectangle {
                 text: "×"
                 reducedMotion: root.reducedMotion
                 foregroundColor: root.foregroundColor
-                hoverForegroundColor: root.foregroundColor
                 Accessible.name: "Dismiss"
                 onClicked: root.dismissed()
             }

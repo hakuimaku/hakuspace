@@ -23,7 +23,7 @@ Item {
     readonly property var swatches: UiCatalog.accentPresetsForMode(Theme.isLight).filter(item => !item.isPicker && item.hex)
     readonly property string search: query.trim().replace(/^~/, "").trim().toLowerCase()
     readonly property bool runtimeReady: !SettingsCoordinator.busy && !SettingsCoordinator.runtimeError
-    readonly property real controlHeight: Theme.compactControlHeight
+    readonly property real controlHeight: Theme.controlHeight
     property string actionError: ""
 
     signal launched(bool closeMenu)
@@ -128,7 +128,6 @@ Item {
         Layout.preferredHeight: root.controlHeight
         hoverScaleDelta: Theme.controlHoverScaleDelta
         hoverColor: idleColor
-        hoverForegroundColor: selected ? selectedForegroundColor : foregroundColor
         focused: activeFocus || root.currentControl === this
         onHoveredChanged: if (hovered) root.select(this)
         onActiveFocusChanged: if (activeFocus) root.select(this)
@@ -166,7 +165,6 @@ Item {
                 idleColor: "transparent"
                 selectedColor: "transparent"
                 focusColor: "transparent"
-                pressedColor: "transparent"
                 selectedForegroundColor: Theme.onAccentColor
                 disabledOpacity: 1
                 Accessible.name: modelData.label
@@ -198,16 +196,16 @@ Item {
         Column {
             id: cards
             width: scroll.width - scrollbar.reservedGutter
-            spacing: Theme.spaceSm
+            spacing: Theme.spaceMd
 
             BentoCard {
                 width: parent.width
-                height: appearance.implicitHeight + Theme.spaceXs * 2
+                height: appearance.implicitHeight + Theme.cardPadding * 2
                 visible: root.matches("Appearance Dark Light Accent Color Eyedropper Wallpaper Font Theme")
                 ColumnLayout {
                     id: appearance
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.spaceXs }
-                    spacing: Theme.spaceXs
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.cardPadding }
+                    spacing: Theme.spaceMd
                     RowLayout {
                         Layout.fillWidth: true
                         BentoCaption { text: "Appearance"; Layout.fillWidth: true }
@@ -221,7 +219,7 @@ Item {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Theme.spaceSm
+                        spacing: Theme.spaceMd
                         Repeater {
                             model: root.swatches
                             BentoButton {
@@ -288,12 +286,12 @@ Item {
 
             BentoCard {
                 width: parent.width
-                height: layoutControls.implicitHeight + Theme.spaceXs * 2
+                height: layoutControls.implicitHeight + Theme.cardPadding * 2
                 visible: root.matches("Layout Shell Topbar Leftbar Taskbar Dockbar Desktop Icons Random Wallpaper")
                 ColumnLayout {
                     id: layoutControls
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.spaceXs }
-                    spacing: Theme.spaceXs
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.cardPadding }
+                    spacing: Theme.spaceMd
                     RowLayout {
                         Layout.fillWidth: true
                         BentoCaption { text: "Shell Layout"; Layout.fillWidth: true }
@@ -308,7 +306,7 @@ Item {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Theme.spaceSm
+                        spacing: Theme.spaceMd
                         BentoButton {
                             Layout.fillWidth: true
                             icon: "󰧨"; text: "Dockbar"
@@ -336,12 +334,12 @@ Item {
 
             BentoCard {
                 width: parent.width
-                height: root.controlHeight + Theme.spaceXs * 2
+                height: root.controlHeight + Theme.cardPadding * 2
                 visible: root.matches("Cava Underbar Position Top Bottom Left Right Auto Dynamic Color Surface Accent")
                 RowLayout {
                     anchors.fill: parent
-                    anchors.margins: Theme.spaceXs
-                    spacing: Theme.spaceSm
+                    anchors.margins: Theme.cardPadding
+                    spacing: Theme.spaceMd
                     BentoButton {
                         icon: "󰝚"; text: "Cava"
                         Layout.preferredWidth: Theme.fontSize * 6

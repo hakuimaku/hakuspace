@@ -32,9 +32,7 @@ Item {
         color: !root.enabled ? "transparent"
                : (root.selected
                   ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.22)
-                  : (mouseArea.pressed
-                     ? Theme.surfaceSubtle(1.15)
-                     : (mouseArea.containsMouse ? Theme.hoverMuted : "transparent")))
+                  : "transparent")
         border.width: root.selected ? 1 : 0
         border.color: Theme.accent
         opacity: root.enabled ? 1.0 : 0.4

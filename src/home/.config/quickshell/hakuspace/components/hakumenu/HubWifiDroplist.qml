@@ -87,17 +87,18 @@ FocusScope {
     component CompactButton: UI.Button {
         size: "sm"
         height: Theme.compactControlHeight
-        hoverScaleDelta: Theme.controlHoverScaleDelta
+        hoverScaleDelta: Math.min(Theme.controlHoverScaleDelta, 8 / Math.max(1, width, height))
+        maximumScale: 1 + hoverScaleDelta
         pressScaleDelta: Theme.controlPressScaleDelta
         focused: activeFocus
     }
 
     Rectangle {
         anchors.fill: parent
-        color: Theme.surface
+        color: Qt.tint(Theme.surfaceElevated, Qt.alpha(Theme.accent, Theme.isLight ? 0.04 : 0.06))
         radius: Theme.largeRadius
         border.width: Theme.controlBorderWidth
-        border.color: Theme.border
+        border.color: Theme.border !== "transparent" ? Theme.border : Theme.borderSubtle
     }
     MouseArea {
         anchors.fill: parent
@@ -107,8 +108,8 @@ FocusScope {
 
     Column {
         anchors.fill: parent
-        anchors.margins: Theme.spaceSm
-        spacing: Theme.spaceXs
+        anchors.margins: Theme.cardPadding
+        spacing: Theme.spaceMd
 
         Row {
             id: header
@@ -205,23 +206,27 @@ FocusScope {
             width: parent.width
             height: Math.max(0, parent.height - y)
             clip: true
-            spacing: Theme.spaceXs
+            topMargin: Theme.spaceXs
+            bottomMargin: Theme.spaceXs
+            spacing: Theme.spaceMd
             model: root.entries
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: Motion.HScrollBar {}
+            ScrollBar.vertical: Motion.HScrollBar { id: scrollBar }
             currentIndex: 0
             delegate: Row {
                 id: networkRow
                 required property var modelData
                 required property int index
-                width: Math.max(0, networks.width - (networks.contentHeight > networks.height ? Theme.spaceMd : 0))
+                x: Theme.spaceXs
+                width: Math.max(0, networks.width - Theme.spaceXs * 2 - scrollBar.reservedGutter)
                 height: Theme.controlHeight
-                spacing: Theme.spaceXs
+                spacing: Theme.spaceMd
                 readonly property bool connected: !!modelData.inUse
                 readonly property bool saved: !!modelData.saved
 
                 UI.Button {
                     id: networkButton
+                    z: hovered ? 2 : 0
                     width: Math.max(0, parent.width - (disconnectButton.visible ? disconnectButton.width + parent.spacing : 0)
                         - (forgetButton.visible ? forgetButton.width + parent.spacing : 0))
                     height: parent.height
@@ -230,7 +235,8 @@ FocusScope {
                     selectedOverridesHover: true
                     focused: activeFocus || (networks.activeFocus && networks.currentIndex === networkRow.index)
                     enabled: !NetworkService.busy && !NetworkService.scanning
-                    hoverScaleDelta: Theme.controlHoverScaleDelta
+                    hoverScaleDelta: Math.min(Theme.controlHoverScaleDelta, 8 / Math.max(1, width, height))
+                    maximumScale: 1 + hoverScaleDelta
                     Accessible.name: networkRow.modelData.ssid
                     onClicked: {
                         networks.currentIndex = networkRow.index

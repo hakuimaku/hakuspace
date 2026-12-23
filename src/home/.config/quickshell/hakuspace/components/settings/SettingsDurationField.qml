@@ -73,7 +73,6 @@ Column {
                 enabled: root.enabled && root.value > root.descriptor.min
                 idleColor: "transparent"
                 hoverColor: idleColor
-                pressedColor: Theme.surfaceHighlight(1.28)
                 hoverScaleDelta: Theme.controlHoverScaleDelta
                 hoverXScaleDelta: 0
                 activeFocusOnTab: true
@@ -136,7 +135,6 @@ Column {
                 enabled: root.enabled && root.value < root.descriptor.max
                 idleColor: "transparent"
                 hoverColor: idleColor
-                pressedColor: Theme.surfaceHighlight(1.28)
                 hoverScaleDelta: Theme.controlHoverScaleDelta
                 hoverXScaleDelta: 0
                 activeFocusOnTab: true

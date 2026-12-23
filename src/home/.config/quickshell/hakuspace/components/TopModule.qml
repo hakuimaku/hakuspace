@@ -29,8 +29,7 @@ Item {
     property string tooltip: ""
     property Component tooltipComponent: null
     property real iconFontSize: compactVisual ? ScreenGeometry.leftIconSize : Theme.iconSm
-    property color foregroundColor: hovered ? Theme.onAccentColor
-                                            : (urgent ? "#ff3333" : (isAccent ? Theme.accent : Theme.fg))
+    property color foregroundColor: urgent ? "#ff3333" : (isAccent ? Theme.accent : Theme.fg)
     property int borderWidth: 0
     property string borderColor: "transparent"
     property int blinkDuration: HAnimation.normal
@@ -48,7 +47,7 @@ Item {
         else TooltipManager.show(hitRegion, root.tooltip, root.tooltipComponent);
     }
 
-    color: hovered ? Theme.surfaceHi : Theme.surface
+    color: Theme.surface
     
     radius: Theme.radius
     border.width: borderWidth
@@ -96,7 +95,6 @@ Item {
     Behavior on implicitWidth {
         NumberAnimation { duration: HAnimation.slow; easing.bezierCurve: HAnimation.moduleCurve }
     }
-    // Animates module background color on hover enter and exit.
     Behavior on color {
         ColorAnimation { duration: HAnimation.slow; easing.bezierCurve: HAnimation.moduleCurve }
     }

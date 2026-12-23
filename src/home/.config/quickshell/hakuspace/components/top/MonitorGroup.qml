@@ -25,18 +25,18 @@ HDrawer {
         TopModule { 
             text: SysStats.cpu + "%"
             icon: ""
-            color: hovered ? Theme.surfaceHi : Theme.surface
+            color: Theme.surface
         }
         TopModule { 
             text: SysStats.ram + "%"
             icon: ""
-            color: hovered ? Theme.surfaceHi : Theme.surface
+            color: Theme.surface
         }
         TopModule { 
             text: SysStats.temp + "°C"
             icon: ""
             visible: SysStats.hasTemp
-            color: hovered ? Theme.surfaceHi : Theme.surface
+            color: Theme.surface
         }
     }
 }

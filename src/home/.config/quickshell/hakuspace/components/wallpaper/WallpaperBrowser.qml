@@ -552,7 +552,6 @@ FocusScope {
                     fontSize: root.workspaceVertical ? Theme.fontSize : root.workspace ? Theme.fontSize + 1 : Theme.fontSize - 1
                     idleColor: "transparent"; selectedColor: "transparent"
                     foregroundColor: root.workspace ? Theme.fgMuted : Theme.fg
-                    hoverForegroundColor: Theme.fg
                     selectedForegroundColor: root.workspace && !root.workspaceVertical ? Theme.accent : Theme.onAccentColor
                     disabledForegroundColor: selected ? selectedForegroundColor : foregroundColor
                     disabledOpacity: 1
@@ -616,10 +615,7 @@ FocusScope {
             description: "Open wallpaper workspace (Ctrl+Enter)"
             showTooltip: false
             idleColor: Theme.surface
-            hoverColor: Theme.surface
-            pressedColor: Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.18))
             foregroundColor: Theme.fg
-            hoverForegroundColor: Theme.fg
             disabledForegroundColor: Theme.fg
             disabledOpacity: 1
             hoverScaleDelta: Theme.controlHoverScaleDeltaStrong
@@ -682,7 +678,6 @@ FocusScope {
             icon: root.workspaceVertical ? "\uf106" : "\uf104"; description: "Previous category (Alt+Left)"
             showTooltip: root.workspace
             foregroundColor: Theme.fgMuted
-            hoverForegroundColor: Theme.fgDescription
             enabled: WallpaperLibrary.categories.indexOf(WallpaperLibrary.activeCategory) > 0
             onClicked: root.moveCategory(-1)
         }
@@ -746,13 +741,9 @@ FocusScope {
                         hoverXScaleDelta: 0
                         idleColor: "transparent"
                         selectedColor: "transparent"
-                        hoverColor: "transparent"
-                        pressedColor: "transparent"
                         focusColor: "transparent"
                         // Unselected labels use neutral dim text; the pill keeps its current contrast.
                         foregroundColor: Theme.fgMuted
-                        hoverForegroundColor: selected ? selectedForegroundColor : foregroundColor
-                        pressedForegroundColor: hoverForegroundColor
                         focusForegroundColor: hoverForegroundColor
                         disabledForegroundColor: selected ? selectedForegroundColor : foregroundColor
                         disabledOpacity: 1
@@ -816,7 +807,6 @@ FocusScope {
             icon: root.workspaceVertical ? "\uf107" : "\uf105"; description: "Next category (Alt+Right)"
             showTooltip: root.workspace
             foregroundColor: Theme.fgMuted
-            hoverForegroundColor: Theme.fgDescription
             enabled: WallpaperLibrary.categories.indexOf(WallpaperLibrary.activeCategory) < WallpaperLibrary.categories.length - 1
             onClicked: root.moveCategory(1)
         }

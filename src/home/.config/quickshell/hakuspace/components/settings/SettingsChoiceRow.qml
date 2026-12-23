@@ -78,7 +78,6 @@ SettingsActionButton {
     text: ""
     idleColor: Theme.hoverMuted
     hoverColor: idleColor
-    pressedColor: idleColor
     focusColor: idleColor
     foregroundColor: Theme.fg
     radius: height / 2
@@ -329,13 +328,9 @@ SettingsActionButton {
                         selected: choices.currentIndex === rowWrap.index
                         idleColor: "transparent"
                         selectedColor: "transparent"
-                        hoverColor: "transparent"
-                        pressedColor: "transparent"
                         focusColor: "transparent"
                         foregroundColor: Theme.fgDim
                         selectedForegroundColor: Theme.onAccentColor
-                        hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
-                        pressedForegroundColor: hoverForegroundColor
                         focusForegroundColor: hoverForegroundColor
                         selectedOverridesHover: true
                         hoverScaleOnly: root.hoverScaleOnly

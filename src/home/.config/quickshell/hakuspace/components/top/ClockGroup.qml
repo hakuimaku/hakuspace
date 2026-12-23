@@ -33,7 +33,7 @@ TopModule {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
             font.weight: Font.Bold
-            color: root.hovered ? Theme.onAccentColor : Theme.fg
+            color: Theme.fg
             anchors.verticalCenter: parent.verticalCenter
             Behavior on color { ColorAnimation { duration: HAnimation.slow } }
         }
@@ -48,7 +48,7 @@ TopModule {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize - 2
                 font.weight: Font.Bold
-                color: root.hovered ? Theme.onAccentColor : Theme.fg
+                color: Theme.fg
                 anchors.left: parent.left
                 anchors.leftMargin: - 2
                 Behavior on color { ColorAnimation { duration: HAnimation.slow } }
@@ -59,7 +59,7 @@ TopModule {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize - 4
                 font.weight: Font.Normal
-                color: root.hovered ? Theme.onAccentColor : Theme.fg
+                color: Theme.fg
                 anchors.right: parent.right
                 anchors.rightMargin: - 4
                 Behavior on color { ColorAnimation { duration: HAnimation.slow } }
@@ -80,7 +80,7 @@ TopModule {
         minimumPixelSize: Math.min(10, font.pixelSize)
         fontSizeMode: Text.HorizontalFit
         font.bold: true
-        color: root.hovered ? Theme.onAccentColor : Theme.fg
+        color: Theme.fg
     }
 
     onClicked: requestTooltip()

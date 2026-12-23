@@ -98,13 +98,9 @@ Rectangle {
                             border.width: 0
                             idleColor: "transparent"
                             selectedColor: "transparent"
-                            hoverColor: "transparent"
-                            pressedColor: "transparent"
                             focusColor: "transparent"
                             foregroundColor: Theme.fg
                             selectedForegroundColor: Theme.onAccentColor
-                            hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
-                            pressedForegroundColor: hoverForegroundColor
                             focusForegroundColor: hoverForegroundColor
                             Component.onCompleted: if (selected) selectionPill.targetItem = this
                             onSelectedChanged: if (selected) selectionPill.targetItem = this

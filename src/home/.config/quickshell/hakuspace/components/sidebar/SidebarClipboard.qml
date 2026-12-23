@@ -169,14 +169,11 @@ FocusScope {
             selected: !root.fullMenuSelected && root.selectedIndex === index
             selectedOverridesHover: true
             idleColor: "transparent"
-            hoverColor: "transparent"
             selectedColor: "transparent"
             focusColor: "transparent"
-            pressedColor: "transparent"
             foregroundColor: Theme.accent
             selectedForegroundColor: Theme.onAccentColor
             focusForegroundColor: Theme.onAccentColor
-            hoverForegroundColor: selected ? Theme.onAccentColor : Theme.accent
             border.width: 0
             hoverScaleDelta: 0.003
             Component.onCompleted: if (selected) selectionPill.targetItem = this

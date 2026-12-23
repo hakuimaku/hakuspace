@@ -301,8 +301,6 @@ PanelWindow {
                     fontSize: Theme.fontSize - 1
                     idleColor: Theme.surfaceSubtle(1.4)
                     foregroundColor: Theme.fgMuted
-                    hoverColor: Theme.hoverMuted
-                    hoverForegroundColor: Theme.fg
                     focusColor: Theme.hoverMuted
                     focusForegroundColor: Theme.accent
                     text: "×"

@@ -69,7 +69,8 @@ FocusScope {
     component CompactButton: UI.Button {
         size: "sm"
         height: Theme.compactControlHeight
-        hoverScaleDelta: Theme.controlHoverScaleDelta
+        hoverScaleDelta: Math.min(Theme.controlHoverScaleDelta, 8 / Math.max(1, width, height))
+        maximumScale: 1 + hoverScaleDelta
         pressScaleDelta: Theme.controlPressScaleDelta
         focused: activeFocus
         hoverColor: idleColor
@@ -78,10 +79,10 @@ FocusScope {
 
     Rectangle {
         anchors.fill: parent
-        color: Theme.surface
+        color: Qt.tint(Theme.surfaceElevated, Qt.alpha(Theme.accent, Theme.isLight ? 0.04 : 0.06))
         radius: Theme.largeRadius
         border.width: Theme.controlBorderWidth
-        border.color: Theme.border
+        border.color: Theme.border !== "transparent" ? Theme.border : Theme.borderSubtle
     }
     MouseArea {
         anchors.fill: parent
@@ -91,8 +92,8 @@ FocusScope {
 
     Column {
         anchors.fill: parent
-        anchors.margins: Theme.spaceSm
-        spacing: Theme.spaceXs
+        anchors.margins: Theme.cardPadding
+        spacing: Theme.spaceMd
 
         Row {
             id: header
@@ -161,7 +162,9 @@ FocusScope {
             width: parent.width
             height: Math.max(0, parent.height - y)
             clip: true
-            spacing: Theme.spaceXs
+            topMargin: Theme.spaceXs
+            bottomMargin: Theme.spaceXs
+            spacing: Theme.spaceMd
             model: root.entries
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: Motion.HScrollBar { id: scrollBar }
@@ -170,8 +173,9 @@ FocusScope {
                 id: deviceRow
                 required property var modelData
                 required property int index
-                width: Math.max(0, devices.width - scrollBar.reservedGutter)
-                spacing: Theme.spaceXs
+                x: Theme.spaceXs
+                width: Math.max(0, devices.width - Theme.spaceXs * 2 - scrollBar.reservedGutter)
+                spacing: Theme.spaceMd
                 readonly property bool connected: !!modelData.connected
                 readonly property bool paired: !!modelData.paired
 
@@ -186,9 +190,10 @@ FocusScope {
                 Row {
                     width: parent.width
                     height: Theme.controlHeight
-                    spacing: Theme.spaceXs
+                    spacing: Theme.spaceMd
                     UI.Button {
                         id: deviceButton
+                        z: hovered ? 2 : 0
                         width: Math.max(0, parent.width - (disconnectButton.visible ? disconnectButton.width + parent.spacing : 0)
                             - (removeButton.visible ? removeButton.width + parent.spacing : 0))
                         height: parent.height
@@ -199,7 +204,8 @@ FocusScope {
                         hoverForegroundColor: foregroundColor
                         focused: activeFocus || (devices.activeFocus && devices.currentIndex === deviceRow.index)
                         enabled: !BluetoothService.busy
-                        hoverScaleDelta: Theme.controlHoverScaleDelta
+                        hoverScaleDelta: Math.min(Theme.controlHoverScaleDelta, 8 / Math.max(1, width, height))
+                        maximumScale: 1 + hoverScaleDelta
                         Accessible.name: deviceRow.modelData.name
                         tooltip: deviceRow.connected ? "Connected" : deviceRow.paired ? "Connect" : "Pair & Connect"
                         onClicked: {

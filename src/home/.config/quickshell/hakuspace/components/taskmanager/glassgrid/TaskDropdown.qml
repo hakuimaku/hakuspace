@@ -61,9 +61,7 @@ ComboBox {
     background: Rectangle {
         radius: height / 2
         border.width: 0
-        color: toggleArea.pressed || root.down || root.popupOpen || root.activeFocus
-            ? Theme.hoverMuted
-            : (hoverHandler.hovered ? Theme.hoverMuted : Theme.surfaceSubtle(1.35))
+        color: root.popupOpen || root.activeFocus ? Theme.hoverMuted : Theme.surfaceSubtle(1.35)
 
         Behavior on color {
             enabled: !root.reducedMotion
@@ -156,7 +154,7 @@ ComboBox {
         background: Rectangle {
             radius: Theme.radius
             border.width: 0
-            color: (optionItem.isCurrent || optionItem.isHighlighted || optionHover.hovered)
+            color: (optionItem.isCurrent || optionItem.isHighlighted)
                 ? Theme.hoverMuted
                 : "transparent"
         }

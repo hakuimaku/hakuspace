@@ -76,12 +76,8 @@ Item {
                 selected: resultList.currentIndex === index
                 idleColor: "transparent"
                 selectedColor: "transparent"
-                hoverColor: "transparent"
-                pressedColor: "transparent"
                 focusColor: "transparent"
                 selectedOverridesHover: true
-                hoverForegroundColor: selected ? Theme.onAccentColor : Theme.fg
-                pressedForegroundColor: hoverForegroundColor
                 focusForegroundColor: hoverForegroundColor
                 Accessible.name: modelData.label + ", " + modelData.category
                 onHoveredChanged: if (hovered) resultList.currentIndex = index

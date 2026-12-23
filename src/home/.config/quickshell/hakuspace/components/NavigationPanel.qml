@@ -174,11 +174,9 @@ Item {
     property real closeReturnProgress: 0.0
     property real closeFlareProgress: 0.0
 
-    // Selection and hover are intentionally separate: selection owns accent;
-    // hover uses a neutral gray and expands the sector/icon.
     readonly property color selectedColor: Theme.accent
     readonly property color logoBaseColor: ShellHealth.degraded ? Theme.dangerFill : Theme.accent
-    readonly property color hoverColor: Theme.surfaceHighlight(1.35)
+    readonly property color hoverColor: idleColor
     readonly property color idleColor: Theme.surfaceSubtle(1.18)
     readonly property real hoverSliceScale: 1.20
     readonly property real hoverTextScale: 1.40
@@ -1558,7 +1556,7 @@ Item {
                     visible: root.panelOpen && opacity > 0.001
 
                     property real morphAngle: root.morphAngle
-                    property color activeColor: root.hoveredIndex >= 0 ? Qt.lighter(Theme.accent, 1.15) : Theme.accent
+                    property color activeColor: Theme.accent
                     property color separatorColor: Theme.surface
 
                     onMorphAngleChanged: requestPaint()

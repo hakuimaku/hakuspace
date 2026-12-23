@@ -78,9 +78,7 @@ Item {
         selectedOverridesHover: true
         idleColor: Theme.surfaceSubtle(1.25)
         hoverColor: idleColor
-        pressedColor: idleColor
         foregroundColor: Theme.fgDim
-        hoverForegroundColor: Theme.fgDim
         reducedMotion: root.reducedMotion
         Accessible.name: root.pinned ? "Unpin dashboard" : "Pin dashboard"
         onHoveredChanged: {

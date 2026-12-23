@@ -13,10 +13,6 @@ Motion.MorphButton {
     enabled: panelOpen
     disabledOpacity: 1
     idleColor: "transparent"
-    hoverColor: "transparent"
-    pressedColor: "transparent"
-    hoverForegroundColor: Theme.fg
-    pressedForegroundColor: Theme.fg
     hoverScaleDelta: 0
     pressScaleDelta: 0
     clip: true

@@ -94,7 +94,7 @@ Column {
             id: cacheRow
             required property var modelData
             width: cacheList.width - cacheBar.reservedGutter; height: cacheList.rowHeight
-            radius: Theme.radius; color: cacheHover.hovered ? Theme.surfaceHighlight(1.12) : Qt.tint(Theme.surface, Qt.alpha(Theme.hoverMuted, 0.5))
+            radius: Theme.radius; color: Qt.tint(Theme.surface, Qt.alpha(Theme.hoverMuted, 0.5))
             Column {
                 anchors { fill: parent; margins: Theme.spaceLg }
                 spacing: Theme.spaceSm

@@ -121,8 +121,6 @@ Item {
                 radius: Theme.radius
                 text: ""
                 idleColor: "transparent"
-                hoverColor: "transparent"
-                pressedColor: Theme.hoverMuted
                 selectedColor: Theme.accent
                 onClicked: root.requestBack()
 

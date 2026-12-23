@@ -75,10 +75,6 @@ FocusScope {
         radius: Theme.radius
         idleColor: Theme.hoverMuted
         foregroundColor: Theme.accent
-        hoverColor: selected ? selectedColor : idleColor
-        hoverForegroundColor: selected ? selectedForegroundColor : foregroundColor
-        pressedColor: Qt.darker(Theme.accent, 1.16)
-        pressedForegroundColor: Theme.onAccentColor
         selectedColor: Theme.accent
         selectedForegroundColor: Theme.onAccentColor
         focusColor: Theme.accent
@@ -558,10 +554,6 @@ FocusScope {
                     radius: Theme.radius
                     idleColor: Theme.hoverMuted
                     foregroundColor: Theme.accent
-                    hoverColor: selected ? selectedColor : idleColor
-                    hoverForegroundColor: selected ? selectedForegroundColor : foregroundColor
-                    pressedColor: Qt.darker(Theme.accent, 1.16)
-                    pressedForegroundColor: Theme.onAccentColor
                     selectedColor: Theme.accent
                     selectedForegroundColor: Theme.onAccentColor
                     selected: root.powerMenuOpen || cursor
@@ -774,14 +766,9 @@ FocusScope {
                 focused: selected
                 selectedOverridesHover: true
                 idleColor: "transparent"
-                hoverColor: "transparent"
-                pressedColor: "transparent"
                 selectedColor: "transparent"
                 focusColor: "transparent"
                 foregroundColor: modelData.danger ? Theme.danger : Theme.fg
-                hoverForegroundColor: selected ? (modelData.danger ? "#ffffff" : Theme.onAccentColor)
-                    : (modelData.danger ? Theme.danger : Theme.fg)
-                pressedForegroundColor: hoverForegroundColor
                 focusForegroundColor: selectedForegroundColor
                 selectedForegroundColor: modelData.danger ? "#ffffff" : Theme.onAccentColor
                 border.width: 0

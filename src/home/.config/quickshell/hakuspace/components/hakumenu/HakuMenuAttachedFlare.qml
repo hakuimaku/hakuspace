@@ -59,7 +59,7 @@ Item {
         - (bottomAttached ? effectiveTopChrome : ScreenGeometry.bottomInset))
     readonly property real menuHeight: embeddedPage
         ? Geometry.attachedPageHeight(screenHeight, renderTab, availableMenuHeight, Theme)
-        : Math.min(Math.max(root.screenHeight * Theme.hakuMenuHeightRatio, Theme.hakuMenuMinHeight || 0, menu.editorHeight), availableMenuHeight)
+        : Math.min(Math.max(root.screenHeight * menu.heightRatio, Theme.hakuMenuMinHeight || 0, menu.editorHeight), availableMenuHeight)
     readonly property real surfaceHeight: menuHeight + controlHeight
     readonly property real menuTop: bottomAttached ? (screenHeight - effectiveBottomHostReservation) : effectiveTopChrome
     readonly property real bounceHeadroom: surfaceHeight * HAnimation.hakuMenuBounceHeadroom
