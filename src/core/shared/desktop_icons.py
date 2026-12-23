@@ -4948,12 +4948,15 @@ class PinWatcher:
 
 
 class ThemeWatcher:
-    """Watch Hikai/Classic theme and backend files for live CSS refresh."""
+    """Watch Hikai/Classic theme, backend, and icon-theme changes for live refresh."""
 
-    def __init__(self, on_change):
+    def __init__(self, on_change, on_icon_change=None):
         self._on_change = on_change
+        self._on_icon_change = on_icon_change or on_change
         self._timer_id = 0
+        self._icon_timer_id = 0
         self._monitors = []
+        self._signal_handles = []
         targets = (
             Path(os.path.expanduser(os.environ.get("HAKUSPACE_QUICKSHELL_THEME") or "~/.local/state/hakuspace/theme/quickshell.json")),
             Path(os.path.expanduser(os.environ.get("HAKUSPACE_HIKAI_SETTINGS_FILE") or "~/hakucfg/hikai/hikai-shell.json")),
@@ -4981,6 +4984,30 @@ class ThemeWatcher:
             self._monitors.append(cava_mon)
         except GLib.Error:
             pass
+        self._icon_theme = Gtk.IconTheme.get_default()
+        if self._icon_theme is not None:
+            hid = self._icon_theme.connect("changed", lambda *_args: self._schedule_icon_change())
+            self._signal_handles.append((self._icon_theme, hid))
+        self._gtk_settings = Gtk.Settings.get_default()
+        if self._gtk_settings is not None:
+            hid = self._gtk_settings.connect("notify::gtk-icon-theme-name", lambda *_args: self._schedule_icon_change())
+            self._signal_handles.append((self._gtk_settings, hid))
+        self._gsettings = None
+        schema_source = Gio.SettingsSchemaSource.get_default()
+        if schema_source is not None and schema_source.lookup("org.gnome.desktop.interface", True) is not None:
+            self._gsettings = Gio.Settings.new("org.gnome.desktop.interface")
+            hid = self._gsettings.connect("changed::icon-theme", lambda *_args: self._schedule_icon_change())
+            self._signal_handles.append((self._gsettings, hid))
+
+    def _schedule_icon_change(self):
+        if self._icon_timer_id:
+            GLib.source_remove(self._icon_timer_id)
+        self._icon_timer_id = GLib.timeout_add(120, self._fire_icon_change)
+
+    def _fire_icon_change(self):
+        self._icon_timer_id = 0
+        self._on_icon_change()
+        return GLib.SOURCE_REMOVE
 
     def _handle_cava(self, event_type):
         if event_type in (
@@ -5017,6 +5044,15 @@ class ThemeWatcher:
         if self._timer_id:
             GLib.source_remove(self._timer_id)
             self._timer_id = 0
+        if self._icon_timer_id:
+            GLib.source_remove(self._icon_timer_id)
+            self._icon_timer_id = 0
+        for obj, hid in self._signal_handles:
+            try:
+                obj.disconnect(hid)
+            except Exception:
+                pass
+        self._signal_handles.clear()
         for mon in self._monitors:
             mon.cancel()
         self._monitors.clear()
@@ -5060,10 +5096,7 @@ def _refresh_all_pin_badges(app, pinned_ids=None):
         layout.refresh_pin_badges(ids)
 
 
-def hot_reload_app(app):
-    load_config()
-    apply_desktop_css(app)
-    reconcile_monitors(app)
+def _refresh_desktop_icon_images(app):
     manager = getattr(app, 'manager', None)
     if manager is not None:
         manager.reload_from_config()
@@ -5076,7 +5109,23 @@ def hot_reload_app(app):
         layout.reposition_icons()
         layout.update_input_region()
         layout.queue_draw()
-    print("[desktop-icons] Hot-reloaded desktop icons", flush=True)
+
+
+def hot_reload_app(app):
+    if getattr(app, '_reloading', False):
+        return
+    app._reloading = True
+    try:
+        load_config()
+        apply_desktop_css(app)
+        icon_theme = Gtk.IconTheme.get_default()
+        if icon_theme is not None:
+            icon_theme.rescan_if_needed()
+        reconcile_monitors(app)
+        _refresh_desktop_icon_images(app)
+        print("[desktop-icons] Hot-reloaded desktop icons", flush=True)
+    finally:
+        app._reloading = False
 
 
 def _cleanup_resources(app):
@@ -5129,7 +5178,10 @@ def on_activate(app):
     app._grid_ipc = DesktopGridIpcServer(app)
     app._pin_watcher = PinWatcher(lambda ids: _refresh_all_pin_badges(app, ids))
     _refresh_all_pin_badges(app, app._pin_watcher.pinned_ids)
-    app._theme_watcher = ThemeWatcher(lambda: hot_reload_app(app))
+    app._theme_watcher = ThemeWatcher(
+        lambda: hot_reload_app(app),
+        lambda: _refresh_desktop_icon_images(app),
+    )
 
     def _on_reload_signal(*_args):
         hot_reload_app(app)
