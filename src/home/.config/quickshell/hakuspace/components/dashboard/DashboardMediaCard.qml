@@ -25,13 +25,6 @@ Rectangle {
     property bool _seeking: false
     property real _seekPreviewSeconds: 0
 
-    function formatTime(sec) {
-        var s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0))
-        var m = Math.floor(s / 60)
-        var rem = s % 60
-        return (m < 10 ? "0" + m : String(m)) + ":" + (rem < 10 ? "0" + rem : String(rem))
-    }
-
     // Synchronizes Cava audio visualizer and position polling with active card visibility.
     function _updateSubscriptions() {
         if (active && !_cavaSubscribed) {
@@ -331,7 +324,7 @@ Rectangle {
                 id: timeLabel
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.formatTime(seekRow.shownPosition) + " / " + root.formatTime(Media.length)
+                text: Media.formatTime(seekRow.shownPosition) + " / " + Media.formatTime(Media.length)
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.max(10, Theme.fontSize - 2)
                 color: Theme.fgDim
