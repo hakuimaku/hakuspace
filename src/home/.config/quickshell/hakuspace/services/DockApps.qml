@@ -142,11 +142,21 @@ QtObject {
         return raw
     }
 
+    function ensureTrayIcon(name) {
+        if (!name || trackedTrayIcons.indexOf(name) >= 0) return
+        var next = trackedTrayIcons.slice(-63)
+        next.push(name)
+        trackedTrayIcons = next
+    }
+
     function trayIconSource(icon) {
         var raw = String(icon || "")
         if (!raw) return ""
         var themeName = themeIconName(raw)
-        if (themeName && iconSourcesReady && iconSources[themeName]) return iconSources[themeName]
+        if (themeName) {
+            if (trackedTrayIcons.indexOf(themeName) < 0) Qt.callLater(root.ensureTrayIcon, themeName)
+            if (iconSourcesReady && iconSources[themeName]) return iconSources[themeName]
+        }
         if (raw.startsWith("file://") || raw.startsWith("image://")) return raw
         if (raw.startsWith("/")) return "file://" + raw
         return "image://icon/" + raw
@@ -185,17 +195,19 @@ QtObject {
     // One event-driven icon stream avoids stale Qt theme pixmaps on every output.
     property var iconSources: ({})
     property bool iconSourcesReady: false
+    // Retain seen tray icon names (e.g. IME toggles) so rapid switches never fall back to missing Qt theme icons.
+    property var trackedTrayIcons: ["input-keyboard-symbolic", "input-keyboard"]
     readonly property var trayIcons: {
         var items = SystemTray.items && SystemTray.items.values ? SystemTray.items.values : []
-        var names = []
+        var names = trackedTrayIcons.slice()
         for (var i = 0; i < items.length; ++i) {
             var name = themeIconName(items[i] ? items[i].icon : "")
-            if (name) names.push(name)
+            if (name && names.indexOf(name) < 0) names.push(name)
         }
         return names
     }
     readonly property string iconRequest: JSON.stringify({
-        icons: renderedApps.map(function(app) { return app.icon })
+        icons: (renderedApps || []).map(function(app) { return app.icon })
             .concat(trayIcons)
             .concat(["drive-removable-media", "user-trash", "application-x-executable"]),
         size: ShellSettingsStore.dockIconSize

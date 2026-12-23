@@ -47,6 +47,7 @@ Grid {
         TopModule {
             id: trayItem
             hoverAxis: root.vertical ? "vertical" : "horizontal"
+            color: hovered ? Theme.hoverMuted : Theme.surface
             implicitWidth: root.vertical ? ScreenGeometry.leftTouchSize : implicitHeight
             implicitHeight: root.vertical ? root.verticalControlHeight : Theme.fontSize * 1.8
             tooltip: root.menuOpenItem === modelData ? ""
