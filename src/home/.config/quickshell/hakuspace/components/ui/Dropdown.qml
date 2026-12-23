@@ -261,8 +261,8 @@ Motion.MorphButton {
         var x = listHover.point.position.x
         var y = listHover.point.position.y
         if (x < 0 || x >= choices.width || y < 0 || y >= choices.height) return
-        var item = choices.itemAt(x + choices.contentX, y + choices.contentY) as ChoiceDelegate
-        var button = item ? item.buttonItem : null
+        var item = choices.itemAt(x + choices.contentX, y + choices.contentY)
+        var button = item && item.buttonItem ? item.buttonItem : null
         if (!button) return
         var local = choices.mapToItem(button, x, y)
         if (!button.contains(local)) return
@@ -482,8 +482,7 @@ Motion.MorphButton {
                     z: 0
                 }
 
-                delegate: ChoiceDelegate {}
-                component ChoiceDelegate: Item {
+                delegate: Item {
                     id: rowWrap
                     required property var modelData
                     required property int index

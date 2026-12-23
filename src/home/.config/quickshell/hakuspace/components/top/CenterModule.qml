@@ -169,7 +169,7 @@ Item {
                 text: root.hakuMenuActive ? "" : root.icon
                 color: root.mediaMode || root.hovered ? Theme.onAccentColor : Theme.accent
                 font.family: root.promptMode ? Theme.fontFamily : Theme.iconFontFamily
-                font.pixelSize: root.mediaMode ? Math.max(10, Math.round(iconBox.width * 0.48)) : Theme.fontSize
+                font.pixelSize: root.mediaMode ? Math.max(10, Math.round(Theme.fontSize * 1.55 * 0.48)) : Theme.fontSize
                 font.weight: Font.Bold
                 Behavior on color { ColorAnimation { duration: HAnimation.normal } }
             }
