@@ -17,6 +17,111 @@ function processRows(processes, query, sortKey, descending, pinnedKeys) {
     return rows
 }
 
+// Group processes by app name into collapsible parent rows, preserving exact PID identities.
+function groupedProcessRows(processes, query, sortKey, descending, pinnedKeys, expandedGroups) {
+    var needle = (query || "").trim().toLowerCase()
+    var sorted = processRows(processes, query, sortKey, descending, pinnedKeys)
+    var pinnedList = Array.isArray(pinnedKeys) ? pinnedKeys : []
+    var expandedMap = expandedGroups || ({})
+    var groupsByKey = Object.create(null)
+    var groups = []
+
+    for (var i = 0; i < sorted.length; ++i) {
+        var proc = sorted[i]
+        var rawName = String(proc.name || proc.pid || "")
+        var groupKey = rawName.toLowerCase()
+        var group = groupsByKey[groupKey]
+        if (!group) {
+            group = {
+                groupKey: groupKey,
+                name: rawName,
+                members: [],
+                totalCpu: 0,
+                hasCpu: false,
+                totalRss: 0,
+                hasRss: false,
+                isPinned: false
+            }
+            groupsByKey[groupKey] = group
+            groups.push(group)
+        }
+        group.members.push(proc)
+        if (Number.isFinite(proc.cpuTotalPercent)) {
+            group.totalCpu += proc.cpuTotalPercent
+            group.hasCpu = true
+        }
+        if (Number.isFinite(proc.rss)) {
+            group.totalRss += proc.rss
+            group.hasRss = true
+        }
+        if (pinnedList.includes(proc.key) || pinnedList.includes(String(proc.pid))) {
+            group.isPinned = true
+        }
+    }
+
+    var field = {cpu: "cpuTotalPercent", memory: "rss", pid: "pid", name: "name"}[sortKey] || "cpuTotalPercent"
+    groups.sort(function(a, b) {
+        if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1
+        var first = field === "cpuTotalPercent" ? (a.hasCpu ? a.totalCpu : 0)
+            : field === "rss" ? (a.hasRss ? a.totalRss : 0)
+            : field === "name" ? a.name : a.members[0].pid
+        var second = field === "cpuTotalPercent" ? (b.hasCpu ? b.totalCpu : 0)
+            : field === "rss" ? (b.hasRss ? b.totalRss : 0)
+            : field === "name" ? b.name : b.members[0].pid
+        var order = field === "name" ? String(first).localeCompare(String(second)) : (first || 0) - (second || 0)
+        return (descending ? -order : order) || (a.members[0].pid - b.members[0].pid)
+    })
+
+    var result = []
+    for (var g = 0; g < groups.length; ++g) {
+        var entry = groups[g]
+        if (entry.members.length === 1) {
+            var single = Object.assign({}, entry.members[0], {
+                isGroupHeader: false,
+                isGroupChild: false,
+                groupKey: entry.groupKey,
+                groupCount: 1,
+                isPinned: entry.isPinned
+            })
+            result.push(single)
+            continue
+        }
+        var isExpanded = needle.length > 0 || !!expandedMap[entry.groupKey]
+        var primary = entry.members[0]
+        result.push({
+            key: "group:" + entry.groupKey,
+            pid: primary.pid,
+            startTime: primary.startTime,
+            name: primary.name,
+            cmdline: primary.cmdline,
+            exe: primary.exe,
+            user: primary.user,
+            cpuTotalPercent: entry.hasCpu ? entry.totalCpu : null,
+            rss: entry.hasRss ? entry.totalRss : null,
+            isGroupHeader: true,
+            isGroupChild: false,
+            groupKey: entry.groupKey,
+            groupCount: entry.members.length,
+            expanded: isExpanded,
+            isPinned: entry.isPinned,
+            primaryProcess: primary
+        })
+        if (isExpanded) {
+            for (var m = 0; m < entry.members.length; ++m) {
+                var member = entry.members[m]
+                result.push(Object.assign({}, member, {
+                    isGroupHeader: false,
+                    isGroupChild: true,
+                    groupKey: entry.groupKey,
+                    groupCount: entry.members.length,
+                    isPinned: pinnedList.includes(member.key) || pinnedList.includes(String(member.pid))
+                }))
+            }
+        }
+    }
+    return result
+}
+
 // Format optional telemetry without displaying missing sensors as zero.
 function metric(value, suffix, digits) {
     return value === null || value === undefined || !Number.isFinite(value) ? "Unavailable" : value.toFixed(digits === undefined ? 1 : digits) + suffix

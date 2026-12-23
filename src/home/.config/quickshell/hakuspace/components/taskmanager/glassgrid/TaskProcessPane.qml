@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import "../../../services"
+import "../../../config/UiCatalog.js" as Catalog
 import "../../motion" as HMotion
 import "../TaskManagerLogic.js" as Logic
 import "TaskManagerMotion.js" as Motion
@@ -18,10 +19,38 @@ Rectangle {
     property string query: ""
     property string sortKey: "cpu"
     property bool descending: true
+    property var expandedGroups: ({})
+    property bool listPaused: false
+    property var frozenProcesses: []
+    readonly property var effectiveProcesses: root.listPaused ? root.frozenProcesses : root.processes
     readonly property var pinnedKeys: TaskManagerPins.pinnedKeys
-    readonly property var rows: Logic.processRows(root.processes, root.query, root.sortKey, root.descending, root.pinnedKeys)
+    readonly property var rows: Logic.groupedProcessRows(root.effectiveProcesses, root.query, root.sortKey, root.descending, root.pinnedKeys, root.expandedGroups)
     property string selectedKey: ""
-    readonly property var selectedProcess: root.processes.find(function(row) { return row.key === root.selectedKey }) || null
+    readonly property var selectedProcess: {
+        if (!root.selectedKey) return null
+        var direct = root.effectiveProcesses.find(function(row) { return row.key === root.selectedKey })
+        if (direct) return direct
+        if (root.selectedKey.indexOf("group:") === 0) {
+            var groupRow = root.rows.find(function(row) { return row.key === root.selectedKey })
+            return groupRow ? (groupRow.primaryProcess || null) : null
+        }
+        return null
+    }
+    function toggleListPause() {
+        if (root.listPaused) {
+            root.listPaused = false
+            root.frozenProcesses = []
+        } else {
+            root.frozenProcesses = (root.processes || []).slice()
+            root.listPaused = true
+        }
+    }
+    function toggleGroup(groupKey) {
+        if (!groupKey) return
+        var next = Object.assign({}, root.expandedGroups)
+        next[groupKey] = !next[groupKey]
+        root.expandedGroups = next
+    }
     property bool detailsOpen: false
     property string killKey: ""
     readonly property bool killConfirmActive: !!root.killKey && !!root.selectedProcess && root.killKey === root.selectedKey
@@ -109,10 +138,15 @@ Rectangle {
     onSelectedIndexChanged: Qt.callLater(root.syncSelection)
     onRowsChanged: Qt.callLater(root.syncSelection)
     onProcessesChanged: {
-        if (root.selectedKey && !(root.processes || []).some(function(row) { return row.key === root.selectedKey })) {
-            root.selectedKey = ""
-            root.killKey = ""
-            root.detailsOpen = false
+        if (root.listPaused) return
+        if (root.selectedKey) {
+            var existsDirect = (root.processes || []).some(function(row) { return row.key === root.selectedKey })
+            var existsGroup = root.selectedKey.indexOf("group:") === 0 && (root.rows || []).some(function(row) { return row.key === root.selectedKey })
+            if (!existsDirect && !existsGroup) {
+                root.selectedKey = ""
+                root.killKey = ""
+                root.detailsOpen = false
+            }
         }
     }
 
@@ -245,6 +279,53 @@ Rectangle {
                             }
                         }
                     }
+                }
+            }
+
+            Rectangle {
+                id: pausePill
+                objectName: "taskManagerPausePill"
+                Layout.preferredWidth: Theme.comfortableControlHeight
+                Layout.preferredHeight: Theme.comfortableControlHeight
+                radius: height / 2
+                border.width: 0
+                color: root.listPaused ? Theme.accent : (pausePill.activeFocus ? Theme.hoverMuted : Theme.surface)
+                scale: (pauseMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: root.listPaused ? "Resume process list" : "Pause process list"
+                Keys.onReturnPressed: event => { root.toggleListPause(); event.accepted = true }
+                Keys.onEnterPressed: event => { root.toggleListPause(); event.accepted = true }
+                Keys.onSpacePressed: event => { root.toggleListPause(); event.accepted = true }
+
+                Behavior on color {
+                    enabled: !root.reducedMotion
+                    ColorAnimation { duration: HAnimation.fast }
+                }
+                Behavior on scale {
+                    enabled: !root.reducedMotion
+                    NumberAnimation {
+                        duration: pauseMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: pauseMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
+                    }
+                }
+
+                Label {
+                    anchors.centerIn: parent
+                    text: root.listPaused ? Catalog.icons.play : Catalog.icons.pause
+                    color: root.listPaused ? Theme.onAccentColor : Theme.fg
+                    font.family: Theme.iconFontFamily
+                    font.pixelSize: Theme.iconSm
+                }
+
+                MouseArea {
+                    id: pauseMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    acceptedButtons: Qt.LeftButton
+                    onClicked: root.toggleListPause()
                 }
             }
 
@@ -639,22 +720,27 @@ Rectangle {
                             anchors.rightMargin: Theme.spaceMd
                             process: row.modelData
                             selected: row.isSelected
-                            isPinned: (root.pinnedKeys || []).includes(row.modelData.key)
+                            isPinned: row.modelData.isPinned !== undefined ? row.modelData.isPinned : (root.pinnedKeys || []).includes(row.modelData.key)
+                            onToggleGroupRequested: key => root.toggleGroup(key)
                         }
 
                         MouseArea {
                             anchors.fill: parent
+                            z: -1
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onClicked: mouse => {
                                 if (mouse.button === Qt.RightButton) {
-                                    TaskManagerPins.toggle(row.modelData)
+                                    TaskManagerPins.toggle(row.modelData.primaryProcess || row.modelData)
                                 } else {
                                     root.selectedKey = row.modelData.key
                                     root.killKey = ""
                                     table.forceActiveFocus()
                                 }
                             }
-                            onDoubleClicked: root.detailsOpen = !root.detailsOpen
+                            onDoubleClicked: {
+                                if (row.modelData.isGroupHeader) root.toggleGroup(row.modelData.groupKey)
+                                else root.detailsOpen = !root.detailsOpen
+                            }
                         }
                     }
                 }
@@ -739,7 +825,7 @@ Rectangle {
                             Repeater {
                                 model: root.killConfirmActive
                                     ? ["Cancel", "Confirm kill"]
-                                    : ["Details", ((root.pinnedKeys || []).includes(root.selectedKey) ? "Unpin" : "Pin"), "Terminate", "Force kill"]
+                                    : ["Details", ((root.selectedProcess && (root.pinnedKeys || []).includes(root.selectedProcess.key)) ? "Unpin" : "Pin"), "Terminate", "Force kill"]
                                 HMotion.MorphButton {
                                     required property string modelData
                                     readonly property bool isDangerConfirm: modelData === "Confirm kill"
@@ -760,7 +846,7 @@ Rectangle {
                                         : Theme.surface
                                     foregroundColor: isDangerConfirm
                                         ? Theme.danger
-                                        : (isPinAction && (root.pinnedKeys || []).includes(root.selectedKey) ? Theme.accent : Theme.fg)
+                                        : (isPinAction && root.selectedProcess && (root.pinnedKeys || []).includes(root.selectedProcess.key) ? Theme.accent : Theme.fg)
                                     hoverColor: idleColor
                                     hoverForegroundColor: foregroundColor
                                     focusColor: idleColor
