@@ -47,7 +47,7 @@ BAR_WIDTH = 48
 ICON_SIZE = 28
 ARM_TIMEOUT_MS = 3000
 TITLE_APP_LIMIT = 6
-IGNORE_APP_IDS = {"cavaunderbar", "seycava", "seylavat", "seyclock", "hakuspace-appbar"}
+IGNORE_APP_IDS = {"cavaunderbar", "hakuspace-appbar"}
 MENU_ICON_NAMES = ("view-app-grid-symbolic", "view-app-grid", "start-here", "gnome-applications")
 # Exceed ~/.config/gtk-3.0/gtk.css (PRIORITY_USER) so startup-cached @define-color tokens cannot block hot reload.
 APPBAR_CSS_PRIORITY = Gtk.STYLE_PROVIDER_PRIORITY_USER + 1

@@ -33,7 +33,6 @@
     "facade/emoji_menu.sh",
     "facade/exit.sh",
     "facade/gen_shortcut.sh",
-    "facade/haku.sh",
     "facade/hakumenu.sh",
     "facade/hm_theme.sh",
     "facade/launcher.sh",

@@ -22,9 +22,6 @@ SPEC.loader.exec_module(setting_ctl)
 QUALIFIED_GENERAL = (
     "general.settings.accentColorBasedOnWallpaper",
     "general.settings.accentColorMode",
-    "general.settings.hakuClockFontSize",
-    "general.settings.hakuGeneralFontSize",
-    "general.settings.hakuTerminalFontSize",
     "general.settings.nightLightTemperature",
     "general.settings.ramThresholdMb",
     "general.settings.wallInterval",
@@ -63,7 +60,7 @@ class GeneralProtocolTests(unittest.TestCase):
         self.assertEqual(cap["status"], "ok")
         self.assertEqual(cap["provider"], "hakuspace.general.settings")
         self.assertEqual(cap["preference_schema"], 1)
-        self.assertEqual(cap["catalog_size"], 9)
+        self.assertEqual(cap["catalog_size"], 6)
         self.assertFalse(cap["write"])
         rev = cap["catalog_revision"]
 
@@ -74,7 +71,7 @@ class GeneralProtocolTests(unittest.TestCase):
         self.assertIsNone(listed["next_after_id"])
 
         prefixed = self.request("list", catalog_revision=rev, prefix="general.settings")
-        self.assertEqual(prefixed["total"], 9)
+        self.assertEqual(prefixed["total"], 6)
 
         paged = self.request("list", catalog_revision=rev, limit=4)
         self.assertTrue(paged["truncated"])
@@ -85,9 +82,6 @@ class GeneralProtocolTests(unittest.TestCase):
         rows = {row["id"]: row for row in described["settings"]}
         self.assertEqual(rows["general.settings.ramThresholdMb"]["constraints"], {"minimum": 0, "maximum": 2048, "quantum": 1})
         for unbounded in (
-            "general.settings.hakuClockFontSize",
-            "general.settings.hakuGeneralFontSize",
-            "general.settings.hakuTerminalFontSize",
             "general.settings.nightLightTemperature",
             "general.settings.wallInterval",
         ):
@@ -112,7 +106,7 @@ class GeneralProtocolTests(unittest.TestCase):
         content = (
             template
             .replace("NIGHT_LIGHT_TEMPERATURE=4000", "NIGHT_LIGHT_TEMPERATURE=7000")
-            .replace("HAKU_CLOCK_FONT_SIZE=10", "HAKU_CLOCK_FONT_SIZE=300")
+            .replace("RAM_THRESHOLD_MB=300", "RAM_THRESHOLD_MB=512")
             .replace('REC_OPTS="-f 60"', f'REC_OPTS="$(touch {marker})"')
         )
         self.path.parent.mkdir(parents=True)
@@ -126,7 +120,7 @@ class GeneralProtocolTests(unittest.TestCase):
         self.assertEqual(got["revision"], "sha256:" + hashlib.sha256(raw).hexdigest())
         by_id = {row["id"]: row for row in got["settings"]}
         self.assertEqual(by_id["general.settings.nightLightTemperature"]["preference"]["value"], 7000)
-        self.assertEqual(by_id["general.settings.hakuClockFontSize"]["preference"]["value"], 300)
+        self.assertEqual(by_id["general.settings.ramThresholdMb"]["preference"]["value"], 512)
         self.assertEqual(by_id["general.settings.accentColorMode"]["dependency_status"],
                          [{"id": "general.settings.accentColorBasedOnWallpaper", "status": "satisfied", "evidence": "preference_snapshot"}])
         self.assertFalse(marker.exists())
@@ -171,6 +165,40 @@ class GeneralProtocolTests(unittest.TestCase):
             env={**os.environ, "HOME": str(self.home), "HAKUSPACE_SETTING_FILE": str(self.path)},
         )
         self.assertTrue(json.loads(legacy.stdout)["ok"])
+
+    def test_legacy_widget_keys_are_ignored_and_preserved(self):
+        template = (ROOT / "src/home/hakucfg/setting.sh").read_text(encoding="utf-8")
+        marker = self.home / "legacy-expression-executed"
+        legacy = (
+            "HAKU_CLOCK_FONT_SIZE=10\n"
+            "HAKU_CLOCK_FONT_SIZE=20 # duplicate legacy assignment\n"
+            f'HAKU_GENERAL_FONT_SIZE="$(touch {marker})"\n'
+            "HAKU_TERMINAL_FONT_SIZE=obsolete\n"
+            "UNKNOWN_USER_SETTING=retained\n"
+        )
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(template + legacy, encoding="utf-8")
+        rev = self.request("capabilities")["catalog_revision"]
+        got = self.request("get", list(QUALIFIED_GENERAL), catalog_revision=rev)
+        self.assertEqual(got["status"], "ok")
+        self.assertEqual(got["document_source"], "persisted")
+
+        with patch.dict(os.environ, {"HAKUSPACE_SETTING_FILE": str(self.path)}):
+            for action in ("read", "check"):
+                result = setting_ctl.run(action)
+                self.assertTrue(result["ok"])
+                self.assertEqual(result["unsupportedKeys"], [])
+                self.assertEqual(result["duplicateKeys"], [])
+                self.assertEqual(result["missingKeys"], [])
+                self.assertFalse(any(key.startswith("HAKU_") for key in result["values"]))
+            with patch.dict(os.environ, {"HAKUSPACE_SETTINGS_JSON": '{"RAM_THRESHOLD_MB":512}'}):
+                self.assertEqual(setting_ctl.run("write")["values"]["RAM_THRESHOLD_MB"], 512)
+            self.assertEqual(self.path.read_text(encoding="utf-8"),
+                             template.replace("RAM_THRESHOLD_MB=300", "RAM_THRESHOLD_MB=512") + legacy)
+            with patch.dict(os.environ, {"HAKUSPACE_SETTINGS_JSON": '{"HAKU_CLOCK_FONT_SIZE":12}'}):
+                with self.assertRaisesRegex(ValueError, "unknown or read-only setting"):
+                    setting_ctl.run("write")
+        self.assertFalse(marker.exists())
 
     def test_multi_provider_attestation_and_deployment(self):
         repo = self.home / "source"

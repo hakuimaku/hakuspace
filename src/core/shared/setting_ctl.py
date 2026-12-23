@@ -19,8 +19,7 @@ KINDS = {
     "WALL_DIR": "path", "WALL_MPV_DIR": "path", "WALL_INTERVAL": "int",
     "ACCENT_COLOR_BASED_ON_WALLPAPER": "bool", "AWWW_OPTS": "text", "ACCENT_COLOR_MODE": "enum",
     "SCREENREC_SAVE_DIR": "path", "REC_COMMAND": "required", "REC_OPTS": "text",
-    "HAKU_CLOCK_FONT_SIZE": "int", "HAKU_GENERAL_FONT_SIZE": "int",
-    "HAKU_TERMINAL_FONT_SIZE": "int", "RAM_THRESHOLD_MB": "int", "EXIT_APP_LIST_USER": "list",
+    "RAM_THRESHOLD_MB": "int", "EXIT_APP_LIST_USER": "list",
 }
 ASSIGNMENT = re.compile(r"^([ \t]*)([A-Za-z_][A-Za-z_0-9]*)=([^\r\n]*)(\r?\n?)$")
 HOME = re.compile(r"\$(?:HOME\b|\{HOME\})")
@@ -293,21 +292,6 @@ GENERAL_FIELDS = {
         "Wallpaper accent color", "Choose how the wallpaper accent color is extracted when enabled.",
         aliases=("wallpaper accent color", "accent color mode"),
         dependencies=(("general.settings.accentColorBasedOnWallpaper", True, "disable"),),
-    ),
-    "general.settings.hakuClockFontSize": GeneralScalar(
-        "HAKU_CLOCK_FONT_SIZE", 10, (1, None, 1),
-        "Widget clock size", "Clock font size for the Haku idle widget (backend accepts any integer >= 1; UI caps at 256).",
-        aliases=("widget clock size", "haku clock font size"), ui_step=1,
-    ),
-    "general.settings.hakuGeneralFontSize": GeneralScalar(
-        "HAKU_GENERAL_FONT_SIZE", 11, (1, None, 1),
-        "Widget text size", "General text font size for the Haku idle widget (backend accepts any integer >= 1; UI caps at 256).",
-        aliases=("widget text size", "haku general font size"), ui_step=1,
-    ),
-    "general.settings.hakuTerminalFontSize": GeneralScalar(
-        "HAKU_TERMINAL_FONT_SIZE", 14, (1, None, 1),
-        "Widget terminal size", "Terminal font size for the Haku idle widget (backend accepts any integer >= 1; UI caps at 256).",
-        aliases=("widget terminal size", "haku terminal font size"), ui_step=1,
     ),
     "general.settings.nightLightTemperature": GeneralScalar(
         "NIGHT_LIGHT_TEMPERATURE", 4000, (1, None, 1),
