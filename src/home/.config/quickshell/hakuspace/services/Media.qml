@@ -23,7 +23,9 @@ QtObject {
 
     property real position: 0
     property int _positionSubscribers: 0
-    readonly property real length: (revision >= 0 && available) ? trackLength(selected) : 0
+    property string _cachedTrackKey: ""
+    property real _cachedLength: 0
+    property real length: 0
     readonly property bool canSeek: available && !!selected.canSeek
         && selected.positionSupported !== false && length > 0
 
@@ -33,6 +35,30 @@ QtObject {
         var seconds = player.length !== undefined ? player.length
             : player.metadata ? Number(player.metadata["mpris:length"]) / 1000000 : 0
         return Number.isFinite(seconds) && seconds > 0 ? seconds : 0
+    }
+
+    function _trackKey(player) {
+        return player.dbusName + "|" + (player.trackTitle || "") + "|"
+            + (player.trackArtist || "") + "|" + (player.trackAlbum || "")
+    }
+
+    function syncLength() {
+        if (!available || !selected) {
+            _cachedTrackKey = ""
+            _cachedLength = 0
+            length = 0
+            return
+        }
+        var key = _trackKey(selected)
+        var rawLen = trackLength(selected)
+        if (key !== _cachedTrackKey) {
+            _cachedTrackKey = key
+            _cachedLength = rawLen > 0 ? rawLen : 0
+        } else if (rawLen > 0) {
+            _cachedLength = rawLen
+        }
+        // Firefox/Zen may temporarily omit length metadata for the same track.
+        length = _cachedLength
     }
 
     function formatTime(seconds) {
@@ -95,18 +121,19 @@ QtObject {
     }
 
     function syncPosition() {
+        syncLength()
         if (!available || !selected || selected.positionSupported === false) {
             position = 0
             return
         }
         var raw = selected.position
         var seconds = Number.isFinite(raw) && raw >= 0 ? raw : 0
-        var duration = trackLength(selected)
-        position = duration > 0 ? Math.min(duration, seconds) : seconds
+        position = length > 0 ? Math.min(length, seconds) : seconds
     }
 
     function refreshTrack(player, changed) {
         revision++
+        syncLength()
         if (selected !== player) return
         if (changed) position = 0
         // Metadata fields and the position baseline settle after track notifications.
@@ -133,9 +160,10 @@ QtObject {
         _positionSubscribers = Math.max(0, _positionSubscribers - 1)
     }
 
-    onSelectedChanged: { position = 0; syncPosition() }
-    onAvailableChanged: syncPosition()
-    onPlayingChanged: syncPosition()
+    onSelectedChanged: { position = 0; syncLength(); syncPosition() }
+    onAvailableChanged: { syncLength(); syncPosition() }
+    onPlayingChanged: { syncLength(); syncPosition() }
+    onRevisionChanged: syncLength()
 
     // Reading MprisPlayer.position computes elapsed time, including playback rate.
     property Timer positionTimer: Timer {

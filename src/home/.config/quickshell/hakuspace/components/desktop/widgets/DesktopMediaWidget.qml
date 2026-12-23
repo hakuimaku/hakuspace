@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Shapes
 import "../../../services"
 import "../../../config/UiCatalog.js" as UiCatalog
 import "../../ui" as UI
@@ -47,6 +48,7 @@ Item {
             color: Qt.alpha(Theme.accent, Theme.isLight ? 0.12 : 0.16)
             Text {
                 anchors.centerIn: parent
+                visible: !(root.active && Media.artUrl.length > 0 && cover.status === Image.Ready)
                 text: UiCatalog.icons.music
                 color: Theme.accent
                 font.family: Theme.iconFontFamily
@@ -61,21 +63,24 @@ Item {
                 sourceSize: Qt.size(Math.max(1, Math.min(512, Math.ceil(artwork.width * 2))), Math.max(1, Math.min(512, Math.ceil(artwork.height * 2))))
                 fillMode: Image.PreserveAspectCrop
                 visible: false
+                layer.enabled: true
             }
             Rectangle {
                 id: artMask
                 anchors.fill: parent
                 radius: artwork.radius
-                color: Theme.fg
+                color: "white"
                 layer.enabled: true
                 visible: false
             }
             MultiEffect {
                 anchors.fill: parent
                 source: cover
-                visible: cover.status === Image.Ready
+                visible: root.active && Media.artUrl.length > 0 && cover.status === Image.Ready
                 maskEnabled: true
                 maskSource: artMask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 0.025
             }
         }
         ColumnLayout {
@@ -104,28 +109,104 @@ Item {
                 elide: Text.ElideRight
             }
             Item {
+                id: track
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.minimumHeight: Theme.spaceMd
+                Layout.minimumHeight: Math.max(Theme.spaceMd, 18)
+                readonly property bool determinate: root.previewMode || Media.length > 0
+                property real animatedProgress: root.progress
+                readonly property real activeX: width * animatedProgress
+                readonly property real wavelength: 20
+                readonly property real amplitude: 3.2
+                // Geometry depends on layout alone; playback translates the cached path.
+                readonly property string wavePath: {
+                    let path = "M 0 0";
+                    const count = Math.ceil((width + wavelength * 2) / wavelength);
+                    const controlY = amplitude * 4 / 3;
+                    for (let i = 0; i < count; ++i) {
+                        path += " c " + wavelength / 6 + " " + (-controlY)
+                            + " " + wavelength / 3 + " " + (-controlY)
+                            + " " + wavelength / 2 + " 0"
+                            + " c " + wavelength / 6 + " " + controlY
+                            + " " + wavelength / 3 + " " + controlY
+                            + " " + wavelength / 2 + " 0";
+                    }
+                    return path;
+                }
+                Behavior on animatedProgress {
+                    enabled: root.active
+                    NumberAnimation {
+                        duration: HAnimation.fast
+                        easing.type: Easing.OutQuad
+                    }
+                }
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width
-                    height: Theme.spaceXs
-                    radius: height / 2
-                    color: Qt.alpha(Theme.accent, Theme.isLight ? 0.12 : 0.16)
-                    Rectangle {
-                        width: parent.width * root.progress
+                    visible: track.determinate || !root.isPlaying
+                    x: track.determinate ? Math.min(track.width, track.activeX + 4) : 0
+                    width: Math.max(0, track.width - x)
+                    height: 3
+                    radius: 1.5
+                    color: Qt.alpha(Theme.accent, Theme.isLight ? 0.16 : 0.22)
+                }
+                Item {
+                    id: activeClip
+                    width: track.determinate ? track.activeX : root.isPlaying ? track.width : 0
+                    height: parent.height
+                    clip: true
+                    Item {
+                        width: Math.max(0, activeClip.width - (track.determinate ? 4 : 0))
                         height: parent.height
-                        radius: height / 2
-                        color: Theme.accent
-                        Behavior on width {
-                            enabled: root.active
-                            NumberAnimation {
-                                duration: HAnimation.fast
-                                easing.type: Easing.OutQuad
+                        clip: true
+                        Shape {
+                            id: wave
+                            width: track.width + track.wavelength * 2
+                            height: parent.height
+                            preferredRendererType: Shape.CurveRenderer
+                            opacity: root.isPlaying ? (track.determinate ? 1 : 0.85) : 0
+                            Behavior on opacity {
+                                enabled: root.active
+                                NumberAnimation { duration: HAnimation.fast }
+                            }
+                            ShapePath {
+                                fillColor: "transparent"
+                                strokeColor: Theme.accent
+                                strokeWidth: 3
+                                capStyle: ShapePath.RoundCap
+                                joinStyle: ShapePath.RoundJoin
+                                PathSvg { path: track.wavePath }
+                            }
+                            y: height / 2
+                            NumberAnimation on x {
+                                from: 0
+                                to: -track.wavelength
+                                duration: 900
+                                loops: Animation.Infinite
+                                running: root.active && root.isPlaying && activeClip.width > 2
+                            }
+                        }
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
+                            height: 3
+                            radius: 1.5
+                            color: Theme.accent
+                            opacity: !root.isPlaying && track.determinate ? 1 : 0
+                            Behavior on opacity {
+                                enabled: root.active
+                                NumberAnimation { duration: HAnimation.fast }
                             }
                         }
                     }
+                }
+                Rectangle {
+                    visible: track.determinate
+                    width: 4
+                    height: 14
+                    radius: 2
+                    color: Theme.accent
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: Math.max(0, Math.min(parent.width - width, track.activeX - width / 2))
                 }
                 Accessible.role: Accessible.Slider
                 Accessible.name: "Playback position"
@@ -142,7 +223,7 @@ Item {
             }
             RowLayout {
                 Layout.fillWidth: true
-                visible: root.previewMode || Media.length > 0
+                visible: root.previewMode || Media.length > 0 || Media.position > 0
                 Text {
                     text: root.previewMode ? "01:32" : Media.formatTime(Media.position)
                     color: Theme.fgMuted
@@ -150,7 +231,7 @@ Item {
                 }
                 Item { Layout.fillWidth: true }
                 Text {
-                    text: root.previewMode ? "03:40" : Media.formatTime(Media.length)
+                    text: root.previewMode ? "03:40" : Media.length > 0 ? Media.formatTime(Media.length) : "--:--"
                     color: Theme.fgMuted
                     font { family: Theme.fontFamily; pixelSize: Theme.fontXs }
                 }

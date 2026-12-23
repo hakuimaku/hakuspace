@@ -20,6 +20,7 @@ PanelWindow {
     exclusiveZone: 0
     color: Qt.alpha(Theme.surface, 0)
     readonly property bool hiddenByFullscreen: ToplevelManager.toplevels.values.some(w => w.fullscreen && w.activated && w.screens.includes(root.modelData))
+    readonly property bool widgetsSuspended: hiddenByFullscreen || !DesktopWidgetService.widgetsVisible
     readonly property var monitorState: DesktopWidgetService.monitors[modelData.name] || null
     readonly property var metrics: monitorState ? Object.assign({}, monitorState, monitorState.insets) : null
     readonly property string metricsSignature: metrics
@@ -175,7 +176,7 @@ PanelWindow {
             readonly property int effectiveRow: root.pendingMove && root.pendingMove.id === widgetKey ? root.pendingMove.row : record.row || 0
             readonly property var rect: root.metrics ? GridMath.cellRect(root.metrics, effectiveCol, effectiveRow, record.colSpan || 1, record.rowSpan || 1) : ({x: 0, y: 0, width: 0, height: 0})
             controller: root
-            hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible
+            hiddenByFullscreen: root.widgetsSuspended
             widgetId: widgetKey
             widgetType: record.type || ""
             screenName: root.modelData.name
@@ -185,19 +186,19 @@ PanelWindow {
             z: dragging ? 2 : 1
             visible: DesktopWidgetService.widgetsVisible && !root.hiddenByFullscreen
             // The shared spatial curve overshoots; grid coordinates must settle monotonically.
-            Behavior on x { enabled: !frame.dragging && !root.hiddenByFullscreen; NumberAnimation { duration: HAnimation.spatial; easing.type: Easing.OutCubic } }
-            Behavior on y { enabled: !frame.dragging && !root.hiddenByFullscreen; NumberAnimation { duration: HAnimation.spatial; easing.type: Easing.OutCubic } }
+            Behavior on x { enabled: !frame.dragging && !root.widgetsSuspended; NumberAnimation { duration: HAnimation.spatial; easing.type: Easing.OutCubic } }
+            Behavior on y { enabled: !frame.dragging && !root.widgetsSuspended; NumberAnimation { duration: HAnimation.spatial; easing.type: Easing.OutCubic } }
             Loader {
                 anchors.fill: parent
                 sourceComponent: frame.widgetType === "clock" ? clockComponent : frame.widgetType === "calendar" ? calendarComponent : frame.widgetType === "sticky_note" ? noteComponent : frame.widgetType === "media" ? mediaComponent : frame.widgetType === "cava" ? cavaComponent : frame.widgetType === "performance" ? performanceComponent : frame.widgetType === "storage" ? storageComponent : null
             }
-            Component { id: mediaComponent; Widgets.DesktopMediaWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible } }
-            Component { id: cavaComponent; Widgets.DesktopCavaWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible } }
-            Component { id: storageComponent; Widgets.DesktopStorageWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible } }
-            Component { id: performanceComponent; Widgets.DesktopPerformanceWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible } }
-            Component { id: clockComponent; Widgets.DesktopClockWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible } }
-            Component { id: calendarComponent; Widgets.DesktopCalendarWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible; widgetConfig: frame.record.config || {} } }
-            Component { id: noteComponent; Widgets.DesktopStickyNoteWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible; controller: root; widgetId: frame.widgetId; screenName: frame.screenName; widgetConfig: frame.record.config || {} } }
+            Component { id: mediaComponent; Widgets.DesktopMediaWidget { hiddenByFullscreen: root.widgetsSuspended } }
+            Component { id: cavaComponent; Widgets.DesktopCavaWidget { hiddenByFullscreen: root.widgetsSuspended } }
+            Component { id: storageComponent; Widgets.DesktopStorageWidget { hiddenByFullscreen: root.widgetsSuspended } }
+            Component { id: performanceComponent; Widgets.DesktopPerformanceWidget { hiddenByFullscreen: root.widgetsSuspended } }
+            Component { id: clockComponent; Widgets.DesktopClockWidget { hiddenByFullscreen: root.widgetsSuspended } }
+            Component { id: calendarComponent; Widgets.DesktopCalendarWidget { hiddenByFullscreen: root.widgetsSuspended; widgetConfig: frame.record.config || {} } }
+            Component { id: noteComponent; Widgets.DesktopStickyNoteWidget { hiddenByFullscreen: root.widgetsSuspended; controller: root; widgetId: frame.widgetId; screenName: frame.screenName; widgetConfig: frame.record.config || {} } }
         }
     }
 }

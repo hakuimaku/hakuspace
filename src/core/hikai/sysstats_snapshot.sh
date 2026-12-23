@@ -251,6 +251,110 @@ elif command -v nvidia-smi >/dev/null 2>&1; then
     fi
 fi
 
+# Tier 3: Intel i915/xe DRM client engine deltas, persisted between snapshots.
+if [[ "$gpu_percent" == NA ]] && command -v python3 >/dev/null 2>&1; then
+    for vendor_file in /sys/class/drm/card*/device/vendor; do
+        [[ -r "$vendor_file" ]] || continue
+        read -r vendor < "$vendor_file" || continue
+        [[ "$vendor" == 0x8086 ]] || continue
+        gpu_backend="intel-drm-fdinfo"
+        gpu_mem_used_str="Shared"
+        if intel_percent=$(python3 -B - "${XDG_RUNTIME_DIR:-/tmp}/hikai-intel-gpu-${UID}.json" <<'PY'
+import glob
+import json
+import math
+import os
+import re
+import sys
+import tempfile
+import time
+
+state_path = sys.argv[1]
+clients = {}
+for descriptor in glob.iglob('/proc/[0-9]*/fd/*'):
+    try:
+        if not os.readlink(descriptor).startswith('/dev/dri/'):
+            continue
+        with open(descriptor.replace('/fd/', '/fdinfo/'), errors='replace') as stream:
+            fields = dict(line.split(':', 1) for line in stream if ':' in line)
+        fields = {key: value.strip() for key, value in fields.items()}
+    except OSError:
+        continue
+    if (fields.get('drm-driver') not in ('i915', 'xe')
+            or not fields.get('drm-pdev') or not fields.get('drm-client-id')):
+        continue
+    key = fields['drm-pdev'] + '|' + fields['drm-client-id']
+    if key in clients:
+        continue
+    engines, capacities = {}, {}
+    for name, value in fields.items():
+        if name.startswith('drm-engine-capacity-') and value.isdigit() and int(value) > 0:
+            capacities[name.removeprefix('drm-engine-capacity-')] = int(value)
+        elif name.startswith('drm-engine-') and re.fullmatch(r'\d+ ns', value):
+            engines[name.removeprefix('drm-engine-')] = int(value.split()[0])
+    if engines:
+        clients[key] = engines, capacities
+
+now = time.monotonic()
+previous, elapsed = {}, 0
+try:
+    with open(state_path) as stream:
+        state = json.load(stream)
+    elapsed = now - float(state['timestamp'])
+    previous = state['clients']
+    if (not math.isfinite(elapsed) or not isinstance(previous, dict)
+            or any(not isinstance(engines, dict)
+                   or any(not isinstance(counter, int) or counter < 0 for counter in engines.values())
+                   for engines in previous.values())):
+        previous, elapsed = {}, 0
+except (OSError, ValueError, TypeError, KeyError):
+    previous, elapsed = {}, 0
+if elapsed <= 0 or elapsed > 30:
+    previous, elapsed = {}, 0
+
+totals, current = {}, {}
+for key, (engines, capacities) in clients.items():
+    prior = previous.get(key, {})
+    current[key] = {}
+    for engine, counter in engines.items():
+        # Match IntelGpuProvider: backward counters retain their high-water mark.
+        counter = max(counter, prior.get(engine, counter))
+        current[key][engine] = counter
+        if engine in prior and elapsed > 0:
+            bucket = totals.setdefault(key.split('|', 1)[0], {})
+            bucket[engine] = bucket.get(engine, 0) + (counter - prior[engine]) / capacities.get(engine, 1)
+
+percent = 'NA'
+engine_totals = [value for bucket in totals.values() for value in bucket.values()]
+if engine_totals and elapsed > 0:
+    percent = min(100, round(max(engine_totals) / (elapsed * 1e9) * 100))
+
+temporary = None
+try:
+    with tempfile.NamedTemporaryFile(mode='w', dir=os.path.dirname(state_path),
+                                     prefix=os.path.basename(state_path) + '.', delete=False) as stream:
+        temporary = stream.name
+        json.dump({'timestamp': now, 'clients': current}, stream)
+    os.replace(temporary, state_path)
+except OSError:
+    percent = 'NA'
+finally:
+    if temporary is not None:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+print(percent)
+PY
+        ); then
+            if [[ "$intel_percent" =~ ^[0-9]+$ ]] && (( intel_percent <= 100 )); then
+                gpu_percent="$intel_percent"
+            fi
+        fi
+        break
+    done
+fi
+
 echo "GPU_PERCENT=$gpu_percent"
 echo "GPU_MEM_PERCENT=$gpu_mem_percent"
 echo "GPU_MEM_USED_STR=$gpu_mem_used_str"
