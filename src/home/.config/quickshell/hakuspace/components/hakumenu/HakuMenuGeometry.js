@@ -5,7 +5,7 @@
 // Resolve the final span for each HakuMenu profile.
 function targetWidth(width, tab, mode, leftInset, rightInset, ratios) {
     var generalRatio = ratios && ratios.hakuMenuGeneralWidthRatio !== undefined ? ratios.hakuMenuGeneralWidthRatio : 0.38
-    var themeRatio = ratios && ratios.hakuMenuThemeWidthRatio !== undefined ? ratios.hakuMenuThemeWidthRatio : 0.39
+    var themeRatio = ratios && ratios.hakuMenuThemeWidthRatio !== undefined ? ratios.hakuMenuThemeWidthRatio : 0.44
     var menuRatio = ratios && ratios.hakuMenuWidthRatio !== undefined ? ratios.hakuMenuWidthRatio : 0.40
     var minWidth = ratios && ratios.hakuMenuMinWidth !== undefined ? ratios.hakuMenuMinWidth : 0
     var available = Math.max(1, width - (leftInset || 0) - (rightInset || 0))
@@ -29,6 +29,6 @@ function attachedPageHeight(height, tab, availableHeight, ratios) {
 
 function menuHeightRatio(tab, mode, ratios) {
     return tab === "hakumenu" && mode === "theme"
-        ? (ratios?.hakuMenuThemeHeightRatio ?? 0.45)
+        ? (ratios?.hakuMenuThemeHeightRatio ?? 0.43)
         : (ratios?.hakuMenuHeightRatio ?? 0.42)
 }

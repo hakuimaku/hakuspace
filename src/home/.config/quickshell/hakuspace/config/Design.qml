@@ -303,10 +303,10 @@ QtObject {
     readonly property int hakuMenuRightPadding: 30
     readonly property real hakuMenuWidthRatio: 0.40
     readonly property real hakuMenuGeneralWidthRatio: 0.38
-    readonly property real hakuMenuThemeWidthRatio: 0.39
+    readonly property real hakuMenuThemeWidthRatio: 0.44
     readonly property real hakuMenuMaxWidthRatio: 0.42
     readonly property real hakuMenuHeightRatio: 0.42
-    readonly property real hakuMenuThemeHeightRatio: 0.45
+    readonly property real hakuMenuThemeHeightRatio: 0.43
     readonly property real controlCenterWidthRatio: 0.45
     readonly property real controlCenterHeightRatio: 0.39
     readonly property real taskManagerMiniWidthRatio: 0.43

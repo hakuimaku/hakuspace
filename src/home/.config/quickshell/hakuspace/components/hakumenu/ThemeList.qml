@@ -23,7 +23,11 @@ Item {
     readonly property var swatches: UiCatalog.accentPresetsForMode(Theme.isLight).filter(item => !item.isPicker && item.hex)
     readonly property string search: query.trim().replace(/^~/, "").trim().toLowerCase()
     readonly property bool runtimeReady: !SettingsCoordinator.busy && !SettingsCoordinator.runtimeError
-    readonly property real controlHeight: Theme.controlHeight
+    readonly property real controlHeight: Theme.compactControlHeight
+    readonly property bool showAccent: matches("Accent Color Eyedropper Wallpaper Font Theme")
+    readonly property bool showAppearance: matches("Appearance Dark Light Layout Shell Topbar Leftbar Taskbar")
+    readonly property bool showSurface: matches("Surface Dockbar Desktop Icons Random Wallpaper")
+    readonly property bool showCava: matches("Cava Underbar Position Top Bottom Left Right Auto Dynamic Color Surface Accent")
     property string actionError: ""
 
     signal launched(bool closeMenu)
@@ -123,11 +127,12 @@ Item {
         id: button
         property bool themeControl: true
         size: "sm"
-        fontSize: Theme.fontSize - 1
+        fontSize: Theme.fontSize
         height: root.controlHeight
         Layout.preferredHeight: root.controlHeight
         hoverScaleDelta: Theme.controlHoverScaleDelta
         hoverColor: idleColor
+        hoverScaleOnly: true
         focused: activeFocus || root.currentControl === this
         onHoveredChanged: if (hovered) root.select(this)
         onActiveFocusChanged: if (activeFocus) root.select(this)
@@ -138,7 +143,16 @@ Item {
         property string value: ""
         signal chosen(string value)
         implicitHeight: root.controlHeight
+        implicitWidth: (labelMetrics.width + (options.some(item => item.icon) ? Theme.iconSm + Theme.spaceXs : 0)) * options.length
+            + Theme.spaceXs * Math.max(0, options.length - 1)
         height: implicitHeight
+        TextMetrics {
+            id: labelMetrics
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+            font.weight: Font.Medium
+            text: segment.options.reduce((longest, item) => item.label.length > longest.length ? item.label : longest, "")
+        }
         Rectangle {
             anchors.fill: parent
             radius: Theme.radius
@@ -160,6 +174,7 @@ Item {
                 height: segment.height
                 text: modelData.label
                 icon: modelData.icon || ""
+                horizontalPadding: 0
                 iconSize: Theme.iconSm
                 selected: segment.value === modelData.value
                 idleColor: "transparent"
@@ -188,115 +203,141 @@ Item {
         id: scroll
         anchors.fill: parent
         contentWidth: width
-        contentHeight: cards.implicitHeight
+        contentHeight: Math.max(height, cards.implicitHeight)
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
         clip: true
         ScrollBar.vertical: Motion.HScrollBar { id: scrollbar }
-        Column {
+        ColumnLayout {
             id: cards
             width: scroll.width - scrollbar.reservedGutter
+            height: scroll.contentHeight
             spacing: Theme.spaceMd
 
-            BentoCard {
-                width: parent.width
-                height: appearance.implicitHeight + Theme.cardPadding * 2
-                visible: root.matches("Appearance Dark Light Accent Color Eyedropper Wallpaper Font Theme")
-                ColumnLayout {
-                    id: appearance
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.cardPadding }
-                    spacing: Theme.spaceMd
-                    RowLayout {
-                        Layout.fillWidth: true
-                        BentoCaption { text: "Appearance"; Layout.fillWidth: true }
-                        BentoSegment {
-                            Layout.preferredWidth: Math.min(260, appearance.width * 0.48)
-                            options: [{value: "dark", label: "Dark", icon: UiCatalog.icons.moon}, {value: "light", label: "Light", icon: UiCatalog.icons.sun}]
-                            value: Theme.isLight ? "light" : "dark"
-                            enabled: ShellSettingsStore.ready && !ShellSettingsStore.loading && !ShellSettingsStore.saving
-                            onChosen: value => ShellSettingsStore.applyColorMode(value)
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.spaceMd
-                        Repeater {
-                            model: root.swatches
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredHeight: 52
+                visible: root.showAccent || root.showAppearance
+                spacing: Theme.spaceMd
+
+                BentoCard {
+                    id: accentCard
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 56
+                    Layout.minimumHeight: accentContents.implicitHeight + Theme.cardPadding * 2
+                    visible: root.showAccent
+                    ColumnLayout {
+                        id: accentContents
+                        anchors.fill: parent
+                        anchors.margins: Theme.cardPadding
+                        spacing: Theme.spaceXs
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.spaceXs
+                            BentoCaption { text: "Accent"; Layout.fillWidth: true }
                             BentoButton {
-                                id: swatchButton
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
+                                icon: UiCatalog.icons.eyedropper
+                                tooltip: "Eyedropper"
                                 Layout.preferredWidth: root.controlHeight
-                                Layout.preferredHeight: root.controlHeight
-                                radius: height / 2
-                                idleColor: "transparent"
-                                enabled: !accentProcess.running
-                                tooltip: modelData.label
-                                Accessible.name: modelData.label
-                                readonly property bool activeSwatch: String(Theme.accentSeed || Theme.accent).toLowerCase() === modelData.hex.toLowerCase()
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: Math.max(1, Math.min(parent.width - Theme.spaceXs, root.controlHeight - Theme.spaceSm))
-                                    height: width
-                                    radius: width / 2
-                                    color: swatchButton.modelData.hex
-                                    border.width: 1
-                                    border.color: Qt.alpha(Theme.fg, 0.3)
+                                onClicked: {
+                                    if (SettingsCoordinator.read("ACCENT_COLOR_BASED_ON_WALLPAPER") === true)
+                                        SettingsCoordinator.set("ACCENT_COLOR_BASED_ON_WALLPAPER", false, false)
+                                    Quickshell.execDetached(["setsid", "-f", Env.binDir + "/accent_color_picker.sh"])
+                                    root.launched(true)
                                 }
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: Math.max(1, Math.min(parent.width - 1, root.controlHeight - 2))
-                                    height: width
-                                    radius: width / 2
-                                    color: "transparent"
-                                    border.width: parent.activeSwatch ? 2 : 0
-                                    border.color: Theme.fg
+                            }
+                            BentoButton {
+                                icon: UiCatalog.icons.wallpaper
+                                tooltip: "Wallpaper"
+                                Layout.preferredWidth: root.controlHeight
+                                onClicked: root.wallpaperRequested()
+                            }
+                            BentoButton {
+                                icon: UiCatalog.icons.font
+                                tooltip: "Font / Theme"
+                                Layout.preferredWidth: root.controlHeight
+                                onClicked: {
+                                    var screenName = UiState.hakuMenuScreenName
+                                    root.launched(true)
+                                    UiState.openActionMenu(screenName, "theme")
                                 }
-                                onClicked: root.applyAccent(modelData.hex)
                             }
                         }
-                        BentoButton {
-                            icon: UiCatalog.icons.eyedropper; tooltip: "Eyedropper"
-                            Layout.preferredWidth: root.controlHeight
-                            onClicked: {
-                                if (SettingsCoordinator.read("ACCENT_COLOR_BASED_ON_WALLPAPER") === true)
-                                    SettingsCoordinator.set("ACCENT_COLOR_BASED_ON_WALLPAPER", false, false)
-                                Quickshell.execDetached(["setsid", "-f", Env.binDir + "/accent_color_picker.sh"])
-                                root.launched(true)
-                            }
-                        }
-                        BentoButton {
-                            icon: UiCatalog.icons.wallpaper; tooltip: "Wallpaper"
-                            Layout.preferredWidth: root.controlHeight
-                            onClicked: root.wallpaperRequested()
-                        }
-                        BentoButton {
-                            icon: UiCatalog.icons.font; tooltip: "Font / Theme"
-                            Layout.preferredWidth: root.controlHeight
-                            onClicked: {
-                                var screenName = UiState.hakuMenuScreenName
-                                root.launched(true)
-                                UiState.openActionMenu(screenName, "theme")
+                        GridLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            columns: 6
+                            columnSpacing: Theme.spaceXs
+                            rowSpacing: Theme.spaceXs
+                            Repeater {
+                                model: root.swatches
+                                BentoButton {
+                                    id: swatchButton
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    Layout.minimumWidth: root.controlHeight
+                                    Layout.minimumHeight: root.controlHeight
+                                    radius: height / 2
+                                    idleColor: "transparent"
+                                    enabled: !accentProcess.running
+                                    tooltip: modelData.label
+                                    Accessible.name: modelData.label
+                                    Accessible.selected: activeSwatch
+                                    readonly property bool activeSwatch: String(Theme.accentSeed || Theme.accent).toLowerCase() === modelData.hex.toLowerCase()
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: root.controlHeight - 2
+                                        height: width
+                                        radius: width / 2
+                                        color: swatchButton.modelData.hex
+                                        border.width: 1
+                                        border.color: Qt.alpha(Theme.fg, 0.3)
+                                    }
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: root.controlHeight + 2
+                                        height: width
+                                        radius: width / 2
+                                        color: "transparent"
+                                        border.width: swatchButton.activeSwatch ? 2 : 0
+                                        border.color: Theme.fg
+                                    }
+                                    onClicked: root.applyAccent(modelData.hex)
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            BentoCard {
-                width: parent.width
-                height: layoutControls.implicitHeight + Theme.cardPadding * 2
-                visible: root.matches("Layout Shell Topbar Leftbar Taskbar Dockbar Desktop Icons Random Wallpaper")
-                ColumnLayout {
-                    id: layoutControls
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.cardPadding }
-                    spacing: Theme.spaceMd
-                    RowLayout {
-                        Layout.fillWidth: true
-                        BentoCaption { text: "Shell Layout"; Layout.fillWidth: true }
+                BentoCard {
+                    id: appearanceCard
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 44
+                    Layout.minimumHeight: appearanceContents.implicitHeight + Theme.cardPadding * 2
+                    visible: root.showAppearance
+                    ColumnLayout {
+                        id: appearanceContents
+                        anchors.fill: parent
+                        anchors.margins: Theme.cardPadding
+                        spacing: Theme.spaceSm
                         BentoSegment {
-                            Layout.preferredWidth: Math.min(420, layoutControls.width * 0.68)
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: root.controlHeight
+                            options: [{value: "dark", label: "Dark", icon: UiCatalog.icons.moon}, {value: "light", label: "Light", icon: UiCatalog.icons.sun}]
+                            value: Theme.isLight ? "light" : "dark"
+                            enabled: ShellSettingsStore.ready && !ShellSettingsStore.loading && !ShellSettingsStore.saving
+                            opacity: enabled ? 1 : 0.45
+                            onChosen: value => ShellSettingsStore.applyColorMode(value)
+                        }
+                        BentoSegment {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: root.controlHeight
                             options: UiCatalog.statusBarLayouts
                             value: ChromeLayout.taskbarMode ? "taskbar" : ChromeLayout.leftBarMode ? "leftbar" : "topbar"
                             enabled: root.hikaiBackend && root.runtimeReady && ShellSettingsStore.ready
@@ -304,81 +345,126 @@ Item {
                             onChosen: value => SettingsCoordinator.set("layout", value)
                         }
                     }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.spaceMd
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredHeight: 48
+                visible: root.showSurface || root.showCava
+                spacing: Theme.spaceMd
+
+                BentoCard {
+                    id: surfaceCard
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 44
+                    Layout.minimumHeight: surfaceContents.implicitHeight + Theme.cardPadding * 2
+                    visible: root.showSurface
+                    readonly property bool stacked: width - Theme.cardPadding * 2 < dockButton.implicitWidth + desktopButton.implicitWidth + Theme.spaceXs
+                    GridLayout {
+                        id: surfaceContents
+                        anchors.fill: parent
+                        anchors.margins: Theme.cardPadding
+                        columns: surfaceCard.stacked ? 1 : 2
+                        rowSpacing: Theme.spaceXs
+                        columnSpacing: Theme.spaceXs
                         BentoButton {
+                            id: dockButton
                             Layout.fillWidth: true
-                            icon: UiCatalog.icons.dockbar; text: "Dockbar"
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: root.controlHeight
+                            icon: UiCatalog.icons.dockbar
+                            text: "Dockbar"
                             enabled: root.hikaiBackend && !ChromeLayout.taskbarMode && root.runtimeReady
                             selected: AppState.dockbarManualState
                             onClicked: SettingsCoordinator.set("dockbar", !AppState.dockbarManualState, false)
                         }
                         BentoButton {
+                            id: desktopButton
                             Layout.fillWidth: true
-                            icon: UiCatalog.icons.display; text: "Desktop Icons"
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: root.controlHeight
+                            icon: UiCatalog.icons.display
+                            text: "Desktop Icons"
                             selected: iconsState.text().trim() === "1"
                             enabled: !actionProcess.running
                             onClicked: root.runAction("Desktop Icons")
                         }
                         BentoButton {
+                            Layout.columnSpan: surfaceCard.stacked ? 1 : 2
                             Layout.fillWidth: true
-                            icon: UiCatalog.icons.shuffle; text: "Random Wallpaper"
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: root.controlHeight
+                            icon: UiCatalog.icons.shuffle
+                            text: "Random Wallpaper"
                             selected: randomState.text().trim() === "1"
                             enabled: !actionProcess.running
                             onClicked: root.runAction("Auto Random Wallpaper")
                         }
                     }
                 }
-            }
 
-            BentoCard {
-                width: parent.width
-                height: root.controlHeight + Theme.cardPadding * 2
-                visible: root.matches("Cava Underbar Position Top Bottom Left Right Auto Dynamic Color Surface Accent")
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: Theme.cardPadding
-                    spacing: Theme.spaceMd
-                    BentoButton {
-                        icon: UiCatalog.icons.music; text: "Cava"
-                        Layout.preferredWidth: Theme.fontSize * 6
-                        selected: AppState.cavaLayerState
-                        enabled: root.runtimeReady
-                        onClicked: SettingsCoordinator.set("cava", !AppState.cavaLayerState, false)
-                    }
-                    BentoSegment {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: Theme.fontSize * 22
-                        options: [{value: "top", label: "Top"}, {value: "bottom", label: "Bottom"}, {value: "left", label: "Left"}, {value: "right", label: "Right"}, {value: "auto", label: "Auto"}]
-                        value: AppState.cavaDynamicPosition ? "auto" : AppState.cavaPosition
-                        enabled: AppState.cavaLayerState && root.hikaiBackend && root.runtimeReady
-                        opacity: enabled ? 1 : 0.45
-                        onChosen: value => root.setPosition(value)
-                    }
-                    BentoSegment {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: Theme.fontSize * 12
-                        options: [{value: "surface", label: "Surface"}, {value: "accent", label: "Accent"}]
-                        value: AppState.cavaColorMode
-                        enabled: AppState.cavaLayerState && root.runtimeReady
-                        opacity: enabled ? 1 : 0.45
-                        onChosen: value => SettingsCoordinator.set("cava-color", value, false)
+                BentoCard {
+                    id: cavaCard
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 56
+                    Layout.minimumHeight: cavaContents.implicitHeight + Theme.cardPadding * 2
+                    visible: root.showCava
+                    ColumnLayout {
+                        id: cavaContents
+                        anchors.fill: parent
+                        anchors.margins: Theme.cardPadding
+                        spacing: Theme.spaceSm
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            spacing: Theme.spaceSm
+                            BentoButton {
+                                Layout.fillHeight: true
+                                Layout.minimumHeight: root.controlHeight
+                                icon: UiCatalog.icons.music
+                                text: "Cava"
+                                selected: AppState.cavaLayerState
+                                enabled: root.runtimeReady
+                                onClicked: SettingsCoordinator.set("cava", !AppState.cavaLayerState, false)
+                            }
+                            BentoSegment {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.minimumHeight: root.controlHeight
+                                options: [{value: "surface", label: "Surface"}, {value: "accent", label: "Accent"}]
+                                value: AppState.cavaColorMode
+                                enabled: AppState.cavaLayerState && root.runtimeReady
+                                opacity: enabled ? 1 : 0.45
+                                onChosen: value => SettingsCoordinator.set("cava-color", value, false)
+                            }
+                        }
+                        BentoSegment {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: root.controlHeight
+                            options: [{value: "top", label: "Top"}, {value: "bottom", label: "Bottom"}, {value: "left", label: "Left"}, {value: "right", label: "Right"}, {value: "auto", label: "Auto"}]
+                            value: AppState.cavaDynamicPosition ? "auto" : AppState.cavaPosition
+                            enabled: AppState.cavaLayerState && root.hikaiBackend && root.runtimeReady
+                            opacity: enabled ? 1 : 0.45
+                            onChosen: value => root.setPosition(value)
+                        }
                     }
                 }
             }
             UI.Banner {
-                width: parent.width
+                Layout.fillWidth: true
                 visible: message.length > 0
                 variant: "inline"
                 tone: "danger"
                 message: root.actionError || ShellSettingsStore.error || SettingsCoordinator.runtimeError
             }
             BentoCaption {
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: !root.matches("Appearance Dark Light Accent Color Eyedropper Wallpaper Font Theme")
-                    && !root.matches("Layout Shell Topbar Leftbar Taskbar Dockbar Desktop Icons Random Wallpaper")
-                    && !root.matches("Cava Underbar Position Top Bottom Left Right Auto Dynamic Color Surface Accent")
+                Layout.alignment: Qt.AlignHCenter
+                visible: !root.showAccent && !root.showAppearance && !root.showSurface && !root.showCava
                 text: "No Theme actions"
             }
         }
