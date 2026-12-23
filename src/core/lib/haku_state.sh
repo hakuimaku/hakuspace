@@ -21,6 +21,8 @@ haku_state_path() {
         desktop.taskbar.requested) name='[desktop].taskbar.requested' ;;
         desktop.dockbar.requested) name='[desktop].dockbar.requested' ;;
         desktop.icons.enabled) name='[desktop].icons.enabled' ;;
+        desktop.widgets.enabled) name='[desktop].widgets.enabled' ;;
+        desktop.widgets.layout.json) name='[desktop].widgets.layout.json' ;;
         desktop.icons.positions.json) name='[desktop].icons.positions.json' ;;
         desktop.wallpaper.current.json) name='[desktop].wallpaper.current.json' ;;
         desktop.wallpaper.runtime.json) name='[desktop].wallpaper.runtime.json' ;;
