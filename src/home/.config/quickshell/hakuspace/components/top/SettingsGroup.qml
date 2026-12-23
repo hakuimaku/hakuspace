@@ -158,17 +158,16 @@ Row {
                 
                 property var bat: UPower.displayDevice
                 property bool isPresent: !!bat && bat.isPresent
-                property bool isCharging: !!bat && bat.state === 1
-                property int capacity: bat ? Math.round(bat.percentage * 100) : 0
+                property int state: bat ? bat.state : 0
+                property bool isCharging: state === 1
+                property int capacity: bat && isFinite(bat.percentage) ? Math.round(bat.percentage * 100) : 0
+                property string stateLabel: UiCatalog.batteryStateLabel(state)
                 
                 visible: isPresent
 
                 Text {
                     id: iconTextBat
-                    property var defIcons: [UiCatalog.icons.batteryEmpty, UiCatalog.icons.battery10, UiCatalog.icons.battery20, UiCatalog.icons.battery30, UiCatalog.icons.battery40, UiCatalog.icons.battery50, UiCatalog.icons.battery60, UiCatalog.icons.battery70, UiCatalog.icons.battery80, UiCatalog.icons.battery90, UiCatalog.icons.batteryFull]
-                    property var chgIcons: [UiCatalog.icons.batteryChargingEmpty, UiCatalog.icons.batteryCharging10, UiCatalog.icons.batteryCharging20, UiCatalog.icons.batteryCharging30, UiCatalog.icons.batteryCharging40, UiCatalog.icons.batteryCharging50, UiCatalog.icons.batteryCharging60, UiCatalog.icons.batteryCharging70, UiCatalog.icons.batteryCharging80, UiCatalog.icons.batteryCharging90, UiCatalog.icons.batteryCharging]
-                    property int idx: Math.max(0, Math.min(10, Math.round(batItem.capacity / 10)))
-                    text: batItem.isCharging ? chgIcons[idx] : defIcons[idx]
+                    text: UiCatalog.batteryIcon(batItem.capacity, batItem.state)
                     font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Math.max(13, Theme.fontSize + 1); font.weight: Font.Bold
                     color: Theme.onAccentColor
                     anchors.centerIn: parent
@@ -183,7 +182,11 @@ Row {
                     onEntered: { batTooltip.active = true; SoundEffects.play("ui.hover") }
                     onExited: batTooltip.active = false
                 }
-                HTooltip { id: batTooltip; target: batItem; text: "Battery: " + batItem.capacity + "%" + (batItem.isCharging ? " (Charging)" : "") }
+                HTooltip {
+                    id: batTooltip
+                    target: batItem
+                    text: "Battery: " + batItem.capacity + "%" + (batItem.stateLabel && batItem.state !== 2 ? " (" + batItem.stateLabel + ")" : "")
+                }
             }
         }
     }

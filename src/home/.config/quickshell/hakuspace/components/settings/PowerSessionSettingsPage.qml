@@ -38,9 +38,10 @@ SettingsCategoryPage {
                 title: "Battery"
                 Text {
                     width: parent.width
-                    text: (root.batteryState === 1 ? (UiCatalog.icons.batteryCharging + "  ") : (UiCatalog.icons.batteryFull + "  "))
-                        + (root.battery && isFinite(root.battery.percentage) ? Math.round(root.battery.percentage * 100) + "%" : "—")
-                        + " · " + ({1: "Charging", 2: "Discharging", 4: "Full"}[root.batteryState] || "Pending")
+                    readonly property real pct: root.battery && isFinite(root.battery.percentage) ? Math.round(root.battery.percentage * 100) : NaN
+                    text: UiCatalog.batteryIcon(pct, root.batteryState) + "  "
+                        + (isFinite(pct) ? pct + "%" : "—")
+                        + " · " + (UiCatalog.batteryStateLabel(root.batteryState) || "Unknown")
                     color: Theme.fg
                     font.family: Theme.iconFontFamily
                     font.pixelSize: Theme.fontLg

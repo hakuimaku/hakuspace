@@ -124,6 +124,10 @@ var icons = {
     batteryCharging50: "󰢝",
     batteryCharging70: "󰢞",
     batteryChargingEmpty: "󰢟",
+    batteryAlert: "󰂃",
+    batteryCheck: "󱟢",
+    batteryLock: "󱞜",
+    batteryUnknown: "󰂑",
     gpu: "",
     hibernate: "",
     unpin: "󰐄",
@@ -149,6 +153,41 @@ var icons = {
     radioOn: "",
     radioOff: "",
     resize: ""
+}
+
+var batteryLevelIcons = [
+    icons.batteryEmpty, icons.battery10, icons.battery20, icons.battery30,
+    icons.battery40, icons.battery50, icons.battery60, icons.battery70,
+    icons.battery80, icons.battery90, icons.batteryFull
+]
+
+var batteryChargingIcons = [
+    icons.batteryChargingEmpty, icons.batteryCharging10, icons.batteryCharging20, icons.batteryCharging30,
+    icons.batteryCharging40, icons.batteryCharging50, icons.batteryCharging60, icons.batteryCharging70,
+    icons.batteryCharging80, icons.batteryCharging90, icons.batteryCharging
+]
+
+// Map UPower device state + percentage (0..100) to a distinct Material battery glyph.
+function batteryIcon(capacity, state) {
+    var hasPct = typeof capacity === "number" && isFinite(capacity)
+    var pct = hasPct ? Math.max(0, Math.min(100, capacity)) : 0
+    var idx = Math.max(0, Math.min(10, Math.round(pct / 10)))
+    if (state === 1) return batteryChargingIcons[idx]
+    if (state === 4) return icons.batteryCheck
+    if (state === 5) return icons.batteryLock
+    if (state === 3 || ((state === 2 || state === 6) && hasPct && pct <= 10)) return icons.batteryAlert
+    if (state === 0 && !hasPct) return icons.batteryUnknown
+    return batteryLevelIcons[idx]
+}
+
+function batteryStateLabel(state) {
+    if (state === 1) return "Charging"
+    if (state === 2) return "Discharging"
+    if (state === 3) return "Empty"
+    if (state === 4) return "Full"
+    if (state === 5) return "Plugged in"
+    if (state === 6) return "Pending"
+    return ""
 }
 
 // HakuMenu
