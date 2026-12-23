@@ -556,8 +556,8 @@ PathView {
                     objectName: "wallpaper-topbar-edit-tooltip"
                     target: topbarEditButton
                     text: topbarEditButton.description
-                    x: target ? Math.min((target.width - width) / 2, target.width - width) : 0
-                    y: -height - 8
+                    horizontalAlignment: Qt.AlignRight
+                    placement: "top"
                     active: topbarEditButton.hovered && topbarEditButton.enabled && topbarEditButton.visible
                 }
             }
@@ -685,8 +685,8 @@ PathView {
                     objectName: "wallpaper-leftbar-edit-tooltip"
                     target: leftEditButton
                     text: leftEditButton.description
-                    x: target ? Math.min((target.width - width) / 2, target.width - width) : 0
-                    y: -height - 8
+                    horizontalAlignment: Qt.AlignRight
+                    placement: "top"
                     active: leftEditButton.hovered && leftEditButton.enabled && leftEditButton.visible
                 }
             }
@@ -761,7 +761,7 @@ PathView {
                     objectName: "wallpaper-card-edit-tooltip"
                     target: editButton
                     text: editButton.description
-                    x: target ? Math.min((target.width - width) / 2, target.width - width) : 0
+                    horizontalAlignment: Qt.AlignRight
                     active: editButton.hovered && editButton.enabled && editButton.visible
                 }
             }

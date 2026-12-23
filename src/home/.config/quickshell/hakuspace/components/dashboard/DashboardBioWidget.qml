@@ -90,8 +90,8 @@ Item {
                 target: saveButtonHost
                 text: "Save bio (Ctrl+S)"
                 active: saveButton.hovered && saveButton.canSave
-                x: saveButtonHost.width - width
-                y: -height - Theme.floatingTooltipOffset
+                horizontalAlignment: Qt.AlignRight
+                placement: "top"
             }
         }
     }

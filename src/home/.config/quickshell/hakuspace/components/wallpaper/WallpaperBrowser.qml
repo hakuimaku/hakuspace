@@ -377,6 +377,14 @@ FocusScope {
         height: root.workspaceVertical ? root.sideGeometry.mediaRect.height : root.mediaTabHeight
     }
     // Workspace toolbar tooltips use the shared in-layer floating tooltip on every edge.
+    Item {
+        id: workspaceTooltipBounds
+        x: ScreenGeometry.contentLeftEdge + Theme.spaceXs
+        y: ScreenGeometry.topBorderThickness + Theme.spaceXs
+        width: Math.max(0, root.width - ScreenGeometry.rightInset - x - Theme.spaceXs)
+        height: Math.max(0, root.height - ScreenGeometry.bottomReservation(root.screenName) - y - Theme.spaceXs)
+    }
+
     Base.FloatingTooltip {
         id: floatingTooltip
         objectName: "wallpaper-floating-tooltip"
@@ -389,19 +397,7 @@ FocusScope {
         popupType: Popup.Item
         // Display filesystem category names literally in the shared floating bubble.
         Component.onCompleted: contentItem.textFormat = Text.PlainText
-        x: {
-            if (!target) return 0
-            var point = target.mapToItem(root, 0, 0)
-            return Math.max(ScreenGeometry.contentLeftEdge + 8,
-                Math.min(root.width - ScreenGeometry.rightInset - width - 8, point.x + (target.width - width) / 2)) - point.x
-        }
-        y: {
-            if (!target) return 0
-            var point = target.mapToItem(root, 0, 0)
-            var bottom = root.height - ScreenGeometry.bottomReservation(root.screenName) - 8
-            return point.y + target.height + height + Theme.floatingTooltipOffset <= bottom ? target.height + Theme.floatingTooltipOffset
-                : Math.max(ScreenGeometry.topBorderThickness + 8 - point.y, -height - Theme.floatingTooltipOffset)
-        }
+        boundsItem: workspaceTooltipBounds
     }
     WallpaperSettingsPopover {
         id: details
@@ -627,7 +623,7 @@ FocusScope {
                 objectName: "wallpaper-open-workspace-tooltip"
                 target: openWorkspaceButton
                 text: openWorkspaceButton.description
-                x: target ? Math.min((target.width - width) / 2, target.width - width) : 0
+                horizontalAlignment: Qt.AlignRight
                 active: openWorkspaceButton.hovered && openWorkspaceButton.enabled && openWorkspaceButton.visible
             }
         }

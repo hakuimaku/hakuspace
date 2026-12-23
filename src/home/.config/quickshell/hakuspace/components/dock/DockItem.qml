@@ -187,6 +187,7 @@ Item {
             && (!!root.actionMessage || !root.appActions || root.runningCount === 0)
             && root.hovered && root.hoverX >= 0 && root.hoverX < root.width
         text: root.actionMessage || root.label
-        y: -height - 10 - root.iconLift - root.iconSize * (root.iconScale - 1)
+        placement: "top"
+        offset: 10 + root.hoverHeadroom
     }
 }

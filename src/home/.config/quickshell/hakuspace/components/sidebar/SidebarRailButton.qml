@@ -16,7 +16,8 @@ SidebarMorphButton {
         text: root.tooltip
         active: root.hovered && root.tooltip.length > 0
         immediate: true
-        x: root.width + Theme.floatingTooltipOffset * 2
-        y: (root.height - height) / 2
+        placement: "right"
+        offset: Theme.floatingTooltipOffset * 2
+        boundsItem: root.tooltipHost
     }
 }

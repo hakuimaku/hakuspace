@@ -50,10 +50,15 @@ Item {
         x: root.leftAttached ? root.sideAttachmentX : 0
         width: root.width - x
         height: root.height
-        anchorItem: (root.externalHost || root.leftAttached) ? null : root.anchorTarget
-        // Mapping the rectangle also handles a rotated wallpaper toolbar or cross-window host.
-        anchorRect: root.externalHost ? root.externalAnchorRect
-            : (root.leftAttached && root.anchorTarget ? root.anchorTarget.mapToItem(root, 0, 0, root.anchorTarget.width, root.anchorTarget.height) : null)
+        anchorItem: !root.externalHost && !root.leftAttached && root.menuShown ? root.anchorTarget : null
+        anchorRect: {
+            if (root.externalHost) return root.externalAnchorRect
+            var target = root.anchorTarget
+            if (!target) return null
+            if (!root.leftAttached) return ScreenGeometry.itemRect(target, true)
+            var center = target.mapToItem(root, target.width / 2, target.height / 2)
+            return Qt.rect(center.x - target.width / 2, center.y - target.height / 2, target.width, target.height)
+        }
         hostRect: ({x: 0, y: 0, width: root.width, height: root.height})
         wBounds: root.leftAttached ? root.sideBounds : ScreenGeometry.horizontalBounds(width)
         shown: root.externalHost ? root.externalShown : (root.menuShown || (TooltipManager.shown && root.visible))

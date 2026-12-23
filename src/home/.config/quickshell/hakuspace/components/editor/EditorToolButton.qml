@@ -75,6 +75,6 @@ Item {
         target: root
         text: root.tooltipText
         active: mouseArea.containsMouse && root.tooltipText.length > 0
-        x: root.tooltipAlignRight ? (root.width - width) : ((root.width - width) / 2)
+        horizontalAlignment: root.tooltipAlignRight ? Qt.AlignRight : Qt.AlignHCenter
     }
 }
