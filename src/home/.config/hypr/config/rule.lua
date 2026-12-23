@@ -206,6 +206,7 @@ local layer_rules = {
     { name = "haku-window-navigator",   match = { namespace = "hakuspace-window-navigator" },   no_anim = true },
     { name = "haku-menu",               match = { namespace = "hakuspace-hakumenu.*" },       no_anim = true },
     { name = "haku-notification-popup", match = { namespace = "hakuspace-notification-popup.*" }, no_anim = true },
+    { name = "haku-desktop-widgets",    match = { namespace = "hakuspace-desktop-widgets" },       no_anim = true },
     { name = "haku-desktop-icons",      match = { namespace = "desktop-icons" },                no_anim = true },
 }
 
