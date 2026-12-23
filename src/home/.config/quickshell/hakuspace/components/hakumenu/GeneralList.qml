@@ -103,6 +103,13 @@ Item {
         if (visible && panelOpen) restoreSearchFocus()
     }
 
+    function reloadQuickshell() {
+        if (LockState.locked) return
+        closeRail()
+        root.launched()
+        Qt.callLater(function() { Quickshell.reload(false) })
+    }
+
     // Confirm deletion inside the row before sending a mutation to the backend.
     function deleteAction(item) {
         if (item.kind !== "custom" || actionRowId !== item.id || GeneralMenuService.busy) return
@@ -252,7 +259,9 @@ Item {
                 visible: root.customItems.length === 0 && root.normalizedQuery().length === 0
                 showLine: false
                 showAdd: !GeneralMenuService.busy
+                showReload: !LockState.locked
                 onAddRequested: root.openEditor(null)
+                onReloadRequested: root.reloadQuickshell()
             }
             onCurrentIndexChanged: {
                 root.syncSelectionLabel();
@@ -296,8 +305,10 @@ Item {
                         Layout.preferredHeight: root.sectionGap
                         visible: !!rowWrap.modelData.sectionStart
                         showAdd: root.normalizedQuery().length === 0
+                        showReload: root.normalizedQuery().length === 0 && !LockState.locked
                         enabled: !GeneralMenuService.busy
                         onAddRequested: root.openEditor(null)
+                        onReloadRequested: root.reloadQuickshell()
                     }
 
                     Motion.MorphButton {
