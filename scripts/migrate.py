@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan and migrate v26.10/v26.11/v26.12/v26.12-1 artifacts without executing user shell code."""
+"""Plan and migrate HakuSpace release artifacts without executing user shell code."""
 import argparse
 import fcntl
 import hashlib
@@ -26,12 +26,17 @@ STATE_ROOT = Path(os.environ.get('XDG_STATE_HOME') or HOME / '.local/state')
 STATE = STATE_ROOT / 'hakuspace/migrations'
 MENU = HOME / 'hakucfg/config/hakumenu-general.json'
 MANIFEST = json.loads((ROOT / 'scripts/migrations/v26.10-1.json').read_text())
-TARGETS = ('v26.11', 'v26.12', 'v26.12-1')
+RETIRED_WIDGET = json.loads((ROOT / 'scripts/migrations/v27.01.json').read_text())
+RETIRED_WIDGET_PATH = HOME / RETIRED_WIDGET['destination']
+CURRENT_TARGET = 'v27.01'
+WIDGET_CLEANUP_STEP = 'v27.01-widget-cleanup'
+TARGETS = ('v26.11', 'v26.12', 'v26.12-1', CURRENT_TARGET)
 STEP_IDS_BY_TARGET = {
     'v26.11': {'v26.11-cleanup', 'v26.11-menu'},
     'v26.12': {'v26.11-cleanup', 'v26.11-menu', 'v26.12-advisory'},
     'v26.12-1': {'v26.11-cleanup', 'v26.11-menu', 'v26.12-advisory', 'v26.12-1-recorder'},
 }
+STEP_IDS_BY_TARGET[CURRENT_TARGET] = STEP_IDS_BY_TARGET['v26.12-1'] | {WIDGET_CLEANUP_STEP}
 RETIRED_WAYBAR_MODES = (
     'coredge', 'island', 'left', 'legacy', 'minimal',
     'module', 'neon', 'tokyo', 'top', 'taskbar',
@@ -217,7 +222,7 @@ def convert_menu(raw):
 
 
 # Inspect the explicit manifest and exact repo-owned bytecode links without mutating HOME.
-def cleanup_plan():
+def cleanup_plan(target):
     result = []
     for entry in MANIFEST['files']:
         path = HOME / entry['destination']
@@ -236,6 +241,10 @@ def cleanup_plan():
             result.append((path, action, 'legacy manifest target/checksum' if owned else 'ownership unproven'))
         except (OSError, ValueError) as error:
             result.append((path, 'preserve', str(error)))
+    if target == CURRENT_TARGET:
+        widget = retired_widget_action()
+        if widget is not None:
+            result.append((RETIRED_WIDGET_PATH, *widget))
     binary = HOME / '.local/bin'
     try:
         safe_path(binary)
@@ -250,6 +259,52 @@ def cleanup_plan():
                     and target.suffix in ('.pyc', '.pyo') and path.name == target.name):
                 result.append((path, 'remove', 'exact repo bytecode symlink target'))
     return result
+
+
+def retired_widget_action():
+    path = RETIRED_WIDGET_PATH
+    try:
+        safe_path(path.parent)
+        metadata = path.lstat()
+        owned = False
+        if metadata.st_uid == os.getuid():
+            if stat.S_ISLNK(metadata.st_mode):
+                owned = os.path.abspath(path.parent / os.readlink(path)) == str(ROOT / RETIRED_WIDGET['source'])
+            elif stat.S_ISREG(metadata.st_mode):
+                owned = digest(path) in RETIRED_WIDGET['sha256']
+        if owned:
+            return 'remove', 'retired HakuSpace widget target/checksum'
+        return 'preserve', 'custom or unverified haku.sh retained'
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as error:
+        return 'preserve', str(error)
+
+
+def retire_widget():
+    path = RETIRED_WIDGET_PATH
+    try:
+        parent_fd = open_parent(path, False)
+    except FileNotFoundError:
+        return False
+    try:
+        fcntl.flock(parent_fd, fcntl.LOCK_EX)
+        try:
+            original = os.stat(path.name, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return False
+        if (action := retired_widget_action()) is None or action[0] != 'remove':
+            return False
+        backup(path)
+        current = os.stat(path.name, dir_fd=parent_fd, follow_symlinks=False)
+        if not os.path.samestat(original, current) or original.st_ctime_ns != current.st_ctime_ns:
+            raise ValueError(f'destination changed during migration; preserved: {path}')
+        os.unlink(path.name, dir_fd=parent_fd)
+        os.fsync(parent_fd)
+        print(f'LEGACY CLEANUP: removed: {path}')
+        return True
+    finally:
+        os.close(parent_fd)
 
 
 def expected_setting_version():
@@ -345,8 +400,8 @@ def read_receipt(source, parent_fd, target):
     inferred_source = source
     steps = {}
     # Upgrading carries verified prior history into the next receipt while still checking live artifacts.
-    if target in ('v26.12', 'v26.12-1') and parent_fd is not None:
-        prior_targets = ('v26.12', 'v26.11') if target == 'v26.12-1' else ('v26.11',)
+    if parent_fd is not None:
+        prior_targets = reversed(TARGETS[:TARGETS.index(target)])
         for prior_target in prior_targets:
             prior_path = receipt_path(prior_target)
             try:
@@ -591,15 +646,16 @@ def run(args, state_fd):
     step_ids = STEP_IDS_BY_TARGET[target]
     receipt_file = receipt_path(target)
     receipt, recorded = read_receipt(args.source, state_fd, target)
-    changes = cleanup_plan()
+    has_recorder = 'v26.12-1-recorder' in step_ids
+    has_advisory = 'v26.12-advisory' in step_ids
+    changes = cleanup_plan(target)
     menu = migrate_menu(False, receipt)
-    recorder, rec_warnings = migrate_recorder_settings(False, receipt) if target == 'v26.12-1' else ({'status': 'skipped'}, [])
+    recorder, rec_warnings = migrate_recorder_settings(False, receipt) if has_recorder else ({'status': 'skipped'}, [])
     suppress_ver_warn = (
-        target == 'v26.12-1'
-        and recorder.get('status') == 'pending'
+        recorder.get('status') == 'pending'
         and 'SETTING_VERSION' in recorder.get('reason', '')
     )
-    warnings = (collect_v26_12_warnings(suppress_ver_warn) + rec_warnings) if target in ('v26.12', 'v26.12-1') else []
+    warnings = (collect_v26_12_warnings(suppress_ver_warn) + rec_warnings) if has_advisory else []
     destination = menu_destination(receipt)
     invalid_destination = destination['status'] not in ('valid', 'missing', 'not-required') or (
         receipt['steps'].get('v26.11-menu', {}).get('status') == 'applied' and destination['status'] != 'valid')
@@ -607,14 +663,14 @@ def run(args, state_fd):
                 and all(step['status'] in ('applied', 'skipped') for step in receipt['steps'].values())
                 and not any(action in ('remove', 'replace-on-deploy') for _, action, _ in changes)
                 and menu['status'] in ('applied', 'skipped')
-                and (target != 'v26.12-1' or recorder['status'] in ('applied', 'skipped'))
+                and recorder['status'] in ('applied', 'skipped')
                 and destination['status'] in ('valid', 'not-required'))
     if args.status:
         payload = {**receipt, 'receipt_present': recorded, 'menu_destination': destination,
                    'completion_eligible': eligible}
-        if target in ('v26.12', 'v26.12-1'):
+        if has_advisory:
             payload['advisory_warnings'] = warnings
-        if target == 'v26.12-1':
+        if has_recorder:
             payload['recorder_migration'] = recorder
         print(json.dumps(payload, indent=2))
         return 0
@@ -624,7 +680,7 @@ def run(args, state_fd):
         print(f'LEGACY CLEANUP: {action}: {path} ({evidence})')
     if args.audit:
         if (destination['status'] not in ('valid', 'not-required') or menu['status'] == 'failed'
-                or (target == 'v26.12-1' and recorder['status'] in ('failed', 'pending'))
+                or recorder['status'] in ('failed', 'pending')
                 or any(action in ('remove', 'replace-on-deploy') for _, action, _ in changes)):
             print(f'MIGRATION AUDIT: incomplete; receipt={receipt["status"]}; '
                   f'destination={destination}; menu={menu}', file=sys.stderr)
@@ -654,40 +710,57 @@ def run(args, state_fd):
         atomic_json(receipt_file, receipt, state_fd)
         return 0
     if args.plan or os.environ.get('HAKUSPACE_MIGRATION_PLAN_SHOWN') != '1':
-        plan_extra = f'; recorder={recorder}' if target == 'v26.12-1' else ''
+        plan_extra = f'; recorder={recorder}' if has_recorder else ''
         print(f'MIGRATION PLAN: source_version={receipt["source_version"]}; to={target}; menu={menu}{plan_extra}')
         print(f'MIGRATION DESTINATION: {destination}; completion_eligible={eligible}')
         for warning in warnings:
             print(f'MIGRATION WARNING [{target}]: {warning}')
         print(f'BACKUP: {os.environ["BACKUP_DIR"]}')
+    blocked = menu['status'] == 'failed' or recorder['status'] == 'failed' or invalid_destination
     if args.plan:
-        return int(menu['status'] == 'failed' or recorder['status'] == 'failed' or invalid_destination)
-    if menu['status'] == 'failed' or recorder['status'] == 'failed' or invalid_destination:
+        return int(blocked)
+    if blocked:
         if menu['status'] == 'failed':
             receipt['steps']['v26.11-menu'] = menu
-        if target == 'v26.12-1' and recorder['status'] == 'failed':
+        if recorder['status'] == 'failed':
             receipt['steps']['v26.12-1-recorder'] = recorder
         receipt['status'] = 'failed'
         atomic_json(receipt_file, receipt, state_fd)
         return 1
     receipt['status'] = 'pending'
     atomic_json(receipt_file, receipt, state_fd)
+    widget_removed = False
     for path, action, _ in changes:
         if action == 'remove':
+            if path == RETIRED_WIDGET_PATH:
+                widget_removed = retire_widget()
+                continue
             backup(path)
             path.unlink()
             print(f'LEGACY CLEANUP: removed: {path}')
     # Facades still pointing at old paths require deployment before completion.
-    unresolved = any(action == 'replace-on-deploy' for _, action, _ in cleanup_plan())
+    remaining = cleanup_plan(target)
+    unresolved = any(action in ('remove', 'replace-on-deploy') for path, action, _ in remaining
+                     if path != RETIRED_WIDGET_PATH)
     receipt['steps']['v26.11-cleanup'] = {'status': 'failed' if unresolved else 'applied'}
+    if target == CURRENT_TARGET:
+        widget = next(((action, evidence) for path, action, evidence in remaining
+                       if path == RETIRED_WIDGET_PATH), None)
+        if widget is not None:
+            cleanup = {'status': 'failed' if widget[0] == 'remove' else 'skipped', 'reason': widget[1]}
+        elif widget_removed:
+            cleanup = {'status': 'applied'}
+        else:
+            cleanup = receipt['steps'].get(WIDGET_CLEANUP_STEP, {'status': 'skipped', 'reason': 'no haku.sh'})
+        receipt['steps'][WIDGET_CLEANUP_STEP] = cleanup
     receipt['steps']['v26.11-menu'] = migrate_menu(True, receipt)
-    if target == 'v26.12-1':
+    if has_recorder:
         recorder, rec_warnings = migrate_recorder_settings(True, receipt)
         receipt['steps']['v26.12-1-recorder'] = recorder
         for warning in rec_warnings:
             print(f'MIGRATION WARNING [{target}]: {warning}')
         warnings = collect_v26_12_warnings() + rec_warnings
-    if target in ('v26.12', 'v26.12-1'):
+    if has_advisory:
         receipt['steps']['v26.12-advisory'] = {
             'status': 'applied' if warnings else 'skipped',
             'warnings': warnings,
@@ -698,7 +771,7 @@ def run(args, state_fd):
         failed = True
     if failed:
         receipt['status'] = 'failed'
-        recorder_info = f'; recorder={receipt["steps"].get("v26.12-1-recorder")}' if target == 'v26.12-1' else ''
+        recorder_info = f'; recorder={receipt["steps"].get("v26.12-1-recorder")}' if has_recorder else ''
         print(f'MIGRATION FAILED: menu={receipt["steps"]["v26.11-menu"]}{recorder_info}; '
               f'destination={destination}; backup={os.environ["BACKUP_DIR"]}', file=sys.stderr)
     atomic_json(receipt_file, receipt, state_fd)
@@ -711,8 +784,8 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     for name in ('plan', 'apply', 'status', 'audit', 'complete'):
         mode.add_argument('--' + name, action='store_true')
-    parser.add_argument('--from', dest='source', choices=('v26.10-1', 'v26.11', 'v26.12', 'legacy-unknown'))
-    parser.add_argument('--to', '--target', dest='target', default='v26.12-1', choices=TARGETS)
+    parser.add_argument('--from', dest='source', choices=('v26.10-1', *TARGETS[:-1], 'legacy-unknown'))
+    parser.add_argument('--to', '--target', dest='target', default=CURRENT_TARGET, choices=TARGETS)
     args = parser.parse_args()
     try:
         descriptor = state_directory(args.apply or args.complete)

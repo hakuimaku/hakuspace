@@ -1,0 +1,8 @@
+{
+  "source": "src/core/facade/haku.sh",
+  "destination": ".local/bin/haku.sh",
+  "sha256": [
+    "ad3acf132772f0d9bdbd915d103edde691aa03858b2cd3398c56141b589980c6",
+    "21daf1aafec7bf1c9f09ddf8cd20e1252157782a5312f680cf29c04fdebd6a33"
+  ]
+}

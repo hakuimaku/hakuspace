@@ -45,11 +45,17 @@ after success or failure and are not automatically deleted.
 
 ### Migration validity and recovery
 
-The v26.12-1 migration retains its receipt at
-`${XDG_STATE_HOME:-$HOME/.local/state}/hakuspace/migrations/v26.12-1.json`
-(with `--to v26.11` and `--to v26.12` retained for compatibility, and `--to v26.12-1`
-automatically including prior cleanup, menu conversion, and recorder setting migration
-when upgrading from older releases, plus read-only advisory warnings for retired user overrides).
+The default migration target is `v27.01`. Its receipt lives at
+`${XDG_STATE_HOME:-$HOME/.local/state}/hakuspace/migrations/v27.01.json`.
+It includes prior cleanup, menu conversion, recorder settings migration, and
+advisories for retired overrides. The `v26.11`, `v26.12`, and `v26.12-1` targets
+remain available.
+
+The migration archives and removes the retired `~/.local/bin/haku.sh`
+when its contents match a shipped version or its link points to the retired
+script in this checkout. Customized files and other link targets are retained.
+Hikai handles its settings schema upgrade when it reads and saves settings.
+
 The recorded menu step describes conversion history. A historical `applied` step
 does not prove that `~/hakucfg/config/hakumenu-general.json` still exists or is valid.
 `scripts/migrate.sh --status` reports that history alongside `menu_destination`
@@ -68,7 +74,7 @@ keys are rejected at every nesting level rather than merged or silently discarde
 Invalid inputs remain untouched; validation failure does not require creating a new
 backup of those inputs, and existing backups remain available.
 
-`--complete` rechecks both migration steps, legacy cleanup and current destination
+`--complete` rechecks recorded migration steps, legacy cleanup and current destination
 validity. It refuses missing or invalid destinations and records a failed overall
 status while retaining successful conversion history. It never recreates a missing
 menu or overwrites a modified menu to match a stored checksum. `--audit`, also used
@@ -102,7 +108,7 @@ After repair, inspect the plan and rerun the updater:
 
 ```bash
 ./scripts/migrate.sh --status
-./scripts/migrate.sh --plan --to v26.12-1
+./scripts/migrate.sh --plan --to v27.01
 python3 -B src/core/shared/general_menu_ctl.py check
 ./update.sh
 ```

@@ -30,6 +30,7 @@ build/
 /tools/
 /tests/*
 !/tests/test_core_metadata.py
+!/tests/test_release_migration.py
 !/tests/test_hyprland_mode.py
 !/tests/test_settings_protocol.py
 !/tests/test_settings_runtime.py

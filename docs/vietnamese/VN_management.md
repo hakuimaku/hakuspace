@@ -27,6 +27,10 @@ install.sh / update.sh
 ### Thư mục Backup dùng chung (Shared Runtime Context)
 Mỗi khi bạn chạy `install.sh`, `update.sh` hoặc bất kỳ script độc lập nào, module `scripts/runtime.sh` sẽ tạo một biến `BACKUP_DIR` duy nhất cho toàn bộ phiên chạy đó. Mọi tiến trình con sẽ tự động dùng chung thư mục này, không sinh ra nhiều thư mục backup lộn xộn.
 
+### Nâng cấp lên v27.01
+
+`./update.sh` sao lưu và gỡ `~/.local/bin/haku.sh` nếu file khớp bản HakuSpace từng phát hành hoặc symlink trỏ đến script đã gỡ trong checkout đang cập nhật. File do người dùng sửa và symlink trỏ đến vị trí khác được giữ lại. Xem trạng thái bằng `./scripts/migrate.sh --status`. Hikai tự nâng schema settings khi đọc và lưu cấu hình.
+
 ---
 
 ## 2. Các chế độ triển khai (Deployment Modes)
