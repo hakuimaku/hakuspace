@@ -139,6 +139,7 @@ FocusScope {
                 icon: UiCatalog.icons.refresh
                 tooltip: NetworkService.scanning ? "Scanning" : "Scan"
                 enabled: NetworkService.enabled && !NetworkService.busy && !NetworkService.scanning
+                disabledOpacity: (NetworkService.enabled) ? 1 : Theme.disabledOpacity
                 onClicked: NetworkService.scan()
                 RotationAnimator on rotation {
                     from: 0
@@ -184,6 +185,7 @@ FocusScope {
                 id: connectButton
                 text: "Connect"
                 enabled: passwordField.text.length > 0 && !NetworkService.busy && !NetworkService.scanning
+                disabledOpacity: (passwordField.text.length > 0) ? 1 : Theme.disabledOpacity
                 onClicked: root.submitPassword()
             }
         }
@@ -236,6 +238,7 @@ FocusScope {
                     selectedOverridesHover: true
                     focused: activeFocus || (networks.activeFocus && networks.currentIndex === networkRow.index)
                     enabled: !NetworkService.busy && !NetworkService.scanning
+                    disabledOpacity: 1
                     hoverScaleDelta: Math.min(Theme.controlHoverScaleDelta, 8 / Math.max(1, width, height))
                     maximumScale: 1 + hoverScaleDelta
                     Accessible.name: networkRow.modelData.ssid
@@ -281,6 +284,7 @@ FocusScope {
                     visible: networkRow.connected
                     text: "Disconnect"
                     enabled: !NetworkService.busy && !NetworkService.scanning
+                    disabledOpacity: 1
                     onClicked: NetworkService.disconnect(NetworkService.device)
                 }
                 CompactButton {
@@ -289,6 +293,7 @@ FocusScope {
                     visible: networkRow.saved || networkRow.connected
                     text: "Forget"
                     enabled: networkRow.saved && !NetworkService.busy && !NetworkService.scanning
+                    disabledOpacity: (networkRow.saved) ? 1 : Theme.disabledOpacity
                     onClicked: NetworkService.forget(networkRow.modelData.profileName || networkRow.modelData.ssid)
                 }
             }

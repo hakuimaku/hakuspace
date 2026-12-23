@@ -163,9 +163,12 @@ FocusScope {
     }
 
     component ChatAction: UI.Button {
+        hoverColor: Theme.accent
+        hoverForegroundColor: Theme.onAccentColor
+        hoverScaleDelta: 0.05
         fontSize: Theme.fontMd
         fontWeight: Font.Normal
-        selectedOverridesHover: true
+        selectedOverridesHover: false
         disabledOpacity: 1
         disabledForegroundColor: root.drawer ? foregroundColor : Theme.fgMuted
         height: Theme.controlHeight
@@ -196,7 +199,7 @@ FocusScope {
             text: feedback.running ? UiCatalog.icons.check : UiCatalog.icons.copy
             font.family: Theme.iconFontFamily
             font.pixelSize: Theme.iconSm
-            color: feedback.running ? Theme.success : copyAction.foreground
+            color: copyAction.hovered ? Theme.onAccentColor : feedback.running ? Theme.success : copyAction.foreground
         }
 
         UI.Tooltip {
@@ -648,7 +651,8 @@ FocusScope {
                         enabled: reload ? !AgentSettingsStore.anyBusy : quickSettings.contentItem.editable
                             && AgentSettingsStore.dirty && !quickSettings.contentItem.hasOtherChanges
                         selected: enabled
-                        hoverScaleOnly: true
+                        hoverColor: Theme.accent
+                        hoverForegroundColor: Theme.onAccentColor
                         onClicked: {
                             if (!enabled) return
                             if (reload) AgentSettingsStore.reload(true)

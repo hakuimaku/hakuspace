@@ -360,7 +360,7 @@ Item {
                             anchors.right: parent.right
                             anchors.rightMargin: Theme.pad * 1.5
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.spaceSm
+                            spacing: Theme.spaceMd
                             // Keep content fixed while the row and selection surface scale around their center.
                             transform: Scale {
                                 origin.x: row.width / 2 - (Theme.pad * 1.5)
@@ -371,7 +371,7 @@ Item {
 
                             Text {
                                 id: generalRowIcon
-                                width: Theme.iconSm
+                                width: Theme.iconMd
                                 horizontalAlignment: Text.AlignHCenter
                                 visible: (rowWrap.modelData.icon || "").length > 0
                                 anchors.verticalCenter: parent.verticalCenter

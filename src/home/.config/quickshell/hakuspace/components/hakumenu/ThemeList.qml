@@ -23,8 +23,13 @@ Item {
     readonly property var swatches: UiCatalog.accentPresetsForMode(Theme.isLight).filter(item => !item.isPicker && item.hex)
     readonly property string search: query.trim().replace(/^~/, "").trim().toLowerCase()
     readonly property bool runtimeReady: !SettingsCoordinator.busy && !SettingsCoordinator.runtimeError
-    readonly property real controlHeight: Math.max(42, Theme.comfortableControlHeight)
-    readonly property real swatchSize: 36
+    readonly property bool compactHeight: root.height < 260
+    readonly property bool compactWidth: root.width < 680
+    readonly property real cardPad: (compactHeight || compactWidth) ? Theme.spaceSm : Theme.cardPadding
+    readonly property real gridGap: (compactHeight || compactWidth) ? Theme.spaceSm : Theme.spaceMd
+    readonly property real controlHeight: compactHeight ? Math.max(30, Theme.compactControlHeight) : Math.max(42, Theme.comfortableControlHeight)
+    readonly property real swatchDiameter: compactHeight ? 24 : (compactWidth ? 28 : 34)
+    readonly property real quickBtnSize: compactHeight ? 30 : 36
     readonly property bool showAccent: matches("Accent Color Eyedropper Wallpaper Font Theme")
     readonly property bool showAppearance: matches("Appearance Dark Light Layout Shell Topbar Leftbar Taskbar")
     readonly property bool showSurface: matches("Surface Dockbar Desktop Icons Random Wallpaper")
@@ -128,14 +133,16 @@ Item {
         id: button
         property bool themeControl: true
         size: "lg"
-        fontSize: Theme.fontSize + 1
-        iconSize: Theme.iconMd
-        horizontalPadding: Theme.spaceMd
+        fontSize: root.compactWidth ? Theme.fontSize - 2 : Theme.fontSize + 1
+        iconSize: root.compactWidth ? Theme.fontSize : Theme.iconMd
+        horizontalPadding: root.compactWidth ? Theme.spaceXs : Theme.spaceMd
+        contentSpacing: Theme.spaceXs
         height: root.controlHeight
         Layout.preferredHeight: root.controlHeight
         hoverScaleDelta: Theme.controlHoverScaleDelta
         hoverColor: idleColor
         hoverScaleOnly: true
+        disabledOpacity: 1
         bordered: false
         border.width: 0
         expandedBorderWidth: 0
@@ -149,13 +156,13 @@ Item {
         property string value: ""
         signal chosen(string value)
         implicitHeight: root.controlHeight
-        implicitWidth: (labelMetrics.width + (options.some(item => item.icon) ? Theme.iconMd + Theme.spaceSm : 0) + Theme.spaceSm * 2) * options.length
+        implicitWidth: (labelMetrics.width + (options.some(item => item.icon) ? (root.compactWidth ? Theme.fontSize : Theme.iconMd) + Theme.spaceXs : 0) + (root.compactWidth ? Theme.spaceXs / 2 : Theme.spaceSm) * 2) * options.length
             + Theme.spaceXs * Math.max(0, options.length - 1)
         height: implicitHeight
         TextMetrics {
             id: labelMetrics
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSize + 1
+            font.pixelSize: root.compactWidth ? Theme.fontSize - 2 : Theme.fontSize + 1
             font.weight: Font.Medium
             text: segment.options.reduce((longest, item) => item.label.length > longest.length ? item.label : longest, "")
         }
@@ -180,8 +187,8 @@ Item {
                 height: segment.height
                 text: modelData.label
                 icon: modelData.icon || ""
-                horizontalPadding: Theme.spaceSm
-                iconSize: Theme.iconMd
+                horizontalPadding: root.compactWidth ? Theme.spaceXs / 2 : Theme.spaceSm
+                iconSize: root.compactWidth ? Theme.fontSize : Theme.iconMd
                 selected: segment.value === modelData.value
                 idleColor: "transparent"
                 selectedColor: "transparent"
@@ -195,6 +202,7 @@ Item {
         }
     }
     component BentoCard: Rectangle {
+        clip: true
         radius: Theme.largeRadius
         color: Theme.surfaceSubtle(2.05)
     }
@@ -209,7 +217,7 @@ Item {
         id: scroll
         anchors.fill: parent
         contentWidth: width
-        contentHeight: Math.max(height, cards.implicitHeight)
+        contentHeight: cards.height
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
         clip: true
@@ -217,27 +225,29 @@ Item {
         ColumnLayout {
             id: cards
             width: scroll.width - scrollbar.reservedGutter
-            height: scroll.contentHeight
-            spacing: Theme.spaceMd
+            height: Math.max(scroll.height, cards.implicitHeight)
+            spacing: root.gridGap
 
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredHeight: 52
+                Layout.minimumHeight: Math.max(accentCard.visible ? accentCard.Layout.minimumHeight : 0, appearanceCard.visible ? appearanceCard.Layout.minimumHeight : 0)
                 visible: root.showAccent || root.showAppearance
-                spacing: Theme.spaceMd
+                spacing: root.gridGap
 
                 BentoCard {
                     id: accentCard
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 56
-                    Layout.minimumHeight: accentContents.implicitHeight + Theme.cardPadding * 2
+                    Layout.minimumWidth: 6 * (root.swatchDiameter + 4) + Theme.spaceXs * 5 + root.cardPad * 2
+                    Layout.minimumHeight: accentContents.implicitHeight + root.cardPad * 2
                     visible: root.showAccent
                     ColumnLayout {
                         id: accentContents
                         anchors.fill: parent
-                        anchors.margins: Theme.cardPadding
+                        anchors.margins: root.cardPad
                         spacing: Theme.spaceXs
                         RowLayout {
                             Layout.fillWidth: true
@@ -246,7 +256,8 @@ Item {
                             BentoButton {
                                 icon: UiCatalog.icons.eyedropper
                                 tooltip: "Eyedropper"
-                                Layout.preferredWidth: root.controlHeight
+                                Layout.preferredWidth: root.quickBtnSize
+                                Layout.preferredHeight: root.quickBtnSize
                                 onClicked: {
                                     if (SettingsCoordinator.read("ACCENT_COLOR_BASED_ON_WALLPAPER") === true)
                                         SettingsCoordinator.set("ACCENT_COLOR_BASED_ON_WALLPAPER", false, false)
@@ -257,13 +268,15 @@ Item {
                             BentoButton {
                                 icon: UiCatalog.icons.wallpaper
                                 tooltip: "Wallpaper"
-                                Layout.preferredWidth: root.controlHeight
+                                Layout.preferredWidth: root.quickBtnSize
+                                Layout.preferredHeight: root.quickBtnSize
                                 onClicked: root.wallpaperRequested()
                             }
                             BentoButton {
                                 icon: UiCatalog.icons.font
                                 tooltip: "Font / Theme"
-                                Layout.preferredWidth: root.controlHeight
+                                Layout.preferredWidth: root.quickBtnSize
+                                Layout.preferredHeight: root.quickBtnSize
                                 onClicked: {
                                     var screenName = UiState.hakuMenuScreenName
                                     root.launched(true)
@@ -276,16 +289,17 @@ Item {
                             Layout.fillHeight: true
                             columns: 6
                             columnSpacing: Theme.spaceXs
-                            rowSpacing: Theme.spaceXs
+                            rowSpacing: Theme.gap
                             Repeater {
                                 model: root.swatches
                                 BentoButton {
                                     id: swatchButton
+                                    Layout.preferredHeight: root.swatchDiameter + 4
                                     required property var modelData
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
-                                    Layout.minimumWidth: root.controlHeight
-                                    Layout.minimumHeight: root.controlHeight
+                                    Layout.minimumWidth: root.swatchDiameter + 4
+                                    Layout.minimumHeight: root.swatchDiameter + 4
                                     radius: height / 2
                                     idleColor: "transparent"
                                     enabled: !accentProcess.running
@@ -295,7 +309,7 @@ Item {
                                     readonly property bool activeSwatch: String(Theme.accentSeed || Theme.accent).toLowerCase() === modelData.hex.toLowerCase()
                                     Rectangle {
                                         anchors.centerIn: parent
-                                        width: root.swatchSize
+                                        width: root.swatchDiameter
                                         height: width
                                         radius: width / 2
                                         color: swatchButton.modelData.hex
@@ -304,7 +318,7 @@ Item {
                                     }
                                     Rectangle {
                                         anchors.centerIn: parent
-                                        width: root.swatchSize + 4
+                                        width: root.swatchDiameter + 4
                                         height: width
                                         radius: width / 2
                                         color: "transparent"
@@ -323,13 +337,14 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 44
-                    Layout.minimumHeight: appearanceContents.implicitHeight + Theme.cardPadding * 2
+                    Layout.minimumWidth: appearanceContents.implicitWidth + root.cardPad * 2
+                    Layout.minimumHeight: appearanceContents.implicitHeight + root.cardPad * 2
                     visible: root.showAppearance
                     ColumnLayout {
                         id: appearanceContents
                         anchors.fill: parent
-                        anchors.margins: Theme.cardPadding
-                        spacing: Theme.spaceSm
+                        anchors.margins: root.cardPad
+                        spacing: Theme.spaceXs
                         BentoSegment {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -337,7 +352,7 @@ Item {
                             options: [{value: "dark", label: "Dark", icon: UiCatalog.icons.moon}, {value: "light", label: "Light", icon: UiCatalog.icons.sun}]
                             value: Theme.isLight ? "light" : "dark"
                             enabled: ShellSettingsStore.ready && !ShellSettingsStore.loading && !ShellSettingsStore.saving
-                            opacity: enabled ? 1 : 0.45
+                            opacity: ShellSettingsStore.ready ? 1 : Theme.disabledOpacity
                             onChosen: value => ShellSettingsStore.applyColorMode(value)
                         }
                         BentoSegment {
@@ -347,7 +362,7 @@ Item {
                             options: UiCatalog.statusBarLayouts
                             value: ChromeLayout.taskbarMode ? "taskbar" : ChromeLayout.leftBarMode ? "leftbar" : "topbar"
                             enabled: root.hikaiBackend && root.runtimeReady && ShellSettingsStore.ready
-                            opacity: enabled ? 1 : 0.45
+                            opacity: root.hikaiBackend && ShellSettingsStore.ready ? 1 : Theme.disabledOpacity
                             onChosen: value => SettingsCoordinator.set("layout", value)
                         }
                     }
@@ -358,21 +373,23 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredHeight: 48
+                Layout.minimumHeight: Math.max(surfaceCard.visible ? surfaceCard.Layout.minimumHeight : 0, cavaCard.visible ? cavaCard.Layout.minimumHeight : 0)
                 visible: root.showSurface || root.showCava
-                spacing: Theme.spaceMd
+                spacing: root.gridGap
 
                 BentoCard {
                     id: surfaceCard
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 44
-                    Layout.minimumHeight: surfaceContents.implicitHeight + Theme.cardPadding * 2
+                    Layout.minimumWidth: Math.max(dockButton.implicitWidth, desktopButton.implicitWidth, randomButton.implicitWidth) + root.cardPad * 2
+                    Layout.minimumHeight: surfaceContents.implicitHeight + root.cardPad * 2
                     visible: root.showSurface
-                    readonly property bool stacked: width - Theme.cardPadding * 2 < dockButton.implicitWidth + desktopButton.implicitWidth + Theme.spaceXs
+                    readonly property bool stacked: width - root.cardPad * 2 < dockButton.implicitWidth + desktopButton.implicitWidth + Theme.spaceXs
                     GridLayout {
                         id: surfaceContents
                         anchors.fill: parent
-                        anchors.margins: Theme.cardPadding
+                        anchors.margins: root.cardPad
                         columns: surfaceCard.stacked ? 1 : 2
                         rowSpacing: Theme.spaceXs
                         columnSpacing: Theme.spaceXs
@@ -384,6 +401,7 @@ Item {
                             icon: UiCatalog.icons.dockbar
                             text: "Dockbar"
                             enabled: root.hikaiBackend && !ChromeLayout.taskbarMode && root.runtimeReady
+                            disabledOpacity: root.hikaiBackend && !ChromeLayout.taskbarMode ? 1 : Theme.disabledOpacity
                             selected: AppState.dockbarManualState
                             onClicked: SettingsCoordinator.set("dockbar", !AppState.dockbarManualState, false)
                         }
@@ -399,6 +417,7 @@ Item {
                             onClicked: root.runAction("Desktop Icons")
                         }
                         BentoButton {
+                            id: randomButton
                             Layout.columnSpan: surfaceCard.stacked ? 1 : 2
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -417,13 +436,14 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 56
-                    Layout.minimumHeight: cavaContents.implicitHeight + Theme.cardPadding * 2
+                    Layout.minimumWidth: cavaContents.implicitWidth + root.cardPad * 2
+                    Layout.minimumHeight: cavaContents.implicitHeight + root.cardPad * 2
                     visible: root.showCava
                     ColumnLayout {
                         id: cavaContents
                         anchors.fill: parent
-                        anchors.margins: Theme.cardPadding
-                        spacing: Theme.spaceSm
+                        anchors.margins: root.cardPad
+                        spacing: Theme.spaceXs
                         RowLayout {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -444,7 +464,7 @@ Item {
                                 options: [{value: "surface", label: "Surface"}, {value: "accent", label: "Accent"}]
                                 value: AppState.cavaColorMode
                                 enabled: AppState.cavaLayerState && root.runtimeReady
-                                opacity: enabled ? 1 : 0.45
+                                opacity: AppState.cavaLayerState && root.hikaiBackend ? 1 : Theme.disabledOpacity
                                 onChosen: value => SettingsCoordinator.set("cava-color", value, false)
                             }
                         }
@@ -455,7 +475,7 @@ Item {
                             options: [{value: "top", label: "Top"}, {value: "bottom", label: "Bottom"}, {value: "left", label: "Left"}, {value: "right", label: "Right"}, {value: "auto", label: "Auto"}]
                             value: AppState.cavaDynamicPosition ? "auto" : AppState.cavaPosition
                             enabled: AppState.cavaLayerState && root.hikaiBackend && root.runtimeReady
-                            opacity: enabled ? 1 : 0.45
+                            opacity: AppState.cavaLayerState && root.hikaiBackend ? 1 : Theme.disabledOpacity
                             onChosen: value => root.setPosition(value)
                         }
                     }

@@ -92,7 +92,7 @@ Row {
                 Text {
                     id: iconTextBL
                     text: UiCatalog.icons.brightness
-                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.iconSm; font.weight: Font.Bold
+                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Math.max(13, Theme.fontSize + 1); font.weight: Font.Bold
                     color: Theme.onAccentColor
                     anchors.centerIn: parent
                     scale: blMA.containsMouse ? 1.2 : 1.0
@@ -124,7 +124,7 @@ Row {
                     property var icons: [UiCatalog.icons.volumeLow, UiCatalog.icons.volumeMedium, UiCatalog.icons.volumeHigh]
                     property int idx: root.volume > 60 ? 2 : (root.volume > 30 ? 1 : 0)
                     text: root.muted ? UiCatalog.icons.volumeOff : icons[idx]
-                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.iconSm; font.weight: Font.Bold
+                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Math.max(13, Theme.fontSize + 1); font.weight: Font.Bold
                     color: Theme.onAccentColor
                     anchors.centerIn: parent
                     scale: volMA.containsMouse ? 1.2 : 1.0
@@ -169,7 +169,7 @@ Row {
                     property var chgIcons: [UiCatalog.icons.batteryChargingEmpty, UiCatalog.icons.batteryCharging10, UiCatalog.icons.batteryCharging20, UiCatalog.icons.batteryCharging30, UiCatalog.icons.batteryCharging40, UiCatalog.icons.batteryCharging50, UiCatalog.icons.batteryCharging60, UiCatalog.icons.batteryCharging70, UiCatalog.icons.batteryCharging80, UiCatalog.icons.batteryCharging90, UiCatalog.icons.batteryCharging]
                     property int idx: Math.max(0, Math.min(10, Math.round(batItem.capacity / 10)))
                     text: batItem.isCharging ? chgIcons[idx] : defIcons[idx]
-                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Theme.iconSm; font.weight: Font.Bold
+                    font.family: Theme.iconFontFamily; font.pixelSize: root.vertical ? ScreenGeometry.leftIconSize : Math.max(13, Theme.fontSize + 1); font.weight: Font.Bold
                     color: Theme.onAccentColor
                     anchors.centerIn: parent
                     scale: batMA.containsMouse ? 1.2 : 1.0

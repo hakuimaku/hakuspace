@@ -978,42 +978,47 @@ FocusScope {
                 Layout.fillWidth: true
                 spacing: Theme.spaceMd
 
-                Text {
-                    text: Catalog.taskManagerIcons.disk
-                    color: Theme.fgMuted
-                    font.family: Theme.iconFontFamily
-                    font.pixelSize: Theme.iconSm
-                    Accessible.ignored: true
+                RowLayout {
+                    spacing: Theme.spaceXs
+                    Text {
+                        text: Catalog.taskManagerIcons.disk
+                        color: Theme.fgMuted
+                        font.family: Theme.iconFontFamily
+                        font.pixelSize: Theme.iconSm
+                        Accessible.ignored: true
+                    }
+                    Text {
+                        Layout.minimumWidth: 0
+                        text: root.diskText
+                        color: Theme.fg
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize - 1
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: Math.max(10, Theme.fontSize - 3)
+                        Accessible.name: "Disk / " + text
+                    }
                 }
-                Text {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: root.diskText
-                    color: Theme.fg
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize - 1
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: Math.max(10, Theme.fontSize - 3)
-                    Accessible.name: "Disk / " + text
-                }
-                Text {
-                    text: Catalog.taskManagerIcons.network
-                    color: Theme.fgMuted
-                    font.family: Theme.iconFontFamily
-                    font.pixelSize: Theme.iconSm
-                    Accessible.ignored: true
-                }
-                Text {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: root.networkText
-                    horizontalAlignment: Text.AlignRight
-                    color: Theme.fg
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize - 1
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: Math.max(10, Theme.fontSize - 3)
-                    Accessible.name: "Network " + text
+                Item { Layout.fillWidth: true }
+                RowLayout {
+                    spacing: Theme.spaceXs
+                    Text {
+                        text: Catalog.taskManagerIcons.network
+                        color: Theme.fgMuted
+                        font.family: Theme.iconFontFamily
+                        font.pixelSize: Theme.iconSm
+                        Accessible.ignored: true
+                    }
+                    Text {
+                        Layout.minimumWidth: 0
+                        text: root.networkText
+                        horizontalAlignment: Text.AlignRight
+                        color: Theme.fg
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize - 1
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: Math.max(10, Theme.fontSize - 3)
+                        Accessible.name: "Network " + text
+                    }
                 }
             }
 

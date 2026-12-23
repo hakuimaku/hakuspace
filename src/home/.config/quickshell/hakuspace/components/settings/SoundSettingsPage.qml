@@ -280,6 +280,7 @@ Item {
                                 text: streamRow.modelData.sinkName || "Output"
                                 tooltip: "Switch output"
                                 enabled: DeviceHubService.sinks.length > 1 && !DeviceHubService.actionBusy
+                                disabledOpacity: (DeviceHubService.sinks.length > 1) ? 1 : Theme.disabledOpacity
                                 onClicked: root.nextOutput(streamRow.modelData)
                             }
                         }

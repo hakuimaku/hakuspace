@@ -28,8 +28,8 @@ Item {
     property bool blink: false
     property string tooltip: ""
     property Component tooltipComponent: null
-    property real iconFontSize: compactVisual ? ScreenGeometry.leftIconSize : Theme.iconSm
-    property color foregroundColor: urgent ? "#ff3333" : (isAccent ? Theme.accent : Theme.fg)
+    property real iconFontSize: compactVisual ? ScreenGeometry.leftIconSize : Math.max(13, Theme.fontSize + 1)
+    property color foregroundColor: hovered ? Theme.onAccentColor : urgent ? "#ff3333" : (isAccent ? Theme.accent : Theme.fg)
     property int borderWidth: 0
     property string borderColor: "transparent"
     property int blinkDuration: HAnimation.normal
@@ -47,7 +47,7 @@ Item {
         else TooltipManager.show(hitRegion, root.tooltip, root.tooltipComponent);
     }
 
-    color: Theme.surface
+    color: hovered ? Theme.accent : Theme.surface
     
     radius: Theme.radius
     border.width: borderWidth
@@ -102,11 +102,12 @@ Item {
     Row {
         id: row
         anchors.centerIn: parent
-        spacing: Theme.gap
+        spacing: Theme.spaceXs
         scale: root.visualScale
         
         Text {
             id: iconLabel
+            anchors.verticalCenter: parent.verticalCenter
             visible: root.icon !== ""
             text: root.icon
             font.family: Theme.iconFontFamily
@@ -118,6 +119,7 @@ Item {
         
         Text {
             id: textLabel
+            anchors.verticalCenter: parent.verticalCenter
             visible: root.text !== ""
             text: root.text
             font.family: Theme.fontFamily

@@ -53,8 +53,6 @@ Grid {
                      : (modelData.tooltipTitle !== "" ? modelData.tooltipTitle
                         : (modelData.title !== "" ? modelData.title : modelData.id))
 
-            color: Theme.surface
-
             IconImage {
                 anchors.centerIn: parent
                 width: root.vertical ? ScreenGeometry.leftIconSize : Theme.fontSize + 4

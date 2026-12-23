@@ -314,7 +314,7 @@ FocusScope {
             if (action.key === "bluetoothExpand") { toggleBluetoothMenu(); return }
             if (action.key === "wifiExpand") { toggleWifiMenu(); return }
             if (action.key === "wifi") { if (NetworkService.available && !NetworkService.busy && !NetworkService.scanning) NetworkService.setEnabled(!NetworkService.enabled); return }
-            if (action.key === "bluetooth") { if (BluetoothService.available) BluetoothService.setPowered(!BluetoothService.powered); return }
+            if (action.key === "bluetooth") { if (BluetoothService.available && !BluetoothService.busy) BluetoothService.setPowered(!BluetoothService.powered); return }
             if (action.key === "dnd") { NotificationStore.toggleDnd(); return }
             if (!action.toggle) { actionRequested(action.key); return }
             if (!stateFor(action.key).available || toggleProc.running || statusProc.running) return

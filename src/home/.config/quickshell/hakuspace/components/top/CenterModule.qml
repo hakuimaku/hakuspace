@@ -131,7 +131,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.radius
-        color: Theme.surface
+        color: root.hovered ? Theme.accent : Theme.surface
         Behavior on color { ColorAnimation { duration: HAnimation.slow; easing.bezierCurve: HAnimation.moduleCurve } }
     }
 
@@ -165,10 +165,11 @@ Item {
             Text {
                 id: iconLabel
                 anchors.centerIn: parent
+                anchors.horizontalCenterOffset: root.mediaMode && Media.playing ? 1 : 0
                 text: root.hakuMenuActive ? "" : root.icon
-                color: root.mediaMode ? Theme.onAccentColor : Theme.accent
+                color: root.mediaMode || root.hovered ? Theme.onAccentColor : Theme.accent
                 font.family: root.promptMode ? Theme.fontFamily : Theme.iconFontFamily
-                font.pixelSize: root.mediaMode ? Theme.fontSize + 3 : Theme.fontSize
+                font.pixelSize: root.mediaMode ? Math.max(10, Math.round(iconBox.width * 0.48)) : Theme.fontSize
                 font.weight: Font.Bold
                 Behavior on color { ColorAnimation { duration: HAnimation.normal } }
             }
@@ -179,7 +180,7 @@ Item {
             width: Math.max(0, content.width - iconBox.width - content.spacing)
             height: parent.height
             text: root.shownCaption
-            color: Theme.fg
+            color: root.hovered ? Theme.onAccentColor : Theme.fg
             fontFamily: Theme.fontFamily
             fontPixelSize: root.mediaMode ? Theme.fontSize - 1 : Theme.fontSize
             fontWeight: Font.Bold

@@ -98,6 +98,7 @@ Item {
                             width: 64
                             anchors.verticalCenter: parent.verticalCenter
                             enabled: BluetoothService.available && !BluetoothService.busy
+                            disabledOpacity: (BluetoothService.available) ? 1 : Theme.disabledOpacity
                             checked: BluetoothService.powered
                             shortcutTarget: root.shortcutTarget
                             Accessible.name: "Bluetooth adapter power"
@@ -112,6 +113,7 @@ Item {
                             text: BluetoothService.discovering ? "Stop scan" : "Scan"
                             fontSize: Math.max(10, Theme.fontSize - 1)
                             enabled: BluetoothService.available && BluetoothService.powered && !BluetoothService.busy
+                            disabledOpacity: (BluetoothService.available && BluetoothService.powered) ? 1 : Theme.disabledOpacity
                             activeFocusOnTab: true
                             focused: activeFocus
                             onClicked: BluetoothService.discovering ? BluetoothService.stopScan() : BluetoothService.startScan()
@@ -149,6 +151,7 @@ Item {
                             width: 64
                             anchors.verticalCenter: parent.verticalCenter
                             enabled: !BluetoothService.busy
+                            disabledOpacity: 1
                             checked: BluetoothService.discoverable
                             shortcutTarget: root.shortcutTarget
                             Accessible.name: "Bluetooth discoverable"
@@ -243,6 +246,7 @@ Item {
                                     text: devRow.modelData.trusted ? "Untrust" : "Trust"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     enabled: !BluetoothService.busy
+                                    disabledOpacity: 1
                                     onClicked: BluetoothService.setTrusted(devRow.modelData.address, !devRow.modelData.trusted)
                                 }
                                 SettingsActionButton {
@@ -252,6 +256,7 @@ Item {
                                     text: devRow.modelData.connected ? "Disconnect" : "Connect"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     enabled: !BluetoothService.busy
+                                    disabledOpacity: 1
                                     onClicked: devRow.modelData.connected
                                         ? BluetoothService.disconnect(devRow.modelData.address)
                                         : BluetoothService.connect(devRow.modelData.address)
@@ -263,6 +268,7 @@ Item {
                                     text: "Remove"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     enabled: !BluetoothService.busy
+                                    disabledOpacity: 1
                                     onClicked: BluetoothService.remove(devRow.modelData.address)
                                 }
                             }
@@ -354,6 +360,7 @@ Item {
                                     text: "Pair & Connect"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     enabled: !BluetoothService.busy
+                                    disabledOpacity: 1
                                     onClicked: BluetoothService.pair(nearbyRow.modelData.address)
                                 }
                             }

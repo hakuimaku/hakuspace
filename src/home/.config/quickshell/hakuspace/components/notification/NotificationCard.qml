@@ -74,6 +74,8 @@ Rectangle {
                 elide: Text.ElideRight
             }
             UI.Button {
+                hoverColor: Theme.accent
+                hoverForegroundColor: Theme.onAccentColor
                 id: dismissButton
                 variant: "tonal"
                 width: Theme.controlHeight
@@ -113,6 +115,8 @@ Rectangle {
             elide: Text.ElideRight
         }
         UI.Button {
+            hoverColor: Theme.accent
+            hoverForegroundColor: Theme.onAccentColor
             visible: root.record.kind === "screenshot" && !!root.record.imagePath
             variant: "accent"
             text: "Edit"

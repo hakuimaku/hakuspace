@@ -125,7 +125,7 @@ Item {
                         Accessible.role: Accessible.Button
                         Accessible.name: modelData.label
                         fontFamily: Theme.iconFontFamily
-                        fontSize: Theme.iconMd
+                        fontSize: Theme.iconLg
                         Base.FloatingTooltip {
                             target: modeButton
                             active: modeButton.hovered && modeButton.visible

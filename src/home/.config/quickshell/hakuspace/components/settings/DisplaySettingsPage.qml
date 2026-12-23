@@ -196,6 +196,7 @@ Item {
                         options: DisplayService.monitors.map(m => ({value: m.name, label: m.name, subtitle: m.description || ""}))
                         value: root.monitorName
                         enabled: !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
+                        disabledOpacity: 1
                         shortcutTarget: root.shortcutTarget
                         hoverScaleDelta: Theme.controlHoverScaleDelta
                         Accessible.name: "Monitor"
@@ -226,6 +227,7 @@ Item {
                             options: root.selectedMonitor ? root.selectedMonitor.modes : []
                             value: root.draftMode
                             enabled: !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
+                            disabledOpacity: 1
                             shortcutTarget: root.shortcutTarget
                             hoverScaleDelta: Theme.controlHoverScaleDelta
                             Accessible.name: "Resolution & Refresh"
@@ -242,6 +244,7 @@ Item {
                             options: root.scaleOptions
                             value: root.draftScale
                             enabled: !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
+                            disabledOpacity: 1
                             shortcutTarget: root.shortcutTarget
                             hoverScaleDelta: Theme.controlHoverScaleDelta
                             Accessible.name: "Scale"
@@ -252,6 +255,8 @@ Item {
                             hoverScaleDelta: Theme.controlHoverScaleDelta
                             enabled: !!root.selectedMonitor && !!root.draftMode && !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
                                 && (root.draftMode !== root.liveMode || root.draftScale !== Number(root.selectedMonitor.scale))
+                            disabledOpacity: root.selectedMonitor && root.draftMode
+                                && (root.draftMode !== root.liveMode || root.draftScale !== Number(root.selectedMonitor.scale)) ? 1 : Theme.disabledOpacity
                             onClicked: DisplayService.apply(root.monitorName, root.draftMode, root.draftScale)
                         }
                     }
@@ -273,6 +278,7 @@ Item {
                         options: UiCatalog.actionMenuDisplayShareModes.map(m => ({value: m.id, label: m.label, icon: m.icon}))
                         value: root.projectionMode
                         enabled: !!root.projectionStatus.ok && !root.projectionBusy && !projectionCheck.running && !DisplayService.busy
+                        disabledOpacity: (!!root.projectionStatus.ok) ? 1 : Theme.disabledOpacity
                         shortcutTarget: root.shortcutTarget
                         hoverScaleDelta: Theme.controlHoverScaleDelta
                         Accessible.name: "Display Projection"
@@ -284,6 +290,8 @@ Item {
                         enabled: !root.projectionBusy && !DisplayService.busy && !DisplayService.loading && !projectionCheck.running
                             && root.projectionMode !== root.projectionStatus.activeMode
                             && (root.projectionStatus.modes || []).some(m => m.id === root.projectionMode && m.available)
+                        disabledOpacity: root.projectionMode !== root.projectionStatus.activeMode
+                            && (root.projectionStatus.modes || []).some(m => m.id === root.projectionMode && m.available) ? 1 : Theme.disabledOpacity
                         onClicked: {
                             root.projectionBusy = true
                             root.projectionError = ""
@@ -368,6 +376,7 @@ Item {
                             width: 64
                             anchors.verticalCenter: parent.verticalCenter
                             enabled: !root.nightLightBusy
+                            disabledOpacity: 1
                             checked: root.nightLightEnabled
                             shortcutTarget: root.shortcutTarget
                             Accessible.name: "Night Light"

@@ -110,6 +110,7 @@ Item {
                             width: 64
                             anchors.verticalCenter: parent.verticalCenter
                             enabled: NetworkService.available && !NetworkService.busy
+                            disabledOpacity: (NetworkService.available) ? 1 : Theme.disabledOpacity
                             checked: NetworkService.enabled
                             shortcutTarget: root.shortcutTarget
                             Accessible.name: "Wi-Fi radio"
@@ -127,6 +128,7 @@ Item {
                             text: NetworkService.scanning ? "Scanning…" : "Scan"
                             fontSize: Math.max(10, Theme.fontSize - 1)
                             enabled: NetworkService.available && NetworkService.enabled && !NetworkService.busy && !NetworkService.scanning
+                            disabledOpacity: (NetworkService.available && NetworkService.enabled) ? 1 : Theme.disabledOpacity
                             activeFocusOnTab: true
                             focused: activeFocus
                             onClicked: NetworkService.scan()
@@ -198,6 +200,7 @@ Item {
                             text: "Disconnect"
                             fontSize: Math.max(10, Theme.fontSize - 2)
                             enabled: !NetworkService.busy
+                            disabledOpacity: 1
                             onClicked: NetworkService.disconnect(NetworkService.active ? NetworkService.active.device : "")
                             Keys.onReturnPressed: clicked()
                             Keys.onSpacePressed: clicked()
@@ -209,6 +212,7 @@ Item {
                             text: "Forget"
                             fontSize: Math.max(10, Theme.fontSize - 2)
                             enabled: !NetworkService.busy && !!(NetworkService.active && NetworkService.active.saved)
+                            disabledOpacity: (!!(NetworkService.active && NetworkService.active.saved)) ? 1 : Theme.disabledOpacity
                             onClicked: NetworkService.forget(NetworkService.active.profileName || NetworkService.active.ssid)
                             Keys.onReturnPressed: clicked()
                             Keys.onSpacePressed: clicked()
@@ -282,6 +286,7 @@ Item {
                                     idleColor: Theme.accent
                                     foregroundColor: Theme.onAccentColor
                                     enabled: !NetworkService.busy && passwordField.text.length > 0
+                                    disabledOpacity: (passwordField.text.length > 0) ? 1 : Theme.disabledOpacity
                                     onClicked: {
                                         var target = root.pendingSsid
                                         var pw = passwordField.text
@@ -364,6 +369,7 @@ Item {
                                     text: "Forget"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     enabled: !NetworkService.busy
+                                    disabledOpacity: 1
                                     onClicked: NetworkService.forget(netRow.modelData.ssid)
                                 }
                                 SettingsActionButton {
@@ -373,6 +379,7 @@ Item {
                                     text: "Connect"
                                     fontSize: Math.max(10, Theme.fontSize - 2)
                                     enabled: !NetworkService.busy
+                                    disabledOpacity: 1
                                     onClicked: root.requestConnect(netRow.modelData)
                                 }
                             }
@@ -440,6 +447,7 @@ Item {
                                     idleColor: Theme.accent
                                     foregroundColor: Theme.onAccentColor
                                     enabled: !NetworkService.busy && hiddenSsidField.text.trim().length > 0
+                                    disabledOpacity: (hiddenSsidField.text.trim().length > 0) ? 1 : Theme.disabledOpacity
                                     onClicked: {
                                         var ssid = hiddenSsidField.text.trim()
                                         var pw = hiddenPassField.text
@@ -493,6 +501,7 @@ Item {
                                 text: savedRow.modelData.autoconnect ? "Disable auto" : "Enable auto"
                                 fontSize: Math.max(10, Theme.fontSize - 2)
                                 enabled: !NetworkService.busy
+                                disabledOpacity: 1
                                 onClicked: NetworkService.setAutoconnect(savedRow.modelData.name, !savedRow.modelData.autoconnect)
                             }
                             SettingsActionButton {
@@ -502,6 +511,7 @@ Item {
                                 text: "Forget"
                                 fontSize: Math.max(10, Theme.fontSize - 2)
                                 enabled: !NetworkService.busy
+                                disabledOpacity: 1
                                 onClicked: NetworkService.forget(savedRow.modelData.name)
                             }
                         }

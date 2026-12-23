@@ -40,8 +40,8 @@ Row {
         width: root.compact ? implicitHeight : implicitWidth
         icon: NotificationStore.dnd ? UiCatalog.icons.bellOff : UiCatalog.icons.bell
         text: !root.compact && root.hasNotifications ? "+" + NotificationStore.count : ""
-        color: root.hasNotifications ? Theme.accent : Theme.surface
-        foregroundColor: root.hasNotifications ? Theme.onAccentColor : Theme.fg
+        color: hovered || root.hasNotifications ? Theme.accent : Theme.surface
+        foregroundColor: hovered || root.hasNotifications ? Theme.onAccentColor : Theme.fg
         muted: NotificationStore.dnd && !root.hasNotifications
         tooltip: NotificationStore._started
                  ? "Notifications\n" + NotificationStore.count + " notifications"

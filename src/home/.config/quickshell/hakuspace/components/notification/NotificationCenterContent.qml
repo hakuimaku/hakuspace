@@ -37,6 +37,8 @@ Item {
             elide: Text.ElideRight
         }
         UI.Button {
+            hoverColor: Theme.accent
+            hoverForegroundColor: Theme.onAccentColor
             id: dndButton
             variant: "tonal"
             height: Theme.comfortableControlHeight
@@ -55,6 +57,8 @@ Item {
             onClicked: NotificationStore.toggleDnd()
         }
         UI.Button {
+            hoverColor: Theme.accent
+            hoverForegroundColor: Theme.onAccentColor
             id: clearButton
             variant: "tonal"
             height: Theme.comfortableControlHeight
@@ -73,6 +77,8 @@ Item {
             onClicked: NotificationStore.clearAll()
         }
         UI.Button {
+            hoverColor: Theme.accent
+            hoverForegroundColor: Theme.onAccentColor
             id: closeButton
             variant: "tonal"
             height: Theme.comfortableControlHeight

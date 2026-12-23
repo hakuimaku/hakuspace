@@ -123,6 +123,7 @@ FocusScope {
                 icon: UiCatalog.icons.refresh
                 tooltip: BluetoothService.discovering ? "Stop" : "Scan"
                 enabled: BluetoothService.powered && (!BluetoothService.busy || BluetoothService.discovering || BluetoothService._scanRequested)
+                disabledOpacity: BluetoothService.powered ? 1 : Theme.disabledOpacity
                 onClicked: BluetoothService.discovering || BluetoothService._scanRequested ? BluetoothService.stopScan() : BluetoothService.startScan()
                 RotationAnimator on rotation {
                     from: 0
@@ -205,6 +206,7 @@ FocusScope {
                         hoverForegroundColor: foregroundColor
                         focused: activeFocus || (devices.activeFocus && devices.currentIndex === deviceRow.index)
                         enabled: !BluetoothService.busy
+                        disabledOpacity: 1
                         hoverScaleDelta: Math.min(Theme.controlHoverScaleDelta, 8 / Math.max(1, width, height))
                         maximumScale: 1 + hoverScaleDelta
                         Accessible.name: deviceRow.modelData.name
@@ -251,6 +253,7 @@ FocusScope {
                         visible: deviceRow.connected
                         text: "Disconnect"
                         enabled: !BluetoothService.busy
+                        disabledOpacity: 1
                         onClicked: BluetoothService.disconnect(deviceRow.modelData.address)
                     }
                     CompactButton {
@@ -259,6 +262,7 @@ FocusScope {
                         visible: deviceRow.paired || deviceRow.connected
                         text: "Remove"
                         enabled: !BluetoothService.busy
+                        disabledOpacity: 1
                         onClicked: BluetoothService.remove(deviceRow.modelData.address)
                     }
                 }

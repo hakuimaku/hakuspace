@@ -19,7 +19,7 @@ TopModule {
         ? ScreenGeometry.leftModuleTouchSize
         : Math.max(implicitHeight, pillRow.implicitWidth + Theme.pad * 2 + (hovered ? 12 : 0))
     radius: compact ? Theme.radius : height / 2
-    color: Theme.dangerFill
+    color: hovered ? Theme.accent : Theme.dangerFill
     foregroundColor: Theme.onAccentColor
     tooltip: {
         if (!ShellHealth.hasIssues) return ""

@@ -26,18 +26,15 @@ HDrawer {
         TopModule { 
             text: SysStats.cpu + "%"
             icon: UiCatalog.icons.cpu
-            color: Theme.surface
         }
         TopModule { 
             text: SysStats.ram + "%"
             icon: UiCatalog.icons.memory
-            color: Theme.surface
         }
         TopModule { 
             text: SysStats.temp + "°C"
             icon: UiCatalog.icons.temperature
             visible: SysStats.hasTemp
-            color: Theme.surface
         }
     }
 }
