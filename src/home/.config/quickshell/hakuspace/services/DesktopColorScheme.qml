@@ -16,12 +16,26 @@ QtObject {
     property bool prevEcosystemIcons: ShellSettingsStore.visualEcosystemIcons
     property bool prevEcosystemCursor: ShellSettingsStore.visualEcosystemCursor
     property bool ecosystemInitialized: false
+    property bool syncPending: false
+    property bool accentPending: false
+    property bool forcePending: false
     readonly property string kittyPalette: JSON.stringify([scheme === "prefer-light" ? "light" : "dark",
                                                          String(Theme.surface), String(Theme.accent)])
 
     // Serialize writes and let the latest preview win after an in-flight request.
     function sync(syncAccent, forceManaged) {
         if (!ShellSettingsStore.ready || !writer || writer.running) return
+        if (SystemAppearanceStore.saving || ShellSettingsStore.saving) {
+            syncPending = true
+            accentPending = accentPending || !!syncAccent
+            forcePending = forcePending || !!forceManaged
+            return
+        }
+        syncAccent = syncAccent || accentPending
+        forceManaged = forceManaged || forcePending
+        syncPending = false
+        accentPending = false
+        forcePending = false
         var anyEco = visualEcosystem && (visualEcosystemGtk || visualEcosystemIcons || visualEcosystemCursor)
         writer.requestedScheme = scheme
         writer.requestedEcosystem = visualEcosystem
@@ -94,8 +108,13 @@ QtObject {
         kittyWriter.running = true
     }
 
+    property Connections appearanceWrites: Connections {
+        target: SystemAppearanceStore
+        function onSavingChanged() { if (!SystemAppearanceStore.saving && root.syncPending) root.sync(false, false) }
+    }
     property Connections settings: Connections {
         target: ShellSettingsStore
+        function onSavingChanged() { if (!ShellSettingsStore.saving && root.syncPending) root.sync(false, false) }
         function onReadyChanged() {
             if (ShellSettingsStore.ready && !root.ecosystemInitialized) {
                 root.ecosystemInitialized = true
@@ -114,6 +133,7 @@ QtObject {
         }
     }
     property Process writer: Process {
+        onRunningChanged: SystemAppearanceStore.ecosystemApplying = running
         property string requestedScheme: ""
         property bool requestedEcosystem: true
         property bool requestedGtk: true

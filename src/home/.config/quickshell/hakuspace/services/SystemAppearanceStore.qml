@@ -19,6 +19,11 @@ QtObject {
     property var cursorOptions: []
     property var writeQueue: []
     property bool refreshPending: false
+    property bool ecosystemApplying: false
+    property var optionCache: ({})
+    property int writeRevision: 0
+    property int inspectionRevision: 0
+    onEcosystemApplyingChanged: if (!ecosystemApplying) Qt.callLater(root.flushQueue)
 
     function readKey(key) {
         if (key === "gtkTheme") return gtkTheme
@@ -37,8 +42,8 @@ QtObject {
     }
 
     function isManagedTheme(key, name) {
-        if (key === "gtkTheme") return ["Hikaide", "Hikaide-Light", "Cassettk"].indexOf(name) >= 0
-        if (key === "iconTheme") return ["Hikaide-Symbols", "Hikaide-Symbols-Light", "Cassetton"].indexOf(name) >= 0
+        if (key === "gtkTheme") return /^(Hikaide|Cassettk)(-|$)/.test(name)
+        if (key === "iconTheme") return /^(Hikaide-Symbols|Cassetton)(-|$)/.test(name)
         if (key === "cursorTheme") return name === "Cassettsor" || /^Haku-[A-Z]/.test(name)
         return false
     }
@@ -48,17 +53,26 @@ QtObject {
             : key === "iconTheme" ? iconOptions
             : key === "cursorTheme" ? cursorOptions
             : []
-        if (!ecosystemManaged(key)) return raw
-        return raw.map(function(opt) {
-            if (isManagedTheme(key, opt.value)) {
-                return {
-                    label: opt.label,
-                    value: opt.value,
-                    subtitle: "Auto"
-                }
-            }
-            return opt
+        var active = readKey(key)
+        var managed = ecosystemManaged(key)
+        var signature = JSON.stringify([raw, active, managed])
+        var cached = optionCache[key]
+        if (cached && cached.signature === signature) return cached.options
+        var available = raw.slice()
+        if (active && !available.some(function(opt) { return opt.value === active }))
+            available.push({label: String(active), value: active})
+        var options = available.map(function(opt) {
+            return Object.assign({}, opt, {
+                group: isManagedTheme(key, opt.value) ? "HakuSpace" : "System",
+                subtitle: managed && opt.value === active ? "Auto" : ""
+            })
         })
+        options.sort(function(a, b) {
+            if (a.group !== b.group) return a.group === "HakuSpace" ? -1 : 1
+            return a.label.toLowerCase().localeCompare(b.label.toLowerCase())
+        })
+        optionCache[key] = {signature: signature, options: options}
+        return options
     }
 
     function toOptions(list) {
@@ -72,6 +86,7 @@ QtObject {
             return
         }
         if (!ready) loading = true
+        inspectionRevision = writeRevision
         inspector.command = ["bash", Env.binDir + "/appearance_ctl.sh", "inspect"]
         inspector.running = true
     }
@@ -106,6 +121,7 @@ QtObject {
         } else {
             return false
         }
+        writeRevision++
         error = ""
         var next = writeQueue.filter(function(item) { return item.key !== key })
         next.push({key: key, value: value})
@@ -115,8 +131,8 @@ QtObject {
     }
 
     function flushQueue() {
-        if (writer.running || !writeQueue.length) {
-            saving = writer.running
+        if (ecosystemApplying || writer.running || !writeQueue.length) {
+            saving = writer.running || writeQueue.length > 0
             return
         }
         var job = writeQueue[0]
@@ -147,10 +163,10 @@ QtObject {
                 var nextCursor = String(current.cursor || "")
                 var size = parseInt(current.cursorSize, 10)
                 var nextSize = (Number.isInteger(size) && size >= 16 && size <= 64) ? size : 24
-                if (root.gtkTheme !== nextGtk) root.gtkTheme = nextGtk
-                if (root.iconTheme !== nextIcons) root.iconTheme = nextIcons
-                if (root.cursorTheme !== nextCursor) root.cursorTheme = nextCursor
-                if (root.cursorSize !== nextSize) root.cursorSize = nextSize
+                if (!root.saving && root.inspectionRevision === root.writeRevision && root.gtkTheme !== nextGtk) root.gtkTheme = nextGtk
+                if (!root.saving && root.inspectionRevision === root.writeRevision && root.iconTheme !== nextIcons) root.iconTheme = nextIcons
+                if (!root.saving && root.inspectionRevision === root.writeRevision && root.cursorTheme !== nextCursor) root.cursorTheme = nextCursor
+                if (!root.saving && root.inspectionRevision === root.writeRevision && root.cursorSize !== nextSize) root.cursorSize = nextSize
                 var nextGtkOpts = root.toOptions(available.gtk)
                 var nextIconOpts = root.toOptions(available.icons)
                 var nextCursorOpts = root.toOptions(available.cursors)
@@ -178,6 +194,7 @@ QtObject {
                 Theme.reloadTray()
             }
             root.flushQueue()
+            if (!root.saving) root.refresh()
         }
     }
 }

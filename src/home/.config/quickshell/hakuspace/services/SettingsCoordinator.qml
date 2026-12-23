@@ -97,7 +97,9 @@ QtObject {
     function set(id, value, deferred) {
         if (id === "layout" && busy) return false
         var d = Catalog.descriptor(id)
-        if (!d || !validValue(d, value) || Catalog.equal(d, read(id), value, Quickshell.env("HOME"))) return false
+        if (!d || !validValue(d, value)) return false
+        var explicitManagedChoice = d.provider === "system-appearance" && SystemAppearanceStore.ecosystemManaged(d.key)
+        if (!explicitManagedChoice && Catalog.equal(d, read(id), value, Quickshell.env("HOME"))) return false
         if (d.provider === "general" && !SettingsStore.ready || d.provider === "theme" && !SettingsStore.fontsReady || d.provider === "shell" && !ShellSettingsStore.ready || d.provider === "wallpaper" && !WallpaperSettingsStore.ready || d.provider === "system-appearance" && !SystemAppearanceStore.ready) return false
         if (id === "layout") runtimeError = ""
         if (d.provider === "system-appearance") {

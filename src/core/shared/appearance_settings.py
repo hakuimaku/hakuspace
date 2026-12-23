@@ -196,6 +196,33 @@ def _icon_roots():
     ))
 
 
+def is_icon_theme(entry):
+    if entry.name.startswith(".") or entry.name in ("default", "hicolor") or not entry.is_dir():
+        return False
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        with (entry / "index.theme").open(encoding="utf-8-sig", errors="replace") as stream:
+            parser.read_file(stream)
+        if parser.get("Icon Theme", "Directories", fallback="").strip():
+            return True
+        if (not (entry / "cursors").is_dir()
+                and parser.get("Icon Theme", "Inherits", fallback="").strip()):
+            return True
+    except (OSError, configparser.Error):
+        pass
+    return any((entry / marker).is_dir() for marker in (
+        "scalable", "symbolic", "16x16", "24x24", "32x32", "48x48", "64x64",
+        "apps", "places", "actions", "status",
+    ))
+
+
+def icon_theme_directory(name):
+    if not name or any(char in name for char in ("/", "\r", "\n", "\0")):
+        return None
+    return next((entry for root in _icon_roots()
+                 if is_icon_theme(entry := root / name)), None)
+
+
 def list_icon_and_cursor_themes():
     icons = {}
     cursors = {}
@@ -212,18 +239,8 @@ def list_icon_and_cursor_themes():
                 continue
             if (entry / "cursors").is_dir():
                 cursors.setdefault(name, name)
-            if name == "hicolor":
-                continue
-            index = entry / "index.theme"
-            if index.is_file():
-                parser = configparser.ConfigParser(interpolation=None)
-                try:
-                    parser.read(index)
-                    dirs = parser.get("Icon Theme", "Directories", fallback="").strip()
-                    if dirs:
-                        icons.setdefault(name, name)
-                except (OSError, configparser.Error):
-                    continue
+            if is_icon_theme(entry):
+                icons.setdefault(name, name)
     return (
         sorted(icons.values(), key=str.casefold),
         sorted(cursors.values(), key=str.casefold),
@@ -307,6 +324,11 @@ if __name__ == "__main__":
     try:
         if sys.argv[1:] in (["current"], ["current", "--strict"]):
             print(json.dumps(current_themes(strict=sys.argv[1:] == ["current", "--strict"])))
+        elif len(sys.argv) == 3 and sys.argv[1] == "icon-directory":
+            directory = icon_theme_directory(sys.argv[2])
+            if directory is None:
+                sys.exit(1)
+            print(directory)
         elif sys.argv[1:] == ["inspect"]:
             print(json.dumps(inspect_appearance()))
         elif len(sys.argv) == 4 and sys.argv[1] == "cursor":
@@ -314,6 +336,6 @@ if __name__ == "__main__":
         elif len(sys.argv) == 5:
             apply(*sys.argv[1:])
         else:
-            raise ValueError("usage: appearance_settings.py current [--strict] | inspect | cursor THEME SIZE | GTK_THEME ICON_THEME dark|light GTK_DIRECTORY")
+            raise ValueError("usage: appearance_settings.py current [--strict] | inspect | icon-directory THEME | cursor THEME SIZE | GTK_THEME ICON_THEME dark|light GTK_DIRECTORY")
     except (OSError, ValueError) as error:
         sys.exit(str(error))

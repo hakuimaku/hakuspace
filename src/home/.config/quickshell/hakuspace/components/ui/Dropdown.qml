@@ -100,8 +100,8 @@ Motion.MorphButton {
     }
 
     readonly property real maxPopupHeight: root.Window.window
-        ? Math.min(320, Math.max(200, root.Window.window.height - Theme.spaceMd * 2))
-        : 320
+        ? Math.min(380, Math.max(200, root.Window.window.height - Theme.spaceMd * 2))
+        : 380
     property bool autoOpenAbove: false
     property real availablePopupHeight: maxPopupHeight
     readonly property bool effectiveOpensAbove: opensAbove || autoOpenAbove
@@ -128,7 +128,7 @@ Motion.MorphButton {
     Accessible.name: currentSubtitle ? currentLabel + ", " + currentSubtitle : currentLabel
     Keys.forwardTo: shortcutTarget ? [shortcutTarget] : []
 
-    onVisibleOptionsChanged: if (menu.visible) { syncMenuPosition(); syncChoices() }
+    onVisibleOptionsChanged: if (menu.visible) { menu.syncingChoices = true; syncMenuPosition(); syncChoices(true); menu.syncingChoices = false }
     onResolvedPopupHostChanged: if (menu.visible) syncMenuPosition()
     onPopupWidthChanged: if (menu.visible) syncMenuPosition()
     onOpensAboveChanged: if (menu.visible) syncMenuPosition()
@@ -256,11 +256,30 @@ Motion.MorphButton {
         function onHeightChanged() { if (menu.visible) root.syncMenuPosition() }
     }
 
-    function syncChoices() {
-        var index = visibleOptions.findIndex(option => option.value === root.value)
+    function selectPointerOption() {
+        if (!menu.visible || !listHover.hovered || !choices.enabled) return
+        var x = listHover.point.position.x
+        var y = listHover.point.position.y
+        if (x < 0 || x >= choices.width || y < 0 || y >= choices.height) return
+        var item = choices.itemAt(x + choices.contentX, y + choices.contentY) as ChoiceDelegate
+        var button = item ? item.buttonItem : null
+        if (!button) return
+        var local = choices.mapToItem(button, x, y)
+        if (!button.contains(local)) return
+        choices.currentIndex = choices.indexAt(x + choices.contentX, y + choices.contentY)
+    }
+
+    function syncChoices(preserveHighlight) {
+        menu.syncingChoices = true
+        var target = preserveHighlight ? menu.highlightedValue : root.value
+        var index = visibleOptions.findIndex(option => option.value === target)
+        if (index < 0) index = visibleOptions.findIndex(option => option.value === root.value)
         choices.currentIndex = index >= 0 ? index : (visibleOptions.length ? 0 : -1)
-        if (choices.currentIndex >= 0) choices.positionViewAtIndex(choices.currentIndex, ListView.Contain)
+        menu.highlightedOptions = visibleOptions
+        menu.highlightedValue = choices.currentIndex >= 0 ? visibleOptions[choices.currentIndex].value : undefined
+        if (!preserveHighlight && choices.currentIndex >= 0) choices.positionViewAtIndex(choices.currentIndex, ListView.Contain)
         selectionPill.syncTarget(true)
+        menu.syncingChoices = false
     }
 
     function choose(index) {
@@ -287,7 +306,12 @@ Motion.MorphButton {
         closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
         transformOrigin: root.effectiveOpensAbove ? Item.BottomLeft : Item.TopLeft
 
-        property bool hoverReady: false
+        property bool pointerMoved: false
+        property bool syncingChoices: false
+        property real lastPointerX: NaN
+        property real lastPointerY: NaN
+        property var highlightedValue: undefined
+        property var highlightedOptions: null
 
         enter: Transition {
             ParallelAnimation {
@@ -304,7 +328,9 @@ Motion.MorphButton {
         }
 
         onAboutToShow: {
-            hoverReady = false
+            pointerMoved = false
+            lastPointerX = NaN
+            lastPointerY = NaN
             searchField.text = ""
             root.syncMenuPosition()
             root.refreshRequested()
@@ -315,9 +341,10 @@ Motion.MorphButton {
         onOpened: {
             Qt.callLater(() => {
                 if (!root || !menu.visible) return
-                if (choices.currentIndex >= 0) choices.positionViewAtIndex(choices.currentIndex, ListView.Contain)
+                menu.syncingChoices = true
+                if (!menu.pointerMoved && choices.currentIndex >= 0) choices.positionViewAtIndex(choices.currentIndex, ListView.Contain)
                 selectionPill.syncTarget(true)
-                menu.hoverReady = true
+                menu.syncingChoices = false
             })
             if (root.searchable) {
                 searchField.focusSearch()
@@ -328,7 +355,9 @@ Motion.MorphButton {
 
         onAboutToHide: root.lastMenuHideMs = Date.now()
         onClosed: {
-            hoverReady = false
+            pointerMoved = false
+            lastPointerX = NaN
+            lastPointerY = NaN
             if (root.visible && root.keyboardOpened) root.forceActiveFocus()
             else root.focus = false
         }
@@ -386,6 +415,39 @@ Motion.MorphButton {
                 currentIndex: -1
                 highlightFollowsCurrentItem: false
                 boundsBehavior: Flickable.StopAtBounds
+                onCurrentIndexChanged: {
+                    if (model === menu.highlightedOptions && currentIndex >= 0 && currentIndex < root.visibleOptions.length)
+                        menu.highlightedValue = root.visibleOptions[currentIndex].value
+                }
+                onContentYChanged: if (listHover.hovered && !menu.syncingChoices) {
+                    root.selectPointerOption()
+                    Qt.callLater(root.selectPointerOption)
+                }
+                HoverHandler {
+                    id: listHover
+                    onPointChanged: {
+                        if (!menu.visible || !hovered) return
+                        var x = point.position.x
+                        var y = point.position.y
+                        if (isNaN(menu.lastPointerX) || isNaN(menu.lastPointerY)) {
+                            menu.lastPointerX = x
+                            menu.lastPointerY = y
+                            return
+                        }
+                        var dx = x - menu.lastPointerX
+                        var dy = y - menu.lastPointerY
+                        if (dx * dx + dy * dy <= 1) return
+                        menu.lastPointerX = x
+                        menu.lastPointerY = y
+                        menu.pointerMoved = true
+                        root.selectPointerOption()
+                    }
+                    onHoveredChanged: {
+                        menu.lastPointerX = hovered ? point.position.x : NaN
+                        menu.lastPointerY = hovered ? point.position.y : NaN
+                        if (hovered && menu.pointerMoved) root.selectPointerOption()
+                    }
+                }
                 Controls.ScrollBar.vertical: Motion.HScrollBar { id: bar }
 
                 Keys.onReturnPressed: root.choose(currentIndex)
@@ -420,7 +482,8 @@ Motion.MorphButton {
                     z: 0
                 }
 
-                delegate: Item {
+                delegate: ChoiceDelegate {}
+                component ChoiceDelegate: Item {
                     id: rowWrap
                     required property var modelData
                     required property int index
@@ -489,7 +552,7 @@ Motion.MorphButton {
                             ? rowWrap.modelData.label + ", " + rowWrap.modelData.subtitle
                             : rowWrap.modelData.label
                         Accessible.selected: selected
-                        onHoveredChanged: if (hovered && menu.hoverReady) choices.currentIndex = rowWrap.index
+                        onHoveredChanged: if (hovered && menu.pointerMoved) choices.currentIndex = rowWrap.index
                         onClicked: root.choose(rowWrap.index)
 
                         RowLayout {
