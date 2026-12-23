@@ -14,6 +14,7 @@ var icons = {
     music: "",
     search: "",
     dashboard: "",
+    widgets: "󰜬",
     hub: "",
     clock: "󰥔",
     volumeLow: "",

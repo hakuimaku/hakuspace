@@ -383,10 +383,10 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 44
-                    Layout.minimumWidth: Math.max(dockButton.implicitWidth, desktopButton.implicitWidth, widgetsButton.implicitWidth, randomButton.implicitWidth, widgetActions.visible ? widgetActions.implicitWidth : 0) + root.cardPad * 2
+                    Layout.minimumWidth: Math.max(dockButton.implicitWidth, desktopButton.implicitWidth, randomButton.implicitWidth, widgetsButton.implicitWidth) + root.cardPad * 2
                     Layout.minimumHeight: surfaceContents.implicitHeight + root.cardPad * 2
                     visible: root.showSurface
-                    readonly property bool stacked: width - root.cardPad * 2 < desktopButton.implicitWidth + widgetsButton.implicitWidth + Theme.spaceXs
+                    readonly property bool stacked: width - root.cardPad * 2 < Math.max(dockButton.implicitWidth, widgetsButton.implicitWidth) + Math.max(desktopButton.implicitWidth, randomButton.implicitWidth) + Theme.spaceXs
                     GridLayout {
                         id: surfaceContents
                         anchors.fill: parent
@@ -396,7 +396,6 @@ Item {
                         columnSpacing: Theme.spaceXs
                         BentoButton {
                             id: dockButton
-                            Layout.columnSpan: surfaceCard.stacked ? 1 : 2
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.minimumHeight: root.controlHeight
@@ -421,37 +420,17 @@ Item {
                         BentoButton {
                             id: widgetsButton
                             Layout.fillWidth: true
+                            Layout.fillHeight: true
                             Layout.minimumHeight: root.controlHeight
-                            icon: UiCatalog.icons.dashboard
                             text: "Desktop Widgets"
-                            selected: DesktopWidgetService.enabled
-                            enabled: root.hikaiBackend
-                            onClicked: DesktopWidgetService.toggleEnabled()
-                        }
-                        RowLayout {
-                            id: widgetActions
-                            Layout.columnSpan: surfaceCard.stacked ? 1 : 2
-                            Layout.fillWidth: true
-                            visible: root.hikaiBackend && DesktopWidgetService.enabled
-                            spacing: Theme.spaceXs
-                            Repeater {
-                                model: [{type: "clock", label: "+ Clock"}, {type: "calendar", label: "+ Calendar"}, {type: "sticky_note", label: "+ Note"}]
-                                BentoButton {
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    Layout.minimumHeight: Theme.compactControlHeight
-                                    Layout.preferredHeight: Theme.compactControlHeight
-                                    fontSize: Theme.fontXs
-                                    horizontalPadding: Theme.spaceXs
-                                    text: modelData.label + (modelData.type === "sticky_note" ? " (" + DesktopWidgetService.countType(root.targetScreen, "sticky_note") + "/3)" : "")
-                                    enabled: DesktopWidgetService.canAddType(root.targetScreen, modelData.type)
-                                    onClicked: DesktopWidgetService.addWidget(root.targetScreen, modelData.type)
-                                }
-                            }
+                            icon: UiCatalog.icons.widgets
+                            enabled: root.hikaiBackend && DesktopWidgetService.enabled
+                            disabledOpacity: Theme.disabledOpacity
+                            selected: UiState.desktopWidgetDrawerOpen
+                            onClicked: UiState.openDesktopWidgetDrawerFromHakuMenu()
                         }
                         BentoButton {
                             id: randomButton
-                            Layout.columnSpan: surfaceCard.stacked ? 1 : 2
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.minimumHeight: root.controlHeight

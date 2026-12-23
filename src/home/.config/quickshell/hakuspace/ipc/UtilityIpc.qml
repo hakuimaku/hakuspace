@@ -13,9 +13,11 @@ Scope {
 
     IpcHandler {
         target: "desktopWidgets"
-        function toggle() { DesktopWidgetService.toggleEnabled() }
-        function setEnabled(enabled: bool) { DesktopWidgetService.setEnabled(enabled) }
+        function openDrawer(screenName: string) { UiState.openDesktopWidgetDrawer(root.widgetScreen(screenName)) }
+        function closeDrawer() { UiState.closeDesktopWidgetDrawer() }
+        function toggleDrawer(screenName: string) { UiState.toggleDesktopWidgetDrawer(root.widgetScreen(screenName)) }
         function add(type: string, screenName: string) { DesktopWidgetService.addWidget(root.widgetScreen(screenName), type) }
+        function addAt(type: string, screenName: string, col: int, row: int) { DesktopWidgetService.addWidgetAt(root.widgetScreen(screenName), type, col, row) }
         function duplicate(id: string, screenName: string) { DesktopWidgetService.duplicateWidget(root.widgetScreen(screenName), id) }
         function move(id: string, screenName: string, col: int, row: int) { DesktopWidgetService.moveWidget(root.widgetScreen(screenName), id, col, row) }
         function updateText(id: string, screenName: string, text: string) { DesktopWidgetService.updateWidgetConfig(root.widgetScreen(screenName), id, {text: text}) }

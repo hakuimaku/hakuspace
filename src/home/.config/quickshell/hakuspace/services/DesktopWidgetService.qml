@@ -6,11 +6,20 @@ import Quickshell.Io
 QtObject {
     id: root
 
-    property bool enabled: false
+    property bool desktopIconsEnabled: false
+    property bool widgetsVisible: true
+    readonly property bool enabled: AppState.shellBackend === "hikai" && desktopIconsEnabled
+    property int lastCompletedRevision: 0
+    property var lastCompletedOp: null
+    signal operationFinished(var result)
     readonly property bool busy: _active || _queue.length > 0
     property string lastError: ""
     property var monitors: ({})
     readonly property var catalog: ({
+        cava: {title: "Cava", colSpan: 3, rowSpan: 2, maxInstances: 1, defaultConfig: {}},
+        media: {title: "Media", colSpan: 4, rowSpan: 2, maxInstances: 1, defaultConfig: {}},
+        storage: {title: "Storage", colSpan: 4, rowSpan: 3, maxInstances: 1, defaultConfig: {}},
+        performance: {title: "Performance", colSpan: 3, rowSpan: 2, maxInstances: 1, defaultConfig: {}},
         clock: {title: "Clock", colSpan: 2, rowSpan: 2, maxInstances: 1, defaultConfig: {}},
         calendar: {title: "Calendar", colSpan: 4, rowSpan: 3, maxInstances: 1, defaultConfig: {monthOffset: 0}},
         sticky_note: {title: "Sticky Note", colSpan: 3, rowSpan: 2, maxInstances: 3, defaultConfig: {title: "Note", text: ""}}
@@ -18,8 +27,9 @@ QtObject {
     property var _queue: []
     property bool _active: false
     property int _revision: 0
+    property int _latestMutationRevision: 0
     property int _runningRevision: 0
-    property var _enabledIntent: null
+    property var _runningRequest: null
     property var _workareaSizes: ({})
     readonly property var _geometry: _buildGeometry()
 
@@ -73,13 +83,20 @@ QtObject {
         }
     }
 
-    property FileView enabledFile: FileView {
-        path: Env.stateDesktopWidgetsEnabled
+    property FileView iconsEnabledFile: FileView {
+        path: Env.stateDesktopIconsEnabled
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onTextChanged: { root.enabled = text().trim() === "1"; root.refresh() }
-        onLoadFailed: { root.enabled = false; root.refresh() }
+        onTextChanged: { root.desktopIconsEnabled = text().trim() === "1"; root.refresh() }
+        onLoadFailed: { root.desktopIconsEnabled = false; root.refresh() }
+    }
+    property FileView iconsConfigFile: FileView {
+        path: Quickshell.env("HOME") + "/hakucfg/config/desktop-icons.conf"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onTextChanged: root.refresh()
     }
     property FileView layoutFile: FileView {
         path: Env.stateDesktopWidgetsLayout
@@ -90,26 +107,34 @@ QtObject {
         onLoadFailed: root.refresh()
     }
 
+    function _isMutation(op) {
+        return ["move_widget", "add_widget", "duplicate_widget", "update_widget", "remove_widget"].indexOf(op) >= 0
+    }
+
     function _enqueue(request) {
         // Snapshot caller-owned config before it can change while queued.
         request = JSON.parse(JSON.stringify(request))
         var queue = _queue.slice()
         if (request.op === "get_state" || request.op === "set_geometry") {
-            queue = queue.filter(function(item) { return item.op !== request.op })
+            queue = queue.filter(function(item) { return item.request.op !== request.op })
         }
-        queue.push(request)
+        var revision = ++_revision
+        if (_isMutation(request.op)) _latestMutationRevision = revision
+        queue.push({request: request, revision: revision})
         _queue = queue
-        _revision++
         _drain()
+        return revision
     }
 
     function _drain() {
         if (_active || !_queue.length) return
         var queue = _queue.slice()
-        var request = queue.shift()
+        var item = queue.shift()
+        var request = item.request
         _queue = queue
         request = Object.assign({}, request, _geometry)
-        _runningRevision = _revision
+        _runningRevision = item.revision
+        _runningRequest = request
         _active = true
         bridge.command = ["python3", "-B", Env.binDir + "/desktop_grid_ctl.py", "--json", JSON.stringify(request)]
         bridge.running = true
@@ -119,41 +144,55 @@ QtObject {
         stdout: StdioCollector { id: output }
         stderr: StdioCollector { id: errors }
         onExited: (code, status) => {
+            var completion = {op: root._runningRequest.op, ok: false, reason: "",
+                id: root._runningRequest.id || "", monitor: root._runningRequest.monitor || "",
+                revision: root._runningRevision}
             try {
-                var response = JSON.parse(output.text.trim())
-                if (code !== 0 || !response.ok) {
+                const response = JSON.parse(output.text.trim())
+                completion.ok = code === 0 && response.ok === true
+                completion.id = response.id || completion.id
+                if (!completion.ok) {
                     root.lastError = response.reason || errors.text.trim() || "Desktop grid request failed"
                 } else {
                     root.lastError = ""
-                    // Watcher events and queued mutations invalidate older snapshots.
-                    if (root._runningRevision === root._revision) {
-                        var state = response.state || response
+                    // File watcher reads must not invalidate the latest committed mutation.
+                    const latestMutation = root._isMutation(completion.op)
+                        && root._runningRevision === root._latestMutationRevision
+                    if (latestMutation || root._runningRevision === root._revision) {
+                        const state = response.state || response
                         root.monitors = state.monitors || {}
-                        root.enabled = !!state.widgetsEnabled
+                        root.widgetsVisible = state.widgetsVisible !== false
+                        // A trailing watcher read is redundant unless other work follows it.
+                        if (latestMutation && root._queue.length
+                                && root._queue.every(item => item.request.op === "get_state"))
+                            root._queue = []
                     }
                 }
             } catch (error) {
                 root.lastError = errors.text.trim() || "Invalid desktop grid response"
             }
+            completion.reason = completion.ok ? "ok" : root.lastError
+            root.lastCompletedRevision = completion.revision
+            root.lastCompletedOp = completion
+            root.operationFinished(completion)
             root._active = false
-            if (!root._queue.length) root._enabledIntent = null
             Qt.callLater(root._drain)
         }
     }
 
-    function setEnabled(value) {
-        _enabledIntent = !!value
-        _enqueue({op: "set_enabled", enabled: !!value})
-    }
-    function toggleEnabled() { setEnabled(!(_enabledIntent === null ? enabled : _enabledIntent)) }
     function refresh() { _enqueue({op: "get_state"}) }
     function addWidget(screenName, type, config) {
         var request = {op: "add_widget", monitor: screenName, type: type}
         if (config !== undefined) request.config = config
         _enqueue(request)
     }
+    function addWidgetAt(screenName, type, col, row, config) {
+        var request = {op: "add_widget", monitor: screenName, type: type, col: col, row: row}
+        if (config !== undefined) request.config = config
+        return _enqueue(request)
+    }
     function duplicateWidget(screenName, widgetId) { _enqueue({op: "duplicate_widget", monitor: screenName, id: widgetId}) }
-    function moveWidget(screenName, widgetId, col, row) { _enqueue({op: "move_widget", monitor: screenName, id: widgetId, col: col, row: row}) }
+    function moveWidget(screenName, widgetId, col, row) { return _enqueue({op: "move_widget", monitor: screenName, id: widgetId, col: col, row: row}) }
     function updateWidgetConfig(screenName, widgetId, config) { _enqueue({op: "update_widget", monitor: screenName, id: widgetId, config: config}) }
     function removeWidget(screenName, widgetId) { _enqueue({op: "remove_widget", monitor: screenName, id: widgetId}) }
     function countType(screenName, type) {
@@ -165,7 +204,7 @@ QtObject {
             && !!catalog[type] && countType(screenName, type) < catalog[type].maxInstances
     }
     function status() {
-        return {enabled: enabled, busy: busy, lastError: lastError, backend: AppState.shellBackend,
+        return {enabled: enabled, widgetsVisible: widgetsVisible, busy: busy, lastError: lastError, backend: AppState.shellBackend,
                 monitors: monitors, catalog: catalog}
     }
 

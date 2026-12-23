@@ -11,16 +11,20 @@ PanelWindow {
     id: root
     required property var modelData
     screen: modelData
+    visible: DesktopWidgetService.widgetsVisible
     anchors { top: true; bottom: true; left: true; right: true }
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "hakuspace-desktop-widgets"
     WlrLayershell.keyboardFocus: editingWidgetId !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: 0
-    color: "transparent"
+    color: Qt.alpha(Theme.surface, 0)
     readonly property bool hiddenByFullscreen: ToplevelManager.toplevels.values.some(w => w.fullscreen && w.activated && w.screens.includes(root.modelData))
     readonly property var monitorState: DesktopWidgetService.monitors[modelData.name] || null
     readonly property var metrics: monitorState ? Object.assign({}, monitorState, monitorState.insets) : null
+    readonly property string metricsSignature: metrics
+        ? [metrics.cols, metrics.rows, metrics.cellW, metrics.cellH, metrics.left, metrics.right, metrics.top, metrics.bottom].join(":")
+        : ""
     readonly property var widgets: monitorState ? monitorState.effectiveWidgets || {} : ({})
     // Reconcile ids in place so adding/removing a sibling preserves active editors.
     readonly property var widgetIds: Object.keys(widgets)
@@ -36,6 +40,7 @@ PanelWindow {
         }
     }
     onWidgetsChanged: {
+        reconcilePendingMove()
         Qt.callLater(root.syncWidgetIds)
         if (draggingWidgetId && !widgets[draggingWidgetId]) finishDrag(false)
         if (editingWidgetId && !widgets[editingWidgetId]) endEditing()
@@ -48,6 +53,38 @@ PanelWindow {
     onHeightChanged: reportWorkareaSize()
     Component.onCompleted: { syncWidgetIds(); reportWorkareaSize() }
     Component.onDestruction: DesktopWidgetService.setWorkareaSize(modelData.name, 0, 0)
+    property var pendingMove: null
+    Timer {
+        id: pendingMoveTimer
+        interval: 1500
+        onTriggered: root.pendingMove = null
+    }
+    function clearPendingMove() {
+        pendingMove = null
+        pendingMoveTimer.stop()
+    }
+    function reconcilePendingMove() {
+        if (!pendingMove) return
+        const record = widgets[pendingMove.id]
+        if (!record || (record.col === pendingMove.col && record.row === pendingMove.row)) clearPendingMove()
+    }
+    Connections {
+        target: DesktopWidgetService
+        function onWidgetsVisibleChanged() {
+            if (!DesktopWidgetService.widgetsVisible) {
+                root.finishDrag(false)
+                root.endEditing()
+            }
+        }
+        function onOperationFinished(completion) {
+            if (!root.pendingMove || completion.revision !== root.pendingMove.revision) return
+            if (!completion.ok) {
+                root.clearPendingMove()
+                return
+            }
+            root.reconcilePendingMove()
+        }
+    }
     property string draggingWidgetId: ""
     property string editingWidgetId: ""
     property var dragWidget: null
@@ -63,7 +100,8 @@ PanelWindow {
         editingWidgetId = ""
     }
     function startDrag(id, px, py) {
-        if (!metrics || !widgets[id]) return
+        if (!DesktopWidgetService.widgetsVisible || !metrics || !widgets[id]) return
+        if (pendingMove && pendingMove.id === id) clearPendingMove()
         endEditing()
         dragWidget = Object.assign({}, widgets[id])
         const rect = GridMath.cellRect(metrics, dragWidget.col, dragWidget.row, dragWidget.colSpan, dragWidget.rowSpan)
@@ -84,38 +122,43 @@ PanelWindow {
         snapCol = snap.col; snapRow = snap.row
     }
     function finishDrag(commit) {
-        if (commit && draggingWidgetId && (snapCol !== dragWidget.col || snapRow !== dragWidget.row))
-            DesktopWidgetService.moveWidget(modelData.name, draggingWidgetId, snapCol, snapRow)
+        if (commit && draggingWidgetId && (snapCol !== dragWidget.col || snapRow !== dragWidget.row)) {
+            const rev = DesktopWidgetService.moveWidget(modelData.name, draggingWidgetId, snapCol, snapRow)
+            pendingMove = {id: draggingWidgetId, col: snapCol, row: snapRow, revision: rev}
+            pendingMoveTimer.restart()
+        } else if (pendingMove && pendingMove.id === draggingWidgetId) {
+            clearPendingMove()
+        }
         draggingWidgetId = ""
         dragWidget = null
     }
     onHiddenByFullscreenChanged: if (hiddenByFullscreen) { finishDrag(false); endEditing() }
-    onMetricsChanged: if (draggingWidgetId) finishDrag(false)
+    onMetricsSignatureChanged: if (draggingWidgetId) finishDrag(false)
     Connections {
         target: root.contentItem.Window.window
         function onActiveChanged() { if (!root.contentItem.Window.active) root.endEditing() }
     }
     mask: Region {
-        width: root.draggingWidgetId && !root.hiddenByFullscreen ? root.width : 0
-        height: root.draggingWidgetId && !root.hiddenByFullscreen ? root.height : 0
-        regions: root.inputRegions
+        width: DesktopWidgetService.widgetsVisible && root.draggingWidgetId && !root.hiddenByFullscreen ? root.width : 0
+        height: DesktopWidgetService.widgetsVisible && root.draggingWidgetId && !root.hiddenByFullscreen ? root.height : 0
+        regions: !DesktopWidgetService.widgetsVisible || root.draggingWidgetId ? [] : root.inputRegions
     }
     Instantiator {
         model: frames.model
         delegate: Region {
             required property int index
             readonly property var frame: frames.count > index ? frames.itemAt(index) : null
-            x: frame ? Math.floor(frame.x) : 0
-            y: frame ? Math.floor(frame.y) : 0
-            width: frame && !root.hiddenByFullscreen ? Math.ceil(frame.x + frame.width) - x : 0
-            height: frame && !root.hiddenByFullscreen ? Math.ceil(frame.y + frame.height) - y : 0
+            x: !root.draggingWidgetId && frame ? Math.floor(frame.x) : 0
+            y: !root.draggingWidgetId && frame ? Math.floor(frame.y) : 0
+            width: !root.draggingWidgetId && frame && DesktopWidgetService.widgetsVisible && !root.hiddenByFullscreen ? Math.ceil(frame.x + frame.width) - x : 0
+            height: !root.draggingWidgetId && frame && DesktopWidgetService.widgetsVisible && !root.hiddenByFullscreen ? Math.ceil(frame.y + frame.height) - y : 0
         }
         onObjectAdded: (index, object) => { root.inputRegions = root.inputRegions.concat([object]) }
         onObjectRemoved: (index, object) => { root.inputRegions = root.inputRegions.filter(region => region !== object) }
     }
     Rectangle {
         readonly property var rect: root.dragWidget && root.metrics ? GridMath.cellRect(root.metrics, root.snapCol, root.snapRow, root.dragWidget.colSpan, root.dragWidget.rowSpan) : ({x: 0, y: 0, width: 0, height: 0})
-        visible: root.draggingWidgetId !== "" && !root.hiddenByFullscreen
+        visible: DesktopWidgetService.widgetsVisible && root.draggingWidgetId !== "" && !root.hiddenByFullscreen
         x: rect.x; y: rect.y; width: rect.width; height: rect.height
         radius: Theme.largeRadius
         color: Qt.alpha(Theme.accent, 0.08)
@@ -128,8 +171,11 @@ PanelWindow {
             id: frame
             required property string widgetKey
             readonly property var record: root.widgets[widgetKey] || ({})
-            readonly property var rect: root.metrics ? GridMath.cellRect(root.metrics, record.col || 0, record.row || 0, record.colSpan || 1, record.rowSpan || 1) : ({x: 0, y: 0, width: 0, height: 0})
+            readonly property int effectiveCol: root.pendingMove && root.pendingMove.id === widgetKey ? root.pendingMove.col : record.col || 0
+            readonly property int effectiveRow: root.pendingMove && root.pendingMove.id === widgetKey ? root.pendingMove.row : record.row || 0
+            readonly property var rect: root.metrics ? GridMath.cellRect(root.metrics, effectiveCol, effectiveRow, record.colSpan || 1, record.rowSpan || 1) : ({x: 0, y: 0, width: 0, height: 0})
             controller: root
+            hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible
             widgetId: widgetKey
             widgetType: record.type || ""
             screenName: root.modelData.name
@@ -137,16 +183,21 @@ PanelWindow {
             y: dragging ? root.floatingOrigin.y : rect.y
             width: rect.width; height: rect.height
             z: dragging ? 2 : 1
-            visible: !root.hiddenByFullscreen
-            Behavior on x { enabled: !frame.dragging && !root.hiddenByFullscreen; NumberAnimation { duration: HAnimation.spatial; easing.type: Easing.BezierSpline; easing.bezierCurve: HAnimation.spatialCurve } }
-            Behavior on y { enabled: !frame.dragging && !root.hiddenByFullscreen; NumberAnimation { duration: HAnimation.spatial; easing.type: Easing.BezierSpline; easing.bezierCurve: HAnimation.spatialCurve } }
+            visible: DesktopWidgetService.widgetsVisible && !root.hiddenByFullscreen
+            // The shared spatial curve overshoots; grid coordinates must settle monotonically.
+            Behavior on x { enabled: !frame.dragging && !root.hiddenByFullscreen; NumberAnimation { duration: HAnimation.spatial; easing.type: Easing.OutCubic } }
+            Behavior on y { enabled: !frame.dragging && !root.hiddenByFullscreen; NumberAnimation { duration: HAnimation.spatial; easing.type: Easing.OutCubic } }
             Loader {
                 anchors.fill: parent
-                sourceComponent: frame.widgetType === "clock" ? clockComponent : frame.widgetType === "calendar" ? calendarComponent : noteComponent
+                sourceComponent: frame.widgetType === "clock" ? clockComponent : frame.widgetType === "calendar" ? calendarComponent : frame.widgetType === "sticky_note" ? noteComponent : frame.widgetType === "media" ? mediaComponent : frame.widgetType === "cava" ? cavaComponent : frame.widgetType === "performance" ? performanceComponent : frame.widgetType === "storage" ? storageComponent : null
             }
-            Component { id: clockComponent; Widgets.DesktopClockWidget { hiddenByFullscreen: root.hiddenByFullscreen } }
-            Component { id: calendarComponent; Widgets.DesktopCalendarWidget { hiddenByFullscreen: root.hiddenByFullscreen; widgetConfig: frame.record.config || {} } }
-            Component { id: noteComponent; Widgets.DesktopStickyNoteWidget { controller: root; widgetId: frame.widgetId; screenName: frame.screenName; widgetConfig: frame.record.config || {} } }
+            Component { id: mediaComponent; Widgets.DesktopMediaWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible } }
+            Component { id: cavaComponent; Widgets.DesktopCavaWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible } }
+            Component { id: storageComponent; Widgets.DesktopStorageWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible } }
+            Component { id: performanceComponent; Widgets.DesktopPerformanceWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible } }
+            Component { id: clockComponent; Widgets.DesktopClockWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible } }
+            Component { id: calendarComponent; Widgets.DesktopCalendarWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible; widgetConfig: frame.record.config || {} } }
+            Component { id: noteComponent; Widgets.DesktopStickyNoteWidget { hiddenByFullscreen: root.hiddenByFullscreen || !DesktopWidgetService.widgetsVisible; controller: root; widgetId: frame.widgetId; screenName: frame.screenName; widgetConfig: frame.record.config || {} } }
         }
     }
 }

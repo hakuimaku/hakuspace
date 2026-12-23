@@ -17,6 +17,7 @@ QtObject {
     // Release the previous lease synchronously before announcing the new owner.
     function claimInteraction(owner, screenName) {
         if (interactionOwner === owner && interactionScreenName === screenName) return
+        if (owner && owner !== "desktopWidgetDrawer") closeDesktopWidgetDrawer()
         interactionReleasing(interactionOwner, interactionScreenName)
         interactionOwner = ""
         interactionScreenName = screenName || ""
@@ -691,6 +692,66 @@ QtObject {
     // Closes settings panel if active on the specified screen.
     function closeSettingsIfScreen(screenName) {
         if (settingsScreenName === screenName) closeSettings()
+    }
+
+    property bool desktopWidgetDrawerOpen: false
+    property bool desktopWidgetDrawerCloseRequested: false
+    property string desktopWidgetDrawerScreenName: ""
+
+    property Connections desktopWidgetEvents: Connections {
+        target: DesktopWidgetService
+        function onEnabledChanged() {
+            if (!DesktopWidgetService.enabled) root.closeDesktopWidgetDrawer()
+        }
+    }
+
+    function openDesktopWidgetDrawer(screenName) {
+        if (!screenName || AppState.shellBackend !== "hikai" || !DesktopWidgetService.enabled) return
+        if (activePanel === "navigation") closeNavigation()
+        if (activePanel === "hakumenu") closeHakuMenu()
+        if (activePanel === "wallpaper") closeWallpaper()
+        if (activePanel === "actionMenu") closeActionMenu()
+        if (activePanel === "notifications") closeNotifications()
+        if (activePanel === "tray") closeTrayMenu()
+        if (activePanel === "appMenu") closeAppMenu()
+        if (agentOpen) closeAgent()
+        if (activePanel) activePanel = ""
+        if (desktopWidgetDrawerScreenName && desktopWidgetDrawerScreenName !== screenName)
+            forceCloseDesktopWidgetDrawerIfScreen(desktopWidgetDrawerScreenName)
+        desktopWidgetDrawerScreenName = screenName
+        desktopWidgetDrawerCloseRequested = false
+        desktopWidgetDrawerOpen = true
+        claimInteraction("desktopWidgetDrawer", screenName)
+    }
+
+    function openDesktopWidgetDrawerFromHakuMenu() {
+        const screenName = hakuMenuScreenName || (Quickshell.screens.length ? Quickshell.screens[0].name : "")
+        if (!DesktopWidgetService.enabled) return
+        closeHakuMenu()
+        openDesktopWidgetDrawer(screenName)
+    }
+
+    function closeDesktopWidgetDrawer() {
+        if (!desktopWidgetDrawerOpen) return
+        desktopWidgetDrawerCloseRequested = true
+    }
+
+    function finishCloseDesktopWidgetDrawer(screenName) {
+        if (desktopWidgetDrawerScreenName !== screenName) return
+        desktopWidgetDrawerOpen = false
+        desktopWidgetDrawerCloseRequested = false
+        releaseInteraction("desktopWidgetDrawer", screenName)
+        desktopWidgetDrawerScreenName = ""
+    }
+
+    function forceCloseDesktopWidgetDrawerIfScreen(screenName) {
+        finishCloseDesktopWidgetDrawer(screenName)
+    }
+
+    function toggleDesktopWidgetDrawer(screenName) {
+        if (desktopWidgetDrawerOpen && !desktopWidgetDrawerCloseRequested && desktopWidgetDrawerScreenName === screenName)
+            closeDesktopWidgetDrawer()
+        else openDesktopWidgetDrawer(screenName)
     }
 
     // Bottom-center Hikai Agent panel lifecycle (persistent across outside clicks and other layers).

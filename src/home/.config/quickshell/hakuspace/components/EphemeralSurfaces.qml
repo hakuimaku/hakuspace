@@ -18,7 +18,7 @@ Item {
         property real customHeight: 0
     }
     // Expose resource counts without retaining destroyed surface objects.
-    readonly property var loaders: [navigation, settings, agent, note, taskManager, taskMetricOverlay, tray, appMenu, center, wallpaper, wallpaperWorkspace, action, popup, osd, centerPrompt, navigator, imageEditor, avatarEditor, wallpaperEditor, workareaTooltip]
+    readonly property var loaders: [navigation, settings, widgetDrawer, agent, note, taskManager, taskMetricOverlay, tray, appMenu, center, wallpaper, wallpaperWorkspace, action, popup, osd, centerPrompt, navigator, imageEditor, avatarEditor, wallpaperEditor, workareaTooltip]
     readonly property int loadedCount: loaders.filter(function(loader) { return loader.active }).length + menu.loadedCount
     readonly property var navigationItem: navigation.active ? navigation.item : null
     readonly property var avatarPickerItem: avatarPicker.active ? avatarPicker.item : null
@@ -77,6 +77,11 @@ Item {
             Component.onCompleted: selectCategory(root.settingsCategory)
             onSelectedCategoryChanged: root.settingsCategory = selectedCategory
         }
+    }
+    Base.LifecycleLoader {
+        id: widgetDrawer
+        requested: !!root.modelData && UiState.desktopWidgetDrawerOpen && UiState.desktopWidgetDrawerScreenName === root.modelData.name
+        DesktopWidgetDrawerPanel { modelData: root.modelData }
     }
     Agent.AgentTrigger { modelData: root.modelData }
     Base.LifecycleLoader {
