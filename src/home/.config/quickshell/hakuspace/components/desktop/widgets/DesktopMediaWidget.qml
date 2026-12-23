@@ -23,19 +23,52 @@ Item {
         else
             Media.releasePosition();
     }
-    onActiveChanged: syncSubscription()
+    readonly property bool isPlaying: previewMode || (active && Media.playing)
+    readonly property real progress: previewMode ? 0.42 : active && Media.length > 0 ? Math.max(0, Math.min(1, Media.position / Media.length)) : 0
+    readonly property bool hasDuration: previewMode || Media.length > 0
+    property bool durationTimedOut: false
+    readonly property string trackIdentity: Media.available ? (Media.title + "|" + Media.artist + "|" + Media.album) : ""
+    readonly property bool durationLoading: active && Media.available && !hasDuration && !durationTimedOut
+    function resetDurationTimeout() {
+        durationTimedOut = false;
+        if (active && Media.available && !hasDuration)
+            durationLoadTimer.restart();
+        else
+            durationLoadTimer.stop();
+    }
+    onTrackIdentityChanged: resetDurationTimeout()
+    onHasDurationChanged: {
+        if (hasDuration) {
+            durationLoadTimer.stop();
+            durationTimedOut = false;
+        } else {
+            resetDurationTimeout();
+        }
+    }
+    onActiveChanged: {
+        syncSubscription();
+        resetDurationTimeout();
+    }
     Component.onCompleted: {
         ready = true;
         syncSubscription();
+        resetDurationTimeout();
     }
     Component.onDestruction: {
+        durationLoadTimer.stop();
         if (subscribed) {
             subscribed = false;
             Media.releasePosition();
         }
     }
-    readonly property bool isPlaying: previewMode || (active && Media.playing)
-    readonly property real progress: previewMode ? 0.42 : active && Media.length > 0 ? Math.max(0, Math.min(1, Media.position / Media.length)) : 0
+    Timer {
+        id: durationLoadTimer
+        interval: 4000
+        onTriggered: {
+            if (!root.hasDuration)
+                root.durationTimedOut = true;
+        }
+    }
     RowLayout {
         anchors.fill: parent
         spacing: Theme.spaceMd
@@ -112,12 +145,14 @@ Item {
                 id: track
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.minimumHeight: Math.max(Theme.spaceMd, 18)
-                readonly property bool determinate: root.previewMode || Media.length > 0
+                Layout.minimumHeight: Math.max(Theme.spaceMd, 20)
+                readonly property bool determinate: root.hasDuration
+                readonly property bool loading: root.durationLoading
                 property real animatedProgress: root.progress
                 readonly property real activeX: width * animatedProgress
-                readonly property real wavelength: 20
+                readonly property real wavelength: 22
                 readonly property real amplitude: 3.2
+                readonly property real thumbGap: 5
                 // Geometry depends on layout alone; playback translates the cached path.
                 readonly property string wavePath: {
                     let path = "M 0 0";
@@ -142,20 +177,45 @@ Item {
                 }
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: track.determinate || !root.isPlaying
-                    x: track.determinate ? Math.min(track.width, track.activeX + 4) : 0
+                    x: track.determinate ? Math.min(track.width, track.activeX + track.thumbGap) : 0
                     width: Math.max(0, track.width - x)
-                    height: 3
-                    radius: 1.5
+                    height: 4
+                    radius: 2
                     color: Qt.alpha(Theme.accent, Theme.isLight ? 0.16 : 0.22)
                 }
                 Item {
+                    id: loadingTrack
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    height: 4
+                    visible: track.loading
+                    clip: true
+                    Rectangle {
+                        id: loadingPulse
+                        width: Math.max(24, parent.width * 0.34)
+                        height: parent.height
+                        radius: 2
+                        color: Qt.alpha(Theme.accent, 0.72)
+                        SequentialAnimation on x {
+                            running: root.active && track.loading && loadingTrack.width > 0
+                            loops: Animation.Infinite
+                            NumberAnimation {
+                                from: -loadingPulse.width
+                                to: loadingTrack.width
+                                duration: 1400
+                                easing.type: Easing.InOutCubic
+                            }
+                        }
+                    }
+                }
+                Item {
                     id: activeClip
-                    width: track.determinate ? track.activeX : root.isPlaying ? track.width : 0
+                    width: track.determinate ? track.activeX : 0
                     height: parent.height
+                    visible: track.determinate
                     clip: true
                     Item {
-                        width: Math.max(0, activeClip.width - (track.determinate ? 4 : 0))
+                        width: Math.max(0, activeClip.width - track.thumbGap)
                         height: parent.height
                         clip: true
                         Shape {
@@ -163,7 +223,7 @@ Item {
                             width: track.width + track.wavelength * 2
                             height: parent.height
                             preferredRendererType: Shape.CurveRenderer
-                            opacity: root.isPlaying ? (track.determinate ? 1 : 0.85) : 0
+                            opacity: root.isPlaying ? 1 : 0
                             Behavior on opacity {
                                 enabled: root.active
                                 NumberAnimation { duration: HAnimation.fast }
@@ -171,7 +231,7 @@ Item {
                             ShapePath {
                                 fillColor: "transparent"
                                 strokeColor: Theme.accent
-                                strokeWidth: 3
+                                strokeWidth: 4.5
                                 capStyle: ShapePath.RoundCap
                                 joinStyle: ShapePath.RoundJoin
                                 PathSvg { path: track.wavePath }
@@ -180,18 +240,18 @@ Item {
                             NumberAnimation on x {
                                 from: 0
                                 to: -track.wavelength
-                                duration: 900
+                                duration: 1800
                                 loops: Animation.Infinite
-                                running: root.active && root.isPlaying && activeClip.width > 2
+                                running: root.active && root.isPlaying && track.determinate && activeClip.width > 2
                             }
                         }
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width
-                            height: 3
-                            radius: 1.5
+                            height: 4
+                            radius: 2
                             color: Theme.accent
-                            opacity: !root.isPlaying && track.determinate ? 1 : 0
+                            opacity: !root.isPlaying ? 1 : 0
                             Behavior on opacity {
                                 enabled: root.active
                                 NumberAnimation { duration: HAnimation.fast }
