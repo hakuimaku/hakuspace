@@ -28,6 +28,12 @@ ShellRoot {
 
     Shell.AgentPanel { id: panel; modelData: Quickshell.screens[0] }
 
+    Loader {
+        id: settingsProbe
+        active: false
+        sourceComponent: Shell.SettingsPanel { modelData: Quickshell.screens[0] }
+    }
+
     FloatingWindow {
         visible: true
         implicitWidth: 1280
@@ -39,6 +45,34 @@ ShellRoot {
 
     IpcHandler {
         target: "agentTest"
+        function openSettingsInputProbe() {
+            settingsProbe.active = true
+            UiState.openSettings(panel.modelData.name, "Agent")
+        }
+        function finishSettingsInput(value: string, outside: bool): bool {
+            const settings = settingsProbe.item
+            if (!settings || settings.revealProgress < 1) return false
+            const field = root.find(settings.contentItem, "runtime.ctx_size")
+            if (!field?.visible || !field.enabled) return false
+            field.focusInput(true)
+            field.text = value
+            if (outside) {
+                let body = field.parent
+                while (body && !body.popupHost) body = body.parent
+                if (!body) return false
+                events.mouseClick(body, body.width - Theme.spaceLg, Theme.spaceLg, Qt.LeftButton, Qt.NoModifier, 1)
+            } else {
+                events.keyClick(Qt.Key_Return, Qt.NoModifier, 1)
+            }
+            return true
+        }
+        function settingsInputState(): string {
+            const field = root.find(settingsProbe.item.contentItem, "runtime.ctx_size")
+            return JSON.stringify({
+                focused: field?.inputFocused,
+                value: AgentSettingsStore.read("runtime", "ctx_size")
+            })
+        }
         function edit(payload: string): string {
             const changes = JSON.parse(payload)
             for (const section in changes) {
@@ -47,7 +81,10 @@ ShellRoot {
                     const control = root.find(page, path)
                     if (!control || !control.enabled || !control.visible || control.width <= 0 || control.height <= 0) return "Missing control " + path
                     const value = changes[section][key]
-                    if (control.chosen) control.chosen(value)
+                    if (control.inputItem) {
+                        control.text = String(value)
+                        control.accepted()
+                    } else if (control.chosen) control.chosen(value)
                     else if (control.toggled) control.toggled(value)
                     else {
                         control.forceActiveFocus()
@@ -58,6 +95,75 @@ ShellRoot {
                 }
             }
             return "ok"
+        }
+        function revealContext() {
+            page.x = 0
+            surface.visible = false
+            const card = root.find(page, "agentContextCard")
+            let scroll = card.parent
+            while (scroll && scroll.contentY === undefined) scroll = scroll.parent
+            if (scroll) scroll.contentY = card.mapToItem(scroll.contentItem, 0, 0).y
+        }
+        function contextAllocation(): string {
+            const dial = root.find(page, "agentContextDial")
+            return JSON.stringify({visible: dial.visible, values: [
+                "runtime.ctx_size", "inference.max_tokens", "history.max_context_tokens",
+                "memory.max_context_tokens", "agentContextPromptTokens"
+            ].map(name => Number(root.find(page, name).text))})
+        }
+        function setContextColorMode(mode: string) {
+            ShellSettingsStore.setValue("appearance", "colorMode", mode)
+        }
+        function contextRingPainted(mode: string): bool {
+            const ring = root.find(page, "agentContextRing")
+            const dial = root.find(page, "agentContextDial")
+            if (!ring?.available || Theme.colorMode !== mode) return false
+            const offset = dial.radius / Math.sqrt(2)
+            const pixel = ring.getContext("2d").getImageData(
+                Math.floor(dial.width / 2 - offset), Math.floor(dial.height / 2 - offset), 1, 1).data
+            const output = root.find(page, "agentContextCard").parts[0].color
+            const grip = root.find(page, "agentContextGrip")
+            const amount = root.find(page, "runtime.ctx_size")
+            return dial.stroke === Theme.spaceSm + 2 && amount.inputItem.horizontalAlignment === TextInput.AlignHCenter
+                && grip.width === 6 && grip.height === 18
+                && Math.abs(grip.rotation - 270) < 0.01
+                && Qt.colorEqual(output, Qt.darker(Theme.warning, mode === "light" ? 1.2 : 2.0))
+                && pixel[3] > 240 && Math.abs(pixel[0] - Math.round(output.r * 255)) < 3
+                && Math.abs(pixel[1] - Math.round(output.g * 255)) < 3
+                && Math.abs(pixel[2] - Math.round(output.b * 255)) < 3
+        }
+        function hoverContext(angle: real, outer: bool): bool {
+            const dial = root.find(page, "agentContextDial")
+            const radius = outer ? dial.outerRadius : dial.radius
+            return events.mouseMove(dial, dial.width / 2 + Math.sin(angle) * radius,
+                dial.height / 2 - Math.cos(angle) * radius, 1, 0, 0)
+        }
+        function contextHover(): string {
+            const dial = root.find(page, "agentContextDial")
+            const callout = root.find(page, "agentContextCallout")
+            if (!callout.visible || dial.emphasis < 1) return ""
+            return JSON.stringify({name: dial.hoveredPart.label, tokens: dial.hoveredPart.tokens,
+                withinDial: callout.x >= 0 && callout.y >= 0 && callout.x + callout.width <= dial.width
+                    && callout.y + callout.height <= dial.height})
+        }
+        function contextCalloutVisible(): bool {
+            return root.find(page, "agentContextCallout").visible
+        }
+        function dragContextBoundary(index: int, clockwise: bool): bool {
+            const dial = root.find(page, "agentContextDial")
+            const handle = root.find(page, "agentContextBoundary-" + index)
+            const angle = handle.angle + (clockwise ? 1 : -1) * Math.PI / 12
+            const x = dial.width / 2 + Math.cos(angle) * handle.ringRadius
+            const y = dial.height / 2 + Math.sin(angle) * handle.ringRadius
+            const pressed = events.mousePress(handle, handle.width / 2, handle.height / 2, Qt.LeftButton, 0, 1)
+            const moved = events.mouseMove(dial, x, y, 1, Qt.LeftButton, 0)
+            const released = events.mouseRelease(dial, x, y, Qt.LeftButton, 0, 1)
+            return pressed && moved && released
+        }
+        function contextPercent(index: int, value: string) {
+            const input = root.find(page, "agentContextPercent-" + index)
+            input.text = value
+            input.accepted()
         }
         function seedMarkdown(markdown: string) {
             AgentService.select(null, "", [{user: "Markdown", assistant: markdown}])

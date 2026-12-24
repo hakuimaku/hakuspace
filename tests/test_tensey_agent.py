@@ -72,7 +72,7 @@ if sys.argv[1:] != ["--json", "status"]:
     os.execv(sys.executable, [sys.executable, "-I", "-B", real, *sys.argv[1:]])
 
 home = Path.home()
-ctx = tomllib.loads((home / ".config/tensey-agent/config.toml").read_text())["runtime"]["ctx_size"]
+ctx = tomllib.loads((home / ".config/tensey-agent/config.toml").read_text()).get("runtime", {{}}).get("ctx_size", 4096)
 with (home / "status-calls").open("a") as output:
     print(ctx, file=output)
 running = {running_context!r}
@@ -351,6 +351,19 @@ class AgentGuiTests(unittest.TestCase):
         self.assertTrue(state["settings"])
         self.assertEqual(state["owner"], "settings")
 
+    def test_settings_input_releases_focus_on_enter_and_outside_click(self):
+        ui = self.ui
+        ui.call("openSettingsInputProbe")
+        for value, outside in [(8192, False), (6144, True)]:
+            ui.wait_for(
+                lambda: ui.call("finishSettingsInput", str(value), str(outside).lower()) == "true",
+                "Settings input receives edit",
+            )
+            ui.wait_for(
+                lambda: json.loads(ui.call("settingsInputState")) == {"focused": False, "value": value},
+                "Settings input releases focus and stages the edit",
+            )
+
     def test_runtime_controls_and_toolbar_hover(self):
         ui = self.ui
         for state, actions in (
@@ -482,8 +495,7 @@ class AgentGuiTests(unittest.TestCase):
 
     def test_quick_settings_layout_at_720p_and_1080p(self):
         ui = self.ui
-        keys = ("threads", "gpu_layers", "ctx_size", "batch_size", "max_tokens",
-                "reasoning_budget", "max_temperature", "min_available_ram_mb")
+        keys = ("threads", "gpu_layers", "batch_size", "max_temperature", "min_available_ram_mb")
         schema = ui.settings("schema")["fields"]
         descriptions = {key: field["description"] for fields in schema.values() for key, field in fields.items()}
 
@@ -533,15 +545,13 @@ class AgentGuiTests(unittest.TestCase):
             return json.loads(ui.call("quickState", key))
 
         self.assertFalse(quick("threads")["apply"])
+        self.assertEqual(ui.call("quickEdit", "reasoning_budget", "512"), "false")
         initial = ui.settings("get")
         fields = (
             ("threads", "runtime", 7),
             ("gpu_layers", "runtime", 2),
-            ("ctx_size", "runtime", 8192),
             ("batch_size", "runtime", 256),
             ("reasoning", "runtime", "on"),
-            ("reasoning_budget", "runtime", 512),
-            ("max_tokens", "inference", 256),
             ("max_temperature", "safety", 85),
             ("min_available_ram_mb", "safety", 4096),
         )
@@ -572,12 +582,12 @@ class AgentGuiTests(unittest.TestCase):
         self.assertTrue(slider["enabled"] and slider["apply"])
         self.assertGreater(int(slider["value"]), 7)
         self.assertEqual(ui.settings("get")["values"]["runtime"]["threads"], 7)
-        self.assertEqual(ui.call("quickEdit", "max_tokens", "-1"), "true")
+        self.assertEqual(ui.call("quickEdit", "batch_size", "-1"), "true")
         self.assertEqual(ui.call("quickApply"), "true")
         self.assertTrue(ui.ready()["settingsError"])
         self.assertEqual(ui.settings("get")["values"], values)
         self.assertEqual(quick("threads")["value"], slider["value"])
-        self.assertEqual(ui.call("quickEdit", "max_tokens", "128"), "true")
+        self.assertEqual(ui.call("quickEdit", "batch_size", "128"), "true")
         self.assertEqual(ui.call("quickApply"), "true")
         self.assertFalse(ui.ready()["dirty"])
         self.assertEqual(ui.settings("get")["values"]["runtime"]["threads"], int(slider["value"]))
@@ -597,18 +607,18 @@ class AgentGuiTests(unittest.TestCase):
         self.assertEqual(ui.call("quickOpen"), "true")
         ui.wait_for(lambda: ui.call("quickVisible") == "true", "quick settings open")
         ui.ready()
-        self.assertEqual(ui.call("quickEdit", "ctx_size", "4095"), "true")
+        self.assertEqual(ui.call("edit", '{"runtime":{"ctx_size":4095}}'), "ok")
         draft = ui.ready()
         self.assertEqual(draft["notice"], "Unsaved changes")
         self.assertEqual(draft["runtime"]["state"], "restart required")
-        self.assertEqual(ui.call("quickApply"), "true")
+        ui.call("save")
         restored = ui.ready()
         self.assertEqual(restored["runtime"]["state"], "ready")
         self.assertEqual(restored["error"], "")
         self.assertEqual(restored["notice"], "Saved.")
 
-        self.assertEqual(ui.call("quickEdit", "max_tokens", "128"), "true")
-        self.assertEqual(ui.call("quickApply"), "true")
+        self.assertEqual(ui.call("edit", '{"inference":{"max_tokens":128}}'), "ok")
+        ui.call("save")
         self.assertEqual(ui.ready()["runtime"]["state"], "ready")
         self.assertEqual(calls.read_text().splitlines(), ["3343", "4095"])
 
@@ -618,7 +628,7 @@ class AgentGuiTests(unittest.TestCase):
         ui.wait_for(lambda: ui.call("quickVisible") == "true", "quick settings open")
         ui.ready()
         self.assertEqual(ui.call("edit", '{"runtime":{"port":8099}}'), "ok")
-        self.assertEqual(ui.call("quickEdit", "max_tokens", "256"), "true")
+        self.assertEqual(ui.call("quickEdit", "batch_size", "256"), "true")
         self.assertEqual(ui.call("quickApply"), "false")
         self.assertTrue(ui.ready()["dirty"])
         self.assertNotEqual(ui.settings("get")["values"]["runtime"]["port"], 8099)
@@ -626,23 +636,104 @@ class AgentGuiTests(unittest.TestCase):
         self.assertFalse(ui.ready()["dirty"])
         values = ui.settings("get")["values"]
         self.assertEqual(values["runtime"]["port"], 8099)
-        self.assertEqual(values["inference"]["max_tokens"], 256)
+        self.assertEqual(values["runtime"]["batch_size"], 256)
 
         path = ui.home / ".config/tensey-agent/config.toml"
         external = path.read_bytes() + b"# external update\n"
         path.write_bytes(external)
-        self.assertEqual(ui.call("quickEdit", "max_tokens", "128"), "true")
+        self.assertEqual(ui.call("quickEdit", "batch_size", "128"), "true")
         self.assertEqual(ui.call("quickApply"), "true")
         state = ui.ready()
         self.assertTrue(state["dirty"] and state["conflict"])
         self.assertEqual(path.read_bytes(), external)
-        quick = json.loads(ui.call("quickState", "max_tokens"))
+        quick = json.loads(ui.call("quickState", "batch_size"))
         self.assertEqual(quick["value"], "128")
         self.assertEqual(quick["label"], "Discard and reload")
         self.assertEqual(ui.call("quickApply"), "true")
         self.assertFalse(ui.ready()["dirty"])
-        self.assertEqual(json.loads(ui.call("quickState", "max_tokens"))["value"], "256")
+        self.assertEqual(json.loads(ui.call("quickState", "batch_size"))["value"], "256")
         self.assertEqual(path.read_bytes(), external)
+
+    def test_context_allocation_legend_and_total_share_one_draft(self):
+        ui = self.ui
+        ui.ready()
+        def allocation():
+            return json.loads(ui.call("contextAllocation"))
+
+        self.assertEqual(allocation(), {"visible": True, "values": [4096, 1024, 1536, 512, 1024]})
+
+        ui.call("contextPercent", "0", "30")
+        self.assertEqual(allocation()["values"], [4096, 1229, 1536, 512, 819])
+        ui.call("contextPercent", "3", "25")
+        self.assertEqual(allocation()["values"], [4096, 1024, 1536, 512, 1024])
+        self.assertEqual(ui.call("edit", '{"runtime":{"ctx_size":8192}}'), "ok")
+        resized = allocation()["values"]
+        self.assertEqual(sum(resized[1:]), 8192)
+        for actual, expected in zip(resized[1:], [2048, 3072, 1024, 2048]):
+            self.assertLessEqual(abs(actual - expected), 1)
+
+        ui.call("save")
+        self.assertFalse(ui.ready()["dirty"])
+        self.assertEqual(ui.settings("get")["values"]["runtime"]["ctx_size"], 8192)
+        self.assertEqual(ui.settings("get")["values"]["inference"]["max_tokens"], resized[1])
+
+    def test_context_canvas_paints_and_drag_moves_tokens_between_neighbors(self):
+        ui = self.ui
+        ui.call("revealContext")
+        for mode in ("dark", "light"):
+            ui.call("setContextColorMode", mode)
+            ui.wait_for(lambda: ui.call("contextRingPainted", mode) == "true", f"Canvas paints the {mode} output arc")
+        self.assertEqual(ui.call("dragContextBoundary", "0", "true"), "true")
+        allocations = json.loads(ui.call("contextAllocation"))["values"]
+        self.assertLess(allocations[1], 1024)
+        self.assertEqual(allocations[1] + allocations[4], 2048)
+        self.assertEqual(allocations[2:4], [1536, 512])
+        self.assertEqual(ui.call("dragContextBoundary", "1", "true"), "true")
+        moved = json.loads(ui.call("contextAllocation"))["values"]
+        self.assertGreater(moved[2], 1536)
+        self.assertEqual(moved[2] + moved[3], 2048)
+        self.assertEqual(moved[1], allocations[1])
+        self.assertEqual(moved[4], allocations[4])
+
+    def test_context_rings_show_inputs_and_thinking_inside_output(self):
+        ui = self.ui
+        ui.call("revealContext")
+
+        def hover(angle, outer, name, tokens):
+            self.assertEqual(ui.call("hoverContext", str(angle), str(outer).lower()), "true")
+            info = ui.wait_for(lambda: ui.call("contextHover"), name)
+            self.assertEqual(json.loads(info), {"name": name, "tokens": tokens, "withinDial": True})
+
+        hover(-0.78, False, "Output", 1024)
+        hover(0.78, False, "Input", 3072)
+        hover(0.78, True, "Conversation history", 1536)
+        hover(2.75, True, "Shared memory", 512)
+        hover(4.0, True, "Prompt headroom", 1024)
+        hover(-0.115, True, "Thinking budget", 0)
+        self.assertEqual(ui.call("hoverContext", "-0.78", "true"), "true")
+        self.assertEqual(ui.call("contextCalloutVisible"), "false")
+        self.assertEqual(ui.call("edit", '{"runtime":{"reasoning_budget":256}}'), "ok")
+        hover(-0.115, True, "Thinking budget", 0)
+        self.assertEqual(ui.call("edit", '{"runtime":{"reasoning":"on"}}'), "ok")
+        hover(-0.20, True, "Thinking budget", 256)
+        hover(-0.78, True, "Answer headroom", 768)
+        self.assertEqual(ui.call("dragContextBoundary", "3", "false"), "true")
+        ui.call("hoverContext", "-0.20", "true")
+        thinking = json.loads(ui.wait_for(lambda: ui.call("contextHover"), "adjusted thinking budget"))
+        self.assertEqual(thinking["name"], "Thinking budget")
+        self.assertGreater(thinking["tokens"], 256)
+        self.assertEqual(json.loads(ui.call("contextAllocation"))["values"], [4096, 1024, 1536, 512, 1024])
+        self.assertEqual(ui.call("edit", '{"runtime":{"reasoning_budget":-1}}'), "ok")
+        hover(-0.115, True, "Thinking budget", 0)
+        self.assertEqual(ui.call("edit", '{"runtime":{"reasoning":"off"}}'), "ok")
+        hover(-0.115, True, "Thinking budget", 0)
+        self.assertEqual(ui.call("dragContextBoundary", "3", "true"), "true")
+        hover(-0.115, True, "Thinking budget", 0)
+        self.assertEqual(ui.call("dragContextBoundary", "3", "false"), "true")
+        ui.call("hoverContext", "-0.10", "true")
+        thinking = json.loads(ui.wait_for(lambda: ui.call("contextHover"), "dragged thinking dot"))
+        self.assertEqual(thinking["name"], "Thinking budget")
+        self.assertGreater(thinking["tokens"], 0)
 
     def test_runtime_performance_samples_selected_process(self):
         ui = self.ui
@@ -663,13 +754,13 @@ class AgentGuiTests(unittest.TestCase):
 
     def test_slider_range_and_snap_are_ui_only(self):
         ui = self.ui
-        ctx = "runtime.ctx_size"
-        default = ui.settings("schema")["fields"]["runtime"]["ctx_size"]["default"]
-        self.assertEqual(ui.call("range", ctx, "32768"), "32768")
-        self.assertEqual(ui.call("range", ctx, "-1"), "32768")
+        field = "runtime.batch_size"
+        default = ui.settings("schema")["fields"]["runtime"]["batch_size"]["default"]
+        self.assertEqual(ui.call("range", field, "32768"), "32768")
+        self.assertEqual(ui.call("range", field, "-1"), "32768")
         self.assertFalse(ui.ready()["dirty"])
-        self.assertEqual(ui.call("drag", ctx, "12000"), "12000")
-        self.assertEqual(ui.call("drag", ctx, str(default + 1)), str(default))
+        self.assertEqual(ui.call("drag", field, "12000"), "12000")
+        self.assertEqual(ui.call("drag", field, str(default + 1)), str(default))
         self.assertFalse(ui.ready()["dirty"])
         self.assertEqual(ui.call("range", "inference.top_p", "2"), "")
         self.assertEqual(ui.call("drag", "inference.temperature", "1.25"), "1.25")
@@ -681,7 +772,7 @@ class AgentGuiTests(unittest.TestCase):
         self.assertEqual(saved["inference"]["temperature"], 1.25)
         ui.call("reload")
         ui.ready()
-        self.assertEqual(ui.call("range", ctx, "invalid"), "32768")
+        self.assertEqual(ui.call("range", field, "invalid"), "32768")
 
     def test_records(self):
         ui = self.ui

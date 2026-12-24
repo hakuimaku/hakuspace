@@ -154,6 +154,15 @@ PanelWindow {
             if (!event.isAutoRepeat) shortcutHelp.toggle()
         } else {
             if (!navigationEnabled) return false
+            if ([Qt.Key_Return, Qt.Key_Enter].includes(event.key)
+                    && (modifiers === Qt.NoModifier || modifiers === Qt.KeypadModifier)
+                    && focusZoneIndex() === 2 && Navigation.owner(focusedItem)?.settingsNavRole === "input"
+                    && focusedItem?.acceptableInput !== undefined) {
+                const input = focusedItem
+                // Let the input process Enter before returning focus to the panel.
+                Qt.callLater(() => root.releaseInput(input))
+                return false
+            }
             if (((modifiers === Qt.ControlModifier && [Qt.Key_K, Qt.Key_F].includes(event.key)) || (modifiers === Qt.NoModifier && event.key === Qt.Key_Slash))
                     && !root.textInputFocused()) topbar.focusSearch()
             else if (modifiers === Qt.ControlModifier && [Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right].includes(event.key))
@@ -200,6 +209,10 @@ PanelWindow {
     function textInputFocused() {
         var owner = Navigation.owner(focusedItem)
         return !!(owner && ["input", "editor"].includes(owner.settingsNavRole)) || !!(focusedItem && focusedItem.cursorPosition !== undefined)
+    }
+    function releaseInput(item) {
+        if (panelOpen && focusedItem === item)
+            keyHandler.forceActiveFocus()
     }
     // Content follows semantic rows; boundary transitions remain owned by the layer.
     function navigateContent(event) {
@@ -461,6 +474,12 @@ PanelWindow {
             acceptedButtons: Qt.AllButtons
             onPressed: mouse => {
                 UiState.claimInteraction("settings", root.modelData.name)
+                const input = root.focusedItem
+                const owner = Navigation.owner(input)
+                if (mouse.button === Qt.LeftButton && root.navigationEnabled && owner?.settingsNavRole === "input") {
+                    const point = mapToItem(owner, mouse.x, mouse.y)
+                    if (!owner.contains(point)) root.releaseInput(input)
+                }
                 mouse.accepted = false
             }
         }

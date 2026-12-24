@@ -21,16 +21,11 @@ SettingsCategoryPage {
     readonly property var fieldUnits: ({
         "runtime.threads": "threads",
         "runtime.gpu_layers": "layers",
-        "runtime.ctx_size": "tokens",
         "runtime.batch_size": "tokens",
         "runtime.startup_timeout": "s",
         "runtime.request_timeout": "s",
-        "runtime.reasoning_budget": "tokens",
-        "inference.max_tokens": "tokens",
         "inference.top_k": "candidates",
         "inference.repeat_penalty": UiCatalog.icons.close,
-        "history.max_context_tokens": "tokens",
-        "memory.max_context_tokens": "tokens",
         "safety.max_temperature": "°C",
         "safety.temperature_warning_seconds": "s",
         "safety.min_available_ram_mb": "MiB"
@@ -67,7 +62,7 @@ SettingsCategoryPage {
                 visible: !AgentService.unavailable
                 text: AgentSettingsStore.saving ? "Saving…" : "Apply"
                 selected: enabled
-                enabled: AgentSettingsStore.dirty && AgentSettingsStore.valid && !AgentSettingsStore.anyBusy
+                enabled: AgentSettingsStore.canApply
                 onClicked: AgentSettingsStore.apply()
             }
             Action {
@@ -131,29 +126,65 @@ SettingsCategoryPage {
     trailingContent: Component {
         Column {
             function sectionAt(offset) {
-                let name = ""
+                let name = contextCard.visible && contextCard.y <= offset ? contextCard.title : ""
                 for (let i = 0; i < sections.count; ++i) {
                     const card = sections.itemAt(i)
-                    if (card && card.y <= offset) name = card.title
+                    if (card && card.y <= offset) name = root.titleFor(sections.model[i])
                 }
                 return name
             }
             spacing: Theme.sectionGap
             enabled: AgentSettingsStore.ready && !AgentSettingsStore.anyBusy
+            AgentContextCard {
+                id: contextCard
+                width: parent.width
+                shortcutTarget: root.shortcutTarget
+            }
             Repeater {
                 id: sections
-                model: AgentService.unavailable ? [] : Object.keys(AgentSettingsStore.fields)
+                model: {
+                    if (AgentService.unavailable) return []
+                    const groups = Object.keys(AgentSettingsStore.fields)
+                    return AgentSettingsStore.fields.runtime?.reasoning ? ["reasoning", ...groups] : groups
+                }
                 delegate: SettingsSectionCard {
                     id: group
                     required property string modelData
+                    readonly property bool reasoningGroup: modelData === "reasoning"
+                    readonly property string section: reasoningGroup ? "runtime" : modelData
+                    readonly property var reasoningOptions: ["reasoning_format", "reasoning_effort"]
                     width: parent.width
                     title: root.titleFor(modelData)
+                    Column {
+                        width: parent.width
+                        visible: group.reasoningGroup
+                        spacing: Theme.spaceSm
+                        Hint {
+                            text: "Thinking"
+                            color: Theme.fg
+                            font.pixelSize: Theme.fontSize + 1
+                            font.weight: Font.DemiBold
+                        }
+                        SettingsSegmentedControl {
+                            width: parent.width
+                            objectName: group.reasoningGroup ? "runtime.reasoning" : ""
+                            options: (AgentSettingsStore.fields.runtime?.reasoning?.enum ?? [])
+                                .map(value => ({label: root.titleFor(value), value}))
+                            value: AgentSettingsStore.read("runtime", "reasoning")
+                            shortcutTarget: root.shortcutTarget
+                            onChosen: value => AgentSettingsStore.edit("runtime", "reasoning", value)
+                        }
+                    }
                     Repeater {
-                        model: Object.keys(AgentSettingsStore.fields[group.modelData] || {})
+                        model: Object.keys(AgentSettingsStore.fields[group.section] || {}).filter(key => {
+                            if (group.reasoningGroup) return group.reasoningOptions.includes(key)
+                            if (AgentSettingsStore.contextFields.includes(group.section + "." + key)) return false
+                            return group.section !== "runtime" || !["reasoning", "reasoning_budget", ...group.reasoningOptions].includes(key)
+                        })
                         delegate: Column {
                             id: row
                             required property string modelData
-                            readonly property string section: group.modelData
+                            readonly property string section: group.section
                             readonly property string path: section + "." + modelData
                             readonly property var field: AgentSettingsStore.fields[section][modelData]
                             readonly property var value: AgentSettingsStore.read(section, modelData)
@@ -246,9 +277,8 @@ SettingsCategoryPage {
                                         || Number(row.field.maximum) > Number.MAX_SAFE_INTEGER)
                                     readonly property real initialMax: {
                                         const saved = Number(AgentSettingsStore.values[row.section]?.[row.modelData])
-                                        // Give positive defaults room on both sides. A disabled budget uses the context window.
-                                        const extent = row.field.default > 0 ? Math.ceil(row.field.default * 2)
-                                            : row.modelData === "reasoning_budget" ? AgentSettingsStore.values.runtime?.ctx_size : 100
+                                        // Give positive defaults room on both sides.
+                                        const extent = row.field.default > 0 ? Math.ceil(row.field.default * 2) : 100
                                         return Math.min(Number.MAX_SAFE_INTEGER, Math.max(saved || 0, extent || step))
                                     }
                                     readonly property real upper: adjustable ? (AgentSettingsStore.sliderMaxima[row.path] ?? initialMax)

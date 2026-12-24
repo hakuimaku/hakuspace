@@ -572,10 +572,7 @@ FocusScope {
                         model: [
                             {section: "runtime", key: "threads", label: "Threads"},
                             {section: "runtime", key: "gpu_layers", label: "GPU layers"},
-                            {section: "runtime", key: "ctx_size", label: "Context size", unit: "tokens"},
                             {section: "runtime", key: "batch_size", label: "Batch size", unit: "tokens"},
-                            {section: "inference", key: "max_tokens", label: "Output limit", unit: "tokens"},
-                            {section: "runtime", key: "reasoning_budget", label: "Thinking budget", unit: "tokens"},
                             {section: "safety", key: "max_temperature", label: "Max temperature", unit: "°C"},
                             {section: "safety", key: "min_available_ram_mb", label: "Min available RAM", unit: "MiB"}
                         ]

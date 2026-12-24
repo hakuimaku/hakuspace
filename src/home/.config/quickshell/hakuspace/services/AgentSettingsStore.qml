@@ -25,7 +25,25 @@ QtObject {
     readonly property bool anyBusy: loading || saving || updating
     readonly property bool ready: revision !== "" && !loading && !AgentService.unavailable
     readonly property bool dirty: Object.keys(changes).length > 0
+    readonly property var contextFields: [
+        "runtime.ctx_size", "inference.max_tokens", "history.max_context_tokens", "memory.max_context_tokens"
+    ]
     readonly property bool valid: ready && !conflict
+    readonly property bool contextDraftValid: {
+        const edited = contextFields.some(path => {
+            const [section, key] = path.split(".")
+            return changes[section]?.[key] !== undefined
+        })
+        if (!edited) return true
+        const [total, output, history, memory] = contextFields.map(path => {
+            const [section, key] = path.split(".")
+            return Number(read(section, key))
+        })
+        return [total, output, history, memory].every(value => Number.isSafeInteger(value) && value > 0)
+            && output + history + memory < total
+    }
+
+    readonly property bool canApply: dirty && valid && contextDraftValid && !anyBusy
 
     function checkout(action) {
         if (anyBusy || AgentService.busy || dirty || (action === "reclone" && !canReclone)) return
@@ -161,7 +179,7 @@ QtObject {
     }
 
     function apply() {
-        if (anyBusy || !dirty || !valid) return
+        if (!canApply) return
         save(payload(changes))
     }
 
@@ -171,8 +189,7 @@ QtObject {
         const maximum = Number(field.maximum)
         if (Number.isSafeInteger(maximum)) return maximum
         if (sliderMaxima[section + "." + key] !== undefined) return sliderMaxima[section + "." + key]
-        const extent = field.default > 0 ? field.default * 2
-            : key === "reasoning_budget" ? Number(values.runtime?.ctx_size) : 100
+        const extent = field.default > 0 ? field.default * 2 : 100
         return Math.min(Number.MAX_SAFE_INTEGER, Math.max(Number(values[section]?.[key]) || 0, extent || 1))
     }
 
