@@ -94,12 +94,36 @@ QtObject {
     }
 
     // Keep each action tied to the selected PID lifetime, never its row index.
-    function sendSignal(process, name) {
-        if (!active || actionBusy || !process || !Number.isInteger(process.pid) || process.pid <= 0
-                || !Number.isFinite(process.startTime) || (name !== "TERM" && name !== "KILL")) return false
+    function sendSignal(target, name) {
+        if (!active || actionBusy || !target || (name !== "TERM" && name !== "KILL")) return false
+        if (Array.isArray(target)) {
+            var tokens = []
+            var seen = Object.create(null)
+            var single = null
+            for (var i = 0; i < target.length; ++i) {
+                var item = target[i]
+                if (!item || !Number.isInteger(item.pid) || item.pid <= 0 || !Number.isFinite(item.startTime)) continue
+                var token = String(item.pid) + ":" + String(item.startTime)
+                if (seen[token]) continue
+                seen[token] = true
+                tokens.push(token)
+                single = item
+            }
+            if (tokens.length === 0) return false
+            actionError = ""; actionStatus = ""
+            if (tokens.length === 1) {
+                controller.command = command("task_manager_ctl.py", ["signal", String(single.pid), name,
+                    "--start-time", String(single.startTime)])
+            } else {
+                controller.command = command("task_manager_ctl.py", ["signal-batch", name].concat(tokens))
+            }
+            controller.running = true
+            return true
+        }
+        if (!Number.isInteger(target.pid) || target.pid <= 0 || !Number.isFinite(target.startTime)) return false
         actionError = ""; actionStatus = ""
-        controller.command = command("task_manager_ctl.py", ["signal", String(process.pid), name,
-            "--start-time", String(process.startTime)])
+        controller.command = command("task_manager_ctl.py", ["signal", String(target.pid), name,
+            "--start-time", String(target.startTime)])
         controller.running = true
         return true
     }

@@ -26,15 +26,15 @@ Rectangle {
     readonly property var pinnedKeys: TaskManagerPins.pinnedKeys
     readonly property var rows: Logic.groupedProcessRows(root.effectiveProcesses, root.query, root.sortKey, root.descending, root.pinnedKeys, root.expandedGroups)
     property string selectedKey: ""
+    readonly property var selectedGroupRow: {
+        if (!root.selectedKey || root.selectedKey.indexOf("group:") !== 0) return null
+        return root.rows.find(function(row) { return row.key === root.selectedKey }) || null
+    }
     readonly property var selectedProcess: {
         if (!root.selectedKey) return null
         var direct = root.effectiveProcesses.find(function(row) { return row.key === root.selectedKey })
         if (direct) return direct
-        if (root.selectedKey.indexOf("group:") === 0) {
-            var groupRow = root.rows.find(function(row) { return row.key === root.selectedKey })
-            return groupRow ? (groupRow.primaryProcess || null) : null
-        }
-        return null
+        return root.selectedGroupRow ? (root.selectedGroupRow.primaryProcess || null) : null
     }
     function toggleListPause() {
         if (root.listPaused) {
@@ -140,9 +140,25 @@ Rectangle {
     onProcessesChanged: {
         if (root.listPaused) return
         if (root.selectedKey) {
-            var existsDirect = (root.processes || []).some(function(row) { return row.key === root.selectedKey })
-            var existsGroup = root.selectedKey.indexOf("group:") === 0 && (root.rows || []).some(function(row) { return row.key === root.selectedKey })
-            if (!existsDirect && !existsGroup) {
+            var list = root.processes || []
+            var exists = false
+            if (root.selectedKey.indexOf("group:") === 0) {
+                var groupKey = root.selectedKey.slice(6)
+                var count = 0
+                for (var i = 0; i < list.length; ++i) {
+                    var proc = list[i]
+                    if (String(proc.name || proc.pid || "").toLowerCase() === groupKey) {
+                        count += 1
+                        if (count >= 2) {
+                            exists = true
+                            break
+                        }
+                    }
+                }
+            } else {
+                exists = list.some(function(row) { return row.key === root.selectedKey })
+            }
+            if (!exists) {
                 root.selectedKey = ""
                 root.killKey = ""
                 root.detailsOpen = false
@@ -791,11 +807,15 @@ Rectangle {
                     font.pixelSize: Theme.fontSize - 1
                     elide: Text.ElideRight
                     text: root.killConfirmActive
-                        ? "Force kill PID " + root.selectedProcess.pid + "? Unsaved work may be lost."
+                        ? (root.selectedGroupRow
+                            ? ("Force kill " + root.selectedGroupRow.name + " (" + root.selectedGroupRow.groupCount + " processes)? Unsaved work may be lost.")
+                            : ("Force kill PID " + root.selectedProcess.pid + "? Unsaved work may be lost."))
                         : (root.actionError || root.statusError || TaskManagerPins.error || root.actionStatus
-                            || (root.selectedProcess
-                                ? root.selectedProcess.pid + " · " + root.selectedProcess.name
-                                : (root.warmingUp ? "Warming up…" : "Select a process")))
+                            || (root.selectedGroupRow
+                                ? (root.selectedGroupRow.name + " (" + root.selectedGroupRow.groupCount + " processes)")
+                                : (root.selectedProcess
+                                    ? root.selectedProcess.pid + " · " + root.selectedProcess.name
+                                    : (root.warmingUp ? "Warming up…" : "Select a process"))))
                 }
 
                 Item {
@@ -856,10 +876,10 @@ Rectangle {
                                     onClicked: {
                                         if (modelData === "Details") root.detailsOpen = !root.detailsOpen
                                         else if (modelData === "Pin" || modelData === "Unpin") TaskManagerPins.toggle(root.selectedProcess)
-                                        else if (modelData === "Terminate") root.signalRequested(root.selectedProcess, "TERM")
+                                        else if (modelData === "Terminate") root.signalRequested(root.selectedGroupRow ? root.selectedGroupRow.members : root.selectedProcess, "TERM")
                                         else if (modelData === "Force kill") root.killKey = root.selectedKey
                                         else if (modelData === "Confirm kill") {
-                                            if (root.killKey === root.selectedKey) root.signalRequested(root.selectedProcess, "KILL")
+                                            if (root.killKey === root.selectedKey) root.signalRequested(root.selectedGroupRow ? root.selectedGroupRow.members : root.selectedProcess, "KILL")
                                             root.killKey = ""
                                         } else root.killKey = ""
                                     }

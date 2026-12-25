@@ -104,7 +104,8 @@ function groupedProcessRows(processes, query, sortKey, descending, pinnedKeys, e
             groupCount: entry.members.length,
             expanded: isExpanded,
             isPinned: entry.isPinned,
-            primaryProcess: primary
+            primaryProcess: primary,
+            members: entry.members
         })
         if (isExpanded) {
             for (var m = 0; m < entry.members.length; ++m) {
