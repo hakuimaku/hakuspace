@@ -53,6 +53,7 @@ Item {
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.borderSubtle }
         Flickable {
             id: gallery
+            objectName: "widget-gallery"
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: width
@@ -65,7 +66,7 @@ Item {
                 width: gallery.width
                 spacing: Theme.spaceLg
                 Repeater {
-                    model: ["clock", "calendar", "sticky_note", "media", "cava", "performance", "storage"]
+                    model: ["clock", "clock_frameless", "clock_only", "calendar", "sticky_note", "audio", "wifi", "bluetooth", "dnd", "power_profile", "logo", "media", "cava", "cava_frameless", "performance", "storage"]
                     delegate: Column {
                         id: entry
                         required property string modelData
@@ -111,7 +112,8 @@ Item {
                             height: entry.rawH * entry.previewScale
                             opacity: entry.canAdd ? 1 : Theme.disabledOpacity
                             DesktopWidgetPreview {
-                                x: (parent.width - entry.rawW * entry.previewScale) / 2
+                                x: Math.round((parent.width - entry.rawW * entry.previewScale) / 2)
+                                enabled: false
                                 width: entry.rawW
                                 height: entry.rawH
                                 scale: entry.previewScale

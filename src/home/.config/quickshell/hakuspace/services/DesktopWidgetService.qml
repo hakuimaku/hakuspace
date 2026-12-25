@@ -16,7 +16,16 @@ QtObject {
     property string lastError: ""
     property var monitors: ({})
     readonly property var catalog: ({
+        audio: {title: "Audio", colSpan: 1, rowSpan: 1, maxInstances: 1, defaultConfig: {}},
+        wifi: {title: "Wi-Fi", colSpan: 1, rowSpan: 1, maxInstances: 1, defaultConfig: {}},
+        bluetooth: {title: "Bluetooth", colSpan: 1, rowSpan: 1, maxInstances: 1, defaultConfig: {}},
+        dnd: {title: "Do Not Disturb", colSpan: 1, rowSpan: 1, maxInstances: 1, defaultConfig: {}},
+        power_profile: {title: "Power Profile", colSpan: 1, rowSpan: 1, maxInstances: 1, defaultConfig: {}},
+        logo: {title: "HakuSpace", colSpan: 1, rowSpan: 1, maxInstances: 1, defaultConfig: {}},
+        clock_frameless: {title: "Clock Text", colSpan: 3, rowSpan: 2, maxInstances: 1, defaultConfig: {}},
+        clock_only: {title: "Analog Clock", colSpan: 2, rowSpan: 2, maxInstances: 1, defaultConfig: {}},
         cava: {title: "Cava", colSpan: 3, rowSpan: 2, maxInstances: 1, defaultConfig: {}},
+        cava_frameless: {title: "Cava Wave", colSpan: 7, rowSpan: 2, maxInstances: 1, defaultConfig: {}},
         media: {title: "Media", colSpan: 4, rowSpan: 2, maxInstances: 1, defaultConfig: {}},
         storage: {title: "Storage", colSpan: 4, rowSpan: 3, maxInstances: 1, defaultConfig: {}},
         performance: {title: "Performance", colSpan: 3, rowSpan: 2, maxInstances: 1, defaultConfig: {}},

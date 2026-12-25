@@ -13,7 +13,16 @@ import tempfile
 
 
 WIDGET_CATALOG = {
+    'audio': dict(title='Audio', colSpan=1, rowSpan=1, maxInstances=1, defaultConfig={}),
+    'wifi': dict(title='Wi-Fi', colSpan=1, rowSpan=1, maxInstances=1, defaultConfig={}),
+    'bluetooth': dict(title='Bluetooth', colSpan=1, rowSpan=1, maxInstances=1, defaultConfig={}),
+    'dnd': dict(title='Do Not Disturb', colSpan=1, rowSpan=1, maxInstances=1, defaultConfig={}),
+    'power_profile': dict(title='Power Profile', colSpan=1, rowSpan=1, maxInstances=1, defaultConfig={}),
+    'logo': dict(title='HakuSpace', colSpan=1, rowSpan=1, maxInstances=1, defaultConfig={}),
+    'clock_frameless': dict(title='Clock Text', colSpan=3, rowSpan=2, maxInstances=1, defaultConfig={}),
+    'clock_only': dict(title='Analog Clock', colSpan=2, rowSpan=2, maxInstances=1, defaultConfig={}),
     'cava': dict(title='Cava', colSpan=3, rowSpan=2, maxInstances=1, defaultConfig={}),
+    'cava_frameless': dict(title='Cava Wave', colSpan=7, rowSpan=2, maxInstances=1, defaultConfig={}),
     'media': dict(title='Media', colSpan=4, rowSpan=2, maxInstances=1, defaultConfig={}),
     'storage': dict(title='Storage', colSpan=4, rowSpan=3, maxInstances=1, defaultConfig={}),
     'performance': dict(title='Performance', colSpan=3, rowSpan=2, maxInstances=1, defaultConfig={}),

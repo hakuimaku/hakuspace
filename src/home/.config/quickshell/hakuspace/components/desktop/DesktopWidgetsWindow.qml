@@ -179,6 +179,8 @@ PanelWindow {
             hiddenByFullscreen: root.widgetsSuspended
             widgetId: widgetKey
             widgetType: record.type || ""
+            frameless: widgetType === "logo" || widgetType === "clock_frameless" || widgetType === "clock_only" || widgetType === "cava_frameless"
+            compact: !!DesktopWidgetService.catalog[widgetType] && DesktopWidgetService.catalog[widgetType].colSpan === 1 && DesktopWidgetService.catalog[widgetType].rowSpan === 1
             screenName: root.modelData.name
             x: dragging ? root.floatingOrigin.x : rect.x
             y: dragging ? root.floatingOrigin.y : rect.y
@@ -190,10 +192,32 @@ PanelWindow {
             Behavior on y { enabled: !frame.dragging && !root.widgetsSuspended; NumberAnimation { duration: HAnimation.spatial; easing.type: Easing.OutCubic } }
             Loader {
                 anchors.fill: parent
-                sourceComponent: frame.widgetType === "clock" ? clockComponent : frame.widgetType === "calendar" ? calendarComponent : frame.widgetType === "sticky_note" ? noteComponent : frame.widgetType === "media" ? mediaComponent : frame.widgetType === "cava" ? cavaComponent : frame.widgetType === "performance" ? performanceComponent : frame.widgetType === "storage" ? storageComponent : null
+                sourceComponent: frame.widgetType === "audio" ? audioComponent : frame.widgetType === "wifi" ? wifiComponent
+                    : frame.widgetType === "bluetooth" ? bluetoothComponent : frame.widgetType === "dnd" ? dndComponent
+                    : frame.widgetType === "power_profile" ? powerProfileComponent : frame.widgetType === "logo" ? logoComponent
+                    : frame.widgetType === "clock_frameless" ? clockFramelessComponent : frame.widgetType === "clock_only" ? clockOnlyComponent
+                    : frame.widgetType === "clock" ? clockComponent : frame.widgetType === "calendar" ? calendarComponent
+                    : frame.widgetType === "sticky_note" ? noteComponent : frame.widgetType === "media" ? mediaComponent
+                    : frame.widgetType === "cava" ? cavaComponent : frame.widgetType === "cava_frameless" ? cavaFramelessComponent
+                    : frame.widgetType === "performance" ? performanceComponent : frame.widgetType === "storage" ? storageComponent : null
             }
+            Component { id: audioComponent; Widgets.DesktopAudioWidget { hiddenByFullscreen: root.widgetsSuspended } }
+            Component { id: wifiComponent; Widgets.DesktopWifiWidget { hiddenByFullscreen: root.widgetsSuspended } }
+            Component { id: bluetoothComponent; Widgets.DesktopBluetoothWidget { hiddenByFullscreen: root.widgetsSuspended } }
+            Component {
+                id: dndComponent
+                Widgets.DesktopDndWidget {
+                    hiddenByFullscreen: root.widgetsSuspended
+                    chromeVisible: frame.chromeDrawn
+                }
+            }
+            Component { id: powerProfileComponent; Widgets.DesktopPowerProfileWidget { hiddenByFullscreen: root.widgetsSuspended } }
+            Component { id: logoComponent; Widgets.DesktopLogoWidget { hiddenByFullscreen: root.widgetsSuspended } }
+            Component { id: clockFramelessComponent; Widgets.DesktopClockFramelessWidget { hiddenByFullscreen: root.widgetsSuspended } }
+            Component { id: clockOnlyComponent; Widgets.DesktopClockOnlyWidget { hiddenByFullscreen: root.widgetsSuspended } }
             Component { id: mediaComponent; Widgets.DesktopMediaWidget { hiddenByFullscreen: root.widgetsSuspended } }
             Component { id: cavaComponent; Widgets.DesktopCavaWidget { hiddenByFullscreen: root.widgetsSuspended } }
+            Component { id: cavaFramelessComponent; Widgets.DesktopCavaFramelessWidget { hiddenByFullscreen: root.widgetsSuspended } }
             Component { id: storageComponent; Widgets.DesktopStorageWidget { hiddenByFullscreen: root.widgetsSuspended } }
             Component { id: performanceComponent; Widgets.DesktopPerformanceWidget { hiddenByFullscreen: root.widgetsSuspended } }
             Component { id: clockComponent; Widgets.DesktopClockWidget { hiddenByFullscreen: root.widgetsSuspended } }
