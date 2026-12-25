@@ -76,7 +76,7 @@ Item {
                         width: Theme.spaceXs
                         height: width
                         radius: width / 2
-                        color: Theme.isLight ? Theme.accent : Qt.alpha(Theme.accent, 0.72)
+                        color: Theme.isLight ? Theme.surface : Qt.alpha(Theme.accent, 0.72)
                     }
                 }
             }
@@ -85,7 +85,7 @@ Item {
                 objectName: "clock-minutes"
                 anchors.baseline: hours.baseline
                 text: Qt.formatDateTime(root.displayedDate, "mm")
-                color: Theme.accent
+                color: Theme.isLight ? Theme.surface : Theme.accent
                 textFormat: Text.PlainText
                 style: Text.Outline
                 styleColor: clockText.outlineColor
@@ -113,7 +113,7 @@ Item {
                     width: Theme.spaceMd
                     height: Theme.borderWidthHairline * 3
                     radius: height / 2
-                    color: Theme.accent
+                    color: Theme.isLight ? Theme.surface : Theme.accent
                 }
                 Text {
                     text: Qt.formatDateTime(root.displayedDate, "ddd, d MMM")

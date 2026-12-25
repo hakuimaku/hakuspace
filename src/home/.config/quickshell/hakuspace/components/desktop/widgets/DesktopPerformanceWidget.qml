@@ -49,8 +49,8 @@ Item {
                     id: badge
                     anchors.centerIn: parent
                     spacing: Theme.spaceXs
-                    Text { text: UiCatalog.taskManagerIcons.cpu; color: Theme.accent; font.family: Theme.iconFontFamily; font.pixelSize: Theme.iconSm }
-                    Text { text: "Monitor"; color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSm; font.weight: Font.DemiBold }
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: UiCatalog.taskManagerIcons.cpu; color: Theme.accent; font.family: Theme.iconFontFamily; font.pixelSize: Theme.iconSm }
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "Monitor"; color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSm; font.weight: Font.DemiBold }
                 }
             }
             Item { Layout.fillWidth: true }
@@ -189,8 +189,8 @@ Item {
                         Row {
                             Layout.alignment: Qt.AlignHCenter
                             spacing: Theme.spaceXs
-                            Text { text: pill.metricId === "cpu" ? UiCatalog.taskManagerIcons.cpu : pill.metricId === "gpu" ? UiCatalog.taskManagerIcons.gpu : UiCatalog.taskManagerIcons.memory; color: Theme.accent; font.family: Theme.iconFontFamily; font.pixelSize: Theme.iconSm }
-                            Text { text: pill.modelData.toUpperCase(); color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontXs; font.weight: Font.DemiBold }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: pill.metricId === "cpu" ? UiCatalog.taskManagerIcons.cpu : pill.metricId === "gpu" ? UiCatalog.taskManagerIcons.gpu : UiCatalog.taskManagerIcons.memory; color: Theme.accent; font.family: Theme.iconFontFamily; font.pixelSize: Theme.iconSm }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: pill.modelData.toUpperCase(); color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontXs; font.weight: Font.DemiBold }
                         }
                     }
                 }
