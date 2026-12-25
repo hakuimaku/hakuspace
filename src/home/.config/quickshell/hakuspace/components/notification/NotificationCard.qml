@@ -27,13 +27,8 @@ Rectangle {
     border.color: accentedBorder ? Theme.accent
                                 : record.urgency === NotificationUrgency.Critical ? Theme.danger : cardBorderColor
 
-    // Resolves raw notification icon paths to valid Quickshell image URIs.
-    function iconSource(icon) {
-        if (!icon) return ""
-        if (icon.startsWith("image://") || icon.startsWith("file://")) return icon
-        return icon.startsWith("/") ? "file://" + icon : "image://icon/" + icon
-    }
-    readonly property string resolvedIconSource: root.iconSource(root.record.appIcon)
+    // Resolves raw notification icon paths via shared IconResolver to avoid stale Qt icon caches.
+    readonly property string resolvedIconSource: IconResolver.optionalIconSource(root.record.appIcon)
 
     Column {
         id: content

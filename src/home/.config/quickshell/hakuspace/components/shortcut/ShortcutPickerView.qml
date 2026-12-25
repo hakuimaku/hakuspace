@@ -33,6 +33,7 @@ FocusScope {
     function forceFocus() { search.focusSearch() }
 
     Component.onCompleted: listProc.running = true
+    Component.onDestruction: IconResolver.clearBucket("shortcutPicker")
     Keys.onUpPressed: event => {
         selectedIndex = Math.max(0, selectedIndex - 1)
         if (filtered.length) appList.positionViewAtIndex(selectedIndex, ListView.Contain)
@@ -56,6 +57,7 @@ FocusScope {
             if (code !== 0) { root.errorMessage = "Could not list apps"; return }
             try {
                 root.entries = JSON.parse(root.rawOutput.trim())
+                IconResolver.setBucket("shortcutPicker", root.entries.map(function(entry) { return entry ? entry.icon : "" }))
                 root.filterEntries()
             } catch (error) { root.errorMessage = "Invalid app list" }
         }
@@ -124,8 +126,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.fontSize + 8
                     height: width
-                    source: modelData.icon.startsWith("/")
-                        ? "file://" + modelData.icon : "image://icon/" + modelData.icon
+                    source: IconResolver.iconSource(modelData.icon)
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter

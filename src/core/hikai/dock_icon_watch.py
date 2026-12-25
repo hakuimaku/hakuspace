@@ -52,8 +52,12 @@ class IconWatcher:
         self.schedule()
 
     # Coalesce editor replacements and batches of regenerated icon assets.
-    def schedule(self, *args):
-        if not self.pending:
+    def schedule(self, *args, immediate=False):
+        if immediate:
+            if self.pending:
+                GLib.source_remove(self.pending)
+            self.pending = GLib.idle_add(self.publish)
+        elif not self.pending:
             self.pending = GLib.timeout_add(120, self.publish)
 
     # Watch both a symlink and its target, including atomic file replacement.
@@ -164,7 +168,11 @@ class IconWatcher:
             if not filename:
                 continue
             path = Path(filename)
-            paths.update({str(path): False, str(path.resolve()): False})
+            if str(path.parent) not in paths:
+                paths[str(path)] = False
+            resolved = path.resolve()
+            if resolved != path and str(resolved.parent) not in paths:
+                paths[str(resolved)] = False
             try:
                 stat = path.stat()
                 sources[name] = path.as_uri() + '?v=' + str(stat.st_mtime_ns) + '-' + str(stat.st_ctime_ns)
@@ -197,7 +205,7 @@ class IconWatcher:
                 raise ValueError('Invalid icon size')
             self.icons = list(dict.fromkeys(icon for icon in icons if icon))
             self.size = size
-            self.schedule()
+            self.schedule(immediate=True)
         except (ValueError, KeyError, TypeError) as error:
             print('Dock icon request: ' + str(error), file=sys.stderr, flush=True)
 

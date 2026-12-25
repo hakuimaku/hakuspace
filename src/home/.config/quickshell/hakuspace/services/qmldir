@@ -37,6 +37,7 @@ singleton ConfigEditorStore 1.0 ConfigEditorStore.qml
 singleton InfoStore 1.0 InfoStore.qml
 singleton TaskbarPins 1.0 TaskbarPins.qml
 singleton DockApps 1.0 DockApps.qml
+singleton IconResolver 1.0 IconResolver.qml
 singleton AppBarPreviewService 1.0 AppBarPreviewService.qml
 singleton HyprlandWindowActions 1.0 HyprlandWindowActions.qml
 singleton WindowModeSettings 1.0 WindowModeSettings.qml
