@@ -61,7 +61,7 @@ Item {
         layer.enabled: !root.hiddenByFullscreen && root.GraphicsInfo.api !== GraphicsInfo.Software
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: Qt.alpha(Theme.shellTransitionBlack, 0.34)
+            shadowColor: Qt.alpha(Theme.shellTransitionBlack, Theme.isLight ? 0.38 : 0.36)
             shadowBlur: 0.60
             shadowVerticalOffset: Theme.spaceXs / 2
             autoPaddingEnabled: true
@@ -81,7 +81,7 @@ Item {
                 topLeftRadius: width / 2
                 topRightRadius: width / 2
                 antialiasing: true
-                color: Theme.accent
+                color: Theme.isLight ? Theme.surface : Theme.accent
                 Behavior on height {
                     enabled: root.active
                     NumberAnimation {
@@ -103,7 +103,7 @@ Item {
                     bottomLeftRadius: bar.topLeftRadius
                     bottomRightRadius: bar.topRightRadius
                     antialiasing: true
-                    color: Qt.tint(Theme.surface, Qt.alpha(Theme.accent, Theme.isLight ? 0.34 : 0.38))
+                    color: Theme.isLight ? Theme.accent : Qt.tint(Theme.surface, Qt.alpha(Theme.accent, 0.38))
                 }
             }
         }

@@ -27,6 +27,7 @@ Item {
     Column {
         id: clockText
         objectName: "clock-text"
+        readonly property color outlineColor: Qt.alpha(Theme.shellTransitionBlack, Theme.isLight ? 0.22 : 0.24)
         anchors.centerIn: parent
         width: Math.max(timeRow.implicitWidth, metadata.implicitWidth)
         height: implicitHeight
@@ -37,7 +38,7 @@ Item {
         layer.enabled: !root.hiddenByFullscreen && root.GraphicsInfo.api !== GraphicsInfo.Software
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: Qt.alpha(Theme.shellTransitionBlack, 0.46)
+            shadowColor: Qt.alpha(Theme.shellTransitionBlack, Theme.isLight ? 0.42 : 0.48)
             shadowBlur: 0.64
             shadowVerticalOffset: Theme.spaceXs / 2
             autoPaddingEnabled: true
@@ -55,10 +56,10 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: ShellSettingsStore.clock24h ? Qt.formatDateTime(root.displayedDate, "HH")
                     : String(root.displayedDate.getHours() % 12 || 12).padStart(2, "0")
-                color: Theme.fg
+                color: Theme.isLight ? Theme.surface : Theme.fg
                 textFormat: Text.PlainText
                 style: Text.Outline
-                styleColor: Qt.alpha(Theme.onAccentColor, Theme.isLight ? 0.42 : 0.24)
+                styleColor: clockText.outlineColor
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.round(Theme.fontSize * 5.8)
                 font.weight: Font.Black
@@ -75,7 +76,7 @@ Item {
                         width: Theme.spaceXs
                         height: width
                         radius: width / 2
-                        color: Qt.alpha(Theme.accent, 0.72)
+                        color: Theme.isLight ? Theme.accent : Qt.alpha(Theme.accent, 0.72)
                     }
                 }
             }
@@ -87,7 +88,7 @@ Item {
                 color: Theme.accent
                 textFormat: Text.PlainText
                 style: Text.Outline
-                styleColor: Qt.alpha(Theme.onAccentColor, Theme.isLight ? 0.42 : 0.24)
+                styleColor: clockText.outlineColor
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.round(Theme.fontSize * 5.2)
                 font.weight: Font.Bold
@@ -116,10 +117,10 @@ Item {
                 }
                 Text {
                     text: Qt.formatDateTime(root.displayedDate, "ddd, d MMM")
-                    color: Theme.fg
+                    color: Theme.isLight ? Theme.surface : Theme.fg
                     textFormat: Text.PlainText
                     style: Text.Outline
-                    styleColor: Qt.alpha(Theme.onAccentColor, Theme.isLight ? 0.42 : 0.24)
+                    styleColor: clockText.outlineColor
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSm
                     font.weight: Font.DemiBold
@@ -135,10 +136,10 @@ Item {
                     objectName: "clock-seconds"
                     visible: ShellSettingsStore.clockSeconds
                     text: Qt.formatDateTime(root.displayedDate, "ss")
-                    color: Theme.fg
+                    color: Theme.isLight ? Theme.surface : Theme.fg
                     textFormat: Text.PlainText
                     style: Text.Outline
-                    styleColor: Qt.alpha(Theme.onAccentColor, Theme.isLight ? 0.42 : 0.24)
+                    styleColor: clockText.outlineColor
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSm
                     font.weight: Font.Bold
@@ -148,10 +149,10 @@ Item {
                     objectName: "clock-period"
                     visible: !ShellSettingsStore.clock24h
                     text: Qt.formatDateTime(root.displayedDate, "AP")
-                    color: Theme.fg
+                    color: Theme.isLight ? Theme.surface : Theme.fg
                     textFormat: Text.PlainText
                     style: Text.Outline
-                    styleColor: Qt.alpha(Theme.onAccentColor, Theme.isLight ? 0.42 : 0.24)
+                    styleColor: clockText.outlineColor
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSm
                     font.weight: Font.DemiBold

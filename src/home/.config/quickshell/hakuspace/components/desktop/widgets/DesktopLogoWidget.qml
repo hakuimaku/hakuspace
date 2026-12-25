@@ -21,11 +21,11 @@ Item {
         source: Qt.resolvedUrl("../../../assets/logo.svg")
         sourceSize: Qt.size(Math.max(1, Math.ceil(width * dpr)), Math.max(1, Math.ceil(height * dpr)))
         fillMode: Image.PreserveAspectFit
-        color: Theme.accent
+        color: Theme.isLight ? Theme.surface : Theme.accent
         layer.enabled: !root.hiddenByFullscreen && root.GraphicsInfo.api !== GraphicsInfo.Software
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: Qt.alpha(Theme.shellTransitionBlack, 0.58)
+            shadowColor: Qt.alpha(Theme.shellTransitionBlack, Theme.isLight ? 0.48 : 0.58)
             shadowBlur: 0.54
             shadowVerticalOffset: Theme.spaceXs / 2
             autoPaddingEnabled: true
