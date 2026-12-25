@@ -64,7 +64,8 @@ Rectangle {
     color: emphasized ? emphasizedFill : softBg
     border.width: bordered ? borderWidth : 0
     border.color: borderColor
-    scale: (clickable && !reducedMotion && bannerHit.containsMouse) ? (1 + Theme.hoverScaleDelta(hoverScale)) : 1.0
+    readonly property real boundedHoverScaleDelta: Math.min(Theme.hoverScaleDelta(hoverScale), 8 / Math.max(1, width, height))
+    scale: (clickable && !reducedMotion && bannerHit.containsMouse) ? (1 + boundedHoverScaleDelta) : 1.0
 
     Behavior on scale {
         enabled: !root.reducedMotion

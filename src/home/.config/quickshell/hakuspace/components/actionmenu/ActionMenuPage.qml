@@ -162,7 +162,6 @@ Item {
             id: contentContainer
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
         }
     }
 }
