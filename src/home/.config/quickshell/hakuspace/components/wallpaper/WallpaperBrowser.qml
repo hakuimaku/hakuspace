@@ -71,7 +71,7 @@ FocusScope {
     readonly property bool refreshPending: WallpaperLibrary.refreshPending
     readonly property bool loading: WallpaperLibrary.loading
     readonly property bool openingReady: WallpaperLibrary.initialized && !loading && carousel.thumbnailsSettled
-    readonly property bool interactionReady: visible && !loading && WallpaperLibrary.initialized
+    readonly property bool interactionReady: visible && WallpaperLibrary.initialized && (!loading || items.length > 0)
     readonly property var filteredItems: WallpaperLibrary.filteredItems
     readonly property var selected: WallpaperLibrary.selected
     // Bound Unicode characters as well as pixels so long filenames cannot crowd controls.

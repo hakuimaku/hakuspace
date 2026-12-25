@@ -15,6 +15,45 @@ function normalizeCategory(category) {
     return category ? String(category) : "[Root]"
 }
 
+function normalizeSearchText(value) {
+    var text = String(value || "").toLowerCase()
+    if (typeof text.normalize === "function")
+        text = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    return text.replace(/đ/g, "d").replace(/[_\-./\\]+/g, " ").replace(/\s+/g, " ").trim()
+}
+
+function tokenizeQuery(query) {
+    var normalized = normalizeSearchText(query)
+    return normalized ? normalized.split(" ") : []
+}
+
+function matchesQuery(tokens, baseLabel, layers) {
+    if (!tokens.length) return true
+    var rawParts = [String(baseLabel || "").toLowerCase()]
+    var normParts = [normalizeSearchText(baseLabel)]
+    for (var i = 0; i < layers.length; ++i) {
+        var layer = layers[i]
+        if (!layer) continue
+        var cat = normalizeCategory(layer.category)
+        rawParts.push(String(layer.label || "").toLowerCase())
+        normParts.push(normalizeSearchText(layer.label))
+        rawParts.push(cat.toLowerCase())
+        normParts.push(normalizeSearchText(cat))
+        if (layer.id) {
+            rawParts.push(String(layer.id).toLowerCase())
+            normParts.push(normalizeSearchText(layer.id))
+        }
+    }
+    var rawHaystack = rawParts.join(" ")
+    var normHaystack = normParts.join(" ")
+    for (var t = 0; t < tokens.length; ++t) {
+        var token = tokens[t]
+        if (normHaystack.indexOf(token) < 0 && rawHaystack.indexOf(token) < 0)
+            return false
+    }
+    return true
+}
+
 function splitPath(filePath) {
     var path = String(filePath || "")
     var slash = path.lastIndexOf("/")
@@ -91,7 +130,7 @@ function resolveStack(stack, layerSelections) {
 
 function buildStacks(items, kind, activeCategory, query, sort, layerSelections) {
     var list = Array.isArray(items) ? items : []
-    var needle = String(query || "").trim().toLowerCase()
+    var queryTokens = tokenizeQuery(query)
     var groups = {}
     var groupOrder = []
 
@@ -134,11 +173,8 @@ function buildStacks(items, kind, activeCategory, query, sort, layerSelections) 
         }
         var baseLabel = originalLayer ? originalLayer.baseLabel : layers[0].baseLabel
 
-        if (needle) {
-            var matches = baseLabel.toLowerCase().indexOf(needle) >= 0
-                || layers.some(function(layer) { return String(layer.label || "").toLowerCase().indexOf(needle) >= 0 })
-            if (!matches) continue
-        }
+        if (queryTokens.length && !matchesQuery(queryTokens, baseLabel, layers))
+            continue
 
         var baseStack = {
             groupKey: groupKey,

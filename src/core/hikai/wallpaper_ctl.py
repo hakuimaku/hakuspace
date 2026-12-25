@@ -4,6 +4,7 @@
 # HAKU-TAGS: video, proxy, cache
 """Native Hikai discovery, proxy cache and two-phase wallpaper selection."""
 import argparse
+import concurrent.futures
 import contextlib
 import fcntl
 import hashlib
@@ -95,6 +96,22 @@ def media_roots():
     return ((static_root, "static", IMAGES), (video_root, "video", VIDEOS))
 
 
+def list_categories(directory):
+    """List visible first-level category directories, including empty ones."""
+    try:
+        entries = list(directory.iterdir())
+    except OSError:
+        return []
+    names = []
+    for entry in entries:
+        try:
+            if not entry.name.startswith(".") and entry.is_dir():
+                names.append(entry.name)
+        except OSError:
+            continue
+    return sorted(names, key=str.casefold)
+
+
 def iter_media_files(directory, extensions):
     """Scan root files before visible category files, isolating filesystem failures."""
     try:
@@ -135,9 +152,10 @@ def resolve(source):
     return path
 
 
-def fingerprint(path):
+def fingerprint(path, info=None):
     """Invalidate artifacts when the canonical source size or nanosecond mtime changes."""
-    info = path.stat()
+    if info is None:
+        info = path.stat()
     return {"path": str(path.resolve()), "size": info.st_size, "mtimeNs": info.st_mtime_ns}
 
 
@@ -146,10 +164,19 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
+def metadata_cache_path(path, source_fingerprint=None):
+    key = source_fingerprint if source_fingerprint is not None else fingerprint(path)
+    return CACHE / "metadata" / (digest(key) + ".json")
+
+
+def cached_metadata(path, source_fingerprint=None):
+    return read_json(metadata_cache_path(path, source_fingerprint))
+
+
 def inspect(path):
     """Cache ffprobe results once per source fingerprint outside QML delegates."""
     key = fingerprint(path)
-    target = CACHE / "metadata" / (digest(key) + ".json")
+    target = metadata_cache_path(path, key)
     cached = read_json(target)
     if cached:
         return cached
@@ -216,9 +243,14 @@ def run_ffmpeg(arguments, output):
         raise
 
 
+def thumbnail_cache_path(path, source_fingerprint=None):
+    key = source_fingerprint if source_fingerprint is not None else fingerprint(path)
+    return CACHE / "thumbnails" / (digest({"source": key, "preview": "2560x1440-lanczos-q2-444-v1"}) + ".jpg")
+
+
 def thumbnail(path):
     """Version sharp carousel previews while bounding resolution and avoiding upscaling."""
-    target = CACHE / "thumbnails" / (digest({"source": fingerprint(path), "preview": "2560x1440-lanczos-q2-444-v1"}) + ".jpg")
+    target = thumbnail_cache_path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     if not target.exists():
         with locked(target.with_suffix(".lock")):
@@ -426,14 +458,17 @@ def commit(token):
     return pending
 
 
-def discover(kind="all"):
-    """Discover root and first-level category media with existing cached previews."""
+def discover(kind="all", fast=False, include_categories=False):
+    """Discover root and first-level category media with optional fast cache-only lookup."""
     items = []
     seen = set()
+    categories = {"static": [], "video": []}
     current = read_json(CURRENT, {}).get("path")
     for directory, media_kind, extensions in media_roots():
         if kind != "all" and media_kind != kind:
             continue
+        if include_categories:
+            categories[media_kind] = list_categories(directory)
         for path in iter_media_files(directory, extensions):
             try:
                 canonical = str(path.resolve())
@@ -447,14 +482,55 @@ def discover(kind="all"):
                       "category": "[Root]" if path.parent == directory else path.parent.name,
                       "selected": canonical == current, "thumbnail": "", "fileSize": info.st_size,
                       "previewVersion": str(info.st_mtime_ns)}
-            try:
-                record["thumbnail"] = thumbnail(path)
+            if fast:
+                fp = {"path": canonical, "size": info.st_size, "mtimeNs": info.st_mtime_ns}
+                thumb_path = thumbnail_cache_path(path, fp)
+                if thumb_path.exists():
+                    record["thumbnail"] = str(thumb_path)
+                    record["thumbnailCached"] = True
+                else:
+                    record["thumbnail"] = canonical if media_kind == "static" else ""
+                    record["thumbnailCached"] = False
                 if media_kind == "video":
-                    record["metadata"] = inspect(path)
-            except (OSError, ValueError, KeyError, IndexError, ZeroDivisionError, subprocess.SubprocessError) as error:
-                record["error"] = str(error)
+                    meta = cached_metadata(path, fp)
+                    if meta:
+                        record["metadata"] = meta
+            else:
+                try:
+                    record["thumbnail"] = thumbnail(path)
+                    record["thumbnailCached"] = True
+                    if media_kind == "video":
+                        record["metadata"] = inspect(path)
+                except (OSError, ValueError, KeyError, IndexError, ZeroDivisionError, subprocess.SubprocessError) as error:
+                    record["error"] = str(error)
             items.append(record)
-    return sorted(items, key=lambda item: item["label"].casefold())
+    sorted_items = sorted(items, key=lambda item: item["label"].casefold())
+    if include_categories:
+        return {"items": sorted_items, "categories": categories}
+    return sorted_items
+
+
+def generate_thumbnails(sources):
+    """Generate missing thumbnails and video metadata in bounded background workers."""
+    unique_sources = list(dict.fromkeys(sources))
+
+    def process_one(source):
+        path = resolve(source)
+        canonical = str(path)
+        result = {"path": canonical, "thumbnail": thumbnail(path), "thumbnailCached": True}
+        if path.suffix.lower() in VIDEOS:
+            result["metadata"] = inspect(path)
+        return result
+
+    updated, errors = [], []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        future_map = {pool.submit(process_one, source): source for source in unique_sources}
+        for future in concurrent.futures.as_completed(future_map):
+            try:
+                updated.append(future.result())
+            except (OSError, ValueError, KeyError, IndexError, ZeroDivisionError, subprocess.SubprocessError) as error:
+                errors.append(str(error))
+    return {"updated": updated, "errors": errors}
 
 
 def current_source():
@@ -479,7 +555,7 @@ def main():
         # Prefer keeps Qt's validated platform ordering instead of forcing a GPU vendor.
         os.execvpe("qs", ["qs", *sys.argv[2:]], environment)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("list", "inspect", "select", "commit", "cancel", "current", "status", "restore", "proxy", "runtime", "handoff", "warm", "clear-image", "restore-image", "source", "remember", "open-cache"))
+    parser.add_argument("action", choices=("list", "thumbnails", "inspect", "select", "commit", "cancel", "current", "status", "restore", "proxy", "runtime", "handoff", "warm", "clear-image", "restore-image", "source", "remember", "open-cache"))
     parser.add_argument("source", nargs="?", default="")
     parser.add_argument("--profile", choices=("original", "screen", "low-memory"))
     parser.add_argument("--kind", choices=("all", "static", "video"), default="all")
@@ -487,6 +563,8 @@ def main():
     parser.add_argument("--height", type=int, default=1080)
     parser.add_argument("--build", action="store_true")
     parser.add_argument("--probe", action="store_true")
+    parser.add_argument("--fast", action="store_true")
+    parser.add_argument("--with-categories", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     if args.action in ("current", "source", "remember", "restore", "restore-image", "status"):
@@ -510,7 +588,17 @@ def main():
         subprocess.run(["xdg-open", str(CACHE)], check=True)
         return {"ok": True}
     if args.action == "list":
-        return discover(args.kind)
+        return discover(args.kind, fast=args.fast, include_categories=args.with_categories)
+    if args.action == "thumbnails":
+        raw_sources = os.environ.get("HAKUSPACE_WALLPAPER_SOURCES_JSON")
+        if raw_sources is not None:
+            sources = json.loads(raw_sources)
+            if type(sources) is not list or len(sources) > 10000 or any(type(path) is not str for path in sources):
+                raise ValueError("invalid wallpaper thumbnail list")
+        else:
+            sources = [item["path"] for item in discover(args.kind, fast=True)
+                       if not item.get("thumbnailCached") or (item.get("kind") == "video" and "metadata" not in item)]
+        return generate_thumbnails(sources)
     if args.action == "inspect":
         return inspect(resolve(args.source))
     if args.action == "current":
@@ -554,7 +642,7 @@ def main():
         return {"ok": True}
     if args.action == "restore-image":
         record = read_json(CURRENT, {})
-        if record.get("kind") == "static":
+        if record.get("kind") == "static" and record.get("path") and Path(record["path"]).is_file():
             setter = bin_dir() / "wallpaper_set.sh"
             subprocess.run(["bash", str(setter), record["path"]], capture_output=True, text=True, check=True,
                            env=dict(os.environ, HAKUSPACE_WALLPAPER_NATIVE_COMMIT="1"))
@@ -568,9 +656,17 @@ def main():
         if not os.environ.get("HAKUSPACE_WALLPAPER_TEST_NO_HANDOFF"):
             subprocess.run(["pkill", "-x", "mpvpaper"], check=False)
         return {"ok": True}
-    if args.action in ("select", "restore"):
-        source = current_source() if args.action == "restore" else args.source
-        return prepare(source, args.profile, args.width, args.height, args.build, probe=args.probe) if source else {}
+    if args.action == "restore":
+        source = current_source()
+        if not source:
+            return {}
+        try:
+            resolve(source)
+        except FileNotFoundError:
+            return {}
+        return prepare(source, args.profile, args.width, args.height, args.build, probe=args.probe)
+    if args.action == "select":
+        return prepare(args.source, args.profile, args.width, args.height, args.build, probe=args.probe) if args.source else {}
     if args.action == "proxy" and args.source == "rebuild-current":
         with locked(CACHE / "cache.lock"):
             record = read_json(CURRENT, {})

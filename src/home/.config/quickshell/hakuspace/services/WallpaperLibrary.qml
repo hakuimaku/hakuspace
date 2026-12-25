@@ -7,6 +7,8 @@ QtObject {
     id: root
     // Retain lightweight browsing state while either presentation is unloaded.
     property var items: []
+    property var discoveredCategories: ({static: [], video: []})
+    property var pendingThumbnailPaths: []
     property var layerSelections: ({})
     property int layerRevision: 0
     property string pendingSelectPath: ""
@@ -43,13 +45,38 @@ QtObject {
         return StackModel.resolveStack(source, layerSelections)
     }
 
-    // Derive named categories from media records without rescanning the filesystem.
+    // Combine discovered category folders (including empty ones) with media records.
     function categoriesFor(kind) {
         var kindItems = items.filter(item => item.kind === kind)
         var hasRoot = kindItems.some(item => !item.category || item.category === "[Root]")
-        var named = Array.from(new Set(kindItems.filter(item => item.category && item.category !== "[Root]")
-            .map(item => item.category))).sort((a, b) => a.localeCompare(b))
+        var discovered = Array.isArray(discoveredCategories && discoveredCategories[kind])
+            ? discoveredCategories[kind] : []
+        var fromItems = kindItems.filter(item => item.category && item.category !== "[Root]")
+            .map(item => item.category)
+        var named = Array.from(new Set(discovered.concat(fromItems))).sort((a, b) => a.localeCompare(b))
         return [""].concat(hasRoot ? ["[Root]"] : []).concat(named)
+    }
+
+    function sameStringList(a, b) {
+        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+        for (var i = 0; i < a.length; ++i) if (a[i] !== b[i]) return false
+        return true
+    }
+
+    function sameItemList(a, b) {
+        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+        for (var i = 0; i < a.length; ++i) {
+            var left = a[i], right = b[i]
+            if (!left || !right) return false
+            if (left.path !== right.path || left.label !== right.label || left.kind !== right.kind
+                    || left.category !== right.category || left.thumbnail !== right.thumbnail
+                    || left.thumbnailCached !== right.thumbnailCached
+                    || left.previewVersion !== right.previewVersion
+                    || left.fileSize !== right.fileSize
+                    || Boolean(left.metadata) !== Boolean(right.metadata))
+                return false
+        }
+        return true
     }
     // Apply category navigation to the current media type without persisting it.
     function setCategory(category) {
@@ -58,13 +85,30 @@ QtObject {
         else staticCategory = category
     }
 
-    // Coalesce scans without interrupting a running backend request.
+    // Coalesce fast scans without interrupting a running backend request.
     function refresh() {
         initialized = true
         if (listing.running) { refreshPending = true; return }
         loadError = ""
-        listing.command = WallpaperService.command(["list", "--json"])
+        listing.command = WallpaperService.command(["list", "--fast", "--with-categories", "--json"])
         listing.running = true
+    }
+
+    function queueThumbnails(records) {
+        var missing = records.filter(item => item && (item.thumbnailCached === false
+            || (item.kind === "video" && !item.metadata))).map(item => item.path)
+        if (!missing.length) return
+        pendingThumbnailPaths = Array.from(new Set(pendingThumbnailPaths.concat(missing)))
+        startThumbnailWorker()
+    }
+
+    function startThumbnailWorker() {
+        if (thumbnailWorker.running || !pendingThumbnailPaths.length) return
+        var batch = pendingThumbnailPaths.slice()
+        pendingThumbnailPaths = []
+        thumbnailWorker.environment = {HAKUSPACE_WALLPAPER_SOURCES_JSON: JSON.stringify(batch)}
+        thumbnailWorker.command = WallpaperService.command(["thumbnails", "--json"])
+        thumbnailWorker.running = true
     }
 
     // Keep a surviving selection; otherwise prefer a freshly saved edit or the active wallpaper.
@@ -146,7 +190,7 @@ QtObject {
     }
     onFilteredItemsChanged: resetSelection()
 
-    // The backend returns one finite JSON list per scan.
+    // The backend returns one finite JSON list (or {items, categories}) per fast scan.
     property Process listing: Process {
         stdout: StdioCollector { id: listOut }
         stderr: StdioCollector { id: listErr }
@@ -154,8 +198,17 @@ QtObject {
             if (code !== 0) root.loadError = listErr.text.trim() || "Could not load wallpapers"
             else {
                 try {
-                    var records = JSON.parse(listOut.text)
-                    if (!Array.isArray(records)) throw new Error("Expected a wallpaper list")
+                    var parsed = JSON.parse(listOut.text)
+                    var records = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : null)
+                    if (!records) throw new Error("Expected a wallpaper list")
+                    var nextCategories = (parsed && !Array.isArray(parsed) && parsed.categories) ? {
+                        static: Array.isArray(parsed.categories.static) ? parsed.categories.static : [],
+                        video: Array.isArray(parsed.categories.video) ? parsed.categories.video : []
+                    } : ({static: [], video: []})
+                    if (!root.sameStringList(root.discoveredCategories.static, nextCategories.static)
+                            || !root.sameStringList(root.discoveredCategories.video, nextCategories.video)) {
+                        root.discoveredCategories = nextCategories
+                    }
                     if (root.pendingSelectPath) {
                         var match = records.find(item => item.path === root.pendingSelectPath)
                         if (match) {
@@ -165,11 +218,48 @@ QtObject {
                             root.layerRevision++
                         }
                     }
-                    root.items = records
+                    if (!root.sameItemList(root.items, records)) root.items = records
+                    else if (root.pendingSelectPath) root.resetSelection()
                     WallpaperService.warm(root.items)
+                    root.queueThumbnails(records)
                 } catch (error) { root.loadError = "Invalid wallpaper list" }
             }
             if (root.refreshPending) { root.refreshPending = false; root.refresh() }
+        }
+    }
+
+    // Generate missing thumbnails and video metadata asynchronously without blocking layer open.
+    property Process thumbnailWorker: Process {
+        stdout: StdioCollector { id: thumbOut }
+        stderr: StdioCollector { id: thumbErr }
+        onExited: code => {
+            if (code === 0) {
+                try {
+                    var payload = JSON.parse(thumbOut.text)
+                    var updated = payload && Array.isArray(payload.updated) ? payload.updated : []
+                    if (updated.length && root.items.length) {
+                        var byPath = {}
+                        for (var i = 0; i < updated.length; ++i) {
+                            if (updated[i] && updated[i].path) byPath[updated[i].path] = updated[i]
+                        }
+                        var changed = false
+                        var nextItems = root.items.map(function(item) {
+                            var patch = item && byPath[item.path]
+                            if (!patch) return item
+                            var nextThumb = patch.thumbnail || item.thumbnail
+                            var nextMeta = patch.metadata !== undefined ? patch.metadata : item.metadata
+                            if (nextThumb === item.thumbnail && item.thumbnailCached === true && nextMeta === item.metadata)
+                                return item
+                            changed = true
+                            var copy = Object.assign({}, item, {thumbnail: nextThumb, thumbnailCached: true})
+                            if (nextMeta !== undefined) copy.metadata = nextMeta
+                            return copy
+                        })
+                        if (changed) root.items = nextItems
+                    }
+                } catch (error) {}
+            }
+            if (root.pendingThumbnailPaths.length) Qt.callLater(root.startThumbnailWorker)
         }
     }
 }
