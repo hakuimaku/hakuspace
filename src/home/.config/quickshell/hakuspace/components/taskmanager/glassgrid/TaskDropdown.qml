@@ -156,7 +156,7 @@ ComboBox {
         text: Theme.dropdownArrowIcon
         font.family: Theme.dropdownArrowFontFamily
         font.pixelSize: Theme.dropdownArrowPixelSize
-        rotation: root.popupOpen ? 0 : 180
+        rotation: root.popupOpen ? 180 : 0
         color: root.popupOpen ? Theme.accent : Theme.fgMuted
     }
 

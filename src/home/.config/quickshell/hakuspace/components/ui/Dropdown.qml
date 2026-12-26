@@ -16,6 +16,10 @@ Motion.MorphButton {
     property string searchPlaceholder: "Search…"
     property bool opensAbove: false
     property bool compact: false
+    property bool compactTrigger: false
+    property bool centerTitle: false
+    property real optionTitleWidth: 0
+    property bool popupFadeOnly: false
     property bool pill: false
     property string hoverScale: "normal"
     property bool bordered: false
@@ -25,6 +29,22 @@ Motion.MorphButton {
     property bool showTriggerSubtitle: true
     property real popupWidth: width
     property Item popupParent: null
+    property string popupObjectName: ""
+    property string searchObjectName: ""
+    property string listObjectName: ""
+    property string selectionObjectName: ""
+    property string optionLabelObjectName: ""
+    property alias triggerIconColor: triggerIcon.color
+    property alias triggerIconPixelSize: triggerIcon.font.pixelSize
+    property alias triggerTitlePixelSize: triggerLabel.font.pixelSize
+    property alias triggerArrowColor: arrow.color
+    property alias triggerArrowText: arrow.text
+    property alias triggerArrowFontFamily: arrow.font.family
+    property alias triggerArrowPixelSize: arrow.font.pixelSize
+    property alias triggerArrowRotation: arrow.rotation
+    property alias popupBackgroundColor: menuBackground.color
+    property alias popupBorderWidth: menuBackground.border.width
+
     function findAncestorPopupHost() {
         for (let p = root.parent; p; p = p.parent) {
             if (p.popupHost) return p.popupHost
@@ -43,6 +63,9 @@ Motion.MorphButton {
     property bool loading: false
     property string statusMessage: ""
     readonly property bool popupOpen: menu.visible
+    readonly property string previewValue: menu.opened && choices.currentIndex >= 0 && choices.currentIndex < visibleOptions.length
+        ? String(visibleOptions[choices.currentIndex].value)
+        : String(value !== undefined && value !== null ? value : "")
 
     signal chosen(var value)
     signal refreshRequested()
@@ -162,14 +185,15 @@ Motion.MorphButton {
         z: 1
         anchors {
             left: parent.left
-            leftMargin: root.compact ? Theme.spaceMd : Theme.spaceLg
+            leftMargin: root.compactTrigger ? Theme.spaceSm : (root.compact ? Theme.spaceMd : Theme.spaceLg)
             right: arrow.left
-            rightMargin: root.compact ? Theme.spaceXs : Theme.spaceSm
+            rightMargin: root.compactTrigger ? Theme.spaceXs : (root.compact ? Theme.spaceXs : Theme.spaceSm)
             verticalCenter: parent.verticalCenter
         }
-        spacing: root.compact ? Theme.spaceXs : Theme.spaceSm
+        spacing: root.compactTrigger ? Theme.spaceXs : (root.compact ? Theme.spaceXs : Theme.spaceSm)
 
         Text {
+            id: triggerIcon
             visible: root.currentIcon.length > 0
             Layout.preferredWidth: visible ? Math.max(18, Math.round(Theme.fontSize * 1.3), implicitWidth) : 0
             Layout.alignment: Qt.AlignVCenter
@@ -181,9 +205,15 @@ Motion.MorphButton {
         }
 
         Text {
+            id: triggerLabel
+            readonly property real fixedTitleWidth: Math.min(root.optionTitleWidth, triggerContent.width * 0.45)
             Layout.alignment: Qt.AlignVCenter
             Layout.fillWidth: !triggerSubtitle.visible
-            Layout.maximumWidth: triggerSubtitle.visible ? Math.max(0, triggerContent.width * 0.65) : triggerContent.width
+            Layout.minimumWidth: triggerSubtitle.visible ? fixedTitleWidth : 0
+            Layout.maximumWidth: triggerSubtitle.visible
+                ? (fixedTitleWidth || Math.max(0, triggerContent.width * 0.65))
+                : triggerContent.width
+            horizontalAlignment: root.centerTitle && !triggerSubtitle.visible ? Text.AlignHCenter : Text.AlignLeft
             text: root.currentLabel
             color: root.selectedOption ? root.foreground : Theme.fgMuted
             font.family: Theme.fontFamily
@@ -211,16 +241,17 @@ Motion.MorphButton {
         z: 1
         anchors {
             right: parent.right
-            rightMargin: root.compact ? Theme.spaceSm : Theme.spaceLg
+            rightMargin: root.compactTrigger ? Theme.spaceSm : (root.compact ? Theme.spaceSm : Theme.spaceLg)
             verticalCenter: parent.verticalCenter
         }
         text: Theme.dropdownArrowIcon
         color: menu.visible ? Theme.accent : Theme.fgDim
         font.family: Theme.dropdownArrowFontFamily
         font.pixelSize: Theme.dropdownArrowPixelSize
+        // Theme.dropdownArrowIcon ("▾") points down at 0°; flip 180° to point up.
         rotation: root.effectiveOpensAbove
-            ? (menu.visible ? 180 : 0)
-            : (menu.visible ? 0 : 180)
+            ? (menu.visible ? 0 : 180)
+            : (menu.visible ? 180 : 0)
 
         Behavior on rotation {
             NumberAnimation {
@@ -265,7 +296,7 @@ Motion.MorphButton {
     }
 
     function selectPointerOption() {
-        if (!menu.visible || !listHover.hovered || !choices.enabled) return
+        if (!menu.visible || !listHover.hovered || !choices.enabled || root.hoverScaleOnly) return
         const px = listHover.point.position.x
         const py = listHover.point.position.y
         if (px < 0 || px >= choicesHover.width || py < 0 || py >= choicesHover.height) return
@@ -301,6 +332,7 @@ Motion.MorphButton {
 
     Controls.Popup {
         id: menu
+        objectName: root.popupObjectName
         parent: root.resolvedPopupHost
         popupType: Controls.Popup.Item
         height: Math.min(
@@ -326,14 +358,14 @@ Motion.MorphButton {
         enter: Transition {
             ParallelAnimation {
                 NumberAnimation { property: "opacity"; from: 0; to: 1; duration: HAnimation.fast; easing.type: Easing.OutCubic }
-                NumberAnimation { property: "scale"; from: 0.98; to: 1; duration: HAnimation.fast; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "scale"; from: root.popupFadeOnly ? 1 : 0.98; to: 1; duration: root.popupFadeOnly ? 0 : HAnimation.fast; easing.type: Easing.OutCubic }
             }
         }
 
         exit: Transition {
             ParallelAnimation {
-                NumberAnimation { property: "opacity"; to: 0; duration: HAnimation.buttonPressDuration; easing.type: Easing.OutCubic }
-                NumberAnimation { property: "scale"; to: 0.98; duration: HAnimation.buttonPressDuration; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "opacity"; to: 0; duration: root.popupFadeOnly ? HAnimation.fast : HAnimation.buttonPressDuration; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "scale"; to: root.popupFadeOnly ? 1 : 0.98; duration: root.popupFadeOnly ? 0 : HAnimation.buttonPressDuration; easing.type: Easing.OutCubic }
             }
         }
 
@@ -368,11 +400,13 @@ Motion.MorphButton {
             pointerMoved = false
             lastPointerX = NaN
             lastPointerY = NaN
+            root.autoOpenAbove = false
             if (root.visible && root.keyboardOpened) root.forceActiveFocus()
             else root.focus = false
         }
 
         background: Rectangle {
+            id: menuBackground
             color: Theme.surfaceElevated
             radius: Theme.radiusLg
             border.width: root.borderWidth
@@ -382,6 +416,7 @@ Motion.MorphButton {
         contentItem: Item {
             UI.SearchField {
                 id: searchField
+                objectName: root.searchObjectName
                 visible: root.searchable
                 width: parent.width
                 compact: true
@@ -410,6 +445,7 @@ Motion.MorphButton {
 
             ListView {
                 id: choices
+                objectName: root.listObjectName
                 anchors {
                     left: parent.left
                     right: parent.right
@@ -457,6 +493,7 @@ Motion.MorphButton {
 
                 Motion.SelectionPill {
                     id: selectionPill
+                    objectName: root.selectionObjectName
                     parent: choices.contentItem
                     coordinateSpace: choices.contentItem
                     targetItem: choices.currentItem && choices.currentItem.buttonItem
@@ -528,6 +565,7 @@ Motion.MorphButton {
                         foregroundColor: Theme.fgDim
                         selectedForegroundColor: Theme.onAccentColor
                         focusForegroundColor: hoverForegroundColor
+                        hoverScaleOnly: root.hoverScaleOnly
                         hoverScaleDelta: 0
                         hoverXScaleDelta: 0
                         pressScaleDelta: 0
@@ -536,14 +574,18 @@ Motion.MorphButton {
                             ? rowWrap.modelData.label + ", " + rowWrap.modelData.subtitle
                             : rowWrap.modelData.label
                         Accessible.selected: selected
-                        onHoveredChanged: if (hovered && menu.pointerMoved) choices.currentIndex = rowWrap.index
+                        onHoveredChanged: if (hovered && menu.pointerMoved && !root.hoverScaleOnly) choices.currentIndex = rowWrap.index
                         onClicked: root.choose(rowWrap.index)
 
                         RowLayout {
+                            id: optionContent
+                            readonly property real horizontalMargin: (root.compact || root.compactTrigger || menu.width < 140)
+                                ? Theme.spaceSm : Theme.spaceLg
+                            readonly property real fixedTitleWidth: Math.min(root.optionTitleWidth, width * 0.45)
                             anchors {
                                 fill: parent
-                                leftMargin: root.compact ? Theme.spaceMd : Theme.spaceLg
-                                rightMargin: root.compact ? Theme.spaceMd : Theme.spaceLg
+                                leftMargin: horizontalMargin
+                                rightMargin: horizontalMargin
                             }
                             spacing: Theme.spaceSm
 
@@ -559,9 +601,14 @@ Motion.MorphButton {
                             }
 
                             Text {
+                                objectName: root.optionLabelObjectName
                                 Layout.alignment: Qt.AlignVCenter
                                 Layout.fillWidth: !optionSubtitle.visible
-                                Layout.maximumWidth: optionSubtitle.visible ? Math.max(0, parent.width * 0.65) : parent.width
+                                Layout.minimumWidth: optionSubtitle.visible ? optionContent.fixedTitleWidth : 0
+                                Layout.maximumWidth: optionSubtitle.visible
+                                    ? (optionContent.fixedTitleWidth || Math.max(0, parent.width * 0.65))
+                                    : parent.width
+                                horizontalAlignment: root.centerTitle && !optionSubtitle.visible ? Text.AlignHCenter : Text.AlignLeft
                                 text: rowWrap.modelData.label
                                 color: option.foreground
                                 font.family: Theme.fontFamily

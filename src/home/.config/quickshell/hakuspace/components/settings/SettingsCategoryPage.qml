@@ -16,6 +16,7 @@ Item {
     property var excludedGroups: []
     property var excludedIds: []
     property bool localContents: false
+    property bool showHeader: true
     property var extraSections: []
     readonly property var groups: Catalog.groups(category).filter(group => !excludedGroups.includes(group))
     readonly property var sidebarSections: groups.concat(extraSections)
@@ -52,9 +53,10 @@ Item {
         anchors.fill: parent
         spacing: Theme.spaceMd
         Row {
+            visible: root.showHeader || scroll.contentY > 8
             width: parent.width; spacing: Theme.spaceMd
-            Text { text: root.category; color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize + 5; font.weight: Font.DemiBold }
-            Text { visible: scroll.contentY > 8; anchors.verticalCenter: parent.verticalCenter; text: "› " + root.activeSection; color: Theme.fgMuted; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 1 }
+            Text { visible: root.showHeader; text: root.category; color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize + 5; font.weight: Font.DemiBold }
+            Text { visible: scroll.contentY > 8; anchors.verticalCenter: parent.verticalCenter; text: (root.showHeader ? "› " : "") + root.activeSection; color: Theme.fgMuted; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize - 1 }
         }
         Loader { id: header; width: parent.width; sourceComponent: root.headerContent }
         Item {

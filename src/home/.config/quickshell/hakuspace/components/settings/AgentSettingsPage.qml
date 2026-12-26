@@ -25,7 +25,7 @@ SettingsCategoryPage {
         "runtime.startup_timeout": "s",
         "runtime.request_timeout": "s",
         "inference.top_k": "candidates",
-        "inference.repeat_penalty": UiCatalog.icons.close,
+        "inference.repeat_penalty": "×",
         "safety.max_temperature": "°C",
         "safety.temperature_warning_seconds": "s",
         "safety.min_available_ram_mb": "MiB"

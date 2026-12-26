@@ -27,7 +27,7 @@ Item {
         Item {
             width: parent.width; height: Math.max(0, parent.height - y)
             ConfigEditorPage { id: editor; anchors.fill: parent; visible: root.tab === "editor"; shortcutTarget: root.shortcutTarget; onCloseRequested: root.closeRequested() }
-            SettingsCategoryPage { id: options; anchors.fill: parent; visible: root.tab === "options"; category: "Advanced"; shortcutTarget: root.shortcutTarget; highlightedId: root.highlightedId; trailingContent: Component { SettingsSectionCard { width: parent.width; title: "Wallpaper transitions"; SettingsArgumentsForm { width: parent.width; preference: "AWWW_OPTS"; shortcutTarget: root.shortcutTarget } } } }
+            SettingsCategoryPage { id: options; anchors.fill: parent; visible: root.tab === "options"; category: "Advanced"; showHeader: false; shortcutTarget: root.shortcutTarget; highlightedId: root.highlightedId; trailingContent: Component { SettingsSectionCard { width: parent.width; title: "Wallpaper transitions"; SettingsArgumentsForm { width: parent.width; preference: "AWWW_OPTS"; shortcutTarget: root.shortcutTarget } } } }
         }
     }
 }

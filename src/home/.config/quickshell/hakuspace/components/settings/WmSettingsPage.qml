@@ -4,6 +4,7 @@ import "../../services"
 SettingsCategoryPage {
     id: root
     category: "WM"
+    excludedGroups: WindowModeSettings.supported ? [] : ["Hyprbar"]
     leadingContent: Component {
         Column {
             width: parent ? parent.width : 0

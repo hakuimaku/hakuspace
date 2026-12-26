@@ -203,7 +203,7 @@ Item {
         case "shell":
         case "shellSwitcher": return "option";
         case "backend":
-        case "shellBackend": return (typeof ShellHealth !== "undefined" && ShellHealth.degraded) ? "exitReport" : "option";
+        case "shellBackend": return (typeof ShellHealth !== "undefined" && (ShellHealth.degraded || ShellHealth.hasAdvisory)) ? "exitReport" : "option";
         case "emoji": return "emoji";
         default: return "option";
         }

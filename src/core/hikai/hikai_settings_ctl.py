@@ -1036,16 +1036,18 @@ def validate_geometry_sample(sample, session, nonce, ids, started_ms, *, chrome=
             raise RuntimeObservationError("invalid_runtime_response")
 
 
-def qualified_frame(frame, value):
+def qualified_frame(frame, value, edge_emphasis=False):
     border = frame["border"]
     mask = max(0, min(frame["radius"], (frame["frame_width"] - 2 * border) / 2,
                       (frame["frame_height"] - border) / 2))
+    any_chrome = border > 0 or frame["frame_width"] < frame["width"] or frame["frame_height"] < frame["height"]
+    expected_visual = value > 0 or border > 0 or (edge_emphasis and any_chrome)
     return (0 < frame["frame_width"] <= frame["width"] and 0 < frame["frame_height"] <= frame["height"]
             and frame["radius"] == value and frame["mask"] == mask
-            and frame["visual"] is (value > 0 or border > 0))
+            and frame["visual"] is expected_visual)
 
 
-def classify_geometry(ident, preference, obs, runtime):
+def classify_geometry(ident, preference, obs, runtime, values=None):
     if not obs:
         return {"status": "unverified", "reason": runtime["reason"]}
     value = preference["value"]
@@ -1066,7 +1068,8 @@ def classify_geometry(ident, preference, obs, runtime):
     elif ident == BASE_RADIUS:
         agrees = consumer == [value, (8*value+3)//6, (14*value+3)//6, 4*value]
     else:
-        agrees = bool(consumer) and all(qualified_frame(frame, value)
+        edge_emphasis = bool((values or {}).get("appearance", {}).get("workareaEdgeEmphasis", False))
+        agrees = bool(consumer) and all(qualified_frame(frame, value, edge_emphasis)
                                        for frame in consumer)
     checks = (
         (runtime["shell"] != "hikai", "inactive", "classic_shell"),
@@ -1505,7 +1508,7 @@ def mutation_runtime(setting_id, source, revision):
 def mutation_effective(ident, raw, values, source, observations, runtime):
     if ident in (*GEOMETRY_IDS, *CHROME_IDS, *VISUAL_IDS):
         row = scalar_value(ident, raw, values, source)
-        return classify_geometry(ident, row["preference"], observations.get(ident), runtime)
+        return classify_geometry(ident, row["preference"], observations.get(ident), runtime, values)
     return classify_effective(setting_value(ident, raw, values, source), observations.get(ident), runtime)
 
 
@@ -2173,7 +2176,7 @@ def domain_response(request, envelope):
             row = scalar_value(ident, raw, values, source) if frame_domain else setting_value(ident, raw, values, source)
             obs = observed.get(ident)
             row["observed"] = obs if frame_domain else ({k: obs[k] for k in ("value", "draft", "conflict")} if obs else None)
-            row["effective"] = (classify_geometry(ident, row["preference"], obs, runtime) if frame_domain
+            row["effective"] = (classify_geometry(ident, row["preference"], obs, runtime, values) if frame_domain
                                 else classify_effective(row, obs, runtime))
             settings.append(row)
         return {**base, "status": "ok", "document_source": source, "revision": revision, "settings": settings, "runtime": runtime}

@@ -30,19 +30,30 @@ Column {
             : 0
         visible: root.value.length > 0
         clip: true
+        interactive: false
         spacing: Theme.spaceXs
         boundsBehavior: Flickable.StopAtBounds
         model: root.value
         ScrollBar.vertical: Motion.HScrollBar { id: scrollBar }
 
         WheelHandler {
+            blocking: false
+            target: null
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onWheel: event => {
-                event.accepted = true
                 var maxY = Math.max(0, listView.contentHeight - listView.height)
-                if (maxY <= 0) return
+                if (maxY <= 0) {
+                    event.accepted = false
+                    return
+                }
                 var delta = event.pixelDelta.y !== 0 ? event.pixelDelta.y : (event.angleDelta.y / 120) * 40
-                listView.contentY = Math.max(0, Math.min(maxY, listView.contentY - delta))
+                var nextY = Math.max(0, Math.min(maxY, listView.contentY - delta))
+                if (Math.abs(nextY - listView.contentY) < 0.5) {
+                    event.accepted = false
+                    return
+                }
+                event.accepted = true
+                listView.contentY = nextY
             }
         }
 

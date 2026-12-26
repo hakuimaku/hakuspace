@@ -11,7 +11,7 @@ Item {
     property bool guideOpen: false
     property Item shortcutTarget: null
     property alias shortcutButton: helpButton
-    readonly property var results: Catalog.search(search.text)
+    readonly property var results: Catalog.search(search.text, WM.backendName)
     readonly property bool searching: search.text.trim().length > 0
     signal resultRequested(var result)
     signal shortcutsRequested()
