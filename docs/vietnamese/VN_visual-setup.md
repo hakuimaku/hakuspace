@@ -80,9 +80,9 @@ Nếu bạn đang tự chỉnh sửa theme, trỏ thẳng đường dẫn tuyệ
 | `cursor` | `HAKU_CURSOR_SOURCE` |
 | `gtk` | `HAKU_GTK_THEME_SOURCE` |
 | `symbols` | `HAKU_ICON_THEME_SOURCE` |
-| `cassettk` | `CASSETTK_SOURCE` (dự phòng: `HAKU_CASSETTK_SOURCE`) |
-| `cassetton` | `CASSETTON_SOURCE` (dự phòng: `HAKU_CASSETTON_SOURCE`) |
-| `cassettsor` | `CASSETTSOR_SOURCE` (dự phòng: `HAKU_CASSETTSOR_SOURCE`) |
+| `cassettk` | `HAKU_CASSETTK_SOURCE` (dự phòng: `CASSETTK_SOURCE`) |
+| `cassetton` | `HAKU_CASSETTON_SOURCE` (dự phòng: `CASSETTON_SOURCE`) |
+| `cassettsor` | `HAKU_CASSETTSOR_SOURCE` (dự phòng: `CASSETTSOR_SOURCE`) |
 
 ```bash
 HAKU_CURSOR_SOURCE="$HOME/src/haku-cursor" \

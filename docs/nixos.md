@@ -4,7 +4,7 @@
 > This is a legacy guide. Development and testing focus on **Arch Linux**; NixOS installation is unsupported.
 > `nix/hakuspace-config.nix` predates Hikai/Quickshell (it omits `quickshell`, `qt6-multimedia*`, `wl-mirror`, `qt5ct`/`qt6ct`, `blueman`, and `ly`, and `nix/flake.nix` pins `nixpkgs` to `nixos-26.05`).
 
-The sections below document the retained legacy implementation. The current `install.sh` stops at the Arch-only `scripts/dependencies.sh` gate on NixOS before reaching Step 4.1 (`scripts/nixos.sh install`) or Step 7 (`scripts/nixos.sh rebuild`), so these flows should not be treated as currently supported installer behavior.
+The sections below document the retained legacy implementation (`scripts/nixos.sh` and `nix/`). The current `install.sh` targets Arch Linux only (stops at `scripts/dependencies.sh` on non-Arch systems and no longer invokes `scripts/nixos.sh`), so these flows should not be treated as currently supported installer behavior.
 
 The NixOS configuration templates and flake live in the `nix/` directory at the root of the repo (`nix/flake.nix`, `nix/flake.nix.example`, `nix/hakuspace-config.nix`). There is no root `flake.nix`.
 
@@ -24,5 +24,5 @@ If your system uses a Flake-based setup (`/etc/nixos/flake.nix`):
 - During `update.sh`, if it detects the `hakuspace.nixosModules.default` pattern in your `flake.nix`, it was designed to prompt to run `sudo nix flake update` and rebuild the system automatically.
 
 ## Notes
-- In `install.sh`, the NixOS hooks sit in Step 4.1 (`scripts/nixos.sh install`) and Step 7 (`scripts/nixos.sh rebuild`), neither of which is reached on stock NixOS systems because `scripts/dependencies.sh` exits first.
+- `install.sh` no longer invokes `scripts/nixos.sh`; NixOS templates remain in `nix/` and `scripts/nixos.sh` for manual reference.
 - In `update.sh`, package installation via `packages.sh` is skipped when `nixos-rebuild` is found, while `doctor.sh` still audits shared Quickshell/QtMultimedia runtime dependencies (`scripts/packages.sh --audit-runtime`).

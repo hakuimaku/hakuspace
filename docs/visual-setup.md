@@ -131,9 +131,9 @@ Developers may provide their own source directories at independent absolute path
 | `cursor` | `HAKU_CURSOR_SOURCE` |
 | `gtk` | `HAKU_GTK_THEME_SOURCE` |
 | `symbols` | `HAKU_ICON_THEME_SOURCE` |
-| `cassettk` | `CASSETTK_SOURCE` (fallback: `HAKU_CASSETTK_SOURCE`) |
-| `cassetton` | `CASSETTON_SOURCE` (fallback: `HAKU_CASSETTON_SOURCE`) |
-| `cassettsor` | `CASSETTSOR_SOURCE` (fallback: `HAKU_CASSETTSOR_SOURCE`) |
+| `cassettk` | `HAKU_CASSETTK_SOURCE` (fallback: `CASSETTK_SOURCE`) |
+| `cassetton` | `HAKU_CASSETTON_SOURCE` (fallback: `CASSETTON_SOURCE`) |
+| `cassettsor` | `HAKU_CASSETTSOR_SOURCE` (fallback: `CASSETTSOR_SOURCE`) |
 
 ```bash
 HAKU_CURSOR_SOURCE="$HOME/src/haku-cursor" \
