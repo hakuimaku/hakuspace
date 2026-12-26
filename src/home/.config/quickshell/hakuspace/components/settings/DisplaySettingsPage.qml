@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import Quickshell.Io
 import "../../services"
 import "../motion" as Motion
 import "../../config/UiCatalog.js" as UiCatalog
@@ -9,53 +8,25 @@ Item {
     id: root
     property string highlightedId: ""
     property Item shortcutTarget: null
-    property bool _displayAcquired: false
-    property string monitorName: ""
-    property string draftMode: ""
-    property real draftScale: 1
-    property var projectionStatus: ({})
-    property string projectionMode: ""
-    property string projectionError: ""
-    property bool projectionBusy: false
-    readonly property var selectedMonitor: DisplayService.monitors.find(m => m.name === monitorName) || null
-    readonly property string liveMode: selectedMonitor && selectedMonitor.width
-        ? selectedMonitor.width + "x" + selectedMonitor.height + "@" + Number(selectedMonitor.refreshRate).toFixed(2) + "Hz" : ""
+    readonly property var selectedMonitor: DisplayService.selectedMonitor
     readonly property var scaleOptions: {
-        var values = [1, 1.25, 1.5, 1.75, 2]
+        const values = [1, 1.25, 1.5, 1.75, 2]
         if (selectedMonitor && !values.includes(Number(selectedMonitor.scale))) values.push(Number(selectedMonitor.scale))
         return values.sort((a, b) => a - b).map(v => ({value: v, label: v.toFixed(2).replace(/0$/, "") + "×"}))
     }
-    function resetDraft() {
-        draftMode = liveMode || (selectedMonitor && selectedMonitor.modes[0]) || ""
-        draftScale = selectedMonitor ? Number(selectedMonitor.scale) : 1
-    }
-    function syncDisplay() {
-        if (visible && !_displayAcquired) {
-            _displayAcquired = true
-            DisplayService.acquire()
-            refreshProjection()
-        } else if (!visible && _displayAcquired) {
-            _displayAcquired = false
-            DisplayService.release()
-        }
-    }
-    function refreshProjection() {
-        if (!projectionCheck.running && !projectionBusy) projectionCheck.running = true
-    }
-    onVisibleChanged: syncDisplay()
-    onSelectedMonitorChanged: resetDraft()
-    property bool nightLightEnabled: false
-    property bool nightLightBusy: false
-    property int _lastAppliedTemp: -1
+    readonly property bool monitorEditable: DisplayService.available && !DisplayService.anyBusy
+    readonly property bool projectionEditable: !!DisplayService.projectionStatus.ok && !!DisplayService.projectionStatus.connected
+        && !DisplayService.anyBusy
     readonly property string activeSection: "Display"
     readonly property var actionLabels: []
     readonly property string footerStatus: ""
-    readonly property bool footerDirty: false
-    readonly property bool footerError: false
+    readonly property bool footerDirty: DisplayService.dirty
+    readonly property bool footerError: !!DisplayService.anyError
+
     function canActivate(label) { return false }
     function activateAction(label) { }
     function reveal(id, section) {
-        var row = nightLightForm.reveal(id)
+        const row = nightLightForm.reveal(id)
         if (row) {
             scroll.contentY = Math.max(0, Math.min(row.mapToItem(body, 0, 0).y, scroll.contentHeight - scroll.height))
             return row
@@ -63,92 +34,19 @@ Item {
         return null
     }
 
-    function refreshNightLight() {
-        if (!nlCheck.running) nlCheck.running = true
+    function refreshDisplay() {
+        if (!visible) return
+        DisplayService.refresh()
+        DisplayService.refreshProjection()
+        DisplayService.refreshNightLight()
     }
 
-    function setNightLight(enabled) {
-        if (nightLightBusy) return
-        nightLightBusy = true
-        nlAction.command = [Env.binDir + "/nightlight_toggle.sh", enabled ? "--on" : "--off"]
-        nlAction.running = true
-    }
-
+    onVisibleChanged: refreshDisplay()
     Component.onCompleted: {
         Brightness.acquire()
-        syncDisplay()
-        _lastAppliedTemp = Number(SettingsStore.savedValues.NIGHT_LIGHT_TEMPERATURE || -1)
-        refreshNightLight()
+        refreshDisplay()
     }
-    Component.onDestruction: {
-        Brightness.release()
-        if (_displayAcquired) DisplayService.release()
-    }
-    Connections {
-        target: DisplayService
-        function onMonitorsChanged() {
-            if (!DisplayService.monitors.some(m => m.name === root.monitorName)) {
-                var monitor = DisplayService.monitors.find(m => m.focused) || DisplayService.monitors[0]
-                root.monitorName = monitor ? monitor.name : ""
-            }
-            root.resetDraft()
-        }
-    }
-    Process {
-        id: projectionCheck
-        command: ["python3", Env.binDir + "/display_share_ctl.py", "status", "--json"]
-        stdout: StdioCollector { id: projectionStatusOut }
-        stderr: StdioCollector { id: projectionStatusErr }
-        onExited: code => {
-            try {
-                root.projectionStatus = JSON.parse(projectionStatusOut.text)
-                root.projectionMode = root.projectionStatus.activeMode || ""
-                if (code !== 0) root.projectionError = root.projectionStatus.error || "Projection unavailable"
-            } catch (e) { root.projectionError = projectionStatusErr.text.trim() || "Projection unavailable" }
-        }
-    }
-    Process {
-        id: projectionApply
-        stdout: StdioCollector { id: projectionApplyOut }
-        stderr: StdioCollector { id: projectionApplyErr }
-        onExited: code => {
-            root.projectionBusy = false
-            root.projectionError = code === 0 ? "" : projectionApplyErr.text.trim() || projectionApplyOut.text.trim() || "Projection failed"
-            root.refreshProjection()
-            DisplayService.refresh()
-        }
-    }
-
-    Connections {
-        target: SettingsStore
-        function onSavedValuesChanged() {
-            var nextTemp = Number(SettingsStore.savedValues.NIGHT_LIGHT_TEMPERATURE || -1)
-            if (nextTemp > 0 && nextTemp !== root._lastAppliedTemp) {
-                root._lastAppliedTemp = nextTemp
-                if (root.nightLightEnabled && !nlAction.running) {
-                    root.nightLightBusy = true
-                    nlAction.command = [Env.binDir + "/nightlight_toggle.sh", "--restore"]
-                    nlAction.running = true
-                }
-            }
-        }
-    }
-
-    Process {
-        id: nlCheck
-        command: [Env.binDir + "/nightlight_toggle.sh", "--check"]
-        onExited: code => {
-            root.nightLightEnabled = (code === 0)
-        }
-    }
-
-    Process {
-        id: nlAction
-        onExited: {
-            root.nightLightBusy = false
-            root.refreshNightLight()
-        }
-    }
+    Component.onDestruction: Brightness.release()
 
     Column {
         anchors.fill: parent
@@ -198,12 +96,12 @@ Item {
                         visible: DisplayService.monitors.length > 1
                         width: parent.width
                         options: DisplayService.monitors.map(m => ({value: m.name, label: m.name, subtitle: m.description || ""}))
-                        value: root.monitorName
-                        enabled: !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
+                        value: DisplayService.draftMonitorName
+                        enabled: root.monitorEditable && !DisplayService.monitorDirty
                         disabledOpacity: 1
                         shortcutTarget: root.shortcutTarget
                         Accessible.name: "Monitor"
-                        onChosen: value => root.monitorName = value
+                        onChosen: value => DisplayService.selectMonitor(value)
                     }
                     Text {
                         visible: DisplayService.monitors.length === 1
@@ -228,12 +126,12 @@ Item {
                         SettingsChoiceRow {
                             width: parent.width
                             options: root.selectedMonitor ? root.selectedMonitor.modes : []
-                            value: root.draftMode
-                            enabled: !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
+                            value: DisplayService.draftMode
+                            enabled: root.monitorEditable
                             disabledOpacity: 1
                             shortcutTarget: root.shortcutTarget
                             Accessible.name: "Resolution & Refresh"
-                            onChosen: value => root.draftMode = value
+                            onChosen: value => DisplayService.setDraftMode(value)
                         }
                         Text {
                             text: "Scale"
@@ -244,12 +142,12 @@ Item {
                         SettingsChoiceRow {
                             width: parent.width
                             options: root.scaleOptions
-                            value: root.draftScale
-                            enabled: !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
+                            value: DisplayService.draftScale
+                            enabled: root.monitorEditable
                             disabledOpacity: 1
                             shortcutTarget: root.shortcutTarget
                             Accessible.name: "Scale"
-                            onChosen: value => root.draftScale = Number(value)
+                            onChosen: value => DisplayService.setDraftScale(Number(value))
                         }
                         SettingsActionButton {
                             width: Math.max(108, implicitWidth)
@@ -260,11 +158,9 @@ Item {
                             activeFocusOnTab: enabled
                             focused: activeFocus
                             Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
-                            enabled: !!root.selectedMonitor && !!root.draftMode && !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
-                                && (root.draftMode !== root.liveMode || root.draftScale !== Number(root.selectedMonitor.scale))
-                            disabledOpacity: root.selectedMonitor && root.draftMode
-                                && (root.draftMode !== root.liveMode || root.draftScale !== Number(root.selectedMonitor.scale)) ? 1 : Theme.disabledOpacity
-                            onClicked: DisplayService.apply(root.monitorName, root.draftMode, root.draftScale)
+                            enabled: root.monitorEditable && DisplayService.canApplyMonitor
+                            disabledOpacity: DisplayService.canApplyMonitor ? 1 : Theme.disabledOpacity
+                            onClicked: DisplayService.applyMonitorDraft()
                             Keys.onReturnPressed: clicked()
                             Keys.onSpacePressed: clicked()
                         }
@@ -284,42 +180,37 @@ Item {
                     title: "Display Projection"
                     SettingsChoiceRow {
                         width: parent.width
-                        options: UiCatalog.actionMenuDisplayShareModes.map(m => ({value: m.id, label: m.label, icon: m.icon}))
-                        value: root.projectionMode
-                        enabled: !!root.projectionStatus.ok && !!root.projectionStatus.connected && !root.projectionBusy && !projectionCheck.running && !DisplayService.busy
-                        disabledOpacity: (!!root.projectionStatus.ok && !!root.projectionStatus.connected) ? 1 : Theme.disabledOpacity
+                        options: UiCatalog.actionMenuDisplayShareModes
+                            .filter(m => m.id === DisplayService.draftProjectionMode || DisplayService.projectionModeAvailable(m.id))
+                            .map(m => ({value: m.id, label: m.label, icon: m.icon}))
+                        value: DisplayService.draftProjectionMode
+                        enabled: root.projectionEditable
+                        disabledOpacity: DisplayService.projectionStatus.connected ? 1 : Theme.disabledOpacity
                         shortcutTarget: root.shortcutTarget
                         Accessible.name: "Display Projection"
-                        onChosen: value => root.projectionMode = value
+                        onChosen: value => DisplayService.setDraftProjectionMode(value)
                     }
                     SettingsActionButton {
                         width: Math.max(108, implicitWidth)
                         height: Theme.controlHeight
-                        text: root.projectionBusy ? "Applying…" : "Apply"
+                        text: DisplayService.projectionBusy ? "Applying…" : "Apply"
                         idleColor: Theme.surfaceControl
                         selected: enabled
                         activeFocusOnTab: enabled
                         focused: activeFocus
                         Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
-                        enabled: !root.projectionBusy && !DisplayService.busy && !DisplayService.loading && !projectionCheck.running
-                            && root.projectionMode !== root.projectionStatus.activeMode
-                            && (root.projectionStatus.modes || []).some(m => m.id === root.projectionMode && m.available)
-                        disabledOpacity: root.projectionMode !== root.projectionStatus.activeMode
-                            && (root.projectionStatus.modes || []).some(m => m.id === root.projectionMode && m.available) ? 1 : Theme.disabledOpacity
-                        onClicked: {
-                            root.projectionBusy = true
-                            root.projectionError = ""
-                            projectionApply.command = ["python3", Env.binDir + "/display_share_ctl.py", "apply", root.projectionMode]
-                            projectionApply.running = true
-                        }
+                        enabled: root.projectionEditable && DisplayService.projectionDirty && DisplayService.projectionDraftAvailable
+                        disabledOpacity: DisplayService.projectionDirty ? 1 : Theme.disabledOpacity
+                        onClicked: DisplayService.applyProjectionDraft()
                         Keys.onReturnPressed: clicked()
                         Keys.onSpacePressed: clicked()
                     }
                     Text {
-                        visible: root.projectionError.length > 0 || !root.projectionStatus.connected
+                        visible: text.length > 0
                         width: parent.width
-                        text: root.projectionError || "No external display"
-                        color: root.projectionError ? Theme.danger : Theme.fgDescription
+                        text: DisplayService.projectionError || (DisplayService.projectionLoading ? "Loading…"
+                            : !DisplayService.projectionStatus.connected ? "No external display" : "")
+                        color: DisplayService.projectionError ? Theme.danger : Theme.fgDescription
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize - 1
                         wrapMode: Text.Wrap
@@ -391,13 +282,22 @@ Item {
                             id: nlSwitch
                             width: 64
                             anchors.verticalCenter: parent.verticalCenter
-                            enabled: !root.nightLightBusy
+                            enabled: !DisplayService.nightLightBusy
                             disabledOpacity: 1
-                            checked: root.nightLightEnabled
+                            checked: DisplayService.nightLightEnabled
                             shortcutTarget: root.shortcutTarget
                             Accessible.name: "Night Light"
-                            onToggled: value => root.setNightLight(value)
+                            onToggled: value => DisplayService.setNightLight(value)
                         }
+                    }
+                    Text {
+                        visible: text.length > 0
+                        width: parent.width
+                        text: DisplayService.nightLightError
+                        color: Theme.danger
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize - 1
+                        wrapMode: Text.Wrap
                     }
                     GeneralSettingsForm {
                         id: nightLightForm

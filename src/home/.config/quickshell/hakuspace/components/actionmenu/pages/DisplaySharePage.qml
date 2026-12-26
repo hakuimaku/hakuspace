@@ -1,7 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
-import Quickshell.Io
 import "../../../services"
 import "../../../config/UiCatalog.js" as UiCatalog
 import ".." as ActionMenu
@@ -13,36 +11,30 @@ ActionMenu.ActionMenuPage {
     icon: UiCatalog.icons.display
     geometryProfile: "option"
 
-    property bool loading: true
-    property string rawOutput: ""
-    property string wmDisplay: WM.displayName
-    property bool connected: false
-    property bool wlMirrorAvailable: false
-    property string duplicateMethod: "wl-mirror"
-    property string connectedSummary: "Detecting connected displays..."
-    property string errorText: ""
+    readonly property bool loading: DisplayService.projectionLoading
+    readonly property bool busy: DisplayService.anyBusy
+    readonly property var status: DisplayService.projectionStatus
+    readonly property string wmDisplay: status.wmDisplay || WM.displayName
+    readonly property bool connected: !!status.connected
+    readonly property string connectedSummary: status.connectedSummary
+        || (loading ? "Detecting connected displays..." : "No display outputs detected")
+    readonly property string errorText: DisplayService.projectionError
+    property bool applyingSelection: false
     property int selectedIndex: -1
 
-    property var modes: UiCatalog.actionMenuDisplayShareModes.map(function(item) {
-        return {
-            id: item.id,
-            icon: item.icon,
-            label: item.label,
-            secondary: item.secondary,
-            available: false,
-            active: false,
-            method: "native",
-            reason: ""
-        };
-    })
+    readonly property var unavailableModes: UiCatalog.actionMenuDisplayShareModes.map(item => ({
+        id: item.id, icon: item.icon, label: item.label, secondary: item.secondary, available: false, active: false
+    }))
+    readonly property var modes: status.modes && status.modes.length ? status.modes : unavailableModes
 
     readonly property string helperNote: {
-        if (loading) return "";
+        if (DisplayService.projectionBusy) return "Applying projection…";
         if (errorText.length > 0) return errorText;
+        if (loading) return "";
+        if (busy) return "Updating display settings…";
         if (!connected) return "Connect a wired display to enable Duplicate, Extend, or Second Screen Only.";
-        if (duplicateMethod === "wl-mirror" && !wlMirrorAvailable) {
+        if (status.duplicateMethod === "wl-mirror" && !status.wlMirrorAvailable)
             return "Duplicate requires wl-mirror (not installed).";
-        }
         return "";
     }
 
@@ -95,67 +87,30 @@ ActionMenu.ActionMenuPage {
         selectionPill.targetItem = null;
     }
 
-    function reloadStatus() {
-        if (statusProc.running) return;
-        root.rawOutput = "";
-        root.loading = true;
-        statusProc.running = true;
-    }
-
     function activateIndex(idx) {
-        if (idx < 0 || idx >= modes.length) return;
-        var mode = modes[idx];
-        if (!mode || !mode.available) return;
-        Quickshell.execDetached([Env.binDir + "/display_share_ctl.py", "apply", mode.id, "--notify"]);
-        root.requestClose();
+        if (busy || idx < 0 || idx >= modes.length) return;
+        const mode = modes[idx];
+        if (mode.available) applyingSelection = DisplayService.applyProjection(mode.id, true);
     }
 
     function activateCurrent() {
         activateIndex(root.selectedIndex);
     }
 
-    Process {
-        id: statusProc
-        command: [Env.binDir + "/display_share_ctl.py", "status", "--json"]
-        running: true
-        stdout: SplitParser {
-            splitMarker: ""
-            onRead: data => {
-                root.rawOutput += data;
-            }
-        }
-        onExited: (exitCode, exitStatus) => {
-            root.loading = false;
-            try {
-                var parsed = JSON.parse(root.rawOutput.trim());
-                if (parsed && typeof parsed === "object") {
-                    if (parsed.wmDisplay) root.wmDisplay = parsed.wmDisplay;
-                    root.connected = Boolean(parsed.connected);
-                    root.wlMirrorAvailable = Boolean(parsed.wlMirrorAvailable);
-                    root.duplicateMethod = parsed.duplicateMethod || "wl-mirror";
-                    root.connectedSummary = parsed.connectedSummary || "No display outputs detected";
-                    root.errorText = parsed.error || "";
-                    if (Array.isArray(parsed.modes) && parsed.modes.length > 0) {
-                        root.modes = parsed.modes;
-                    }
-                    root.selectedIndex = root.resolveInitialSelection();
-                    Qt.callLater(root.syncSelectionPill);
-                    return;
-                }
-            } catch (e) {
-            }
-            root.connected = false;
-            root.connectedSummary = "Failed to inspect display outputs";
-            root.errorText = "Display controller returned invalid status output";
-            root.selectedIndex = -1;
-            Qt.callLater(root.syncSelectionPill);
+    Connections {
+        target: DisplayService
+        function onProjectionApplyFinished(succeeded) {
+            if (!root.applyingSelection) return;
+            root.applyingSelection = false;
+            if (succeeded && root.visible && root.selectionPillShown) root.requestClose();
         }
     }
 
-    onVisibleChanged: {
-        if (visible && !loading) {
-            reloadStatus();
-        }
+    Component.onCompleted: DisplayService.refreshProjection()
+    onVisibleChanged: if (visible) DisplayService.refreshProjection()
+    onModesChanged: {
+        selectedIndex = resolveInitialSelection();
+        Qt.callLater(root.syncSelectionPill);
     }
 
     onScrollPrevious: stepSelection(-1)
@@ -278,7 +233,7 @@ ActionMenu.ActionMenuPage {
             delegate: ActionMenu.ActionMenuButton {
                 id: btn
                 Layout.fillWidth: true
-                enabled: modelData.available === true
+                enabled: modelData.available === true && !root.busy
                 icon: modelData.icon || ""
                 label: modelData.label || ""
                 secondaryText: modelData.secondary || ""
@@ -296,13 +251,13 @@ ActionMenu.ActionMenuPage {
                 }
 
                 onPointerSelected: {
-                    if (hovered && modelData.available === true) {
+                    if (hovered && enabled) {
                         root.selectedIndex = index;
                     }
                 }
 
                 onClicked: {
-                    if (modelData.available === true) {
+                    if (enabled) {
                         root.selectedIndex = index;
                         root.activateIndex(index);
                     }

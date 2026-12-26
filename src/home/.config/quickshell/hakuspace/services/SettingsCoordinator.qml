@@ -13,11 +13,11 @@ QtObject {
     property string runtimeWritingId: ""
     property var runtimeWritingValue: null
     property string initialDecoder: ""
-    readonly property bool busy: SettingsStore.loading || ShellSettingsStore.loading || WallpaperSettingsStore.loading || AgentSettingsStore.loading || SystemAppearanceStore.loading || SettingsStore.saving || ShellSettingsStore.saving || WallpaperSettingsStore.saving || AgentSettingsStore.saving || SystemAppearanceStore.saving || runtimeWriter.running
-    readonly property bool dirty: Object.keys(pendingIds).length > 0 || SettingsStore.dirty || ShellSettingsStore.dirty || WallpaperSettingsStore.dirty || AgentSettingsStore.dirty || Object.keys(runtimePending).length > 0
+    readonly property bool busy: SettingsStore.loading || ShellSettingsStore.loading || WallpaperSettingsStore.loading || AgentSettingsStore.loading || SystemAppearanceStore.loading || SettingsStore.saving || ShellSettingsStore.saving || WallpaperSettingsStore.saving || AgentSettingsStore.saving || SystemAppearanceStore.saving || runtimeWriter.running || DisplayService.anyBusy
+    readonly property bool dirty: Object.keys(pendingIds).length > 0 || SettingsStore.dirty || ShellSettingsStore.dirty || WallpaperSettingsStore.dirty || AgentSettingsStore.dirty || Object.keys(runtimePending).length > 0 || DisplayService.dirty
     readonly property string error: SettingsStore.error || ShellSettingsStore.error || WallpaperSettingsStore.error || SystemAppearanceStore.error || runtimeError
     readonly property bool restartRequired: initialDecoder.length > 0 && WallpaperSettingsStore.savedValues.playback.hardwareDecode !== initialDecoder
-    readonly property bool closeBlocked: ConfigEditorStore.dirty || (!!error && dirty)
+    readonly property bool closeBlocked: ConfigEditorStore.dirty || DisplayService.dirty || (!!error && dirty)
     readonly property string footerStatus: error ? "Could not save changes: " + error : restartRequired ? "Saved decoder change requires Hikai restart" : ""
     readonly property var actionLabels: error ? ["Retry", "Revert"] : restartRequired ? ["Restart Hikai"] : []
     readonly property bool footerDirty: dirty
@@ -198,6 +198,7 @@ QtObject {
         if (category === "Advanced" && ConfigEditorStore.dirty) return true
         if (category === "Wallpaper" && restartRequired) return true
         if (category === "Agent" && (AgentSettingsStore.error || AgentSettingsStore.dirty)) return true
+        if (category === "Display" && (DisplayService.dirty || DisplayService.anyError)) return true
         return !!error && Catalog.descriptors.some(function(d) { return d.category === category && JSON.stringify(root.read(d.id)) !== JSON.stringify(root.read(d.id, true)) })
     }
     property Process runtimeWriter: Process {

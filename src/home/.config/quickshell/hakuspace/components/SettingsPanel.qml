@@ -55,9 +55,10 @@ PanelWindow {
     property string confirmationError: ""
     readonly property bool settingsBusy: SettingsStore.loading || SettingsStore.saving
         || ShellSettingsStore.loading || ShellSettingsStore.saving || WallpaperSettingsStore.loading || WallpaperSettingsStore.saving || AgentSettingsStore.anyBusy || ConfigEditorStore.busy
+        || DisplayService.anyBusy
     readonly property var dirtyDomains: [SettingsStore.dirty ? "General" : "",
         ShellSettingsStore.dirty ? "Shell" : "", WallpaperSettingsStore.dirty ? "Wallpaper" : "", AgentSettingsStore.dirty ? "Agent" : "", ConfigEditorStore.dirty ? "Config" : "",
-        Object.keys(SettingsCoordinator.runtimePending).length ? "Runtime preferences" : ""].filter(Boolean)
+        DisplayService.dirty ? "Display" : "", Object.keys(SettingsCoordinator.runtimePending).length ? "Runtime preferences" : ""].filter(Boolean)
     readonly property string closeSaveProblem: SettingsStore.dirty && (!SettingsStore.ready || !SettingsStore.valid)
         ? "General has invalid values. Keep editing to correct them."
         : ShellSettingsStore.dirty && !ShellSettingsStore.canApply
@@ -67,7 +68,7 @@ PanelWindow {
         : AgentSettingsStore.dirty && (!AgentSettingsStore.ready || !AgentSettingsStore.valid)
         ? "Agent settings are not ready to apply."
         : ConfigEditorStore.dirty && !ConfigEditorStore.canSave && !ConfigEditorStore.busy
-        ? "Config cannot be saved. Keep editing to resolve the file conflict or invalid text." : ""
+        ? "Config cannot be saved. Keep editing to resolve the file conflict or invalid text." : DisplayService.draftProblem
     readonly property bool canApplyAndClose: !settingsBusy && !applyingClose && !closeSaveProblem
     onSettingsBusyChanged: { Qt.callLater(root.finishApplyAndClose); Qt.callLater(root.finishClose) }
     onConfirmationChanged: {
@@ -343,6 +344,7 @@ PanelWindow {
         SettingsCoordinator.runtimePending = ({})
         SettingsCoordinator.runtimeError = ""
         ConfigEditorStore.discard()
+        DisplayService.discardDrafts()
         if (configPage) configPage.cancelConfirmation()
         UiState.closeSettings()
     }
@@ -358,6 +360,7 @@ PanelWindow {
         if (WallpaperSettingsStore.dirty) WallpaperSettingsStore.apply()
         if (AgentSettingsStore.dirty) AgentSettingsStore.apply()
         if (ConfigEditorStore.dirty) ConfigEditorStore.save(ConfigEditorStore.reloadSupported ? "save-reload" : "write")
+        DisplayService.applyPendingDrafts()
         Qt.callLater(root.finishApplyAndClose)
     }
     // Store exit handlers finish updating errors and snapshots before this runs.
@@ -370,6 +373,7 @@ PanelWindow {
                 || (WallpaperSettingsStore.dirty ? WallpaperSettingsStore.error : "")
                 || (AgentSettingsStore.dirty ? AgentSettingsStore.error : "")
                 || (ConfigEditorStore.dirty ? ConfigEditorStore.error : "")
+                || (DisplayService.dirty ? DisplayService.anyError || DisplayService.draftProblem : "")
                 || "Some changes are still unsaved. Keep editing to review them."
             return
         }
