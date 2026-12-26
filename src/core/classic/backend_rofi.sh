@@ -19,11 +19,25 @@ command -v rofi >/dev/null 2>&1 || {
 current=$(haku_backend_get)
 [[ "$current" == "hikai" ]] || current="classic"
 
+is_labwc=0
+if [[ -n "${LABWC_PID:-}" || "${XDG_CURRENT_DESKTOP,,}" == *labwc* ]]; then
+    is_labwc=1
+fi
+
 BACKEND_IDS=(classic hikai)
-BACKEND_LABELS=(
-    "󰍹  Classic  (Waybar · Rofi · SwayNC)"
-    "󰆧  Hikai    (Quickshell)"
-)
+ROFI_EXTRA_ARGS=()
+if (( is_labwc )); then
+    BACKEND_LABELS=(
+        "󰍹  Classic  (Waybar · Rofi · SwayNC · Recommended)"
+        "󰆧  Hikai    (Quickshell · Not recommended on LabWC)"
+    )
+    ROFI_EXTRA_ARGS=(-mesg "LabWC is intended for Classic mode. Switching to Hikai is not recommended due to limited WM integration.")
+else
+    BACKEND_LABELS=(
+        "󰍹  Classic  (Waybar · Rofi · SwayNC)"
+        "󰆧  Hikai    (Quickshell)"
+    )
+fi
 
 active_idx=0
 for i in "${!BACKEND_IDS[@]}"; do
@@ -43,6 +57,7 @@ chosen_index=$(printf '%s\n' "${BACKEND_LABELS[@]}" | rofi \
     -a "$active_idx" \
     -selected-row "$active_idx" \
     -p "Shell Backend" \
+    "${ROFI_EXTRA_ARGS[@]}" \
     -theme styles/menu.rasi)
 rofi_status=$?
 
