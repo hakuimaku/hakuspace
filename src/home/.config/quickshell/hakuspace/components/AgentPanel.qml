@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "base" as Base
 import "../services"
 import "flare" as Flare
 import "agent" as Agent
@@ -80,7 +81,7 @@ Item {
     }
 
     // Layer 1: visual Flare bed with bottom-attached hug ears on Top layer.
-    PanelWindow {
+    Base.LayerWindow {
         id: visualLayer
         screen: root.modelData
         anchors { top: true; bottom: true; left: true; right: true }
@@ -113,7 +114,7 @@ Item {
     }
 
     // Layer 2: interactive core on Overlay layer.
-    PanelWindow {
+    Base.LayerWindow {
         id: contentLayer
         screen: root.modelData
         anchors { top: true; bottom: true; left: true; right: true }

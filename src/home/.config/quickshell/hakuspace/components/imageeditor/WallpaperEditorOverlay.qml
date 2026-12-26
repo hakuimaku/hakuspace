@@ -3,13 +3,14 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import "../base" as Base
 import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../../services/WallpaperStackModel.js" as StackModel
 import "../motion" as Motion
 import "../ui" as UI
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     required property var modelData
     readonly property bool panelOpen: !!modelData && UiState.activePanel === "imageEditor"

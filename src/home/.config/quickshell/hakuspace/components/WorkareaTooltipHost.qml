@@ -5,7 +5,7 @@ import "../services"
 import "base" as Base
 
 // Demand-loaded workarea Flare host for status-bar tooltips so idle bars stay narrow.
-PanelWindow {
+Base.LayerWindow {
     id: root
     required property var modelData
     readonly property string outputName: modelData ? modelData.name : ""

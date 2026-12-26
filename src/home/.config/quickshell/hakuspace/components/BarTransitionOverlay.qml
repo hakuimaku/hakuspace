@@ -1,9 +1,10 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "base" as Base
 import "../services"
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     required property var modelData
     screen: modelData

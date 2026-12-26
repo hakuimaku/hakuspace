@@ -8,7 +8,7 @@ import "WindowNavigatorModel.js" as Model
 QtObject {
     id: root
     // Availability follows compositor, lock and shell presentation ownership.
-    readonly property bool supported: WM.backendName === "hyprland"
+    readonly property bool supported: WM.supportsWindowNavigator
     readonly property bool available: supported && !LockState.locked
         && ShellTransitionState.chromeEnabled && !ShellTransitionState.active
     readonly property var windows: !supported ? [] : HyprlandWindowActions.shared

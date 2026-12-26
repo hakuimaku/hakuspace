@@ -14,7 +14,7 @@ Item {
         if (selectedMonitor && !values.includes(Number(selectedMonitor.scale))) values.push(Number(selectedMonitor.scale))
         return values.sort((a, b) => a - b).map(v => ({value: v, label: v.toFixed(2).replace(/0$/, "") + "×"}))
     }
-    readonly property bool monitorEditable: DisplayService.available && !DisplayService.anyBusy
+    readonly property bool monitorEditable: WM.supportsDynamicDisplay && DisplayService.available && !DisplayService.anyBusy
     readonly property bool projectionEditable: !!DisplayService.projectionStatus.ok && !!DisplayService.projectionStatus.connected
         && !DisplayService.anyBusy
     readonly property string activeSection: "Display"

@@ -213,7 +213,7 @@ Item {
     }
 
     // The Overlay owns the rounded group, input and notification actions.
-    PanelWindow {
+    Base.LayerWindow {
         id: contentLayer
         screen: root.modelData
         anchors {
@@ -233,8 +233,6 @@ Item {
         color: "transparent"
         visible: root.displayPopups.length > 0 || root.revealHeight > 0
         mask: Region { item: groupBackground }
-        Base.SurfaceScaleResync { surface: contentLayer }
-
         Rectangle {
             id: groupBackground
             x: root.attachedMode ? (root.leftAttached ? ScreenGeometry.contentLeftEdge : root.popupStart) : 0

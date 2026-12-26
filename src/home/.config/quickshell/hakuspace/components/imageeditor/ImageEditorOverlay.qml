@@ -2,11 +2,12 @@ import QtQuick
 import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Wayland
+import "../base" as Base
 import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     required property var modelData
     // A stable full-output window owns input; only its internal aperture animates.

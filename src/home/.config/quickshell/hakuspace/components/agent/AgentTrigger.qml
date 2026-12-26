@@ -2,10 +2,11 @@ import QtQuick
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
+import "../base" as Base
 import "../../services"
 
 // Keep the bottom-edge 2s dwell trigger resident independently of AgentPanel content.
-PanelWindow {
+Base.LayerWindow {
     id: root
     required property var modelData
 

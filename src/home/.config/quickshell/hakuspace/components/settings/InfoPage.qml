@@ -9,12 +9,8 @@ Item {
     readonly property var device: InfoStore.hardware.device || ({})
     readonly property var cpu: InfoStore.hardware.cpu || ({})
     readonly property var memory: InfoStore.hardware.memory || ({})
-    // Name the active compositor using the existing runtime detection.
     function wmName() {
-        if (String(InfoStore.system.desktop || "").toLowerCase().indexOf("labwc") >= 0) return "Labwc"
-        var names = { hyprland: "Hyprland", niri: "Niri", mango: "MangoWM", ext: "Wayland" }
-        if (names[WM.backendName]) return names[WM.backendName]
-        return "Unknown"
+        return WM.supported || WM.labwcSession ? WM.displayName : InfoStore.system.wmDisplay || WM.displayName
     }
     // Normalize the session protocol for display.
     function sessionName() {

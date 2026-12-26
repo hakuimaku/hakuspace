@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
+import "base" as Base
 import "../services"
 import "../services/DesktopGridMath.js" as DesktopGridMath
 import "desktop" as Desktop
@@ -111,7 +112,7 @@ Item {
                 UiState.finishCloseDesktopWidgetDrawer(root.modelData.name)
         }
     }
-    PanelWindow {
+    Base.LayerWindow {
         id: overlayWindow
         screen: root.modelData
         anchors { top: true; bottom: true; left: true; right: true }

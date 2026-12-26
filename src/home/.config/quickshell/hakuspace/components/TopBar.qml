@@ -5,7 +5,7 @@ import "../services"
 import "bar" as Bar
 import "base"
 
-PanelWindow {
+LayerWindow {
     id: root
     required property var modelData
     screen: modelData
@@ -52,8 +52,6 @@ PanelWindow {
     implicitHeight: Math.max(1, Math.ceil(root.barH))
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "hakuspace-bar"
-    SurfaceScaleResync { surface: root }
-
     function reveal() { if (autoHideActive) revealed = true }
     function close() { revealed = false }
     function syncReadyState() {
@@ -108,7 +106,7 @@ PanelWindow {
     // Keep visuals and live tooltip anchors screen-local on every compositor.
     exclusionMode: ExclusionMode.Ignore
     // Reserve the upper chassis separately from the full-width visual window.
-    PanelWindow {
+    LayerWindow {
         screen: root.modelData
         anchors { top: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Top

@@ -183,7 +183,7 @@ Item {
     }
 
     // Reserve once per reveal; visual animation never changes the zone's height.
-    PanelWindow {
+    Base.LayerWindow {
         screen: root.modelData
         anchors { bottom: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Bottom
@@ -194,7 +194,7 @@ Item {
         exclusiveZone: root.targetHeight + root.bottomInset
         mask: Region {}
     }
-    PanelWindow {
+    Base.LayerWindow {
         id: dockWindow
         // ScreenGeometry captures anchors relative to this bounded bottom window.
         readonly property bool bottomChromeHost: true
@@ -211,7 +211,6 @@ Item {
         visible: ChromeLayout.statusBarMode && (root.enabledDock || morph.height > 0)
         color: "transparent"
         implicitHeight: Math.ceil(root.targetHeight + appContent.headroom + 64)
-        Base.SurfaceScaleResync { surface: dockWindow }
         // Keyboard navigation ends when an application or another panel takes focus.
         Connections {
             target: dockWindow.contentItem.Window.window

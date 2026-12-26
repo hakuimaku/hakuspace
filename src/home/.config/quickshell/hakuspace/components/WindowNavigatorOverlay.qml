@@ -2,10 +2,11 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import Quickshell.Wayland
+import "base" as Base
 import "../services"
 import "windownav"
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     // Release only after the surface has finished its visual close and flushed dmabuf textures.
     property bool texturesFlushed: true

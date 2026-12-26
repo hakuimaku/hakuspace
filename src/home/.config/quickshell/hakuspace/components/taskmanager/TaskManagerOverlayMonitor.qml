@@ -1,10 +1,11 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../base" as Base
 import "../../services"
 import "TaskManagerGridGeometry.js" as GridGeometry
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     objectName: "taskManagerOverlayMonitor"
 

@@ -12,13 +12,22 @@ Item {
     property string backendName: "none"
     property bool labwcSession: false
     property var caps: ({ occupied: false, windowCount: false, urgent: false, perOutput: false, special: false, secondary: false })
-    
+
+    readonly property bool supportsWorkspaces: supported
+    readonly property bool supportsDynamicDisplay: backendName === "hyprland" || backendName === "niri" || backendName === "mango"
+    readonly property bool supportsIdle: backendName === "hyprland" || backendName === "niri" || backendName === "mango"
+    readonly property bool supportsAnimationControl: backendName === "niri"
+    readonly property bool supportsWindowNavigator: backendName === "hyprland"
+    readonly property bool supportsWindowModeSettings: backendName === "hyprland"
+    readonly property bool supportsWindowActions: backendName === "hyprland"
+    readonly property bool supportsCustomConfigReload: backendName === "hyprland" || backendName === "niri" || backendName === "mango"
+
     // Settings consume session capabilities instead of repeating compositor rules.
     readonly property var uiCaps: ({
         screenshotDirectory: true,
         nativeScreenshot: false,
-        workspaceSettings: supported,
-        compositorAnimationSettings: backendName === "niri",
+        workspaceSettings: supportsWorkspaces,
+        compositorAnimationSettings: supportsAnimationControl,
         currentWmConfig: backendName,
         windowNavigator: ["hyprland", "niri", "mango"].includes(backendName),
         dockbar: !ChromeLayout.taskbarMode,

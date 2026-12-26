@@ -166,7 +166,7 @@ Item {
     // Top-layer visual shell. This remains a pure visual surface: it owns the
     // Flare/body silhouette but no content, focus or pointer input.
     // Keep Top mapped so opening the panel does not raise it over fullscreen.
-    PanelWindow {
+    Base.LayerWindow {
         id: topVisualLayer
         visible: true
         screen: root.modelData
@@ -198,7 +198,7 @@ Item {
     // Overlay content shell. This is the only interactive HakuMenu window and
     // therefore continues to work over fullscreen clients. It deliberately
     // draws a rounded body without Flare ears; those belong to topVisualLayer.
-    PanelWindow {
+    Base.LayerWindow {
         id: contentLayer
         visible: !!root.modelData && (root.panelOpen || root.safeExpanded)
         screen: root.modelData

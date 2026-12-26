@@ -14,7 +14,8 @@ QtObject {
     property bool openingExternal: false
     property bool validating: false
     property string validatingSnapshot: ""
-    readonly property bool reloadSupported: selectedFileId === ({hyprland: "wm/hyprland-custom.lua", niri: "wm/niri-custom.kdl", mango: "wm/mango-custom.conf"})[WM.backendName]
+    readonly property bool reloadSupported: WM.supportsCustomConfigReload
+        && selectedFileId === ({hyprland: "wm/hyprland-custom.lua", niri: "wm/niri-custom.kdl", mango: "wm/mango-custom.conf"})[WM.backendName]
     property string error: ""
     property string statusMessage: ""
     property var files: []

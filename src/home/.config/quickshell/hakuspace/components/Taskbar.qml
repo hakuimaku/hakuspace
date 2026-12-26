@@ -142,7 +142,7 @@ Item {
     }
 
     // Taskbar reserves either the full bar height or the bottom screen rail in autohide mode.
-    PanelWindow {
+    Base.LayerWindow {
         screen: root.modelData
         anchors { bottom: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Bottom
@@ -164,7 +164,7 @@ Item {
         onActiveChanged: root.syncExternalLease()
         onCloseRequested: root.close()
     }
-    PanelWindow {
+    Base.LayerWindow {
         id: taskbarWindow
         readonly property bool bottomChromeHost: true
         readonly property string tooltipEdge: "bottom"
@@ -180,7 +180,6 @@ Item {
         visible: !!root.modelData && BarTransitionState.bottomWindowMapped
         contentItem.visible: root.visualActive
         color: "transparent"
-        Base.SurfaceScaleResync { surface: taskbarWindow }
         mask: Region {
             x: 0; y: taskbarWindow.height - root.triggerHeight
             width: root.autoHideActive && !root.menuOwned && !root.shown ? taskbarWindow.width : 0

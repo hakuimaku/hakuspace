@@ -20,7 +20,7 @@ ActionMenu.ActionMenuPage {
     readonly property var items: UiCatalog.actionMenuThemeItems.map(function(item) {
         return Object.assign({}, item, {secondary: item.secondaryKey
             ? Theme[item.secondaryKey] + (item.secondarySuffix || "") : item.secondary})
-    }).filter(item => item.id !== "niriAnimation" || WM.backendName === "niri")
+    }).filter(item => item.id !== "niriAnimation" || WM.supportsAnimationControl)
 
     onItemsChanged: selectedIndex = Math.max(0, Math.min(selectedIndex, items.length - 1))
 

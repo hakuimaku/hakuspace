@@ -1,8 +1,9 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../base" as Base
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     required property var modelData
     required property var controller

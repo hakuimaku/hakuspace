@@ -1,10 +1,11 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "base" as Base
 import "../services"
 import "actionmenu" as ActionMenu
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     // Release only after the surface has finished its visual close.
     readonly property bool releaseReady: !panelOpen

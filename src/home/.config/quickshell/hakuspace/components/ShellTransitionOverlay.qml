@@ -1,9 +1,10 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "base" as Base
 import "../services"
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     // Each output uses local dimensions with the shared transition progress.
     required property var modelData

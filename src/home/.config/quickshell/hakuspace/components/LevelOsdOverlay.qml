@@ -1,11 +1,12 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "base" as Base
 import "../services"
 import "osd" as Osd
 import "bar" as Bar
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     // Release only after the surface has finished its visual close.
     readonly property bool releaseReady: !CenterState.osdVisible && CenterState.osdExpansion === 0
@@ -39,7 +40,7 @@ PanelWindow {
     }
 
     // Attach the Taskbar OSD bridge to the rounded frame’s inner top edge.
-    PanelWindow {
+    Base.LayerWindow {
         screen: root.modelData
         anchors { top: true; bottom: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Top

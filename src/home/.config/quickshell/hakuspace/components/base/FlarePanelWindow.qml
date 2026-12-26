@@ -140,7 +140,7 @@ Item {
     // 1. Top-layer visual shell.
     // Pure visual surface: owns the FlareSurface with hugging ears that connect to RoundedScreen.
     // Keep Top mapped so opening the panel does not raise it over fullscreen.
-    PanelWindow {
+    LayerWindow {
         id: visualLayer
         screen: root.modelData
         anchors { top: true; bottom: true; left: true; right: true }
@@ -181,7 +181,7 @@ Item {
     // 2. Overlay content shell.
     // Interactive window: owns content, rounded body (WITHOUT flare ears), focus, and pointer input.
     // Floats cleanly over fullscreen clients without displaying any orphaned flare ears.
-    PanelWindow {
+    LayerWindow {
         id: contentLayer
         screen: root.modelData
         anchors { top: true; bottom: true; left: true; right: true }

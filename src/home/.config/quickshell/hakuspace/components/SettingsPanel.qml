@@ -11,9 +11,8 @@ import "settings" as SettingsPages
 import "settings/SettingsNavigation.js" as Navigation
 import "../config/SettingsCatalog.js" as Catalog
 
-PanelWindow {
+Base.LayerWindow {
     id: root
-    Base.SurfaceScaleResync { surface: root }
     // Release only after the surface has finished its visual close.
     readonly property bool releaseReady: !panelOpen && !morphAnim.running && morphProgress === 0
     required property var modelData

@@ -4,9 +4,10 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
+import "../../components/base" as Base
 import "../../services"
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     visible: false
     WlrLayershell.layer: ShellTransitionState.chromeOverlayLayer

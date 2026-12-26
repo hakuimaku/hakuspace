@@ -2,12 +2,13 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import Quickshell.Wayland
+import "base" as Base
 import "../config/UiCatalog.js" as UiCatalog
 import "../services"
 import "sidebar" as Sidebar
 import "flare" as Flare
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     // Release only after the surface has finished its visual close.
     readonly property bool releaseReady: !panelOpen && !morphAnim.running && morphProgress === 0
@@ -150,7 +151,7 @@ PanelWindow {
     }
 
     // Keep the connecting flare below the Sidebar's interactive Overlay surface.
-    PanelWindow {
+    Base.LayerWindow {
         objectName: "tempNoteFlareLayer"
         screen: root.modelData
         anchors { top: true; bottom: true; left: true; right: true }

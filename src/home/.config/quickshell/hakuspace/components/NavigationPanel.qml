@@ -913,7 +913,7 @@ Item {
         }
     }
 
-    PanelWindow {
+    Base.LayerWindow {
         id: navigationVisualLayer
         screen: root.modelData
         anchors { top: true; left: true; right: true; bottom: true }
@@ -1000,7 +1000,7 @@ Item {
         }
     }
 
-    PanelWindow {
+    Base.LayerWindow {
         id: navigationLayer
         screen: root.modelData
         anchors { top: true; left: true; right: true; bottom: true }

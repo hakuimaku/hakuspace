@@ -1,10 +1,11 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../base" as Base
 import "../../services"
 
 // Keep the top-edge hover region available independently of menu content.
-PanelWindow {
+Base.LayerWindow {
     id: root
     required property var modelData
     property var owner: null

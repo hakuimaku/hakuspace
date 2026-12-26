@@ -5,7 +5,7 @@ import "../services"
 import "base" as Base
 import "flare" as Flare
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     required property var modelData
     required property bool wanted

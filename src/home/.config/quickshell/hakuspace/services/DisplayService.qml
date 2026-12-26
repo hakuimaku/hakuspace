@@ -154,7 +154,7 @@ QtObject {
                 if (code !== 0 || exitStatus !== 0 || !Array.isArray(data.monitors))
                     throw new Error(data.error || "Display unavailable")
                 const keepDraft = root.monitorDirty
-                root.available = !!data.available
+                root.available = WM.supportsDynamicDisplay && !!data.available
                 root.compositor = data.compositor || ""
                 root.monitors = data.monitors
                 const missingMonitor = !root.selectedMonitor
@@ -230,6 +230,7 @@ QtObject {
     property bool nightLightEnabled: false
     property bool nightLightBusy: false
     property string nightLightError: ""
+    property bool _nightLightTogglePending: false
     property bool _nightLightRestorePending: false
     property var _nightLightExpected: null
     readonly property real _nightLightTemperature: Number(SettingsStore.savedValues.NIGHT_LIGHT_TEMPERATURE || -1)
@@ -252,7 +253,10 @@ QtObject {
     }
 
     function toggleNightLight() {
-        setNightLight(!nightLightEnabled)
+        if (nightLightBusy) return
+        // Classic controls and startup can change the real state before Hikai has checked it.
+        _nightLightTogglePending = true
+        refreshNightLight()
     }
 
     function runNightLight(option) {
@@ -267,8 +271,14 @@ QtObject {
         command: ["bash", Env.binDir + "/nightlight_toggle.sh", "--check"]
         stderr: StdioCollector { id: nightLightCheckErr }
         onExited: (code, exitStatus) => {
+            const toggle = root._nightLightTogglePending
+            root._nightLightTogglePending = false
             if (exitStatus === 0 && (code === 0 || (code === 1 && !nightLightCheckErr.text.trim()))) {
                 root.nightLightEnabled = code === 0
+                if (toggle) {
+                    root.runNightLight(code === 0 ? "--off" : "--on")
+                    return
+                }
                 if (root._nightLightExpected !== null && root.nightLightEnabled !== root._nightLightExpected)
                     root.nightLightError = "Night Light did not reach the requested state."
             } else {

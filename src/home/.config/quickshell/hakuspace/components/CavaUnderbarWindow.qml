@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "base" as Base
 import "../services"
 import "cava"
 
@@ -132,7 +133,7 @@ Item {
     readonly property real staticSurfaceMax: (needsSurface || barAutoHideFollow) ? maxEdgeInset : 0
     readonly property real waveOffset: (needsSurface || barAutoHideFollow) ? edgeInset : 0
 
-    PanelWindow {
+    Base.LayerWindow {
         id: visualWindow
         screen: rootItem.modelData
         anchors {

@@ -5,7 +5,7 @@ import "../services"
 import "bar" as Bar
 import "base"
 
-PanelWindow {
+LayerWindow {
     id: root
     required property var modelData
     screen: modelData
@@ -18,7 +18,6 @@ PanelWindow {
     exclusiveZone: 0
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "hakuspace-leftbar"
-    SurfaceScaleResync { surface: root }
     readonly property bool statusActive: BarTransitionState.hostActive ? (BarTransitionState.visualEdge === "left") : ChromeLayout.leftBarMode
     readonly property bool always: ShellSettingsStore.barVisibilityMode === "always"
     readonly property bool autoHideActive: statusActive && !always

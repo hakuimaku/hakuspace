@@ -6,7 +6,7 @@ import "SettingsNavigation.js" as Navigation
 Column {
     id: root
     property Item shortcutTarget: null
-    enabled: ShellSettingsStore.ready && ShellTransitionState.chromeEnabled && ["hyprland", "niri", "mango"].includes(WM.backendName)
+    enabled: ShellSettingsStore.ready && ShellTransitionState.chromeEnabled && WM.supportsIdle
     readonly property var policy: ShellSettingsStore.values.idle
     readonly property var stages: Logic.timeline(policy)
     readonly property int total: stages[stages.length - 1].absolute

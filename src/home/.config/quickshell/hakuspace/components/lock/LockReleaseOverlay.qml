@@ -2,10 +2,11 @@ import QtQuick
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
+import "../base" as Base
 import "../../services"
 import "LockMotion.js" as LM
 
-PanelWindow {
+Base.LayerWindow {
     id: root
 
     // Shared progress keeps every output on the same post-unlock reveal timeline.

@@ -1,11 +1,12 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "base" as Base
 import "../services"
 import "appbar"
 
 // Floating preview tooltip positioned cleanly above Dock/Taskbar hover headroom.
-PanelWindow {
+Base.LayerWindow {
     id: root
     required property var modelData
     property bool texturesFlushed: true

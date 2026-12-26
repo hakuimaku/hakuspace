@@ -6,7 +6,7 @@ import Quickshell.Io
 QtObject {
     id: root
     readonly property string desktop: (Quickshell.env("XDG_CURRENT_DESKTOP") || "").toLowerCase()
-    readonly property bool supported: WM.backendName === "hyprland"
+    readonly property bool supported: WM.supportsWindowModeSettings
         && /^[a-f0-9]{40}_[0-9]+_[0-9]+$/.test(Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "")
         && (!desktop || desktop.split(":").includes("hyprland"))
     readonly property string controller: Env.binDir + "/hyprland_mode_ctl.sh"

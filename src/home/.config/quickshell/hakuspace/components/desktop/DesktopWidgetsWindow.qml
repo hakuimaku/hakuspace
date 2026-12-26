@@ -3,11 +3,12 @@ import QtQuick
 import QtQml.Models
 import Quickshell
 import Quickshell.Wayland
+import "../base" as Base
 import "../../services"
 import "../../services/DesktopGridMath.js" as GridMath
 import "./widgets" as Widgets
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     required property var modelData
     screen: modelData

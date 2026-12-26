@@ -1,11 +1,12 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../base" as Base
 import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import "../ui" as UI
 
-PanelWindow {
+Base.LayerWindow {
     id: root
     required property var modelData
     readonly property bool panelOpen: !!modelData && UiState.activePanel === "imageEditor"

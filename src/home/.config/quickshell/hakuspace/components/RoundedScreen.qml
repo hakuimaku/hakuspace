@@ -35,7 +35,7 @@ Item {
     }
 
     // Render corner masks and rails opposite the status bar without intercepting input.
-    PanelWindow {
+    Base.LayerWindow {
         id: visualWindow
         screen: rootItem.modelData
         anchors { top: true; bottom: true; left: true; right: true }
@@ -46,8 +46,6 @@ Item {
         // Keep compositor geometry fixed when Settings opens or switches layouts.
         exclusionMode: ExclusionMode.Ignore
         mask: Region {}
-        Base.SurfaceScaleResync { surface: visualWindow }
-
         // Draw only the small corner masks and rails instead of repainting an output-sized image.
         Item {
             id: frame
@@ -253,7 +251,7 @@ Item {
     }
 
     // Reserve the horizontal rail opposite the active bar and both side rails.
-    PanelWindow {
+    Base.LayerWindow {
         id: horizontalReservation
         screen: rootItem.modelData
         color: "transparent"
@@ -266,7 +264,7 @@ Item {
         visible: rootItem.sideInset > 0 && (!ChromeLayout.topBarMode || ScreenGeometry.dockbarReservation(rootItem.modelData.name) === 0)
     }
 
-    PanelWindow {
+    Base.LayerWindow {
         id: leftReservation
         screen: rootItem.modelData
         color: "transparent"
@@ -279,7 +277,7 @@ Item {
         visible: ScreenGeometry.reservedLeft > 0
     }
 
-    PanelWindow {
+    Base.LayerWindow {
         id: rightReservation
         screen: rootItem.modelData
         color: "transparent"
