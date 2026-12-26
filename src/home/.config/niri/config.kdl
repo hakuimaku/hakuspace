@@ -17,6 +17,7 @@ include "environment.kdl"
 include "rules.kdl"
 include optional=true "~/.local/state/hakuspace/theme/niri-style.kdl"
 include optional=true "~/.local/state/hakuspace/niri-animation.kdl"
+include optional=true "~/.local/state/hakuspace/dynamic/niri-display.kdl"
 
 screenshot-path "~/Pictures/Screenshots/screenshot_%Y-%m-%d_%H-%M-%S.png"
 
