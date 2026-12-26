@@ -301,13 +301,20 @@ apply_cursor_everywhere() {
     fi
     if [[ "$reload_compositor" == 1 ]]; then
         local gen_style="$HAKU_BIN_DIR/gen_style.sh" reload_cfg="$HAKU_BIN_DIR/reload_config.sh"
+        local command_error status
         [[ -x "$gen_style" ]] || gen_style="$SCRIPT_DIR/gen_style.sh"
         [[ -x "$reload_cfg" ]] || reload_cfg="$SCRIPT_DIR/../lib/reload_config.sh"
         if [[ -x "$gen_style" ]]; then
-            "$gen_style" >/dev/null 2>&1 || true
+            command_error="$("$gen_style" 2>&1 >/dev/null)" || {
+                status=$?
+                asset_warning "Style regeneration failed (exit $status)${command_error:+: $command_error}" || failed=1
+            }
         fi
         if [[ -x "$reload_cfg" ]]; then
-            "$reload_cfg" >/dev/null 2>&1 || true
+            command_error="$("$reload_cfg" 2>&1 >/dev/null)" || {
+                status=$?
+                asset_warning "Compositor reload failed (exit $status)${command_error:+: $command_error}" || failed=1
+            }
         fi
     fi
     return "$failed"
