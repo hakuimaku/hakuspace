@@ -56,7 +56,7 @@ We've designed this system to be highly customizable. If you want to tweak how i
 
 Beyond just changing your terminal and status bar colors, HakuSpace comes with its own matching visual suite - **[Haku Cursor](https://github.com/hakuimaku/haku-cursor)**, **[Hikaide GTK](https://github.com/hakuimaku/hikade-gtk-theme)**, and **[Hikaide-Symbols](https://github.com/hakuimaku/hikaide-symbols)** - installed from temporary source downloads; see [visual installation and development](../visual-setup.md). `./scripts/setup.sh setup` builds/validates/installs them and removes those downloads; explicitly configured development sources are preserved; `hakuspace-archive` supplies wallpapers only through `./scripts/assets.sh`.
 
-`update.sh` updates dotfiles independently and does not invoke visual source updates.
+`update.sh` checks installed visual components after deploying dotfiles, retries pending activation, prompts to repair missing components, and offers an optional prompt to refresh/rebuild visual components via `./scripts/setup.sh` (preserving configured development source overrides).
 The following commands are optional tools for visual maintenance and development.
 
 Use `./scripts/setup.sh status` to inspect source locations and dirty state,
@@ -100,16 +100,19 @@ Instead of having random scripts edit theme files directly, everything goes thro
 ~/.local/bin/theme_ctl.sh apply
 ```
 
-### Native application mode selection
+### Native application mode selection & Visual Ecosystem controls
 
-`appearance_ctl.sh apply-mode light|dark` selects the existing asset pair without rebuilding, extracting wallpaper colors, recoloring SVGs, changing cursors, or saving Hikai preferences:
+`appearance_ctl.sh apply-mode light|dark [backend]` selects the existing asset pair without rebuilding, extracting wallpaper colors, recoloring SVGs, or saving Hikai preferences:
 
-| Effective mode | GTK | Icons |
-| --- | --- | --- |
-| Dark | `Hikaide` | `Hikaide-Symbols` |
-| Light | `Hikaide-Light` | `Hikaide-Symbols-Light` |
+| Shell & effective mode | GTK | Icons | Cursor |
+| --- | --- | --- | --- |
+| Hikai Dark | `Hikaide` | `Hikaide-Symbols` | `Haku-Dark` |
+| Hikai Light | `Hikaide-Light` | `Hikaide-Symbols-Light` | `Haku-Light` |
+| Classic (retro) | `Cassettk` | `Cassetton` | `Cassettsor` |
 
-`apply` resolves Classic to dark and Hikai to its validated saved `appearance.colorMode`. The existing `DesktopColorScheme` writer also applies these names during live preview, Apply and Discard. Classic cutovers reassert dark names after the outgoing shell exits. Custom theme names are preserved, and `HAKU_ICON_THEME=system` skips icon selection.
+`apply` resolves Classic to `Cassettk` / `Cassetton` / `Cassettsor` (with `prefer-light` for Classic retro GTK) and Hikai to its validated saved `appearance.colorMode`. `DesktopColorScheme` applies Hikai dark/light names live when `shell.appearance.colorMode` changes. Custom theme names are preserved, and `HAKU_ICON_THEME=system` skips icon selection.
+
+In Hikai **Settings → Ecosystem**, **Visual Ecosystem** provides a master toggle (`visualEcosystem`) and per-component toggles (`visualEcosystemGtk`, `visualEcosystemIcons`, `visualEcosystemCursor`) governing which managed components track theme/mode changes. Picking a manual GTK, icon, or cursor theme (`appearance_ctl.sh set-gtk | set-icons | set-cursor | set-cursor-size`) automatically disables that component's ecosystem toggle so future mode or shell switches leave the manual choice intact; re-enabling the toggle runs `appearance_ctl.sh apply-mode <mode> --force-managed` (and `sync-accent` for icons). On Hyprland, **Settings → WM → Hyprbar** lets titlebar colors follow Hikai's color mode (`hyprbarFollowColorMode`) or pin an explicit dark/light mode (`hyprbarColorMode`).
 
 GTK3/GTK4 native settings are synchronized without changing fonts or user CSS. Existing managed Hikaide GTK4 links follow the selected theme. Both Hikaide names keep `gtk-application-prefer-dark-theme=0`: the theme name carries the appearance, so a persistent dark preference cannot accidentally select the Light theme's dark fallback. An already-running portal backend that cached old GTK settings may need one reload after upgrading; do not interrupt an open chooser.
 
@@ -122,7 +125,7 @@ The controller reads the active desktop GTK and icon theme names, with native GT
 - `HAKU_ICON_THEME=system` remains an explicit script-level opt-out from icon changes.
 - Icon discovery searches `${XDG_DATA_HOME:-$HOME/.local/share}/icons`, `~/.icons`, `/usr/local/share/icons`, then `/usr/share/icons`. Empty/unset `HAKU_ICON_DIR` uses this order; a nonempty value selects that root exclusively. Activation, metadata checks, status and accent targets share this resolver.
 - Only writable, user-owned managed installations with the expected theme name and Hikaide metadata are recolored. System installations are activation-only; escaped symlinks and invalid/missing pair metadata cannot authorize writes. Multiple valid user installations produce a warning and all receive the canonical Dark/Light accents.
-- Cursor defaults are `Haku-Dark`, size 24. Mode-only operations also switch a managed cursor between Dark and Light variants when the target variant is installed. Cursor updates synchronize `gsettings`, `~/.icons/default/index.theme`, GTK `settings.ini` (when managed GTK/icons are active), `~/.config/environment.d/90-hakuspace-cursor.conf`, `~/.config/labwc/environment.d/90-hakuspace-cursor.env`, `systemd --user` / D-Bus environment, and WM style outputs (`niri-style.kdl`, `hyprland-style.lua`, `mangowm-style.conf`).
+- Cursor defaults are `Haku-Dark`, size 24 (Classic maps managed cursors to `Cassettsor`). Mode-only operations also switch a managed Haku cursor between Dark and Light variants when the target variant is installed. Cursor updates always synchronize `gsettings`, `~/.icons/default/index.theme`, GTK 3/4 `settings.ini`, `~/.config/environment.d/90-hakuspace-cursor.conf`, `~/.config/labwc/environment.d/90-hakuspace-cursor.env`, `systemd --user` / D-Bus environment, and WM style outputs (`niri-style.kdl`, `hyprland-style.lua`, `mangowm-style.conf`).
 
 ### 3. The Built-in Icon Recoloring Engine (`haku_icon_accent.py`)
 Located at `src/core/shared/haku_icon_accent.py` (and linked to `~/.local/bin/haku_icon_accent.py`), this pure-Python script safely updates SVG accent colors in your icon theme without needing any external dependencies.
@@ -174,7 +177,7 @@ Hikai coordinates awww image application and per-output Qt Multimedia video surf
 
 Use Up/Down or the wheel to browse, Ctrl + arrow keys to switch Images / Videos, Alt + arrows in Videos to cycle Low Memory / Screen / Original, and Enter to apply. The Images tab hides video quality controls; existing All filter preferences open Images. Buttons morph without brightening their background on hover. Wallpaper Settings uses the same morph controls with a moving selection surface. Selection outlines are omitted from the preview and type/quality strips. Build all videos prepares the whole collection using the selected profile, including videos hidden by search or filters, without applying a wallpaper. Clear cache removes unused video proxies while protecting active/prepared selections.
 
-The quality section expands when Videos is selected and collapses when returning to Images, animating only inside the stable drawing window. Wallpaper Settings lets every sidebar section scroll to the viewport top so its selection pill follows Playback, Proxy cache and Browser. The wider Settings domain tabs end with Info: General / Shell / Config / Wallpaper / Info (Alt+4 for Wallpaper, Alt+5 for Info).
+The quality section expands when Videos is selected and collapses when returning to Images, animating only inside the stable drawing window. Wallpaper preferences live under **Settings → Wallpaper** inside Hikai's grouped category sidebar.
 
 The compact heading sits above search. Library choices are tabs with a moving underline; video quality uses separate cards with frame-rate/resolution details and a moving HakuMenu selection surface. Button backgrounds expand and round on hover, contract on press, then recover on release. The footer omits the shortcut guide.
 
@@ -196,17 +199,15 @@ Classic keeps its existing awww/mpvpaper flow. Native handoff stops the legacy v
 
 ## Hikai Light Mode and dual accents
 
-Appearance → Theme Mode previews Dark or Light in Hikai. Apply persists
-`appearance.colorMode` in `~/hakucfg/hikai/hikai-shell.json` (schema v7);
-Discard restores the saved mode. The main shell synchronizes
-`org.gnome.desktop.interface color-scheme` with the live preview (`prefer-light` or
-`prefer-dark`). Hiding Hikai during a Classic cutover restores `prefer-dark`;
-returning to Hikai restores its selected scheme. Renderer children do not write
-this desktop preference. Schema v6 migrates to Dark without changing other preferences.
-The existing surface keys remain `ink`, `dark`, and `soft`. In Light they display
-Pure White (`#FFFFFF`), White (`#EEEEEE`), and Gray White (`#D6D6D6`).
-Classic always uses its dark palette. Switching to Classic preserves Hikai's Light
-preference; returning to Hikai restores it without reanalyzing the wallpaper.
+**Settings → Look → Theme** toggles Dark or Light in Hikai and commits
+`appearance.colorMode` in `~/hakucfg/hikai/hikai-shell.json` immediately through
+`SettingsCoordinator`. The main shell synchronizes
+`org.gnome.desktop.interface color-scheme` (`prefer-light` or `prefer-dark`) with
+the active mode. Switching to Classic applies Classic's retro GTK/icon/cursor
+suite (`Cassettk` / `Cassetton` / `Cassettsor`) and `prefer-light` while keeping
+Hikai's saved `appearance.colorMode` intact; returning to Hikai restores it without
+reanalyzing the wallpaper. Renderer children do not write desktop preferences.
+Surface tones use `ink`, `dark`, and `soft` across both Dark and Light palettes.
 
 `theme_ctl.sh set-accent HEX` accepts a seed. Manual selection and wallpaper extraction
 share `accent_palette.py`, which preserves hue/saturation while adjusting lightness

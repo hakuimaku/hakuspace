@@ -1,5 +1,7 @@
 # Visual installation and development
 
+See the Vietnamese version: [VN_visual-setup](./vietnamese/VN_visual-setup.md).
+
 HakuSpace installs both visual families through `scripts/setup.sh`: Hikai
 (`Haku Cursor`, `Hikaide` GTK, `Hikaide-Symbols`) and Classic (`Cassettk` GTK,
 `Cassetton` icons, `Cassettsor` cursor). Normal users retain only installed assets: source repositories
@@ -20,9 +22,13 @@ existing local repositories are not adopted or deleted. GTK, icons and cursor
 files already installed under `~/.themes` and `~/.icons` remain available after
 source cleanup. `hakuspace-archive` and `scripts/assets.sh` supply wallpapers only.
 
-`update.sh` checks installed visual files after deploying dotfiles and skips complete
-installations, including after a reboot. It asks before installing or repairing a
-missing component and preserves configured development source overrides. GTK, icon
+`update.sh` checks installed visual files after deploying dotfiles (including
+after a reboot), preserves configured development source overrides, and asks
+before installing or repairing any missing upstream component. If a configured
+development-source component is missing, it can be applied via `setup.sh apply`.
+When all 6 components verify OK, `update.sh` skips per-component repair prompts
+and still offers an optional `"Check for updates and rebuild/replace visual ecosystem components?"`
+prompt (`scripts/setup.sh update`). GTK, icon
 and default Haku cursor (`Haku-Dark` / `Haku-Light`) installations require both dark
 and light variants. These checks use installed
 files rather than the deleted temporary sources or ownership metadata alone.
@@ -37,7 +43,9 @@ sources when no development source was configured.
 
 Installed assets and selected themes are separate states. Installing GTK/icons does
 not silently replace Adwaita or a third-party choice. Setup asks separately whether
-to activate `Hikaide` and `Hikaide-Symbols` for the current mode. Declining, including
+to activate each of the four GTK/icon components (`Hikaide`, `Cassettk`,
+`Hikaide-Symbols`, `Cassetton`) for the current mode when an external theme is
+selected. Declining, including
 noninteractive EOF, preserves that component's selected theme and native settings.
 Later updates also require confirmation before replacing an external theme.
 
@@ -51,20 +59,50 @@ symlink is present, it switches between `Hikaide*` and `Cassettk`.
 When switching between Hikai and Classic, or toggling Hikai Dark/Light mode when
 the target managed cursor variant is installed (`Haku-Dark` / `Haku-Light` ↔
 `Cassettsor`), HakuSpace updates `gsettings`, `~/.icons/default/index.theme`,
-GTK `settings.ini` (when managed GTK/icon themes are active),
+GTK 3/4 `settings.ini` (cursor keys `gtk-cursor-theme-name` / `gtk-cursor-theme-size`
+are always written; GTK/icon theme names update when managed families are active),
 `~/.config/environment.d/90-hakuspace-cursor.conf`,
 `~/.config/labwc/environment.d/90-hakuspace-cursor.env`, the `systemd --user`
 and D-Bus activation environments, plus the WM style configs (`niri-style.kdl`,
 `hyprland-style.lua`, `mangowm-style.conf`) and reloads the active compositor
-(`hyprctl setcursor`, `niri msg action load-config-file`, `mmsg dispatch reload_config`,
-or `labwc --reconfigure`).
+(`hyprctl setcursor` + `hyprctl reload`, `niri msg action load-config-file`,
+`mmsg dispatch reload_config`, or `labwc --reconfigure`).
 
-For assets already installed, these explicit commands activate without downloading:
+For assets already installed, `appearance_ctl.sh` provides explicit activation and
+manual picker commands without downloading:
 
 ```bash
 ./src/core/shared/appearance_ctl.sh activate gtk
+./src/core/shared/appearance_ctl.sh activate cassettk
 ./src/core/shared/appearance_ctl.sh activate symbols
+./src/core/shared/appearance_ctl.sh activate cassetton
+./src/core/shared/appearance_ctl.sh inspect
+./src/core/shared/appearance_ctl.sh set-gtk <THEME>
+./src/core/shared/appearance_ctl.sh set-icons <THEME>
+./src/core/shared/appearance_ctl.sh set-cursor <THEME> [SIZE]
+./src/core/shared/appearance_ctl.sh set-cursor-size <SIZE>
+./src/core/shared/appearance_ctl.sh apply --force-managed
 ```
+
+## Visual Ecosystem & Appearance Controls in Hikai Settings
+
+In Hikai Settings, appearance synchronization can be toggled cleanly without
+editing files by hand:
+
+- **`Settings → Ecosystem → Visual Ecosystem`**: Master switch (`visualEcosystem`)
+  plus per-component sync toggles for GTK (`visualEcosystemGtk`), Icons
+  (`visualEcosystemIcons`), and Cursor (`visualEcosystemCursor`). Turning a
+  toggle off stops automatic family/mode switching for that component while
+  leaving the others managed.
+- **Manual GTK / Icon / Cursor pickers**: Picking a theme or cursor directly
+  (backed by `appearance_ctl.sh set-gtk` / `set-icons` / `set-cursor` /
+  `set-cursor-size`) automatically turns off only that component's Visual
+  Ecosystem sync toggle so your custom selection survives future Dark↔Light and
+  Classic↔Hikai switches. Re-enabling the toggle runs `apply --force-managed` to
+  restore managed sync.
+- **Dark↔Light color mode & Hyprbar**: Toggling Hikai Dark/Light mode syncs
+  `DesktopColorScheme`, managed GTK/icon/cursor variants, and (on Hyprland)
+  `Settings → WM → Hyprbar` (`hyprbarFollowColorMode`, `hyprbarColorMode`).
 
 `setup.sh status` reports component `installed=yes|no`, `gtk_theme_selected`,
 `icon_theme_selected`, and `activation_pending` separately. Selection is read from
@@ -93,9 +131,9 @@ Developers may provide their own source directories at independent absolute path
 | `cursor` | `HAKU_CURSOR_SOURCE` |
 | `gtk` | `HAKU_GTK_THEME_SOURCE` |
 | `symbols` | `HAKU_ICON_THEME_SOURCE` |
-| `cassettk` | `CASSETTK_SOURCE` |
-| `cassetton` | `CASSETTON_SOURCE` |
-| `cassettsor` | `CASSETTSOR_SOURCE` |
+| `cassettk` | `CASSETTK_SOURCE` (fallback: `HAKU_CASSETTK_SOURCE`) |
+| `cassetton` | `CASSETTON_SOURCE` (fallback: `HAKU_CASSETTON_SOURCE`) |
+| `cassettsor` | `CASSETTSOR_SOURCE` (fallback: `HAKU_CASSETTSOR_SOURCE`) |
 
 ```bash
 HAKU_CURSOR_SOURCE="$HOME/src/haku-cursor" \
@@ -146,8 +184,11 @@ Configure retained Git source paths first, then run:
 ./scripts/setup.sh workspace /custom/path/HakuSpace.code-workspace
 ```
 
-The default output is `~/HakuSpace.code-workspace`. It uses the four actual Git
-root paths and prints a `code <workspace-file>` command without executing it.
+The default output is `~/HakuSpace.code-workspace`. It includes the HakuSpace
+repository root, the three required Hikai development repositories (`cursor`,
+`gtk`, `symbols`), and any configured Classic repositories (`cassettk`,
+`cassetton`, `cassettsor` — up to 7 roots total), then prints a
+`code <workspace-file>` command without executing it.
 Missing development sources are reported without downloading anything. Existing
 workspace settings and extra folders are preserved; differing or invalid files
 must be edited manually or moved aside before regeneration.

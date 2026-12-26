@@ -3,38 +3,38 @@
 Xem bản tiếng Anh: [Fedora Guide](../fedora_guide.md)
 
 > [!WARNING]
-> **Không nên sử dụng lúc này!** Mình đã không test HakuSpace trên Fedora (cũng như NixOS) một thời gian rất dài rồi, vì hiện tại hướng phát triển của mình **chỉ tập trung trên Arch Linux**. Nếu bạn cài trên Fedora ngay bây giờ, chắc chắn sẽ phát sinh lỗi và làm hỏng trải nghiệm của bạn!
+> Đây là hướng dẫn cũ (legacy). Hiện tại tôi **chỉ phát triển và test trên Arch Linux**, không hỗ trợ Fedora nữa.
+> Các lệnh cài package dưới đây viết từ trước khi có Hikai/Quickshell (thiếu `quickshell`, Qt6 multimedia và nhiều công cụ mới, còn `hyprland-guiutils` thì không cần nữa). Bạn hãy đối chiếu danh sách gói chuẩn ở [`src/packages/pkg-*.txt`](../../src/packages/), và lưu ý Fedora mới có PEP 668 chặn `pip install` thẳng vào hệ thống (bạn cần dùng venv, `pipx` hoặc `--user`).
 
-## Điều kiện tiên quyết
-- Ai muốn dùng HakuSpace trên Fedora :)
-- Một máy tính đã cài Fedora Workstation.
-- Bạn biết những thao tác terminal cơ bản và cách cài phần mềm trên Fedora.
-- Bản hướng dẫn cũ này từng nhắm tới Fedora Workstation 44, nhưng hiện không còn được kiểm thử với HakuSpace mới. Các phiên bản khác có thể có tên package hoặc cách cài hơi khác.
+## Trước khi bắt đầu
+- Dành cho bạn nào muốn thử đem HakuSpace sang Fedora :)
+- Bạn cần quen dùng terminal cơ bản trên Fedora.
+- Hướng dẫn này từng viết cho Fedora Workstation 44 và không còn được test với bản HakuSpace mới. Tên gói ở bản Fedora khác có thể hơi lệch.
 
 ---
 
-## Trước khi cài đặt
-- Weak dependency là các package không bắt buộc để cài một package khác. Nếu muốn hệ thống gọn hơn, bạn có thể tắt việc tự động cài chúng:
-- Nếu không muốn cài weak dependency:
+## Tắt Weak Dependencies (tùy chọn)
+Weak dependency là các gói phụ không bắt buộc khi cài phần mềm. Nếu bạn muốn hệ thống gọn nhẹ hơn, mở `/etc/dnf/dnf.conf`:
+
 ```bash
 sudo nano /etc/dnf/dnf.conf
 ```
 
-Thêm dòng sau vào phần `[main]`:
+Thêm dòng sau vào mục `[main]`:
 ```bash
 install_weak_deps=False
 ```
 
 > Xem thêm: [Fedora Packaging Guidelines - Weak Dependencies](https://docs.fedoraproject.org/en-US/packaging-guidelines/WeakDependencies/#_weak_dependencies)
 >
-> Cài xong HakuSpace, bạn có thể xóa dòng này khỏi `/etc/dnf/dnf.conf` nếu muốn Fedora cài weak dependency như mặc định.
+> Cài xong HakuSpace, bạn có thể xóa dòng này nếu muốn Fedora quay lại mặc định.
 
 ---
 
-# Bắt đầu cài đặt
+# Các bước cài đặt
 
 ## 1. Cập nhật hệ thống
-Mở terminal và chạy lệnh sau:
+Mở terminal và chạy:
 
 ```bash
 sudo dnf upgrade --refresh
@@ -45,53 +45,49 @@ sudo dnf upgrade --refresh
 ## 2. Cài các package cần thiết
 
 ### A-1. Niri
-
-Cài Niri từ repository COPR `yalter/niri`:
+Cài Niri từ COPR `yalter/niri`:
 ```bash
 sudo dnf copr enable yalter/niri
 sudo dnf install niri gammastep
 ```
 
 ### A-2. Hyprland
-
-Cài Hyprland từ repository COPR `lionheartp/Hyprland`:
+Cài Hyprland từ COPR `lionheartp/Hyprland`:
 ```bash
 sudo dnf copr enable lionheartp/Hyprland
 sudo dnf install hyprland hyprsunset hyprland-guiutils
 ```
 
 ### A-3. Mango
-
 ```bash
 sudo dnf install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
 sudo dnf install mangowm gammastep
 ```
 
 ### A-4. Labwc
-
 ```bash
 sudo dnf install labwc gammastep
 ```
 
 ---
 
-### B. XDG Desktop Portal và package liên quan
-Cài các package dùng chung trước:
+### B. XDG Desktop Portal và gói đi kèm
+Cài phần dùng chung trước:
 ```bash
 sudo dnf install xdg-desktop-portal xdg-desktop-portal-gtk xdg-utils mate-polkit gnome-keyring
 ```
 
-- Với **Niri**:
+- Cho **Niri**:
 ```bash
 sudo dnf install xdg-desktop-portal-gnome
 ```
 
-- Với **Hyprland**:
+- Cho **Hyprland**:
 ```bash
 sudo dnf install xdg-desktop-portal-hyprland
 ```
 
-- Với **Mango** và **Labwc**:
+- Cho **Mango** và **Labwc**:
 ```bash
 sudo dnf install xdg-desktop-portal-wlr
 ```
@@ -100,7 +96,7 @@ sudo dnf install xdg-desktop-portal-wlr
 
 ### C. Package **cốt lõi** của HakuSpace
 
-- **Cài các package chính của HakuSpace** (`scottames/awww`, `lionheartp/Hyprland`, `atim/starship`):
+- **Gói chính** (`scottames/awww`, `lionheartp/Hyprland`, `atim/starship`):
 ```bash
 sudo dnf install waybar rofi swaync kitty fastfetch fish direnv zoxide eza
 
@@ -115,7 +111,7 @@ sudo dnf copr enable atim/starship
 sudo dnf install starship
 ```
 
-- **Cài dependency cho các script của HakuSpace**:
+- **Dependency cho script của tôi**:
 ```bash
 sudo dnf install jq ImageMagick python3-gobject gtk-layer-shell vte291
 
@@ -123,12 +119,12 @@ sudo dnf install python3-pip
 pip install colorthief
 ```
 
-- **Tool tiện ích**:
+- **Tiện ích đi kèm**:
 ```bash
-sudo dnf install wl-clipboard cliphist cliphist slurp mpv imv
+sudo dnf install wl-clipboard cliphist grim slurp mpv imv
 ```
 
-- **File manager và tool liên quan**:
+- **File manager và công cụ giải nén**:
 ```bash
 sudo dnf install thunar thunar-archive-plugin thunar-volman file-roller gvfs gvfs-mtp tumbler ffmpegthumbnailer 7zip unrar unzip zip
 ```
@@ -138,19 +134,19 @@ sudo dnf install thunar thunar-archive-plugin thunar-volman file-roller gvfs gvf
 sudo dnf install google-noto-sans-cjk-fonts google-noto-emoji-fonts google-noto-fonts-common
 ```
 
-> [!important]
+> [!IMPORTANT]
 > Bạn cần cài **Nerd Font** để shell hiển thị đúng **icon**.
 >
 > Tải **JetBrains Nerd Font** tại đây: https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.zip
 
 ```bash
-# Đảm bảo file font nằm tại ~/Downloads/JetBrainsMono.zip
+# Đảm bảo file font nằm ở ~/Downloads/JetBrainsMono.zip
 unzip ~/Downloads/JetBrainsMono.zip -d ~/Downloads/JetBrainsMono
 mkdir -p ~/.local/share/fonts
-sudo cp -r ~/Downloads/JetBrainsMono ~/.local/share/fonts
+cp -r ~/Downloads/JetBrainsMono ~/.local/share/fonts
 ```
 
-- **Package tùy chọn**:
+- **Gói tùy chọn**:
 
 Zen Browser (`sneexy/zen-browser`):
 ```bash
@@ -165,15 +161,15 @@ echo -e "[code]\nname=Visual Studio Code\nbaseurl=https://packages.microsoft.com
 sudo dnf install code
 ```
 
-> [!tip]
-> Xem thêm các package tùy chọn: [tại đây](../../src/packages/pkg-optional.txt)
+> [!TIP]
+> Xem thêm các gói tùy chọn ở [đây](../../src/packages/pkg-optional.txt).
 
 ---
 
 ## 3. Cài cấu hình HakuSpace
 
-Làm theo [Hướng dẫn cài đặt](../../README.md#installation-guide) trong README chính.
+**Đừng** chạy `./install.sh` trên Fedora vì bộ cài sẽ dừng ngay ở bước kiểm tra Arch (`scripts/dependencies.sh`). Thay vào đó, bạn đi theo **Manual Workflow** trong [Quản lý Dotfiles](./VN_management.md#5-hướng-dẫn-sử-dụng-thủ-công-manual-workflow) (bắt đầu từ `./scripts/directories.sh`, bỏ qua `scripts/dependencies.sh` và `./packages.sh`).
 
 ---
 
-Sau khi cài xong, hãy khởi động lại máy để áp dụng thay đổi rồi đăng nhập vào window manager bạn đã chọn.
+Xong xuôi thì bạn khởi động lại máy rồi đăng nhập vào window manager đã chọn nhé.

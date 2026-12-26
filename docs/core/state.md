@@ -15,12 +15,14 @@ Persistent feature state lives in `~/.local/state/hakuspace/state/`. Each filena
 | `desktop.icons.positions.json` | `[desktop].icons.positions.json` |
 | `desktop.wallpaper.current.json` | `[desktop].wallpaper.current.json` |
 | `desktop.wallpaper.runtime.json` | `[desktop].wallpaper.runtime.json` |
+| `desktop.widgets.layout.json` | `[desktop].widgets.layout.json` |
 | `theme.appearance.env` | `[theme].appearance.env` |
 | `theme.classic.palette` | `[theme].classic.palette` |
 | `theme.classic.palette.effective` | `[theme].classic.palette.effective` |
 | `system.visual-sources.json` | `[system].visual-sources.json` |
 | `system.visual-reconcile.pending` | `[system].visual-reconcile.pending` |
 | `system.idle-inhibit.enabled` | `[system].idle-inhibit.enabled` |
+| `system.nightlight.enabled` | `[system].nightlight.enabled` |
 | `cava.enabled` | `[cava].enabled` |
 | `cava.position` | `[cava].position` |
 | `cava.dynamic-position` | `[cava].dynamic-position` |
@@ -35,14 +37,14 @@ Installation/update, early session startup, the Quickshell supervisor, and the b
 
 The current Haku Space preference takes priority over its two older aliases. The obsolete Taskbar autohide file has no active writer; migration archives it and the desktop context menu no longer reads it. No canonical autohide preference is created.
 
-Generated `niri-animation.kdl` and `theme/` outputs stay outside the runtime `state/` namespace. `/tmp/random_wallpaper_status` also keeps its existing path.
+Generated `niri-animation.kdl`, `theme/`, and `dynamic/` display outputs (`display.json`, `hyprland-display.lua`, `niri-display.kdl`, `mango-display.conf`) stay outside the runtime `state/` namespace. `/tmp/random_wallpaper_status` also keeps its existing path.
 
 
 Theme appearance state uses `THEME_STATE_VERSION=2` with `ACCENT_SEED`, `ACCENT_DARK`,
 `ACCENT_LIGHT`, `FONT_FAMILY`, and `FONT_SIZE`. `haku_theme.sh` atomically upgrades
 legacy `ACCENT_COLOR` state while retaining typography. The runtime `ACCENT_COLOR`
 alias selects `ACCENT_DARK` for Classic/global consumers. Hikai's independent
-`appearance.colorMode` preference lives in `~/hakucfg/hikai/hikai-shell.json` (v7),
+`appearance.colorMode` preference lives in `~/hakucfg/hikai/hikai-shell.json`,
 not in an additional runtime state key. `theme.classic.palette` stores the user's
 Classic color scheme request (`auto` or one of the 9 scheme IDs), while
 `theme.classic.palette.effective` caches the derived scheme ID used for hue/saturation

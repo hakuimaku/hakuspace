@@ -4,6 +4,7 @@ See the Vietnamese version: [VN_fedora_guide.md](./vietnamese/VN_fedora_guide.md
 
 > [!WARNING]
 > This is a legacy guide. Development and testing focus on **Arch Linux**; Fedora installation is unsupported.
+> The package commands below predate Hikai/Quickshell (`quickshell`, Qt6 multimedia, and several current tools are missing, while `hyprland-guiutils` is no longer required). Treat [`src/packages/pkg-*.txt`](../src/packages/) as the canonical package list, and note that modern Fedora enforces PEP 668 on `pip install` (use a virtual environment, `pipx`, or `--user` as appropriate).
 
 ## Prerequisites
 - Who wants to use Haku Space on Fedora :)
@@ -124,7 +125,7 @@ pip install colorthief
 
 - **Install utility tools**:
 ```bash
-sudo dnf install wl-clipboard cliphist cliphist slurp mpv imv
+sudo dnf install wl-clipboard cliphist grim slurp mpv imv
 ```
 
 - **Install file manager & tools**:
@@ -146,7 +147,7 @@ sudo dnf install google-noto-sans-cjk-fonts google-noto-emoji-fonts google-noto-
 # Make sure you install that font located in ~/Downloads/JetBrainsMono.zip
 unzip ~/Downloads/JetBrainsMono.zip -d ~/Downloads/JetBrainsMono
 mkdir -p ~/.local/share/fonts
-sudo cp -r ~/Downloads/JetBrainsMono ~/.local/share/fonts
+cp -r ~/Downloads/JetBrainsMono ~/.local/share/fonts
 ```
 
 - **Install optional packages**:
@@ -170,7 +171,7 @@ sudo dnf install code
 
 ## 3. Install Haku Space Configurations
 
-Simply follow the instructions in the [Installation Guide](../README.md#installation-guide)
+Do **not** run `./install.sh` on Fedora — it stops at the Arch-only `scripts/dependencies.sh` gate. Instead, follow the **Manual / Modular Workflow** in [Management](./management.md#5-manual--modular-workflow) (starting from `./scripts/directories.sh`, skipping `scripts/dependencies.sh` and `./packages.sh`).
 
 ---
 

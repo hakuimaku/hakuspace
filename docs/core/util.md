@@ -36,6 +36,12 @@ Screen recording keeps the long-standing `record.sh` keybind command, but select
 
 Recordings still default to `~/Videos`, and invoking the public facade again while recording still sends the normal interrupt/cleanup path.
 
+### Monitor mode & scale (`display_ctl.py`)
+Hikai's **Settings → Display → Monitor** delegates output queries and changes to the UI-free controller `src/core/hikai/display_ctl.py` (`status` / `apply <output> <mode> <scale>`):
+- **Dynamic live apply (no full WM reload):** Applies immediately via `hyprctl eval 'hl.monitor(...)'` on Hyprland (falling back to `hyprctl keyword monitor` on legacy builds), `niri msg output` with exact millihertz mode lookup on Niri, and `wlr-randr` with exact millihertz mode lookup on MangoWM.
+- **Verification & 3-layer dynamic persistence:** Verifies the live output state before atomically writing validated config fragments under `~/.local/state/hakuspace/dynamic/` (`display.json` plus `hyprland-display.lua` checked with `luac -p`, `niri-display.kdl` checked with `niri validate -c`, or `mango-display.conf` checked with `mango -p -c`). User overrides in `~/hakucfg/wm/` retain highest precedence (on MangoWM, `mango-display.conf` is sourced after `mango-custom.conf` because `monitor_rule` uses first-match precedence).
+- **LabWC:** Intentionally excluded from Hikai display management; LabWC is Classic-first and Hikai displays an explanatory notice instead.
+
 ### Screen sharing
 Wired display projection separates display inspection and compositor changes from shell UI behind `display_share.sh`:
 
@@ -67,6 +73,9 @@ Status bar management separates the public command from each shell's controller.
 - **`waybar_ctl.sh` (Classic backend):** owns Classic Waybar lifecycle (`start/stop/toggle/reload/startup/status`) for the single retro topbar configuration.
 
 Source-tree organization does not change the flat `~/.local/bin` deployment contract.
+
+### Shell backend switching (`backend_switcher.sh`, `haku_backend.sh`, `backend_rofi.sh`)
+Switching between **Classic** (Waybar/Rofi/SwayNC) and **Hikai** (Quickshell) is routed through `facade/backend_switcher.sh` to either Hikai's `ActionMenu` (`BackendPage.qml`) or Classic's `classic/backend_rofi.sh`, while `shared/haku_backend.sh` orchestrates the actual cutover, notification/idle handoff, style regeneration, and `--recover` fallback. On LabWC sessions, both `backend_rofi.sh` (via Rofi `-mesg` and item hints) and Hikai's `BackendPage.qml` advise staying on Classic mode due to limited WM integration without hard-blocking explicit selection.
 
 ### Login shell switching
 Login-shell switching provides two primary interaction modes via `shell_switcher.sh`:

@@ -2,15 +2,13 @@
 
 Bản tiếng Anh: [Management](../management.md).
 
-Tài liệu này giải thích kiến trúc và bộ công cụ quản lý dotfiles dạng module (modular) của HakuSpace.
+Tài liệu này nói gọn về cách tôi chia nhỏ bộ cài HakuSpace để bạn có thể chạy tự động hoặc gọi lẻ từng phần tùy ý.
 
 ---
 
-## 1. Kiến trúc Modular
+## 1. Kiến trúc chia module
 
-HakuSpace sử dụng kiến trúc CLI phân tách module rõ ràng. Các script ở thư mục gốc (`install.sh` và `update.sh`) chỉ đóng vai trò điều phối (orchestration), gọi trực tiếp các module chuyên trách nằm trong thư mục `scripts/`.
-
-Mọi tác vụ đều có thể chạy tự động qua bộ cài đặt hoặc chạy độc lập bằng các câu lệnh dòng lệnh (CLI).
+Hai script ở thư mục gốc (`install.sh` và `update.sh`) chỉ làm nhiệm vụ điều phối, còn việc thật nằm hết trong `scripts/`. Mọi thao tác bạn đều chạy tự động hoặc gõ lẻ bằng CLI được.
 
 ```text
 install.sh / update.sh
@@ -19,95 +17,136 @@ install.sh / update.sh
         ▼
    scripts/*.sh
         │
-        ├── registry.sh       (Nguồn dữ liệu chuẩn duy nhất cho các target)
-        ├── runtime.sh        (Quản lý Run ID & thư mục backup dùng chung)
-        └── filesystem.sh     (Các thao tác file & backup trung lập)
+        ├── registry.sh                 (Danh sách chuẩn các file được quản lý)
+        ├── runtime.sh                  (Giữ chung Run ID & thư mục backup)
+        ├── filesystem.sh               (Thao tác file & backup an toàn)
+        ├── core.sh / core_metadata.py  (Danh mục core script & kiểm tra chủ sở hữu Settings)
+        └── pkg_migrate.sh              (Chuyển đổi package kèm file lưu dấu)
 ```
 
-### Thư mục Backup dùng chung (Shared Runtime Context)
-Mỗi khi bạn chạy `install.sh`, `update.sh` hoặc bất kỳ script độc lập nào, module `scripts/runtime.sh` sẽ tạo một biến `BACKUP_DIR` duy nhất cho toàn bộ phiên chạy đó. Mọi tiến trình con sẽ tự động dùng chung thư mục này, không sinh ra nhiều thư mục backup lộn xộn.
+### Dùng chung một thư mục Backup
+Mỗi lần bạn chạy `install.sh`, `update.sh` hay bất kỳ script lẻ nào, `scripts/runtime.sh` sẽ tạo đúng một `BACKUP_DIR` cho cả phiên chạy đó. Các script con tự dùng chung thư mục này để máy bạn không bị đẻ ra cả đống thư mục backup vụn vặt.
 
-### Nâng cấp lên v27.01
+### Log khi cài đặt và cập nhật
+- `./install.sh` và `./update.sh` tự lưu toàn bộ log terminal vào thư mục `log/` trong repo (đã ignore trong Git) và in đường dẫn file log ngay lúc bắt đầu: `install-YYYY-MM-DD_HH-MM-SS.<random>.log` hoặc `update-...log`.
+- Tôi dùng lệnh `script` (util-linux) để vẫn giữ được menu tương tác mà bắt đủ stdout/stderr. Mật khẩu bạn gõ (khi tắt echo) không bị ghi vào log.
+- Khi `update.sh` kéo code xong và tự chạy lại chính nó (re-exec), log vẫn nối tiếp vào cùng một file và giữ nguyên exit code ở cuối. File log không tự bị xóa sau khi chạy xong.
 
-`./update.sh` sao lưu và gỡ `~/.local/bin/haku.sh` nếu file khớp bản HakuSpace từng phát hành hoặc symlink trỏ đến script đã gỡ trong checkout đang cập nhật. File do người dùng sửa và symlink trỏ đến vị trí khác được giữ lại. Xem trạng thái bằng `./scripts/migrate.sh --status`. Hikai tự nâng schema settings khi đọc và lưu cấu hình.
+### Migration và cách xử lý khi nâng cấp lỗi
+Mốc migration mặc định hiện tại là `v27.01`, lưu dấu tại `${XDG_STATE_HOME:-$HOME/.local/state}/hakuspace/migrations/v27.01.json` (các mốc cũ `v26.11`, `v26.12`, `v26.12-1` vẫn còn).
 
----
+Đợt này tự backup và gỡ `~/.local/bin/haku.sh` đã bỏ nếu nó khớp bản HakuSpace cũ hoặc là symlink trỏ về repo; file bạn tự sửa hay symlink trỏ chỗ khác tôi giữ nguyên. Riêng Hikai tự nâng schema settings khi đọc và lưu.
 
-## 2. Các chế độ triển khai (Deployment Modes)
+Cách các cờ của `scripts/migrate.sh` hoạt động:
+- `--status`: Báo lịch sử migration, trạng thái file đích `~/hakucfg/config/hakumenu-general.json` (`valid`, `missing`, `malformed`, `schema-invalid`, `invalid`, `not-required`) và cờ `completion_eligible`. Lệnh này thoát mã `0` miễn là đọc được trạng thái, nên đừng nhìn mã `0` mà nghĩ migration đã xong — hãy xem `completion_eligible`.
+- `--plan`: Chỉ đọc, không sửa file. Trước lần chuyển đổi đầu mà chưa có file đích thì bình thường; nhưng sau khi đã chuyển mà file biến mất, JSON lỗi hoặc trùng khóa thì `--plan` sẽ chặn lại.
+- `--apply`: Giữ nguyên các đoạn bạn tự sửa trong JSON (kể cả format và ID), không bao giờ chạy file shell menu cũ. JSON trùng khóa ở bất kỳ tầng nào đều bị từ chối thay vì gộp bừa; file lỗi được giữ nguyên để bạn tự xử lý.
+- `--complete`: Kiểm tra lại tất cả các bước và file đích hiện tại. File thiếu hoặc lỗi sẽ báo fail chứ không tự dựng lại menu hay ghi đè đồ bạn đã sửa.
+- `--audit` (được `doctor.sh` gọi, chỉ đọc):
 
-HakuSpace hỗ trợ 2 chế độ triển khai:
+| Mã thoát | Ý nghĩa |
+| --- | --- |
+| `0` | Xong sạch (`applied`/`skipped`), hoặc không cần migration (`not-required`). |
+| `1` | Migration lỗi/dở dang, file đích hỏng hoặc còn file cũ chưa dọn. |
+| `2` | `unverified`: file đích ổn nhưng thiếu file lưu dấu migration. |
+| `3` | `pending-finalization`: các bước và file đích đều ổn, chỉ chờ bước chốt cuối. |
 
-### Chế độ 1: Deep Symlink (Mặc định & Khuyên dùng)
-Được quản lý thông qua `./link.sh` và `scripts/link.sh`.
-- **Thư mục thật**: Các thư mục đích (như `~/.config/quickshell`) vẫn là thư mục thật, không phải symlink dạng thư mục.
-- **Symlink từng file**: Chỉ các file cấu hình được theo dõi mới được symlink từ `src/home/`.
-- **Cách ly dữ liệu**: File cache, log và dữ liệu sinh ra khi chạy app sẽ nằm nguyên tại máy cá nhân, không làm bẩn Git repo.
-- **Đồng bộ tức thì**: Chỉnh sửa file ở `~/.config` sẽ lập tức cập nhật vào repo.
+`doctor.sh` sẽ hiện ghi chú rõ với mã `2` và `3` (không báo “Everything is in order”), nhưng máy cài mới sạch sẽ vẫn có thể trả exit `0` kèm ghi chú đó.
 
-### Chế độ 2: Copy Truyền thống (Legacy Copy)
-Được quản lý thông qua `scripts/legacy_copy.sh`.
-- Copy trực tiếp file từ repo vào thư mục máy người dùng.
-- An toàn và tách biệt khỏi Git, nhưng các thay đổi bạn thực hiện ở `~/.config` sẽ không tự đồng bộ ngược lại repo.
-- Giữ nguyên cơ chế cũ tương thích mà không thay đổi hành vi.
+**Nếu gặp lỗi migration:**
+- Mất file JSON menu: chép lại từ backup hoặc dựng lại từ file menu shell cũ còn giữ.
+- JSON sai cú pháp / trùng khóa: mở sửa trực tiếp, tôi không tự ý xóa mục nào của bạn.
+- Trùng cả menu shell cũ lẫn file JSON bạn tự tạo: tự gộp phần cần giữ vào JSON rồi đổi tên script cũ sang đuôi `.saved`. Đừng xóa file lưu dấu migration để ép chạy lại đè lên dữ liệu của bạn.
 
-Script `update.sh` và `doctor.sh` sẽ tự động nhận diện chế độ Symlink hay Copy thông qua `scripts/deploy_mode.sh`.
+Sửa xong, bạn kiểm tra lại rồi chạy tiếp updater:
 
----
+```bash
+./scripts/migrate.sh --status
+./scripts/migrate.sh --plan --to v27.01
+python3 -B src/core/shared/general_menu_ctl.py check
+./update.sh
+```
 
-## 3. Các mục tiêu đặc biệt & Vòng đời (Lifecycles)
-
-### `ONCE_CONFIGS` (Chỉ Copy một lần khi cài đặt)
-Các ứng dụng như Thunar, xfce4, mpv, btop, cava, mimeapps.list thường xuyên ghi đè trạng thái vào file cấu hình khi chạy.
-- Các file này **luôn được copy thật** khi cài đặt lần đầu (`scripts/once_configs.sh`).
-- Chúng **không bao giờ được symlink** và **không bị ghi đè** khi chạy `./update.sh`.
-
-### `~/hakucfg` (Không gian tùy biến cá nhân)
-Mọi thiết lập cá nhân của bạn (autostart, biến môi trường, theme riêng) nằm tại `~/hakucfg/`.
-- Quản lý bởi `scripts/hakucfg.sh`.
-- Cấu hình riêng của Quickshell nằm tại `~/hakucfg/hikai/hikai-shell.json`. Sync chuyển file cũ ở thư mục gốc khi chưa có file đích; nếu cả hai cùng tồn tại thì giữ nguyên cả hai và dùng file trong `hikai/`. Cấu hình dùng chung Classic/Hikai giữ đường dẫn chung.
-- Không tự ý ghi đè cấu hình cá nhân; file mẫu thiếu sẽ được bổ sung, còn `setting.sh` chỉ được nâng version khi người dùng xác nhận (kèm backup tự động).
-
-### Desktop Defaults & Thunar Templates
-Quản lý bởi `scripts/desktop_defaults.sh`:
-- Bổ sung các file mẫu vào `XDG_TEMPLATES_DIR` (mặc định `~/Templates`) cho menu **Create Document** trong Thunar mà không ghi đè file mẫu riêng của người dùng.
-- Tự điền các XDG MIME default còn thiếu hoặc trỏ tới `.desktop` không tồn tại (trình quản lý file, trình soạn thảo văn bản kèm fallback `kitty` + `nano`, xem ảnh/video/âm thanh, giải nén và trình duyệt), đồng thời giữ nguyên các lựa chọn hợp lệ trong `~/.config/mimeapps.list`.
-- Khi chạy `./update.sh`, `scripts/desktop_defaults.sh --update` đồng bộ bổ sung một lần duy nhất (lưu dấu tại `~/.local/state/hakuspace/thunar-defaults-synced`) để người dùng đang dùng HakuSpace nhận được template và default app còn thiếu mà không reset theme sáng/tối hay tạo lại template đã xóa.
-
-### `~/.local/state/hakuspace` (Trạng thái hệ thống)
-Chứa style động, theme và cache runtime.
-- Khởi tạo qua `scripts/state.sh init`.
-- Kiểm tra tính toàn vẹn (chỉ đọc) qua `scripts/state.sh check`.
+**Ghi chú về backup và an toàn dữ liệu:**
+- Backup nằm ở `BACKUP_DIR` mà updater in ra (thường là `~/.backup/Backup_<run-id>/`). Backup cũ không bao giờ bị ghi đè nội dung khác; file copy dở không được publish, và trước khi xóa file cũ tôi đều `fsync` đủ file backup lẫn thư mục cha lên tới HOME.
+- File lưu dấu migration hỗ trợ `XDG_STATE_HOME` tuyệt đối nằm ngoài HOME (phải thuộc quyền của bạn, không cho nhóm khác ghi, không chứa symlink hay `..`). Phần state còn lại, dọn file cũ và backup vẫn nằm gọn trong HOME.
+- Khi lỗi giữa chừng, bạn sửa xong rồi chạy tiếp `update.sh` (hệ thống tiến tới tiếp, không tự rollback package). Với GTK/icon, kích hoạt chỉ tính là xong khi đọc ngược lại từ GSettings khớp — file `settings.ini` chỉ dùng để đọc kiểm tra, còn app đang mở vẫn có thể cần mở lại để nạp cache mới.
 
 ---
 
-## 4. Các lệnh CLI chính tại thư mục gốc
+## 2. Hai chế độ cài đặt (Deployment Modes)
 
-| Câu lệnh | Mục đích |
+### Chế độ 1: Deep Symlink (Mặc định & khuyên dùng)
+Quản lý qua `./link.sh` và `scripts/link.sh`.
+- **Giữ thư mục thật:** Các thư mục như `~/.config/quickshell` vẫn là thư mục thật, không symlink cả thư mục.
+- **Chỉ symlink từng file:** Chỉ những file repo quản lý mới được nối từ `src/home/`.
+- **Gọn gàng:** Cache, log hay file app tự đẻ nằm lại ở máy bạn, không làm bẩn repo Git.
+- **Sửa là ăn ngay:** Bạn chỉnh file tracked trong `~/.config` là repo cập nhật theo luôn.
+
+### Chế độ 2: Copy truyền thống (Legacy Copy)
+Quản lý qua `scripts/legacy_copy.sh`.
+- Chép thẳng file từ repo ra máy bạn.
+- Tách hẳn khỏi Git: an toàn, nhưng bạn sửa ở `~/.config` sẽ không tự đồng bộ ngược về repo.
+
+`update.sh` và `doctor.sh` tự nhận ra máy bạn đang chạy Symlink hay Copy nhờ `scripts/deploy_mode.sh`.
+
+---
+
+## 3. Các mục đặc biệt
+
+### `ONCE_CONFIGS` (Chỉ copy đúng 1 lần lúc cài)
+Các app như Thunar, xfce4, mpv, btop, cava, `mimeapps.list` hay tự ghi trạng thái vào config mỗi lúc bạn dùng.
+- Tôi luôn **copy thật** lúc cài mới (`scripts/once_configs.sh`).
+- **Không bao giờ symlink** và **không bị ghi đè** khi bạn chạy `./update.sh`.
+
+### `~/hakucfg` (Góc cấu hình riêng của bạn)
+Mọi thứ bạn muốn tự chỉnh (autostart, biến môi trường, theme riêng, ghi đè WM) đều đặt trong `~/hakucfg/`, do `scripts/hakucfg.sh` quản lý:
+- Cấu hình riêng của Hikai nằm tại `~/hakucfg/hikai/hikai-shell.json`. Nếu bạn còn file cũ ở thư mục gốc, lệnh sync sẽ tự dời vào `hikai/` khi chưa có file mới (có cả hai thì ưu tiên file trong `hikai/` và giữ nguyên file cũ).
+- File ghi đè cho từng WM nằm ở `~/hakucfg/wm/` (`hyprland-custom.lua`, `niri-custom.kdl`, `mango-custom.conf`). LabWC ưu tiên Classic nên không có file trong `~/hakucfg/wm/`.
+- `~/hakucfg`, `~/hakucfg/config` và `~/hakucfg/config/hakumenu-general.json` phải là thư mục/file thật (không dùng symlink); script và General Menu backend sẽ từ chối nếu là symlink.
+- Mặc định tôi không ghi đè file của bạn: thiếu file mẫu thì bổ sung, còn `setting.sh` chỉ nâng version khi bạn bấm đồng ý (có backup trước).
+
+### Desktop Defaults & Mẫu file cho Thunar
+Do `scripts/desktop_defaults.sh` lo:
+- Thêm vài file mẫu vào `XDG_TEMPLATES_DIR` (mặc định `~/Templates`) cho menu **Create Document** của Thunar, không đè file mẫu bạn đã có.
+- Điền các app mặc định XDG MIME bị thiếu hoặc trỏ nhầm `.desktop` không tồn tại (file manager, text editor có fallback `kitty` + `nano`, xem ảnh/video/nhạc, giải nén, trình duyệt), giữ nguyên những app bạn đã chọn sẵn trong `~/.config/mimeapps.list`.
+- Khi chạy `./update.sh`, `desktop_defaults.sh --update` chỉ chạy bổ sung một lần (lưu dấu tại `~/.local/state/hakuspace/thunar-defaults-synced`) để không reset sáng/tối hay tạo lại mấy mẫu bạn đã xóa.
+
+### `~/.local/state/hakuspace` (Trạng thái lúc chạy)
+Lưu style sinh động, theme và cache runtime.
+- Khởi tạo: `scripts/state.sh init`
+- Kiểm tra (chỉ đọc): `scripts/state.sh check`
+
+---
+
+## 4. Các lệnh chính ở thư mục gốc
+
+| Lệnh | Tác dụng |
 |---|---|
-| `./install.sh` | Cài đặt tự động toàn diện theo profile |
-| `./update.sh` | Cập nhật tự động toàn diện theo profile |
-| `./link.sh [modules]` | Tạo Deep Symlink cho từng module hoặc toàn bộ |
-| `./unlink.sh [modules]` | Gỡ bỏ an toàn các symlink thuộc HakuSpace |
-| `./packages.sh [groups]` | Cài đặt các nhóm package qua pacman/yay |
-| `./doctor.sh` | Chẩn đoán toàn diện hệ thống (chế độ chỉ đọc) |
-| `./rollback.sh` | Khôi phục lại cấu hình từ bản backup trước đó |
+| `./install.sh` | Cài đặt tự động toàn bộ |
+| `./update.sh` | Cập nhật tự động toàn bộ |
+| `./link.sh [modules]` | Nối Deep Symlink theo module (`--all` chỉ gồm config chung + `core`; truyền thêm tên WM nếu cần) |
+| `./unlink.sh [modules]` | Gỡ an toàn symlink của HakuSpace (`--all` chỉ gỡ config chung + `core`; truyền thêm tên WM nếu cần) |
+| `./packages.sh [groups]` | Cài các nhóm package qua pacman/yay |
+| `./doctor.sh` | Kiểm tra sức khỏe toàn hệ thống (chỉ đọc) |
+| `./rollback.sh` | Khôi phục cấu hình từ backup trước đó |
 
 ---
 
 ## 5. Hướng dẫn sử dụng thủ công (Manual Workflow)
 
-Bạn không bao giờ cần phải mở `install.sh` để copy từng dòng lệnh. Bạn có thể chạy từng module độc lập theo nhu cầu:
+Bạn không cần mở `install.sh` để copy từng đoạn lệnh — cứ gọi thẳng các module bạn muốn.
 
-### Cài đặt HakuSpace đầy đủ theo từng bước
-Ví dụ bên dưới cài với Niri (thay `niri` bằng `hyprland`, `mango` hoặc `labwc` tùy chọn):
+### Cài HakuSpace từng bước
+Ví dụ bên dưới cài cho Niri (đổi `niri` thành `hyprland`, `mango` hoặc `labwc` tùy máy bạn):
 
 ```bash
 cd ~/hakuspace
 
-# 1. Kiểm tra/cài dependency nền của bộ cài (Arch/yay)
+# 1. Kiểm tra/cài dependency nền (Arch/yay)
 ./scripts/dependencies.sh
 
-# 2. Xem trước và cài các nhóm package
+# 2. Xem trước rồi cài nhóm package
 ./packages.sh --plan core service optional niri
 ./packages.sh core service optional niri
 
@@ -115,14 +154,14 @@ cd ~/hakuspace
 ./scripts/directories.sh
 ./scripts/once_configs.sh
 
-# 4. Deploy cấu hình chung + core scripts + cấu hình WM
+# 4. Nối config chung + core + config WM
 ./link.sh --all niri
 
-# 5. Tùy chọn: cài bộ visual (GTK/icons/cursor) và wallpaper
+# 5. Tùy chọn: cài bộ visual (GTK/icon/cursor) và wallpaper
 ./scripts/setup.sh setup
 ./scripts/assets.sh
 
-# 6. Khởi tạo state và ~/hakucfg
+# 6. Tạo state và đồng bộ ~/hakucfg
 ./scripts/state.sh init
 ./scripts/hakucfg.sh sync
 
@@ -131,15 +170,15 @@ cd ~/hakuspace
 ./scripts/display_manager.sh
 ./scripts/desktop_defaults.sh
 
-# 8. Kiểm tra lại toàn bộ cài đặt
+# 8. Kiểm tra lại toàn bộ
 ./doctor.sh
 ```
 
-> [!note]
-> `optional`, assets, shell setup, display-manager setup và desktop defaults không bắt buộc với mọi cài đặt thủ công; có thể bỏ qua phần không dùng.
+> [!NOTE]
+> Các phần `optional`, assets, shell, display manager và desktop defaults đều không bắt buộc — bạn không dùng phần nào thì bỏ qua phần đó.
 
-### Chỉ dùng Quickshell (Chế độ Hikai)
-Nếu bạn đã tự cấu hình sẵn một Wayland compositor được hỗ trợ và chỉ muốn giao diện **Quickshell / Hikai** mà không thay thế cấu hình WM hiện có:
+### Chỉ lấy Quickshell (Chế độ Hikai)
+Nếu bạn đã có sẵn config WM riêng và chỉ muốn dùng vỏ **Quickshell / Hikai**:
 
 ```bash
 cd ~/hakuspace
@@ -158,9 +197,12 @@ cd ~/hakuspace
 ~/.local/bin/haku_backend.sh --verify
 ```
 
-Cấu hình Hyprland, Niri, MangoWM và Labwc đi kèm gọi `~/.local/bin/session_start.sh --startup` để chạy đầy đủ autostart của HakuSpace. Nếu cấu hình WM riêng đã tự chạy các dịch vụ desktop, dùng `~/.local/bin/session_start.sh --early` trong hook khởi động để khởi tạo backend HakuSpace. Hikai cần cả hai module `quickshell` và `core`.
+Các config Hyprland, Niri, MangoWM và Labwc đi kèm repo gọi `~/.local/bin/session_start.sh --startup` để chạy đủ autostart. Nếu config WM của bạn đã tự bật các dịch vụ desktop rồi, chỉ cần gọi `~/.local/bin/session_start.sh --early` trong hook khởi động. Lưu ý Hikai cần cả hai module `quickshell` và `core`.
 
-### Cài đặt Packages
+> [!NOTE]
+> **LabWC tôi làm chủ yếu cho Classic.** LabWC không có IPC native cho workspace, quản lý cửa sổ hay đổi màn hình động, nên khi bật Hikai trên LabWC shell sẽ chạy ở mức tích hợp giới hạn và hiện nhắc nhỏ (không phải lỗi) khuyên bạn về lại Classic. LabWC cũng không có file riêng trong `~/hakucfg/wm/`.
+
+### Cài lẻ Packages
 ```bash
 ./packages.sh core
 ./packages.sh service
@@ -168,99 +210,105 @@ Cấu hình Hyprland, Niri, MangoWM và Labwc đi kèm gọi `~/.local/bin/sessi
 ./packages.sh --list
 ```
 
-### Link Cấu hình
+### Nối Symlink
 ```bash
-# Link từng thành phần riêng lẻ
+# Nối từng món
 ./link.sh quickshell
 ./link.sh kitty
 ./link.sh niri
 ./link.sh core
 
-# Link toàn bộ cấu hình nền tảng
+# Nối toàn bộ config chung + core (không gồm WM; muốn link WM thì ghi thêm tên WM)
 ./link.sh --all
+./link.sh --all niri
 
-# Xem danh sách các module có sẵn
+# Xem danh sách module
 ./link.sh --list
 ```
 
-### Gỡ bỏ Symlink (Unlink an toàn)
-`./unlink.sh` chỉ xóa các symlink được xác nhận là thuộc về HakuSpace. Nó **không bao giờ** xóa file thật của người dùng, symlink ngoại lai hay dữ liệu ứng dụng:
+### Gỡ Symlink an toàn
+`./unlink.sh` chỉ xóa symlink xác nhận đúng của HakuSpace — không bao giờ xóa file thật, symlink ngoài luồng hay dữ liệu app. Tương tự `./link.sh`, cờ `--all` chỉ áp dụng cho config chung + `core`:
 ```bash
 ./unlink.sh quickshell
 ./unlink.sh niri
 ./unlink.sh core
 ./unlink.sh --all
+./unlink.sh --all niri
 ```
 
-### Khởi tạo State & Hakucfg
+### Tạo State & đồng bộ `~/hakucfg`
 ```bash
 scripts/state.sh init
 scripts/hakucfg.sh sync
 ```
 
-### Chẩn đoán lỗi với Doctor
-`./doctor.sh` hoạt động hoàn toàn ở chế độ chỉ đọc (read-only) và không bao giờ tự ý sửa đổi file trên máy bạn. Script sẽ quét tìm symlink gãy, file bị ghi đè, và chỉ dẫn câu lệnh chính xác để khắc phục:
+### Chẩn đoán với Doctor
+`./doctor.sh` hoàn toàn chỉ đọc, không sửa file nào trên máy bạn. Nó quét toàn vẹn symlink (ở Symlink mode), state (`state.sh check`), `~/hakucfg` (`hakucfg.sh check`), metadata core & chứng thực Settings (`core_metadata.py`), migration (`migrate.sh --audit`) và gói runtime Quickshell/QtMultimedia (`packages.sh --audit-runtime`), rồi chỉ đúng lệnh để bạn sửa:
 ```bash
 ./doctor.sh
 ```
 
 ---
 
-## 6. Gỡ cài đặt HakuSpace (Uninstalling)
+## 6. Gỡ cài đặt HakuSpace
 
-HakuSpace không dùng script gỡ cài đặt xóa trắng một lần. Quy trình gỡ an toàn phụ thuộc vào chế độ triển khai bạn đã chọn.
+Tôi không làm script xóa trắng một phát ăn ngay để tránh xóa nhầm đồ của bạn. Cách gỡ an toàn tùy vào kiểu cài bạn đã chọn.
 
 > [!IMPORTANT]
-> `./unlink.sh` chỉ dành cho **Deep Symlink mode**. Script chỉ xóa các symlink được xác minh thuộc về HakuSpace và bảo toàn tuyệt đối file thật, symlink ngoài luồng và dữ liệu người dùng. **Không** tự ý xóa trắng `~/.local/bin` hay toàn bộ thư mục trong `~/.config`.
+> `./unlink.sh` chỉ dùng cho **Deep Symlink mode**. Nó chỉ gỡ symlink thuộc HakuSpace và giữ nguyên file thật cũng như dữ liệu cá nhân. Đừng tự tay xóa cả `~/.local/bin` hay nguyên thư mục trong `~/.config`.
 
-### 1. Khôi phục cấu hình cũ (Khuyên dùng nếu có bản backup)
+### 1. Khôi phục cấu hình cũ (nên làm nếu còn backup)
 ```bash
 cd ~/hakuspace
 ./rollback.sh
 ```
-Chọn bản backup trước khi cài HakuSpace để khôi phục các file cấu hình về trạng thái ban đầu.
+Chọn đúng bản backup trước khi bạn cài HakuSpace (bản mới nhất có thể là từ lần update gần đây). `rollback.sh` chỉ khôi phục file config được quản lý, không gỡ package hay đổi lại thiết lập hệ thống.
 
-### 2. Gỡ bỏ Symlink của HakuSpace
-Với **Symlink mode**, gỡ từng module hoặc toàn bộ module chung kèm Window Manager đã cài:
+### 2. Gỡ Symlink của HakuSpace
+Với **Symlink mode**, gỡ từng phần hoặc gỡ toàn bộ config chung + WM bạn đã cài (xem danh sách bằng `./unlink.sh --list`):
 ```bash
 ./unlink.sh quickshell
 ./unlink.sh niri
 ./unlink.sh core
 
-# Gỡ toàn bộ cấu hình chung + WM tương ứng
 ./unlink.sh --all niri
 ./unlink.sh --all hyprland niri mango labwc
 ```
-Với **Copy mode**, hãy dùng `./rollback.sh` hoặc tự kiểm tra các thư mục cấu hình thủ công.
+Với **Copy mode**, `unlink.sh` không xóa file copy — bạn dùng `./rollback.sh` hoặc tự rà từng file copy để xóa.
 
-### 3. Dọn dẹp dữ liệu Runtime & Cá nhân
+### 3. Dọn dữ liệu runtime & cá nhân
 ```bash
 rm -rf ~/.local/state/hakuspace
 rm -rf ~/.local/share/hakuspace
 ```
-- **`~/hakucfg`** chứa tùy chỉnh cá nhân và không bị xóa tự động. Chỉ xóa (`rm -rf ~/hakucfg`) sau khi bạn đã sao lưu những thay đổi cần giữ lại.
-- **`ONCE_CONFIGS`** (`Thunar`, `xfce4`, `mpv`, `btop`, `cava`, `mimeapps.list`) là các file copy thật, nên khôi phục từ backup hoặc kiểm tra riêng từng phần.
+- **`~/hakucfg`** là đồ cá nhân của bạn nên tôi không tự xóa. Chỉ `rm -rf ~/hakucfg` sau khi bạn đã cất những gì cần giữ.
+- **`ONCE_CONFIGS`** (`Thunar`, `xfce4`, `mpv`, `btop`, `cava`, `mimeapps.list`) là file copy thật — nên lấy lại từ backup hoặc rà từng file.
 
-### 4. Packages & Thiết lập hệ thống
-Kiểm tra danh sách gói trước khi gỡ thủ công bằng chính công cụ của repo:
+### 4. Gỡ Package & hoàn tác thiết lập hệ thống
+Package cần bạn tự gỡ vì nhiều gói có thể dùng chung cho việc khác. Xem lại nhóm gói bằng lệnh của repo:
 ```bash
 ./packages.sh --list
 ./packages.sh --dry-run core service niri
 ```
-Đồng thời kiểm tra lại login shell mặc định (Fish), display manager (Ly), desktop defaults và cấu hình `/etc/nixos` nếu có sử dụng.
+Nhớ kiểm tra lại các thứ đã chỉnh lúc cài:
+- Login shell mặc định (như Fish)
+- Display manager / dịch vụ TTY (như Ly)
+- Desktop defaults (chế độ tối, app XDG MIME mặc định, file mẫu trong `~/Templates`)
+- Cấu hình `/etc/nixos` nếu bạn có dùng NixOS
 
-### 5. Dọn dẹp Assets
+### 5. Dọn Assets
+`scripts/assets.sh` đã tự xóa thư mục clone tạm `~/hakuspace-archive` lúc chạy xong. Bạn chỉ cần chạy lệnh dưới nếu còn sót bản cũ hoặc thư mục `HAKUSPACE_ARCHIVE_SOURCE` tự tạo:
 ```bash
 rm -rf ~/hakuspace-archive
 ```
-Chỉ xóa các icon/theme/wallpaper thuộc HakuSpace trong `~/.icons`, `~/.themes`, `~/Pictures/Wallpapers`.
+Trong `~/.icons`, `~/.themes`, `~/Pictures/Wallpapers`, chỉ xóa đúng các bộ của HakuSpace (đừng xóa cả thư mục).
 
-### 6. Xóa Repository (BƯỚC CUỐI CÙNG)
-Sau khi đã hoàn tất các bước trên và kiểm tra hệ thống ổn định:
+### 6. Xóa Repo (làm cuối cùng)
+Khi mọi thứ đã ổn:
 ```bash
 rm -rf ~/hakuspace
 ```
-Giữ lại `~/.backup/Backup_*` cho đến khi chắc chắn không cần khôi phục nữa.
+Cứ giữ `~/.backup/Backup_*` và `Rollback_Backup_*` thêm một thời gian cho tới khi bạn chắc chắn không cần quay lại nữa.
 
 ---
 **Tiếp theo:** [Thư viện Lõi (Core Libraries)](../core/lib.md) ➡️

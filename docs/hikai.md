@@ -52,6 +52,7 @@ The [core script architecture](../src/core/README.md) explains public command ro
 
 Keep slow work and external IO outside rendering bindings. Prefer external events over repeated polling when the system provides them.
 Share expensive work and release subscriptions or processes when their last consumer no longer needs them.
+For example, `IconResolver` maintains one shared event-driven icon watcher across shell surfaces rather than relying on per-surface Qt icon caches, while on-demand panels such as `AgentPanel` load only when opened through `LifecycleLoader`.
 
 ## State And Ownership
 
@@ -111,11 +112,14 @@ Detached non-modal monitor overlays pulled from a menu (`HakuMenu`) or panel sha
 Their overlay window restricts its input mask to the active pill shapes, expanding across the screen only during an active overlay drag, so the rest of the screen remains click-through.
 Overlay pills ignore desktop work-area exclusions for free placement and resolve magnetic alignment without overlapping adjacent overlays.
 
+Desktop widgets (`DesktopWidgetsWindow`) reside on `WlrLayer.Bottom`, share the desktop-icon grid model so icons and widgets do not collide, suspend when an active client is fullscreen, and request on-demand keyboard focus only while a widget is being edited.
+Bottom-edge agent interactions split into a lightweight trigger (`AgentTrigger`) and an on-demand flared drawer (`AgentPanel`).
+
 ### Two-Layer Flare Policy for Workarea Surfaces
 Any panel, popup, or menu attached to the workarea with a Flare effect (curved ears connecting to `RoundedScreen` or bar edges) must use the decoupled 2-layer pattern:
-- **Layer 1 - Visual Flare Bed (`WlrLayer.Top`)**: Draws only the `FlareSurface` silhouette and ears. No input (`mask: Region {}`), no focus. The `PanelWindow` remains permanently mapped (`visible: true; mask: Region {}`) to prevent compositors from raising newly mapped Top surfaces over an active fullscreen client, while `FlareSurface` visibility is strictly gated on `!hasFullscreen` via `ToplevelManager`.
-- **Layer 2 - Interactive Content Core (`WlrLayer.Overlay`)**: Draws a self-contained rounded body (`Rectangle` with `Theme.hugRadius`), strictly without flare ears. Owns content, keyboard focus, and pointer input. Floats above fullscreen clients cleanly as an independent rounded popup.
-Reusable base references for this contract are `components/base/FlarePanelWindow.qml` and `components/hakumenu/HakuMenuAttachedFlare.qml`.
+- **Layer 1 - Visual Flare Bed (`WlrLayer.Top`)**: Draws only the `FlareSurface` silhouette and ears. No input (`mask: Region {}`), no focus. Persistent or attached panel hosts keep this `PanelWindow` mapped (`visible: true; mask: Region {}`) so compositors do not raise newly mapped `Top` surfaces over an active fullscreen client, while `FlareSurface` visibility is gated on `!hasFullscreen` via `ToplevelManager`. Transient surfaces such as `NotificationPopupFlare` may map their `Top` flare bed on demand only while a non-fullscreen popup is active so idle costs zero GL surfaces.
+- **Layer 2 - Interactive Content Core (`WlrLayer.Overlay` / `ShellTransitionState.chromeOverlayLayer`)**: Draws a self-contained rounded body (`Rectangle` with `Theme.hugRadius`), strictly without flare ears. Owns content, keyboard focus, and pointer input, and stays beneath active shell transition overlays via `ShellTransitionState.chromeOverlayLayer`. Floats above fullscreen clients cleanly as an independent rounded popup.
+Reusable base references for this contract are `components/base/FlarePanelWindow.qml`, `components/hakumenu/HakuMenuAttachedFlare.qml`, and bottom-attached `components/AgentPanel.qml`.
 
 ### Tooltip Policy
 Hikai standardizes tooltips into two kinds backed by shared tokens in `config/Design.qml` and `services/Theme.qml`:
@@ -130,6 +134,12 @@ Keep compositor detection, event translation and native commands behind the appr
 Normalize shared concepts where their meanings agree. Expose capability differences and unavailable data explicitly instead of inventing values or pretending every compositor behaves alike.
 Keep global state, output-local state, active state and focused state distinct where the compositor does.
 Output filtering and action targeting belong in that contract, not in separate guesses made by each surface.
+
+`services/WM/WM.qml` selects a compositor backend from the active session and falls back to `NullBackend` when the compositor lacks native IPC (such as LabWC, exposing `WM.displayName` and `WM.labwcSession`).
+Surfaces and settings consume that capability contract instead of probing compositor environment variables directly.
+
+Live monitor inspection, dynamic display apply, and display-layer persistence belong to `DisplayService` and `src/core/hikai/display_ctl.py`.
+Persistent monitor overrides follow the three-layer compositor configuration hierarchy (`base -> dynamic -> ~/hakucfg/wm/`), respecting compositor precedence rules (such as MangoWM first-match ordering) and excluding compositors without dynamic display IPC (LabWC).
 
 ## Configuration And Persistence
 
@@ -149,82 +159,35 @@ Find current option names, schemas and defaults in the [Hikai settings controlle
 
 ### Settings and personalisation
 
-Settings uses one category rail. Search opens the matching category and highlights its setting; it leaves the surrounding page available. All preferences are visible in their categories, including Classic-only and inactive WM preferences; there is no Advanced disclosure. Search includes storage keys, while rows show readable labels without variable names or version metadata. Stores retain drafts and persistence formats.
+Settings uses a single grouped category sidebar with unified search across categories, labels and storage keys.
+`SettingsCatalog.js` gates setting visibility and search results by active compositor and shell capabilities (for example, Hyprland-only options stay hidden on other compositors), and filters Classic-only files out of the config editor when running Hikai.
 
-General includes font family and font size. The searchable font list contains installed monospace families, using the same source as Change Theme, and refreshes every time it opens. Apply saves typography through the existing theme controller and updates the shell; Reload and Discard restore saved values.
+Preference edits flow through `SettingsCoordinator` auto-save: discrete changes persist immediately while continuous sliders debounce before writing.
+Multi-field or file-backed domains such as the config editor and Agent settings keep explicit save and discard controls.
+A conditional footer surfaces retry, revert or restart actions only when an error, preview or restart condition exists, and closing with unsaved or failed edits prompts with `Keep Editing`, `Discard & Close` or `Save & Close`.
 
-The native Change Theme layer offers font family, font size and accent color, plus animation options when running Niri. Rofi scheme pickers remain in the Classic frontend. Theme pages share the shell's ink surface, spacing, typography and moving selection pill; native font changes call the theme controller directly.
-
-Appearance and Desktop share shell preferences. Wallpaper folders, rotation and Classic transitions use general preferences; video quality, playback and preparation use wallpaper preferences. Apply saves the corresponding store, and Apply & Close saves all modified stores. Configuration lists every WM configuration file, with the active WM first. Recorder options live in Recording, Classic widget fonts in Appearance, and exit options in Session. There are no separate Advanced or Shortcuts tabs.
-
-The wallpaper picker uses saved video quality: select an item and Apply. Preparation follows the saved policy. Video cache maintenance and browser preferences are always available in Wallpaper settings. Avatar selection opens the independent image workspace with a square crop and exports a 512×512 PNG through the avatar controller. Cancel and failed export preserve the selected avatar.
-
-Native folder and image choosers temporarily release the requesting layer's keyboard ownership and lower it beneath application windows. Closing the chooser restores its owner only if that surface is still current. A pinned Temp Note remains visible independently, but shares one keyboard owner with Settings and Navigation; clicking a visible note explicitly transfers input.
+Native Change Theme controls and Hikai Settings invoke the shared theme and appearance controllers directly, while Rofi scheme pickers remain in the Classic frontend.
+Native folder and image choosers temporarily release the requesting layer's keyboard ownership and lower it beneath application windows, restoring ownership on close only if that surface is still current.
+Overlay surfaces, including a pinned Temp Note, share `UiState.claimInteraction` keyboard and interaction ownership so focus transfers explicitly without competing grabs.
 
 ### Image workspace
 
-`services/ImageEditor.qml` owns one non-destructive session. The on-demand
-`components/imageeditor/ImageEditorOverlay.qml` has its own full-screen Overlay
-window and keyboard lease, independent of Dashboard/Navigation. Its internal
-aperture contracts before `LifecycleLoader` releases the window. Removing an
-output transfers the draft to an available screen. Reload discards unsaved edits
-and releases input; it does not write them to the source.
+`services/ImageEditor.qml` owns one non-destructive editing session.
+Mode-specific on-demand overlay hosts (`ImageEditorOverlay`, `AvatarEditorOverlay`, `WallpaperEditorOverlay`) manage their own full-screen overlay window and keyboard lease independently of Dashboard and Navigation, releasing the window through `LifecycleLoader` only after the close transition completes.
 
-Crop (Free, 1:1, 4:3, 16:9), pen, translucent marker and editable arrows share
-normalized coordinates on the oriented full image. Select a stroke or arrow to
-move, restyle or delete it; arrow endpoints can be dragged separately. Crop
-corners and edges resize the selection with extended hit areas outside the image;
-dragging inside moves it. The padded image viewport keeps handles clear of the
-full-height morphing tool rail and inspector. Rotation and mirror buttons occupy
-a separate row above the image; the workspace contents have an extra 12-pixel
-inset on all sides. Screenshot Edit fills its card width
-with the accent color. Rotation and mirrors
-transform annotations and crop together. Ctrl+Z/Ctrl+Shift+Z undo/redo one gesture;
-Delete removes the selection, Ctrl+S saves and Escape cancels. Reset is undoable.
-History retains 50 edits; sessions allow 1,000 annotations and 200,000 path points.
+Annotations, transforms and crop share normalized coordinates on the oriented image and remain non-destructive until export.
+Removing an output transfers an active draft to an available screen; shell reload discards unsaved edits and releases input without touching the source file, and reopening the same source during dismissal reverses close.
 
-Canvas previews annotations at viewport resolution; asynchronous images decode
-at display size. `image_edit_ctl.py inspect IMAGE` reports EXIF-oriented dimensions
-and MIME. `render SPEC_JSON` uses ImageMagick to orient, composite a validated SVG
-layer, crop, resize and encode into a sibling temporary file before atomic commit.
-Only local regular PNG/JPEG/WebP images up to 100 megapixels are accepted. Export
-rejects a source changed since inspection. Symlink sources/destinations are rejected.
-
-Screenshot notifications carry `x-hakuspace-kind` and `x-hakuspace-path` hints.
-Their shared popup/history card offers Edit on the notification's screen. Save
-atomically replaces that screenshot and copies the result to the clipboard;
-Cancel changes neither. Successful saves close the editor. Clipboard failure does
-not keep it open or undo the saved file; a notification reports the copy failure.
-PNG's 100/75/50% controls change resolution. Generic files use Save As with a new filename (existing files are
-preserved), plus JPEG/WebP encode quality; PNG ignores encode quality. Avatar
-exports always use 512×512 PNG and hide quality controls. Save completes before
-Cancel becomes available again.
-
-```bash
-qs -c hakuspace ipc call imageEditor open ~/Pictures/test.png
-qs -c hakuspace ipc call imageEditor openOnScreen /absolute/image.png DP-1
-qs -c hakuspace ipc call imageEditor status
-qs -c hakuspace ipc call imageEditor close
-```
-
-A second open request returns false while a draft/export is active. Reopening the
-same image during its closing animation reverses dismissal. Specs and staged
-avatar files use a private runtime directory and are removed after export.
-
+`src/core/hikai/image_edit_ctl.py` owns the inspection and rendering boundary.
+It validates regular local images, rejects symlinks and sources modified since inspection, stages outputs in a private runtime directory, and commits atomically according to mode policy (atomic replace with clipboard copy for screenshots, non-destructive Save As for generic files, or mode-fixed export for avatars and wallpapers).
 
 ### Hikai color mode
 
-Appearance offers Dark and Light with live draft preview, Apply and Discard. Light
-surfaces are Pure White, White and Gray White; the saved `surfaceTone` keys stay
-`ink`, `dark`, and `soft`. Schema v7 stores `appearance.colorMode` in
-`~/hakucfg/hikai/hikai-shell.json`; older preferences default to Dark.
+Hikai supports Dark and Light color modes persisted in `~/hakucfg/hikai/hikai-shell.json` alongside managed visual-ecosystem synchronization.
+Each manual or wallpaper accent seed produces paired dark and light contrast-checked variants.
+`Theme.qml` selects the active variant reactively from `quickshell.json` without regenerating colors.
 
-Each manual or wallpaper accent seed produces two contrast-correct variants.
-`Theme.qml` selects the active variant from `quickshell.json` without regenerating
-colors. Hikai's shared applications receive the dark/light accent variants, while
-Classic switches shared WM, Kitty, and Btop state files to its retro configuration
-and derives its 9-scheme UI palette from the saved seed (or manual override). Switching to Classic
-preserves Hikai's saved mode, so returning restores Light automatically.
+Switching to Classic applies Classic's retro configuration and 9-scheme palette while preserving Hikai's saved color mode, so returning to Hikai restores it automatically.
 See [theme contracts](core/theme.md).
 
 ## Styling And Motion
@@ -261,6 +224,7 @@ Use a real source anchor when one exists, and define the output policy for calls
 
 A shared preference does not imply shared placement. Transfer an interaction between outputs cleanly, releasing the old owner's focus, anchors and leases.
 Handle output removal, scale changes and layout changes without ghost surfaces, stale reservations or duplicated subscriptions.
+Because Hikai runs Quickshell under `QSG_RENDER_LOOP=basic`, multi-window layer surfaces attach `components/base/SurfaceScaleResync.qml` so monitor scale or resolution changes resynchronize swapchain viewport bounds and anchor layouts without reloading the shell.
 
 ## IPC And External Integration
 
@@ -311,7 +275,10 @@ Public facades route requests to the selected mode; backends should not depend o
 Keep Hikai UI state and Classic UI preferences separate unless a shared data contract is intentional.
 
 Changing modes should preserve user choices, release the old runtime's resources and avoid competing owners of a desktop service.
-Keep recovery available when Hikai cannot start. Core shell readiness (IPC, chrome, and notification ownership) gates mode entry, while resident service faults allow degraded operation under a shared health owner that retries recoverable failures, surfaces bar diagnostics, logs the fault report, and offers Classic fallback in the backend switcher. Verify shared command behavior in both modes when changing routing or backend semantics.
+Keep recovery available when Hikai cannot start. Core shell readiness (IPC, chrome, and notification ownership) gates mode entry, while resident service faults allow degraded operation under a shared health owner (`ShellHealth`) that retries recoverable failures, surfaces bar diagnostics, logs the fault report, and offers Classic fallback in the backend switcher.
+
+Non-bug compositor advisories remain distinct from degraded faults. On Classic-first compositors without native IPC (such as LabWC), `ShellHealth.compositorAdvisory` (`hasAdvisory`) surfaces an informational bar indicator and a Classic-mode recommendation in the backend switcher without marking the shell `degraded`, logging a fault report, or triggering a critical error notification.
+Verify shared command behavior in both modes when changing routing or backend semantics.
 
 ## Documentation Rules
 

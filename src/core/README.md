@@ -19,7 +19,7 @@ Classic-only interactive presentation adapters (`*_rofi.sh`, `hm_*_rofi.py`), Wa
 
 ### `hikai/`
 
-Hikai-only headless controllers and settings stores used by the Quickshell shell (`hikai_settings_ctl.py`, `dockbar_ctl.sh`, `hakucfg_editor_ctl.py`, `avatar_ctl.sh`, `temp_note_ctl.sh`, etc.).
+Hikai-only headless controllers and settings stores used by the Quickshell shell (`hikai_settings_ctl.py`, `display_ctl.py`, `dockbar_ctl.sh`, `hakucfg_editor_ctl.py`, `image_edit_ctl.py`, `task_manager_ctl.py`, `wallpaper_ctl.py`, etc.).
 
 ### `shared/`
 
@@ -30,12 +30,14 @@ Cross-shell domain controllers, theming/rendering engines (`gen_style.sh`, `appl
 Stable public compatibility commands used by WM keybinds, startup files, and HakuMenu actions, for example:
 
 ```text
+backend_switcher.sh
 statusbar_manager.sh
 taskbar_manager.sh
 dockbar_manager.sh
 change_theme.sh
 niri_animation_switcher.sh
 wallpaper_select.sh
+settings_manager.sh
 shutdown.sh
 exit.sh
 record.sh
@@ -46,6 +48,9 @@ shell_switcher.sh
 gen_shortcut.sh
 hakumenu.sh
 launcher.sh
+task_manager.sh
+window_navigator.sh
+notif.sh
 ```
 
 A facade may route Classic interactive flows to `classic/` while exposing explicit headless subcommands through `shared/` or `hikai/`.
@@ -82,10 +87,11 @@ Doctor checks the manifest and its current copies or symlink targets. Deploying 
 
 ### Hikai Settings controller attestation
 
-The Settings protocol uses `hikai_settings_ctl.py settings-protocol`. The source file `.hakuspace-settings.json` identifies this fixed provider and records a SHA-256 digest of its full contents. Core deployment verifies the digest and publishes a corresponding per-bin attestation with the K2 manifest revision. Doctor checks both records. A source archive without an attestation can still install K2 metadata. Refresh the committed attestation after intentional controller edits.
+The Settings protocol uses `hikai_settings_ctl.py settings-protocol`. The source files `.hakuspace-settings.json` and `.hakuspace-settings-owner.json` identify the fixed read and mutation-owner providers and record the SHA-256 digest of `hikai_settings_ctl.py`. Core deployment verifies the digests and publishes corresponding per-bin attestations with the K2 manifest revision. Doctor checks the records. A source archive without an attestation can still install K2 metadata. Refresh the committed attestations after intentional controller edits.
 
 ```bash
 HAKU_DIR="$PWD" bash -o pipefail -c 'source scripts/variables.sh; registry_core_files | python3 scripts/core_metadata.py "$SOURCE_CORE" --write-settings-attestation'
+HAKU_DIR="$PWD" bash -o pipefail -c 'source scripts/variables.sh; registry_core_files | python3 scripts/core_metadata.py "$SOURCE_CORE" --write-settings-owner-attestation'
 ```
 
 This attestation binds the local provider to the audited controller contents at publication. It relies on ownership and write permissions of the selected local files. It does not grant authority to invoke another script or any controller write action.
@@ -116,11 +122,10 @@ Every cataloged source has three consecutive comment lines.
 
 Treat discovery data as descriptive text. Execution authorization and provider capabilities belong to their own trusted policy. Scope describes the source role or placement. Consult the interface record for shell and compositor constraints on individual operations.
 
-HakuSpace Doctor checks source headers and their flattened installed counterparts in copy and symlink modes. The following checkout commands run source-only validation and the metadata regression suite.
+HakuSpace Doctor checks source headers and their flattened installed counterparts in copy and symlink modes. The following checkout command runs source-only metadata validation.
 
 ```bash
 HAKU_DIR="$PWD" bash -o pipefail -c 'source scripts/variables.sh; registry_core_files | python3 scripts/core_metadata.py "$SOURCE_CORE"'
-python3 -B -m unittest discover -s tests -p test_core_metadata.py
 ```
 
 ## Change rules

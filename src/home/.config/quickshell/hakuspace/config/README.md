@@ -2,14 +2,15 @@
 
 | Need to change | Edit |
 | --- | --- |
-| Spacing, padding, radius offsets, palette, typography fallbacks, TopBar/Dock/OSD/HakuMenu layout bounds | `Design.qml` |
+| Spacing, padding, radius factors, palette, UI Kit sizing/border/hover tokens, tooltip & dropdown-arrow tokens, workarea edge emphasis, typography fallbacks, TopBar/Dock/OSD/HakuMenu/Dashboard/Action Layer/Task Manager/Agent layout bounds | `Design.qml` |
 | Animation durations, factors and easing curves | `Motion.qml` |
-| HakuMenu tabs and fixed General/Theme items | `UiCatalog.js` → HakuMenu |
-| Theme options, accent/font-size presets, Power actions, Record modes | `UiCatalog.js` → Action Menu |
-| Sidebar tools and quick actions | `UiCatalog.js` → Sidebar |
+| Shared icon glyphs, battery icon/state helpers, and Task Manager icon map | `UiCatalog.js` → Icons & Task Manager |
+| HakuMenu tabs, status-bar layout options, and fixed General/Theme items | `UiCatalog.js` → HakuMenu |
+| Theme options, accent/font-size presets, Power actions, Record modes, Display/Screen Share modes, Shell backend options | `UiCatalog.js` → Action Menu |
+| Sidebar tools and Control Center quick actions | `UiCatalog.js` → Sidebar |
 | Dashboard widget identity, titles and ordering | `UiCatalog.js` → Dashboard |
 | Wallpaper kinds and video quality profiles | `UiCatalog.js` → Wallpaper |
-| Settings rows, search metadata and reset descriptors | `SettingsCatalog.js` |
+| Settings category groups, rows, search metadata, WM/shell availability gating, status-bar preview metadata, Hikai config-editor filters, and reset descriptors | `SettingsCatalog.js` |
 | Shell preference defaults and schema version | `Defaults.js` |
 | Internal Hikai memory thresholds, warmup, sampling and cooldowns | `Memory.js` |
 | Shared UI controls, variants, and semantic token cheat-sheet | `../components/ui/README.md` |

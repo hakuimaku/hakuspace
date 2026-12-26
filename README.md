@@ -36,8 +36,8 @@ Wayland dotfiles and desktop shell for Hyprland / Niri / MangoWM / Labwc
 </div>
 
 - **Dual Shell Modes:** Switch anytime between **Classic** (`Waybar` / `Rofi` / `SwayNC` retro 9-scheme UI) and **Hikai** (`Quickshell` native shell).
-- **Multi-WM Support:** Hyprland, Niri, MangoWM, and Labwc share the same scripts, state, theming, and `~/hakucfg` customization layer.
-- **Hyprland Floating Mode:** Toggleable floating workflow with themed `hyprbars` titlebars (using [omarchy-hyprland-titlebars](https://github.com/omacom/omarchy-hyprland-titlebars) plugin), minimize/restore, keyboard and drag-to-edge snapping (plus top-center maximize), persistent window geometry, and Hikai's adaptive multi-row `Alt + Tab` window switcher.
+- **Multi-WM Support:** Hyprland, Niri, and MangoWM support both Hikai and Classic with `~/hakucfg/wm/` overrides; Labwc is supported as a Classic-first session (Hikai runs with limited WM integration and surfaces a non-bug advisory to return to Classic).
+- **Hyprland Floating Mode:** Toggleable floating workflow with themed `hyprbars` titlebars (requires preparing the qualified [omarchy-hyprland-titlebars](https://github.com/omacom/omarchy-hyprland-titlebars) artifact; see [Hyprland Floating Mode](docs/core/hyprland-floating.md)), minimize/restore, keyboard and drag-to-edge snapping (plus top-center maximize), persistent window geometry, and Hikai's adaptive multi-row `Alt + Tab` window switcher.
 - **Arch Linux Focused:** Actively developed and tested on **Arch Linux** (legacy [Fedora](docs/fedora_guide.md) and [NixOS](docs/nixos.md) guides are kept for reference only).
 - **Safe & Modular:** Deep Symlink or Copy deployment, automatic backups before changes, and read-only diagnostics via `./doctor.sh`.
 
@@ -46,7 +46,7 @@ Wayland dotfiles and desktop shell for Hyprland / Niri / MangoWM / Labwc
 ## Shell Modes
 
 - **Hikai (Quickshell):** Integrated bar (`topbar` / `leftbar`), taskbar/dock, HakuMenu, dashboard, notifications, wallpaper browser/video renderer, image editor, and lock screen.
-- **Classic (Waybar / Rofi / SwayNC):** Retro window-titlebar top bar, unified Rofi menus, `SYSTEM MONITOR` SwayNC, cassette `Hyprlock`, and a 9-scheme palette synced from your wallpaper (plus manual `colorful`).
+- **Classic (Waybar / Rofi / SwayNC):** Retro window-titlebar top bar, unified Rofi menus, `SYSTEM MONITOR` SwayNC, cassette `Hyprlock`, and a 9-scheme palette (8 auto-synced from your wallpaper + manual `colorful`).
 
 Switch or check the active shell anytime:
 
@@ -99,7 +99,7 @@ chmod +x install.sh
 Restart and log in to **Hyprland**, **Niri**, **MangoWM**, or **Labwc**.
 
 - Want manual step-by-step control or **Quickshell-only (Hikai)** on your own WM config? See [Manual / Modular Workflow](docs/management.md#5-manual--modular-workflow).
-- Install or inspect the visual themes (`Haku-Dark` / `Hikaide` / `Hikaide-Symbols` + `Cassettk` / `Cassetton` / `Cassettsor`) independently anytime with `./scripts/setup.sh setup` and `./scripts/setup.sh status` (see [Visual Setup](docs/visual-setup.md)).
+- Install or inspect the visual themes (`Haku-Dark` / `Haku-Light` / `Hikaide` / `Hikaide-Symbols` + `Cassettk` / `Cassetton` / `Cassettsor`) independently anytime with `./scripts/setup.sh setup` and `./scripts/setup.sh status` (see [Visual Setup](docs/visual-setup.md)).
 - Optional post-install extras: `yay -S waybar-cava` (Classic Waybar visualizer) and `xhost +si:localuser:root` (if root X11 GUI apps like `GParted` need display access).
 
 ---
@@ -120,7 +120,7 @@ Personal overrides live in `~/hakucfg` and are never silently overwritten. For f
 
 ## Keybinding
 
-Common hotkeys across compositors (full configs: [Hyprland](src/home/.config/hypr/config/keybinding.lua) · [Niri](src/home/.config/niri/keybinds.kdl) · [MangoWM](src/home/.config/mango/bind.conf) · [Labwc](src/home/.config/labwc/rc.xml#L267)):
+Common hotkeys across compositors (full configs: [Hyprland](src/home/.config/hypr/config/keybinding.lua) · [Niri](src/home/.config/niri/keybinds.kdl) · [MangoWM](src/home/.config/mango/bind.conf) · [Labwc](src/home/.config/labwc/rc.xml#L259)):
 
 | Bind | Function | Bind | Function |
 |---|---|---|---|
@@ -128,10 +128,11 @@ Common hotkeys across compositors (full configs: [Hyprland](src/home/.config/hyp
 | `SUPER + C` | Close Window | `SUPER + E` / `B` | File Manager / Browser |
 | `SUPER + TAB` | Haku Menu | `SUPER + N` | Notification Center |
 | `SUPER + V` / `SHIFT + V` | Clipboard / Wipe | `SUPER + /` | Emoji Menu |
-| `SUPER + P` / `SHIFT + P` | Screenshot / Fullscreen | `SUPER + K` / `SHIFT + K` | Screen Recorder / Select Screen |
-| `SUPER + Y` / `SHIFT + Y` | Wallpaper / Theme | `SUPER + T` | Cava Underbar |
-| `SUPER + Z` / `SHIFT + Z` | Taskbar / Bar Mode (Hikai) | `SUPER + CTRL + Z` | Toggle Waybar (Classic) |
-| `SUPER + SHIFT + E` / `Q` | Exit Session / Power Menu | `SUPER + 1..9` | Switch Workspace (`SHIFT` to move) |
+| `SUPER + P` / `SHIFT + P` | Screenshot / Fullscreen | `SUPER + O` / `SHIFT + O` | Screen Recorder / Select Screen |
+| `SUPER + Y` / `SHIFT + Y` | Wallpaper Quick Overlay / Workspace | `SUPER + K` | Display / Screen Share |
+| `SUPER + Z` / `SHIFT + Z` | Taskbar / Bar Mode (Hikai) | `SUPER + T` | Cava Underbar |
+| `SUPER + SHIFT + E` / `Q` | Exit Session / Power Menu | `SUPER + CTRL + Z` | Toggle Waybar (Classic) |
+| `SUPER + 1..9` | Switch Workspace (`SHIFT` to move on Hyprland/Niri/Mango) | | |
 
 <details>
 <summary>Window-manager specific binds (Hyprland / Niri / MangoWM / Labwc)</summary>
@@ -146,7 +147,7 @@ Common hotkeys across compositors (full configs: [Hyprland](src/home/.config/hyp
 | | `SUPER + U / = / -` | Cursor Zoom |
 | **Niri** | `SUPER + G` / `M` / `ALT + F` | Overview / Maximize to Edges |
 | | `SUPER + D / SHIFT + D` / `Mod + Shift + /` | Column Width (`±10%`) / Hotkey Overlay |
-| **MangoWM** | `SUPER + G` / `ALT + TAB` / `D` | Overview / Proportion Preset |
+| **MangoWM** | `SUPER + G` / `ALT + TAB` / `D` | Overview / Window Switcher / Proportion Preset |
 | | `SUPER + ALT + R` / `CTRL + ALT + Delete` | Reload Config / Quit MangoWM |
 | **Labwc** | `SUPER + M` / `S` / `D` / `F` | Maximize / Minimize / Show Desktop / Fullscreen |
 | | `ALT + \`` / `ALT + Tab` / `ALT + WASD` / `SUPER + Arrows` | Client Menu / Cycle / Resize / Snap |
@@ -160,8 +161,8 @@ Common hotkeys across compositors (full configs: [Hyprland](src/home/.config/hyp
 Full technical and developer documentation lives in `docs/` (Vietnamese translations in `docs/vietnamese/`):
 
 - **Start here:** [Architecture Overview](docs/architecture.md) · [Management & Deployment](docs/management.md) · [Visual Setup](docs/visual-setup.md)
-- **Hikai (Quickshell):** [Hikai Architecture](docs/hikai.md)
-- **Core internals (`src/core/`):** [Core Structure](src/core/README.md) · [Libraries](docs/core/lib.md) · [Theming](docs/core/theme.md) · [State](docs/core/state.md) · [Cache](docs/core/cache.md) · [Menu](docs/core/menu.md) · [System](docs/core/sys.md) · [Utilities](docs/core/util.md) · [Mini-Apps](docs/core/app.md)
+- **Hikai (Quickshell):** [Hikai Architecture](docs/hikai.md) · [Settings Schema](docs/core/settings-schema.md)
+- **Core internals (`src/core/`):** [Core Structure](src/core/README.md) · [Libraries](docs/core/lib.md) · [Theming](docs/core/theme.md) · [State](docs/core/state.md) · [Cache](docs/core/cache.md) · [Menu](docs/core/menu.md) · [System](docs/core/sys.md) · [Utilities](docs/core/util.md) · [Mini-Apps](docs/core/app.md) · [Hyprland Floating Mode](docs/core/hyprland-floating.md)
 - **Legacy references:** [Fedora Guide](docs/fedora_guide.md) · [NixOS Integration](docs/nixos.md)
 
 ---

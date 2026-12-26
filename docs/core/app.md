@@ -57,8 +57,11 @@ Just like the Taskbar, the Desktop Icons app has its own manager script that lin
 
 ### Configuration
 You can customize almost everything about how your icons look and behave.
-- **Where:** Check `~/hakucfg/config/desktop-icons/desktop-icons.conf`.
+- **Where:** Check `~/hakucfg/config/desktop-icons.conf`.
 - **Options:** You can change the icon size, sorting method (by name, date, size), whether to show hidden files, or toggle the visibility of special system folders like `Home`, `Trash`, and `Computer`.
+
+### Native Hikai Desktop Widgets (`DesktopWidgetsWindow`, `desktop_grid_ctl.py`)
+In Hikai mode, native desktop widgets (clocks, compact system/media tiles, notes, calendar/agenda, logo, and audio wave) share the same grid geometry as `desktop_icons.py` via `src/core/lib/desktop_grid.py` and `src/core/shared/desktop_grid_ctl.py`. Widget placement persists in `~/.local/state/hakuspace/state/[desktop].widgets.layout.json`, while grid cell metrics stay synchronized with `~/hakucfg/config/desktop-icons.conf`.
 
 ---
 

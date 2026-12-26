@@ -1,277 +1,287 @@
 # Hikai
 
-Tài liệu này mô tả kiến trúc và các nguyên tắc tổ chức của Hikai.
-Tài liệu không cố liệt kê đầy đủ từng tính năng, thiết lập, token hay giá trị mặc định đang có.
-Hãy xem code hiện tại để biết chính xác những chi tiết đó.
+Tài liệu này ghi lại kiến trúc và các nguyên tắc tôi dùng khi làm Hikai.
+Tôi không liệt kê từng tính năng, thiết lập, token hay giá trị mặc định ở đây.
+Bạn cứ mở thẳng code hiện tại để xem những chi tiết đó.
 
 [English](../hikai.md)
 
 ## Hikai là gì
 
-Hikai là chế độ shell của HakuSpace dựa trên Quickshell. Classic là một chế độ shell khác.
-Hikai là một shell có state, service, surface và phần tích hợp dùng chung, thay vì một tập hợp các widget độc lập.
+Hikai là chế độ shell dựa trên Quickshell của HakuSpace, song song với Classic.
+Thay vì gom nhiều widget rời rạc, Hikai hoạt động như một shell thống nhất với state, service, surface và phần tích hợp dùng chung.
 
 ## Cách đọc tài liệu này
 
-Đọc mô hình tư duy và nguyên tắc ownership trước. Dùng các phần còn lại khi làm việc với ranh giới tương ứng.
-Đây là hướng dẫn tổ chức thay đổi, không phải khẳng định rằng mọi chỗ trong code đều đã tuân thủ hoàn toàn.
+Bạn nên đọc phần mô hình tư duy và nguyên tắc ownership trước, rồi mới xem các phần liên quan tới chỗ bạn sắp sửa.
+Đây là khung quy ước để tổ chức code cho gọn, không phải khẳng định mọi file cũ đã chuẩn 100%.
 
-Bắt đầu lần theo hành vi runtime từ [source của shell](../../src/home/.config/quickshell/hakuspace/).
-Theo owner của hành vi đó đến các nơi gọi và test trước khi sửa.
-Tra tên, schema, giá trị mặc định và thao tác được hỗ trợ trong code, thay vì suy ra từ tài liệu này.
+Muốn lần theo hành vi thực tế, bạn bắt đầu từ [source của shell](../../src/home/.config/quickshell/hakuspace/).
+Hãy lần theo owner của hành vi đó ra các chỗ gọi liên quan trước khi sửa.
+Tên biến, schema, giá trị mặc định hay lệnh hỗ trợ thì tra trực tiếp trong code, đừng suy đoán từ tài liệu này.
 
 ## Mô hình tư duy
 
-Có thể nhìn một tương tác thông thường như một vòng lặp:
+Mọi tương tác bình thường trong Hikai đi theo một vòng khép kín:
 
 ```text
 sự kiện bên ngoài
     -> service/backend
     -> state chung
     -> lớp hiển thị
-    -> thao tác người dùng
+    -> thao tác của bạn
     -> action/backend chung
-    -> cập nhật state đã được xác nhận
+    -> cập nhật state đã xác nhận
 ```
 
-Service runtime theo dõi hệ thống bên ngoài. State chung giúp các nơi hiểu những dữ liệu đó theo cùng một cách.
-Lớp hiển thị đọc state và chuyển input thành yêu cầu.
-Lớp trừu tượng window manager chuyển đổi hành vi compositor, phần tích hợp hệ thống thực hiện thao tác nghiệp vụ, còn cấu hình lưu bền giữ lựa chọn người dùng qua các phiên.
+Service runtime theo dõi hệ thống bên ngoài. State chung quy mọi thứ về cùng một cách hiểu.
+Lớp hiển thị chỉ vẽ state đó và chuyển thao tác của bạn thành yêu cầu.
+Lớp trừu tượng WM lo giao tiếp với compositor, backend xử lý nghiệp vụ, còn lớp lưu bền giữ các lựa chọn của bạn qua nhiều phiên.
 
-Một surface có thể biến mất trong khi service của nó vẫn hoạt động. Hiển thị cùng dữ liệu trên output khác nên dùng lại owner đó, không tạo thêm nguồn dữ liệu độc lập.
+Một surface đóng lại không có nghĩa là service của nó dừng theo. Hiện cùng một dữ liệu trên màn hình khác thì dùng lại đúng owner đó, không đẻ thêm nguồn dữ liệu mới.
 
 ## Kiến trúc runtime
 
-Quickshell kết hợp runtime của shell, các service chung và các surface gắn với output.
-Vòng đời phiên quản lý khởi động, dừng và phục hồi; component UI không nên tự khởi động thêm một runtime shell.
-Reload cũng là một lần chuyển vòng đời. Khởi tạo và dọn dẹp phải chịu được reload mà không tạo trùng process, subscription hay bên sở hữu protocol.
+Quickshell ghép runtime của shell, các service dùng chung và các surface gắn theo từng màn hình.
+Vòng đời phiên lo việc bật, tắt và khôi phục; component UI không bao giờ tự gọi thêm một phiên shell mới.
+Reload cũng là một bước chuyển vòng đời, nên code khởi tạo và dọn dẹp phải chịu được reload mà không làm trùng process, subscription hay chủ sở hữu protocol.
 
-Đặt model và phần điều phối chung trong [services](../../src/home/.config/quickshell/hakuspace/services/), còn phần hiển thị và hành vi UI tái sử dụng trong [components](../../src/home/.config/quickshell/hakuspace/components/).
-Thao tác hệ thống nên đi qua service thích hợp hoặc [backend không có UI](../../src/core/hikai/) (hoặc [script dùng chung](../../src/core/shared/)).
-[Kiến trúc core script](../../src/core/README.md) giải thích cách định tuyến lệnh công khai và triển khai.
+Model và phần điều phối chung nằm trong [services](../../src/home/.config/quickshell/hakuspace/services/), còn giao diện và control dùng lại nằm trong [components](../../src/home/.config/quickshell/hakuspace/components/).
+Thao tác hệ thống đi qua service tương ứng, [backend của Hikai](../../src/core/hikai/) hoặc [script dùng chung](../../src/core/shared/).
+Cách định tuyến lệnh công khai bạn xem thêm ở [kiến trúc core script](../../src/core/README.md).
 
-Đưa việc chậm và IO bên ngoài ra khỏi binding dùng để render. Ưu tiên sự kiện thay cho polling lặp lại khi hệ thống có hỗ trợ.
-Dùng chung tác vụ tốn tài nguyên và giải phóng subscription hoặc process khi không còn nơi nào cần chúng.
+Đừng nhét việc nặng hay IO bên ngoài vào binding render. Khi hệ thống có sự kiện, hãy ưu tiên nghe sự kiện thay vì polling lặp lại.
+Tác vụ tốn tài nguyên thì dùng chung và tự giải phóng khi không còn ai dùng.
+Chẳng hạn, `IconResolver` chạy một luồng theo dõi icon chung cho cả shell thay vì để từng surface phụ thuộc cache `QIcon` cũ, còn các panel nặng như `AgentPanel` chỉ tải khi mở thông qua `LifecycleLoader`.
 
 ## State và ownership
 
-Mỗi state nên có một nơi chịu trách nhiệm chính, gọi là owner. Owner định nghĩa ý nghĩa, nhận yêu cầu thay đổi và quyết định khi nào state hợp lệ.
-Component khác đọc state đó hoặc yêu cầu một action. Hai surface hiển thị cùng giá trị không nên tự giữ hai bản có quyền quyết định riêng.
+Mỗi phần state chỉ có đúng một owner. Owner quyết định ý nghĩa, nhận yêu cầu đổi và kiểm tra tính hợp lệ.
+Chỗ khác chỉ đọc hoặc gửi yêu cầu hành động, tránh chuyện hai surface cùng giữ hai bản dữ liệu mâu thuẫn nhau.
 
-Tách state của protocol và backend khỏi state hiển thị. Service chịu trách nhiệm về dữ liệu hệ thống bên ngoài báo về và việc yêu cầu đã thành công hay chưa.
-Surface giữ các chi tiết cục bộ như hover, nội dung tìm kiếm hay vị trí điều hướng khi chúng không cần phối hợp với nơi khác.
-Ẩn surface không được vô tình dừng service chung hoặc xóa dữ liệu của nó.
+Tách rõ state của backend/protocol với state hiển thị. Service giữ dữ liệu hệ thống trả về và kết quả lệnh thành công hay thất bại.
+Surface chỉ giữ mấy thứ cục bộ như hover, chữ đang gõ tìm kiếm hay vị trí đang chọn nếu nơi khác không cần biết.
+Ẩn một surface không được vô tình tắt service chung hay xóa dữ liệu của nó.
 
-State tương tác cần nhiều surface thống nhất nên thuộc một nơi điều phối chung.
-Nơi này quyết định surface tạm nào sở hữu tương tác, nguồn kích hoạt và output của nó.
-Host hiển thị chịu trách nhiệm về vị trí và hành vi cửa sổ. Nội dung chung giữ action và điều hướng chung, để thêm cách hiển thị không dẫn đến viết lại tính năng.
+Khi nhiều surface cần thống nhất tương tác (ai đang mở, mở từ đâu, trên màn hình nào), hãy đưa về một coordinator chung.
+Host cửa sổ lo vị trí và vòng đời cửa sổ, còn phần ruột bên trong giữ action và điều hướng để đổi kiểu hiển thị không phải viết lại tính năng.
 
-Tách state được yêu cầu khỏi state có hiệu lực. Lựa chọn đã lưu có thể tạm bị vô hiệu bởi bố cục đang dùng hoặc khả năng chưa có.
-Suy ra kết quả có hiệu lực ở một nơi. Đừng xóa preference chỉ vì lúc này nó chưa áp dụng được.
-Các nơi đọc state không nên tự tính lại cùng một quy tắc về khả năng sử dụng hay bố cục.
+Tách rõ **lựa chọn bạn muốn** với **trạng thái đang áp dụng được**. Một tùy chọn bạn lưu có thể tạm chưa chạy được vì layout hay compositor hiện tại chưa hỗ trợ.
+Hãy tính trạng thái áp dụng ở đúng một chỗ, và tuyệt đối không xóa lựa chọn của bạn chỉ vì lúc này nó chưa có hiệu lực.
 
-State lưu bền và state UI tạm có vòng đời khác nhau. Lưu lựa chọn có chủ đích và dữ liệu người dùng cần giữ qua phiên.
-Gắn quyền sở hữu pointer, anchor đã chụp và tiến độ animation với tương tác tạo ra chúng.
-Đừng lưu một chi tiết tạm xuống đĩa chỉ để component khác đọc được.
+State lưu lâu dài và state UI tạm có vòng đời khác nhau. Chỉ lưu ra đĩa những lựa chọn có chủ đích và dữ liệu cần giữ qua các phiên; còn vị trí chuột, anchor hay tiến độ animation cứ để ở runtime.
 
-Với dữ liệu có thể sửa, phân biệt bản đã lưu, draft hiện tại, preview trực tiếp và thao tác đang chờ.
-Chúng có vai trò khác nhau với owner rõ ràng, không phải những bản sao cạnh tranh làm nguồn chuẩn.
-Suy ra trạng thái chưa lưu từ draft và bản đã xác nhận. Preview không có nghĩa là lưu thành công, và reset draft không đồng nghĩa với cho phép ghi đè dữ liệu trên đĩa.
+Với dữ liệu cho phép sửa, phân biệt rõ 4 thứ: bản đã lưu, bản nháp (draft), bản xem trước (preview) và thao tác đang chạy.
+Trạng thái chưa lưu (dirty) suy ra từ draft so với bản đã lưu. Preview không có nghĩa là đã lưu, và reset draft không đồng nghĩa với ghi đè lên đĩa.
 
-Kết quả bất đồng bộ phải còn thuộc đúng yêu cầu, draft hoặc object đã tạo ra nó.
-Phản hồi cũ không được ghi đè chỉnh sửa mới, tác động sang surface thay thế hoặc truy cập nội dung đã bị hủy.
-Giữ draft khi lưu thất bại để người dùng sửa tiếp. Nếu nhiều lần lưu hoàn tất riêng lẻ, báo đúng phần thành công và giữ lại phần chưa lưu.
+Kết quả bất đồng bộ trả về phải khớp đúng yêu cầu, draft hoặc object đã gửi đi.
+Phản hồi cũ không được ghi đè sửa đổi mới hơn, đụng vào surface mới hay gọi vào object đã bị hủy.
+Nếu lưu lỗi, giữ nguyên draft để bạn sửa tiếp; nếu lưu nhiều phần mà có phần thành công phần lỗi, báo đúng như vậy và giữ lại phần chưa lưu.
 
-Ownership bao gồm cả dọn dẹp. Trả focus, vùng input, quyền giữ surface hiển thị và subscription khi owner đóng, chuyển giao hoặc biến mất.
-Đóng về mặt logic có thể xảy ra trước khi animation đóng kết thúc. Chỉ giữ state hình ảnh cần thiết để chạy nốt animation, không để control ẩn tiếp tục nhận input.
-Mở lại phải được ưu tiên hơn callback đóng cũ.
+Quản lý ownership đi kèm trách nhiệm dọn dẹp: đóng, chuyển màn hình hay ẩn đi là phải trả focus, vùng input, lease và subscription.
+Đóng logic có thể xảy ra trước khi animation đóng chạy xong; chỉ giữ phần hình ảnh để chạy nốt hiệu ứng, khóa hẳn input để control ẩn không bấm nhầm được.
+Nếu bạn mở lại giữa lúc đang đóng, thao tác mở lại luôn thắng callback đóng cũ.
 
 ## Các loại surface của shell
 
-Chọn loại surface theo cách nó tương tác:
+Chọn đúng loại surface theo cách bạn tương tác với nó:
 
-| Loại | Trách nhiệm chính |
+| Loại | Vai trò chính |
 | --- | --- |
-| Chrome thường trực của shell | Là một phần của bố cục desktop và sở hữu vùng dành riêng trong work area nếu cần. |
-| Popup tạm | Hiện nội dung ngắn hạn gần nguồn gọi, có quy tắc đóng rõ ràng. |
-| Panel | Chứa một tác vụ kéo dài, với vị trí, focus và cách đóng được xác định. |
-| Overlay | Hiện nội dung phía trên các cửa sổ khác; phải quyết định rõ có modal hay không. |
-| Menu | Đưa ra action và lựa chọn gắn với ngữ cảnh gọi. |
-| OSD | Báo thao tác hoặc thay đổi state mà không lấy input hay focus không liên quan. |
+| Chrome thường trực | Nằm cố định trong bố cục desktop và giữ chỗ (exclusive zone) trên work area nếu cần. |
+| Popup tạm | Hiện nhanh gần chỗ vừa bấm và có quy tắc tự đóng rõ ràng. |
+| Panel | Chứa tác vụ kéo dài, có vị trí, focus và cách đóng rõ ràng. |
+| Overlay | Nổi đè lên các cửa sổ khác; cần quyết định rõ có chặn nền (modal) hay không. |
+| Menu | Hiện danh sách lệnh hoặc lựa chọn gắn với ngữ cảnh vừa gọi. |
+| OSD | Báo nhanh thay đổi (âm lượng, độ sáng...) mà không cướp chuột hay bàn phím. |
 
-Với mỗi surface, xác định owner, output, anchor, vùng input, chính sách focus và vòng đời.
-Layer hình ảnh không tự động có quyền nhận input. Vùng trong suốt nên cho input đi xuyên qua, trừ khi tương tác chủ động cần giữ nó.
-Overlay không tự trở thành modal chỉ vì cửa sổ phủ cả output.
+Mỗi surface phải xác định rõ: ai sở hữu, hiện trên màn hình nào, neo vào đâu, vùng nào nhận chuột, có lấy focus bàn phím không và khi nào giải phóng.
+Có vẽ hình không có nghĩa là phải chặn chuột. Vùng trong suốt mặc định cho chuột đi xuyên qua trừ khi tương tác đó cố tình giữ lại.
+Overlay phủ toàn màn hình không tự biến thành modal.
 
-Phân biệt vị trí cửa sổ, hình vẽ, vùng tương tác và phần desktop được dành riêng.
-Nếu dùng các cửa sổ riêng để vẽ và nhận input cho cùng một surface, cả hai phải lấy từ cùng geometry và state chuyển tiếp.
-Chỉ dành không gian một lần cho mỗi phần đóng góp vào bố cục; đừng suy ra nó từ hình dạng animation ở thời điểm hiện tại.
+Tách rõ vị trí cửa sổ, hình vẽ, vùng nhận input và phần không gian giữ chỗ.
+Nếu chia làm nhiều cửa sổ để vẽ và nhận input cho cùng một surface, cả hai phải tính từ cùng một geometry và state chuyển tiếp.
+Chỉ giữ chỗ trên desktop đúng một lần theo kích thước thật, không kéo exclusive zone chạy theo animation.
 
-Các overlay theo dõi không modal được tách ra từ menu (`HakuMenu`) hoặc panel dùng chung một lease dữ liệu tại coordinator cho đến khi cả surface gốc lẫn mọi overlay tách ra đều đóng.
-Cửa sổ overlay chỉ đặt input mask lên đúng diện tích các pill đang hiển thị, và chỉ mở rộng tạm thời trong phiên kéo overlay, để phần màn hình còn lại hoàn toàn xuyên thấu chuột.
-Các pill overlay bỏ qua vùng dành riêng của work area để đặt tự do trên màn hình và tự căn chỉnh tránh chồng lấn khi lại gần widget khác.
+Các overlay giám sát không modal kéo rời từ menu (`HakuMenu`) hay panel dùng chung một lease dữ liệu cho tới khi cả surface gốc lẫn mọi pill rời đều đóng.
+Cửa sổ overlay chỉ đặt input mask vừa khít các pill đang hiện (chỉ mở rộng toàn màn hình lúc bạn đang kéo thả) để phần còn lại xuyên chuột hoàn toàn.
+Các pill này bỏ qua vùng work area để đặt tự do và tự hít mép tránh đè lên nhau.
+
+Widget trên nền desktop (`DesktopWidgetsWindow`) nằm ở `WlrLayer.Bottom`, dùng chung lưới với Desktop Icons để không đè lên nhau, tự tạm dừng khi có cửa sổ fullscreen và chỉ lấy focus bàn phím lúc bạn đang sửa widget.
+Khu vực Agent cạnh dưới tách thành thanh chạm nhẹ (`AgentTrigger`) và ngăn kéo có Flare chỉ tải khi mở (`AgentPanel`).
 
 ### Quy tắc 2 layer cho Flare Surface gắn workarea
-Mọi panel/popup có hiệu ứng Flare (tai thỏ cong kết nối viền `RoundedScreen` hoặc thanh Bar) bắt buộc áp dụng mô hình 2 layer tách biệt:
-- **Layer 1 - Nền giả Flare (`WlrLayer.Top`)**: Chỉ vẽ hình thể `FlareSurface` và tai thỏ. Không nhận input (`mask: Region {}`), không nhận focus. `PanelWindow` được giữ map liên tục (`visible: true; mask: Region {}`) để tránh compositor (như Hyprland) raise window mới map đè lên fullscreen. Đồng thời `FlareSurface` được kiểm soát qua thuộc tính `!hasFullscreen` (từ `ToplevelManager`), đảm bảo tai thỏ flare lập tức ẩn khi có window fullscreen.
-- **Layer 2 - Thân thẻ Content (`WlrLayer.Overlay`)**: Vẽ thân thẻ bo góc tự thân (`Rectangle` bo `Theme.hugRadius`), tuyệt đối không vẽ tai thỏ flare. Chứa toàn bộ nội dung, focus và input mask. Khi fullscreen, thân thẻ nổi lên trên window fullscreen như một popup bo góc độc lập, không bị flare lơ lửng ở không khí.
-Component cơ sở dùng chung cho mẫu này là `components/base/FlarePanelWindow.qml` hoặc `components/hakumenu/HakuMenuAttachedFlare.qml`.
+Mọi panel, popup hoặc menu gắn mép workarea có tai thỏ cong Flare (nối liền với `RoundedScreen` hoặc thanh Bar) phải tách làm 2 layer:
+- **Layer 1 - Nền Flare (`WlrLayer.Top`)**: Chỉ vẽ hình `FlareSurface` và phần tai thỏ. Không nhận chuột (`mask: Region {}`), không nhận focus. Các panel gắn cố định giữ `PanelWindow` này map sẵn (`visible: true; mask: Region {}`) để compositor không đẩy surface `Top` mới map lên đè cửa sổ fullscreen, còn `FlareSurface` bên trong ẩn ngay khi `!hasFullscreen` (đọc từ `ToplevelManager`). Các surface tạm như `NotificationPopupFlare` chỉ map nền `Top` khi có popup ngoài fullscreen để lúc rảnh không tốn GL surface.
+- **Layer 2 - Thân nội dung (`WlrLayer.Overlay` / `ShellTransitionState.chromeOverlayLayer`)**: Vẽ khung bo góc độc lập (`Rectangle` bo `Theme.hugRadius`), tuyệt đối không có tai thỏ Flare. Chứa toàn bộ nội dung, focus và input, đồng thời nằm dưới màn chuyển cảnh shell qua `ShellTransitionState.chromeOverlayLayer`. Khi có app fullscreen, thân thẻ nổi gọn gàng như một popup bo góc bình thường.
+Bạn có thể lấy mẫu từ `components/base/FlarePanelWindow.qml`, `components/hakumenu/HakuMenuAttachedFlare.qml` và `components/AgentPanel.qml`.
 
 ### Quy tắc Tooltip
-Hikai chuẩn hóa tooltip thành hai loại dùng chung token tại `config/Design.qml` và `services/Theme.qml`:
-- **Workarea Tooltip (thanh trạng thái)**: Tooltip dạng Flare gắn mép màn hình, được tải theo nhu cầu qua `components/WorkareaTooltipHost.qml` (`WlrLayer.Top`, xuyên chuột, `Base.TooltipLayer`) và điều phối bởi `TooltipManager`. Các thanh bar (`TopBar`, `LeftBar`, `Taskbar`, `DockBar`) chỉ khai báo cạnh neo và offset thay vì dành sẵn vùng headroom trống trong cửa sổ của thanh bar lúc idle.
-- **Floating Tooltip (bên trong layer)**: Khung nổi độc lập (`components/base/FloatingTooltip.qml` và nhóm token `Theme.floatingTooltip*`) dùng cho các control bên trong panel, drawer, dashboard, settings và workspace overlay, không tạo Flare hay surface layer riêng.
+Tôi chuẩn hóa tooltip thành 2 loại, dùng chung token trong `config/Design.qml` và `services/Theme.qml`:
+- **Workarea Tooltip (trên thanh bar)**: Tooltip dạng Flare gắn mép màn hình, tải theo nhu cầu qua `components/WorkareaTooltipHost.qml` (`WlrLayer.Top`, xuyên chuột, `Base.TooltipLayer`) do `TooltipManager` điều phối. Các thanh bar (`TopBar`, `LeftBar`, `Taskbar`, `DockBar`) chỉ báo cạnh neo và vị trí, không chừa khoảng trống thừa trong cửa sổ bar lúc rảnh.
+- **Floating Tooltip (trong panel/overlay)**: Khung nổi gọn (`components/base/FloatingTooltip.qml` và nhóm token `Theme.floatingTooltip*`) dùng bên trong panel, drawer, dashboard, settings và workspace overlay, không sinh Flare hay layer thừa.
 
 ## Tích hợp window manager
 
-Component UI nên đọc model chung hoặc gọi action chung, thay vì tự hiểu protocol của từng compositor.
-Đặt việc nhận diện compositor, chuyển đổi sự kiện và lệnh native sau lớp trừu tượng window manager hoặc backend phù hợp.
+Component UI chỉ hỏi model chung hoặc gọi action chung, không tự đi nói chuyện với protocol của từng compositor.
+Mọi thứ liên quan đến nhận diện WM, dịch sự kiện và lệnh native đều nằm sau lớp trừu tượng WM hoặc backend tương ứng.
 
-Chuẩn hóa các khái niệm chung khi ý nghĩa của chúng tương đồng. Thể hiện rõ khác biệt về khả năng và dữ liệu không có, thay vì bịa giá trị hoặc giả định compositor nào cũng giống nhau.
-Phân biệt state toàn cục, state theo output, active và focused khi compositor có sự phân biệt đó.
-Lọc theo output và chọn đích cho action phải nằm trong contract này, không để từng surface tự đoán.
+Phần nào các WM hiểu giống nhau thì gom về một chuẩn. Phần nào compositor không hỗ trợ thì báo thẳng là không có, đừng bịa giá trị hay giả vờ WM nào cũng như nhau.
+Giữ đúng ranh giới giữa state toàn cục, state theo màn hình, active và focused theo cách compositor phân biệt.
+Lọc theo output và chọn đích cho action phải nằm ở contract này, không để mỗi surface tự đoán.
+
+`services/WM/WM.qml` tự chọn backend theo phiên đang chạy và chuyển về `NullBackend` với compositor không có IPC native (như LabWC, đi kèm `WM.displayName` và `WM.labwcSession`).
+Các surface và Settings đọc khả năng từ đây thay vì tự kiểm tra biến môi trường rải rác.
+
+Đọc thông số màn hình, áp dụng trực tiếp và ghi lớp cấu hình màn hình thuộc về `DisplayService` và `src/core/hikai/display_ctl.py`.
+File lưu màn hình tuân theo 3 tầng của compositor (`base -> dynamic -> ~/hakucfg/wm/`), giữ đúng thứ tự ưu tiên từng WM (như quy tắc dòng đầu thắng của MangoWM) và bỏ qua compositor không có IPC chỉnh màn hình động (LabWC).
 
 ## Cấu hình và lưu bền
 
-Cho phép cấu hình khi đó là lựa chọn hữu ích của người dùng. Giữ các quy tắc cố định của kiến trúc trong code.
-Lưu preference và dữ liệu người dùng tạo; để khả năng sử dụng, hover, focus và tác vụ đang chạy ở runtime.
-Dữ liệu theme được sinh ra, thiết lập đã lưu và cache có owner khác nhau, không nên âm thầm ghi đè lẫn nhau.
+Chỉ cho cấu hình những gì thực sự hữu ích với bạn; các quy tắc cố định của kiến trúc cứ để trong code.
+Chỉ lưu preference và dữ liệu của bạn ra đĩa; trạng thái khả dụng, hover, focus hay tác vụ đang chạy giữ ở runtime.
+File theme sinh tự động, file cài đặt bạn lưu và cache tạm có owner riêng, không tự ghi đè nhau.
 
-UI đọc và sửa thiết lập qua store chung. Store quản lý draft, preview và trạng thái thao tác; backend quản lý kiểm tra dữ liệu lưu trữ và ghi file.
-Validation ở UI giúp người dùng, nhưng backend vẫn phải kiểm tra dữ liệu từ mọi nơi gọi.
-Kiểm tra kiểu, giá trị cho phép, đường dẫn và revision của file khi dữ liệu đi qua ranh giới tin cậy.
-Ghi an toàn và giữ nội dung, quyền truy cập không liên quan của người dùng. Khi đọc dữ liệu lỗi, báo lỗi thay vì thay dữ liệu hợp lệ bằng kết quả rỗng.
+UI đọc/sửa cài đặt qua store chung. Store giữ draft, preview và trạng thái lưu; backend lo kiểm tra dữ liệu và ghi file.
+Kiểm tra trên UI chỉ để tiện cho bạn, còn backend bắt buộc phải kiểm tra lại mọi thứ từ mọi nơi gọi (kiểu dữ liệu, giá trị hợp lệ, đường dẫn, phiên bản file).
+Ghi file an toàn, giữ nguyên nội dung và quyền truy cập những phần không liên quan. Nếu đọc file bị lỗi thì báo lỗi, không biến dữ liệu hợp lệ thành rỗng.
 
-Migration thuộc ranh giới lưu trữ, không thuộc từng nơi dùng UI.
-Giữ lựa chọn rõ ràng của người dùng, bảo đảm chạy lại an toàn và có thể phục hồi khi bị gián đoạn.
-Chạy migration bắt buộc trước khi các phần runtime phụ thuộc bắt đầu đọc; một lần đọc thông thường không nên âm thầm ghi lại file người dùng.
-Tra tên option, schema và giá trị mặc định hiện tại trong [controller thiết lập Hikai](../../src/core/hikai/), [controller thiết lập dùng chung](../../src/core/shared/) và các store chung tương ứng.
+Migration nằm ở lớp lưu trữ, không để UI tự xử lý.
+Giữ nguyên lựa chọn của bạn, chạy lại nhiều lần không hỏng, và bị ngắt giữa chừng vẫn phục hồi được.
+Migration bắt buộc phải chạy trước khi các dịch vụ liên quan đọc file; thao tác đọc bình thường không được âm thầm ghi lại file của bạn.
+Muốn xem danh sách option, schema và mặc định hiện tại, bạn vào [controller thiết lập Hikai](../../src/core/hikai/), [controller dùng chung](../../src/core/shared/) và các store tương ứng.
 
 ### Settings và cá nhân hóa
 
-Settings dùng một rail danh mục. Search mở đúng danh mục và đánh dấu thiết lập tìm được, đồng thời giữ ngữ cảnh của trang. Mọi tùy chọn luôn hiện trong đúng danh mục, kể cả mục Classic và WM không hoạt động; không còn công tắc Advanced. Search tìm được cả tên biến nhưng các dòng thiết lập chỉ hiện nhãn dễ đọc, ẩn tên biến và metadata phiên bản. Store giữ draft và định dạng lưu cũ.
+Settings có một cột danh mục phân nhóm và một ô tìm kiếm chung tìm theo danh mục, tên hiển thị lẫn tên khóa lưu trữ.
+`SettingsCatalog.js` tự ẩn hiện tùy chọn và lọc kết quả tìm kiếm theo WM cùng khả năng của shell đang chạy (ví dụ mục riêng của Hyprland sẽ ẩn trên WM khác), đồng thời bỏ bớt các file cấu hình chỉ dành cho Classic khỏi trình sửa config khi chạy Hikai.
 
-General có font family và font size. Danh sách font có tìm kiếm, chỉ liệt kê font monospace đã cài từ cùng nguồn với Change Theme và đọc lại mỗi khi mở. Apply lưu font qua theme controller hiện có và cập nhật shell; Reload và Discard khôi phục giá trị đã lưu.
+Đa số thiết lập tự lưu qua `SettingsCoordinator`: công tắc/dropdown lưu ngay, còn thanh trượt thì đợi dừng kéo một chút rồi mới lưu.
+Những phần sửa nhiều trường hoặc sửa thẳng file như trình sửa config và cài đặt Agent vẫn giữ nút lưu/hủy riêng.
+Thanh footer chỉ hiện nút thử lại, hoàn tác hoặc khởi động lại khi thực sự có lỗi, preview hay yêu cầu restart; nếu bạn đóng cửa sổ lúc còn thay đổi chưa lưu hoặc lưu lỗi, hộp thoại sẽ hỏi `Keep Editing`, `Discard & Close` hoặc `Save & Close`.
 
-Layer Change Theme native có font family, font size và màu accent; tùy chọn animation chỉ hiện khi dùng Niri. Picker scheme Rofi nằm ở frontend Classic. Các trang theme dùng chung nền ink, khoảng cách, cỡ chữ và pill chọn có chuyển động của shell; đổi font native gọi trực tiếp theme controller.
+Trang Change Theme native và Hikai Settings gọi thẳng controller theme và appearance dùng chung, còn picker scheme Rofi nằm bên Classic.
+Khi mở hộp thoại chọn thư mục/ảnh của hệ thống, layer gọi sẽ tạm nhả bàn phím và hạ xuống dưới cửa sổ app; đóng hộp thoại xong chỉ lấy lại quyền nếu surface đó vẫn còn mở.
+Mọi surface overlay (kể cả Temp Note đang ghim) đều đi qua `UiState.claimInteraction` để chuyển quyền bàn phím rõ ràng, không giẫm chân nhau.
 
-Appearance và Desktop dùng chung preference của shell. Thư mục, chu kỳ đổi và transition Classic của wallpaper dùng preference chung; chất lượng video, phát và chuẩn bị video dùng preference wallpaper. Apply lưu store tương ứng; Apply & Close lưu tất cả store đã sửa. Configuration luôn liệt kê mọi file cấu hình WM và ưu tiên WM đang chạy. Tùy chọn recorder nằm trong Recording, font widget Classic trong Appearance, tùy chọn thoát phiên trong Session. Không còn tab Advanced hay Shortcuts riêng.
+### Không gian chỉnh sửa ảnh
 
-Picker wallpaper dùng chất lượng video đã lưu: chọn hình hoặc video rồi Apply. Việc chuẩn bị video theo chính sách đã chọn. Công cụ quản lý video cache và tùy chọn browser luôn hiện trong Wallpaper settings. Chọn avatar sẽ mở khung crop vuông có kéo và zoom trước khi lưu PNG 512×512; Cancel hoặc lỗi capture giữ avatar cũ.
+`services/ImageEditor.qml` quản lý một phiên chỉnh sửa không làm hỏng ảnh gốc.
+Các host overlay theo từng mục đích (`ImageEditorOverlay`, `AvatarEditorOverlay`, `WallpaperEditorOverlay`) chỉ tải khi mở, tự giữ cửa sổ toàn màn hình và quyền bàn phím tách biệt với Dashboard/Navigation, và chỉ giải phóng qua `LifecycleLoader` sau khi animation đóng xong.
 
-Hộp thoại chọn thư mục và ảnh native tạm nhả quyền bàn phím và hạ layer gọi xuống dưới cửa sổ ứng dụng. Khi đóng hộp thoại, chỉ khôi phục owner nếu surface đó còn đang mở. Temp Note được ghim có thể vẫn hiện nhưng chia sẻ một owner bàn phím với Settings và Navigation; bấm phần note còn nhìn thấy sẽ chuyển input một cách rõ ràng.
+Nét vẽ, phép xoay/lật và khung cắt đều lưu theo tọa độ chuẩn hóa trên ảnh đã xoay đúng chiều, chỉ gộp thành ảnh thật khi bạn xuất file.
+Nếu màn hình đang mở bị rút ra, bản nháp tự dời sang màn hình khác; reload shell sẽ hủy nháp chưa lưu mà không đụng ảnh gốc; còn mở lại đúng ảnh đó giữa lúc đang đóng thì đảo ngược thao tác đóng.
+
+`src/core/hikai/image_edit_ctl.py` lo phần đọc thông tin và xuất ảnh.
+Nó chỉ nhận file ảnh thông thường trên máy, từ chối symlink và ảnh gốc bị sửa đổi giữa chừng, xuất tạm vào thư mục runtime riêng rồi ghi an toàn (atomic) theo từng chế độ: ghi đè kèm copy clipboard cho ảnh chụp màn hình, Save As không ghi đè cho ảnh thường, hoặc định dạng cố định cho avatar và wallpaper.
+
+### Chế độ màu Hikai
+
+Hikai có hai chế độ Dark và Light, lưu trong `~/hakucfg/hikai/hikai-shell.json` cùng cơ chế đồng bộ bộ giao diện Visual Ecosystem.
+Mỗi màu accent (tự chọn hoặc lấy từ wallpaper) đều sinh sẵn một cặp tối và sáng đạt chuẩn tương phản.
+`Theme.qml` đổi màu trực tiếp từ `quickshell.json` mà không phải chạy lại bộ sinh màu.
+
+Khi bạn chuyển sang Classic, hệ thống chuyển sang giao diện retro và bảng 9 scheme của Classic nhưng vẫn nhớ nguyên chế độ Dark/Light của Hikai để lúc quay lại tự khôi phục đúng như cũ.
+Xem thêm [quy ước theme](../core/theme.md).
 
 ## Phong cách và chuyển động
 
-Dùng ngôn ngữ hình ảnh chung, giá trị từ theme và primitive tái sử dụng.
-Tìm control hoặc primitive chuyển động sẵn có trước khi thêm style riêng.
-Dùng lại hành vi chung nhưng giữ hình dạng phù hợp với mục đích của surface.
-Các trạng thái focus, chọn, hover và disabled phải dễ phân biệt qua các theme và cách nhập.
+Ưu tiên dùng chung ngôn ngữ hình ảnh, token theme và các control có sẵn trước khi tự viết style riêng.
+Dùng lại hành vi chung nhưng giữ dáng dấp hợp với mục đích từng surface.
+Các trạng thái focus, đang chọn, hover và khóa (disabled) phải dễ nhìn ở cả Dark lẫn Light, bằng cả chuột lẫn bàn phím.
 
-Geometry cần một owner cho cạnh gắn, giới hạn an toàn và chuyển đổi tọa độ trên mỗi output.
-Các nơi dùng nên hỏi theo những ý nghĩa đó, thay vì copy offset từ component khác.
-Tách tính hình dạng, render, bố cục nội dung và chuyển động khi chúng có trách nhiệm khác nhau.
+Geometry chỉ cần một nơi tính cạnh gắn, vùng an toàn và đổi tọa độ cho từng màn hình.
+Chỗ khác chỉ việc hỏi lại thay vì tự copy offset từ component khác.
+Tách riêng phần tính hình dạng, phần vẽ, phần bố cục và phần chuyển động khi chúng có trách nhiệm khác nhau.
 
-Chuyển động nên thể hiện thay đổi state và giữ sự liên tục khi bị ngắt hoặc đảo chiều.
-Phản hồi của control thông thường nên nằm trong vùng bố cục ổn định. Chuyển tiếp surface có chủ đích có thể đổi geometry, nhưng input và focus phải theo trạng thái tương tác thực tế.
-Đổi hướng gắn không được làm lật nội dung hoặc lệch vùng nhận input.
-Xem code hiện tại để biết token hình ảnh và cấu hình chuyển động, không chép giá trị vào tài liệu.
+Chuyển động phải cho thấy rõ thay đổi trạng thái và nối mượt khi bị ngắt hay đảo chiều.
+Phản hồi của nút bấm thông thường nên giữ gọn trong khung bố cục ổn định. Chuyển cảnh surface có thể đổi kích thước, nhưng vùng bấm và focus phải luôn khớp trạng thái thật.
+Đổi cạnh neo không được làm ngược nội dung hay lệch vùng bấm.
+Muốn xem thông số màu, kích thước hay tốc độ animation, bạn tra trực tiếp trong code thay vì tìm trong docs.
 
 ## Input, focus và nhiều màn hình
 
-Quyền xử lý bàn phím và pointer cần có owner rõ ràng. Focus cửa sổ được khôi phục không có nghĩa là vừa có thao tác bàn phím mới.
-Chỉ giữ những phím tương tác cần dùng, và bảo toàn thao tác sửa văn bản cùng cách kích hoạt control thông thường.
-Luôn có đường dùng bàn phím và chỉ dấu focus bên cạnh hành vi pointer.
-Hủy xác nhận đang mở ở lớp trong cùng trước khi đóng lớp cha; không làm mất phần chưa lưu khi đóng.
+Quyền bàn phím và chuột phải có chủ rõ ràng. Cửa sổ vừa lấy lại focus không có nghĩa là bạn vừa bấm phím mới.
+Chỉ bắt đúng phím mình cần, đừng chặn việc gõ chữ hay thao tác điều khiển bình thường.
+Mọi tính năng bấm chuột được đều nên có đường đi bằng bàn phím và viền focus dễ thấy.
+Khi đóng, hủy hộp thoại xác nhận lớp trong cùng trước khi đóng lớp ngoài; không làm mất phần bạn chưa lưu.
 
-Xác định lúc surface sẵn sàng nhận input và lúc đóng trả lại quyền đó.
-Handoff pointer giữa trigger và nội dung nên dùng hành vi safe zone chung, suy ra từ vùng thực tế, gồm cả hành lang di chuyển.
-Khi một phiên kéo rời khỏi safe zone của menu để tách phần tử ra ngoài màn hình, cơ chế tự đóng theo pointer exit sẽ tạm đình chỉ cho đến khi con trỏ quay lại bên trong vùng menu hoặc menu được đóng tường minh.
-Đừng thêm timer không liên quan hay vùng chặn input toàn output để che lỗi ownership.
+Xác định rõ lúc nào surface bắt đầu nhận input và lúc đóng thì nhả ngay.
+Di chuột từ nút kích hoạt sang popup nên dùng vùng an toàn (safe zone) tính từ tọa độ thật, kể cả khoảng đường di chuột.
+Nếu bạn kéo một thẻ ra khỏi menu để ghim lên màn hình, cơ chế tự đóng khi chuột rời menu sẽ tạm nghỉ cho tới khi chuột quay lại menu hoặc bạn tự đóng nó.
+Không thêm timer vu vơ hay lớp chặn chuột toàn màn hình để che lỗi ownership.
 
-Danh tính output và hệ tọa độ là một phần của mỗi yêu cầu đặt vị trí.
-Phân biệt anchor theo màn hình, điểm theo cửa sổ và pixel vật lý; chuyển đổi chúng qua geometry chung.
-Dùng anchor nguồn thật khi có, và xác định quy tắc chọn output cho lời gọi không có anchor.
+Mỗi yêu cầu đặt vị trí phải kèm danh tính màn hình và hệ tọa độ rõ ràng.
+Phân biệt tọa độ theo màn hình, tọa độ trong cửa sổ và pixel vật lý; đổi qua lại bằng hàm geometry chung.
+Có anchor thật từ chỗ bấm thì dùng nó, không có thì phải có quy tắc chọn màn hình rõ ràng.
 
-Preference dùng chung không có nghĩa là dùng chung vị trí. Chuyển tương tác giữa các output phải trả focus, anchor và quyền giữ hiển thị của owner cũ.
-Xử lý việc gỡ output, đổi scale và đổi bố cục mà không để surface còn sót, vùng dành riêng cũ hay subscription bị trùng.
+Dùng chung một preference không có nghĩa là hiện chung một vị trí. Chuyển tương tác sang màn hình khác phải trả sạch focus, anchor và lease của màn hình cũ.
+Khi tháo màn hình, đổi scale hay đổi bố cục, không được để lại cửa sổ ma, vùng giữ chỗ cũ hay subscription bị trùng.
+Do Hikai chạy Quickshell với `QSG_RENDER_LOOP=basic`, các layer surface nhiều cửa sổ gắn thêm `components/base/SurfaceScaleResync.qml` để khi bạn đổi scale hoặc độ phân giải, khung viewport swapchain và vị trí neo tự đồng bộ lại mà không cần reload shell.
 
 ## IPC và tích hợp bên ngoài
 
-IPC và lệnh công khai là lối vào các action chung, không phải một cách triển khai riêng của chúng.
-Giữ thao tác nghiệp vụ không phụ thuộc UI để surface của shell và nơi gọi bên ngoài dùng cùng hành vi đã được kiểm tra.
-Dùng thao tác rõ ràng và ID ổn định, thay vì diễn giải nhãn hiển thị thành lệnh.
+IPC và các lệnh công khai chỉ là cửa vào để gọi action chung, không viết lại một bản xử lý riêng.
+Giữ logic nghiệp vụ tách khỏi UI để cả shell lẫn lệnh terminal đều dùng chung một đường đã kiểm tra kỹ.
+Dùng tên lệnh và ID cố định thay vì đoán lệnh từ chữ hiển thị trên nút.
 
-Kiểm tra yêu cầu ở ranh giới nhận vào, gồm output và khả năng sử dụng nguồn gọi khi có liên quan.
-Tách action được yêu cầu khỏi kết quả đã xác nhận, truyền lỗi về và xác định cách hủy hoặc dọn dẹp yêu cầu đang chờ phản hồi.
-Giữ tương thích với nơi gọi cũ khi đổi interface, hoặc cập nhật toàn bộ nơi gọi bị ảnh hưởng cùng phần kiểm chứng.
-Tra điểm vào runtime và source backend để biết target IPC cùng tham số hiện tại.
+Kiểm tra dữ liệu ngay ở cửa vào, kể cả việc màn hình hay nguồn dữ liệu có tồn tại hay không.
+Tách riêng yêu cầu vừa gửi với kết quả đã xác nhận, truyền lỗi ra rõ ràng và có cách hủy/dọn khi lệnh chờ quá lâu.
+Khi đổi interface, giữ tương thích cho các nơi đang gọi hoặc cập nhật đồng loạt cả nơi gọi lẫn kiểm thử.
+Xem danh sách target và tham số IPC hiện tại trực tiếp ở điểm vào runtime và code backend.
 
 ## Thêm hoặc đổi một tính năng
 
-1. Xác định owner và vòng đời của hành vi.
-2. Xác định state chuẩn, state suy ra và state UI cục bộ.
-3. Đặt IO bên ngoài và thao tác thay đổi dữ liệu sau ranh giới service hoặc backend.
-4. Chọn loại hiển thị và dùng lại nội dung hoặc action chung.
-5. Xác định focus, vùng input, nguồn kích hoạt, anchor và quy tắc output.
-6. Chỉ nối lưu bền cho dữ liệu cần giữ qua phiên; thêm validation và migration khi cần.
-7. Dùng lại primitive hình ảnh, geometry và chuyển động.
-8. Kiểm chứng contract, nhánh lỗi và nơi gọi bị ảnh hưởng, gồm output khác và Classic khi sửa code dùng chung.
+1. Chốt xem ai sở hữu hành vi này và nó sống trong bao lâu.
+2. Phân rõ đâu là state chuẩn, đâu là state suy ra và đâu là state UI tạm.
+3. Đưa IO bên ngoài và thao tác ghi dữ liệu vào sau service hoặc backend.
+4. Chọn đúng loại surface và tận dụng nội dung/action có sẵn.
+5. Chốt rõ focus, vùng input, nguồn kích hoạt, anchor và quy tắc màn hình.
+6. Chỉ nối lưu ra đĩa cho những gì cần giữ qua phiên; thêm kiểm tra dữ liệu và migration nếu cần.
+7. Dùng lại control UI, geometry và motion có sẵn.
+8. Kiểm tra lại contract, các nhánh lỗi và chỗ gọi liên quan (kể cả đa màn hình và Classic nếu đụng code dùng chung).
 
-Lần theo đường hiện có trước khi thêm một đường song song.
-Thay đổi hiển thị phải giữ an toàn dữ liệu và ý nghĩa backend, trừ khi tác vụ yêu cầu đổi chúng.
-Chỉ thêm tài liệu khi tính năng đưa vào một khái niệm kiến trúc lâu dài hoặc đổi contract hiện có.
+Lần theo luồng đang có trước khi mở thêm nhánh song song.
+Sửa giao diện không được làm hỏng an toàn dữ liệu hay ngữ nghĩa backend trừ khi bạn chủ đích đổi chúng.
+Chỉ cập nhật docs khi thêm một khái niệm kiến trúc lâu dài hoặc đổi quy ước hiện có.
 
 ## Kiểm thử và gỡ lỗi
 
-Kiểm thử ở ranh giới đang thay đổi. Dùng test thuần cho geometry và quy tắc model, test backend cho validation và lưu trữ, test runtime cho vòng đời QML và input thực tế.
-Kiểm tra cú pháp không chứng minh hành vi. Khởi động mới không chứng minh live reload, và gán thẳng state không chứng minh đường đi của bàn phím hay pointer.
+Test ở đúng chỗ mình sửa: test thuần cho geometry và model, test backend cho validation và lưu file, test runtime cho vòng đời QML và input thật.
+Qua bước check cú pháp không có nghĩa là chạy đúng. Khởi động mới ổn không có nghĩa là live reload ổn, và gán tay state không chứng minh chuột/phím đi đúng đường.
 
-Dùng dữ liệu tạm, phiên cô lập và fixture action vô hại để kiểm thử không sửa preference thật hoặc tác động lên ứng dụng người dùng.
+Dùng dữ liệu tạm, phiên tách biệt và action vô hại để việc test không làm hỏng cấu hình thật hay đụng vào app bạn đang mở.
 
-Kiểm tra hủy, đảo chiều nhanh, phản hồi cũ, ghi thất bại, nguồn biến mất và chuyển ownership.
-Khi đổi vị trí hoặc input, kiểm tra thêm bố cục chật, nhiều output, scale, fullscreen và work area thực của client khi có liên quan.
-Kết quả headless hoặc nested chỉ nói về môi trường đó; chúng không chứng minh đã đạt trên phần cứng thật.
+Nhớ thử các ca dễ vỡ: hủy giữa chừng, mở-đóng nhanh liên tục, phản hồi cũ về trễ, ghi file lỗi, nguồn biến mất và chuyển màn hình.
+Khi sửa vị trí hoặc input, nhớ kiểm tra màn hình chật, nhiều màn hình, đổi scale, fullscreen và work area thật.
+Kết quả chạy headless hay nested chỉ phản ánh đúng môi trường đó, không thay thế kiểm tra trên máy thật.
 
-Gỡ lỗi theo vòng sự kiện: xác nhận sự kiện bên ngoài, cập nhật service, state chung, hiển thị và kết quả action.
-Đọc log runtime và supervisor để tìm lỗi load, binding, type và vòng đời trước khi chỉnh hình ảnh.
-So sánh geometry với vùng input khi hình nhìn đúng nhưng tương tác lỗi.
-Giữ probe và ảnh chụp tạm ngoài source chạy thật, ghi lệnh, bằng chứng và phần chưa kiểm tra trong issue hoặc PR.
+Gỡ lỗi theo đúng vòng sự kiện: kiểm tra sự kiện đầu vào, service đã cập nhật chưa, state chung đúng chưa, UI vẽ gì và action trả về gì.
+Đọc log runtime và supervisor để bắt lỗi load, binding, sai kiểu hay vòng đời trước khi đi chỉnh giao diện.
+Hình vẽ thấy đúng mà bấm không ăn thì soi lại geometry với input mask.
+Để file nháp và ảnh chụp test ngoài thư mục code chính, và ghi lại lệnh đã chạy, kết quả cùng phần chưa test trong issue hoặc PR.
 
 ## Hikai và Classic
 
-Hikai và Classic cung cấp các cách hiển thị khác nhau cho thao tác HakuSpace dùng chung.
-Facade công khai định tuyến yêu cầu theo chế độ đã chọn; backend không nên phụ thuộc vào cách hiển thị nào.
-Giữ state UI của Hikai và preference UI của Classic tách biệt, trừ khi dữ liệu chung là chủ đích của contract.
+Hikai và Classic là hai bộ vỏ khác nhau dùng chung phần lõi HakuSpace.
+Lớp facade tự điều hướng theo chế độ bạn đang chọn; backend không phụ thuộc vào bộ vỏ nào.
+Giữ cấu hình UI của Hikai và Classic tách biệt, trừ khi có chủ đích dùng chung.
 
-Đổi chế độ phải giữ lựa chọn người dùng, trả tài nguyên của runtime cũ và tránh nhiều bên tranh quyền sở hữu service desktop.
-Giữ đường phục hồi khi Hikai không khởi động được. Chỉ các điều kiện sống còn của shell (IPC, chrome và quyền sở hữu notification) chặn việc vào Hikai, còn lỗi ở service nền cho phép shell chạy ở chế độ suy giảm thông qua một health owner dùng chung để retry các lỗi có thể phục hồi, hiện cảnh báo trên bar, ghi báo cáo lỗi và gợi ý quay về Classic trong backend switcher. Kiểm chứng lệnh chung ở cả hai chế độ khi đổi định tuyến hoặc ý nghĩa backend.
+Đổi chế độ phải giữ nguyên lựa chọn của bạn, dọn sạch tài nguyên của shell cũ và không để hai bên tranh nhau giữ dịch vụ desktop.
+Luôn giữ đường lui khi Hikai không khởi động được. Chỉ những phần sống còn của shell (IPC, chrome và quyền quản lý thông báo) mới chặn vào Hikai; còn lỗi ở service nền sẽ cho shell chạy ở chế độ suy giảm qua `ShellHealth` để tự thử lại, báo trên thanh bar, ghi log lỗi và mở đường quay về Classic trong backend switcher.
+
+Nhắc nhở về tương thích compositor (không phải lỗi) được tách hẳn khỏi trạng thái suy giảm (`degraded`). Trên compositor ưu tiên Classic không có IPC native như LabWC, `ShellHealth.compositorAdvisory` (`hasAdvisory`) chỉ hiện chỉ báo thông tin trên bar và gợi ý về Classic trong backend switcher, không gắn cờ `degraded`, không ghi báo cáo lỗi và không bắn thông báo lỗi nghiêm trọng.
+Khi đổi định tuyến hay backend dùng chung, nhớ kiểm tra lại lệnh ở cả hai chế độ.
 
 ## Quy tắc viết tài liệu
 
-Giữ bản [tiếng Anh](../hikai.md) và [tiếng Việt](hikai.md) cùng thứ tự section và ý nghĩa.
-Dùng câu ngắn, đoạn ngắn và ngôn ngữ đời thường. Chỉ dùng dấu gạch ASCII, không dùng Unicode en dash hay em dash.
+Giữ bản [tiếng Anh](../hikai.md) và [tiếng Việt](hikai.md) khớp nhau về thứ tự mục và ý nghĩa.
+Dùng câu ngắn, đoạn ngắn và ngôn ngữ đời thường. Chỉ dùng dấu gạch ngang ASCII, không dùng en dash hay em dash Unicode.
 
-Không thêm danh sách hoặc ma trận tính năng hiện tại, danh sách thiết lập hay token, giá trị mặc định, kích thước, giá trị animation hoặc timeout cụ thể.
-Không thêm trạng thái triển khai tạm, roadmap, báo cáo milestone, kết quả test gắn ngày, báo cáo runtime theo phiên bản hay ghi chú tương thích tạm thời.
-Những chi tiết này thuộc code, issue, PR hoặc commit. Git history giữ lịch sử phát triển; không tạo kho lưu trữ tài liệu cho chúng.
+Không chép danh sách tính năng, bảng thiết lập/token, giá trị mặc định, kích thước, tốc độ animation hay timeout cụ thể vào đây.
+Không ghi trạng thái làm dở, roadmap, báo cáo milestone, kết quả test gắn ngày hay ghi chú tương thích tạm thời.
+Mấy thứ đó nằm ở code, issue, PR hoặc commit; Git history đã giữ lịch sử phát triển rồi.
 
-Thêm section mới khi có một khái niệm kiến trúc mới thực sự.
-Sửa section cũ khi contract hoặc mô hình tư duy của nó thay đổi, và giữ link đúng khi source di chuyển.
-Thêm, đổi tên hoặc redesign tính năng không nên buộc phải viết lại danh sách tính năng ở đây.
-
-## Chế độ màu Hikai
-
-Appearance có Dark và Light, hỗ trợ preview, Apply và Discard. Ba mức surface sáng
-là Pure White, White và Gray White; key `surfaceTone` vẫn là `ink`, `dark`, `soft`.
-Schema v7 lưu `appearance.colorMode` trong `~/hakucfg/hikai/hikai-shell.json`;
-preference cũ mặc định Dark và giữ nguyên các lựa chọn khác.
-
-Mỗi seed accent thủ công hoặc lấy từ wallpaper sinh đồng thời một màu cho nền tối
-và một màu cho nền sáng, bảo đảm contrast. `Theme.qml` chọn màu từ `quickshell.json`
-mà không sinh lại theme hoặc chạy ColorThief khi đổi mode. Hikai dùng biến thể
-tối/sáng của accent, còn Classic chuyển các file state dùng chung (WM, Kitty, Btop)
-sang cấu hình retro và ánh xạ bảng 9 scheme từ seed đã lưu (hoặc ghi đè thủ công). Chuyển sang Classic giữ
-nguyên preference Light của Hikai; quay lại Hikai tự khôi phục Light. Transition
-cập nhật và đồng bộ state render theo backend dưới cover và khôi phục đúng mode khi
-rollback. Xem [theme contracts](../core/theme.md).
+Chỉ thêm mục mới khi thật sự có khái niệm kiến trúc mới.
+Sửa mục cũ khi quy ước hoặc cách hiểu thay đổi, và giữ link hoạt động khi dời file.
+Thêm, đổi tên hay làm lại một tính năng không nên bắt bạn phải ngồi viết lại cả bảng liệt kê trong tài liệu này.

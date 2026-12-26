@@ -1,6 +1,6 @@
 # Hyprland Floating Mode RC
 
-HakuSpace defaults to Tiling. Floating is an opt-in session action in either shell backend. Hikai exposes it under **Settings → Power & Session → Window Management**. Classic exposes **Window Mode** under the HakuMenu **Settings** tab. The CLI and both interfaces report the effective mode after verifying the compositor. A requested mode may differ from the effective mode after recovery.
+HakuSpace defaults to Tiling. Floating is an opt-in session action in either shell backend. Hikai exposes it under **Settings → WM → Window Management**. Classic exposes **Window Mode** under the HakuMenu **Settings** tab. The CLI and both interfaces report the effective mode after verifying the compositor. A requested mode may differ from the effective mode after recovery.
 
 ## Prepare the qualified plugin
 

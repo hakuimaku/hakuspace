@@ -24,8 +24,14 @@ A small but critical mathematical utility used during the wallpaper color extrac
 - **The Math:** When you pass a Hex color code to this function (e.g., `#1a1a1a`), it calculates the WCAG relative luminance to accurately determine the visual brightness of the color (accounting for how the human eye perceives different wavelengths).
 - **The Fallback:** If the perceived luminance is too low (meaning the color is dangerously dark and would make your text unreadable against dark backgrounds), the script rejects the color and returns a safe fallback (usually solid white `#ffffff`). This WCAG-based calculation is vastly superior to naive RGB addition!
 
+### `haku_cache.sh` / `haku_cache.py` (Disposable Cache Paths)
+Resolves disposable cache directories under `${XDG_CACHE_HOME:-$HOME/.cache}/hakuspace` without creating files on lookup. See [Disposable cache](cache.md) for the cache namespace contract.
+
+### `haku_memory.py` & `desktop_grid.py` (Shared Runtime Helpers)
+`haku_memory.py` provides shared process/memory accounting helpers for Hikai maintenance and diagnostics. `desktop_grid.py` provides shared desktop cell geometry math used by both standalone Desktop Icons and Hikai's native Desktop Widgets so icons and widgets share one non-overlapping grid.
+
 ### `haku_appearance.sh` (Appearance Defaults and Mode Mapping)
-This library defines the built-in GTK/icon families and cursor defaults, then maps active Hikaide/Haku families to their dark, light, or Classic names. The controller reads the actual desktop theme selection; third-party themes remain external and their icon accents are never modified. Hikai's saved `appearance.colorMode` determines its mode, while Classic resolves to dark. Cursor defaults remain `Haku-Dark`, size 24.
+This library defines the built-in GTK/icon/cursor families and maps managed families by shell backend and color mode: Hikai switches between Dark (`Hikaide`, `Hikaide-Symbols`, `Haku-Dark`) and Light (`Hikaide-Light`, `Hikaide-Symbols-Light`, `Haku-Light`), while Classic maps managed families to its retro suite (`Cassettk`, `Cassetton`, `Cassettsor`). Third-party themes remain external and their icon accents are never modified. Cursor defaults remain `Haku-Dark`, size 24.
 
 ## Shell Backend & Picker Abstraction
 

@@ -21,7 +21,9 @@ install.sh / update.sh
         │
         ├── registry.sh       (Single source of truth for managed targets)
         ├── runtime.sh        (Shared execution ID & backup context)
-        └── filesystem.sh     (Policy-neutral file & backup primitives)
+        ├── filesystem.sh     (Policy-neutral file & backup primitives)
+        ├── core.sh / core_metadata.py  (Core script catalog & Settings owner attestations)
+        └── pkg_migrate.sh    (Declarative package migration receipts)
 ```
 
 ### Shared Runtime Context
@@ -175,9 +177,11 @@ Certain applications (Thunar, xfce4, mpv, btop, cava, mimeapps.list) frequently 
 - They are **never symlinked** and **never overwritten** during `./update.sh`.
 
 ### `~/hakucfg` (User Custom Space)
-All personal customizations (autostarts, environment variables, theme overrides) belong in `~/hakucfg/`.
+All personal customizations (autostarts, environment variables, theme overrides, WM user overrides) belong in `~/hakucfg/`.
 - Managed by `scripts/hakucfg.sh`.
 - Quickshell-specific configuration lives in `~/hakucfg/hikai/hikai-shell.json`. Sync moves the legacy root file when the destination is absent; an existing destination takes precedence and the legacy file is retained. Shared Classic/Hikai files keep their shared paths.
+- Per-WM user overrides live in `~/hakucfg/wm/` (`hyprland-custom.lua`, `niri-custom.kdl`, `mango-custom.conf`). LabWC is Classic-first and does not have a `~/hakucfg/wm/` custom override file.
+- `~/hakucfg`, `~/hakucfg/config`, and `~/hakucfg/config/hakumenu-general.json` must remain real directories/files (not symlinks); `scripts/hakucfg.sh` and the General Menu backend refuse symlinked targets there.
 - Preserved by default: missing templates are seeded, and version-mismatched `setting.sh` is only replaced after user confirmation (with an automatic backup).
 
 ### Desktop Defaults & Thunar Templates
@@ -199,8 +203,8 @@ Stores generated style variables, themes, and runtime tokens.
 |---|---|
 | `./install.sh` | Full automatic installation profile |
 | `./update.sh` | Full automatic update profile |
-| `./link.sh [modules]` | Deep Symlink specific modules or all configs |
-| `./unlink.sh [modules]` | Safely remove tracked symlinks |
+| `./link.sh [modules]` | Deep Symlink specific modules or common base configs + `core` (`--all`; pass WM modules explicitly) |
+| `./unlink.sh [modules]` | Safely remove tracked symlinks (`--all` removes common base configs + `core`; pass WM modules explicitly) |
 | `./packages.sh [groups]` | Install pacman/yay package groups |
 | `./doctor.sh` | Read-only integrity diagnostic |
 | `./rollback.sh` | Restore configuration from previous backups |
@@ -273,6 +277,9 @@ cd ~/hakuspace
 
 The bundled Hyprland, Niri, MangoWM, and Labwc configs call `~/.local/bin/session_start.sh --startup` for the full HakuSpace autostart. If your own WM config already starts desktop services, use `~/.local/bin/session_start.sh --early` in its startup hook for HakuSpace backend initialization. Hikai requires both the `quickshell` and `core` modules.
 
+> [!NOTE]
+> **LabWC is Classic-first.** Because LabWC exposes no native IPC for workspaces, window management, or dynamic display persistence, Hikai runs on LabWC with limited compositor integration and shows a non-bug advisory recommending Classic mode. LabWC also has no `~/hakucfg/wm/` custom override file.
+
 ### Install Packages
 ```bash
 ./packages.sh core
@@ -289,20 +296,22 @@ The bundled Hyprland, Niri, MangoWM, and Labwc configs call `~/.local/bin/sessio
 ./link.sh niri
 ./link.sh core
 
-# Link all registered base configs
+# Link all common base configs + core (excludes WM modules; pass hyprland/niri/mango/labwc explicitly)
 ./link.sh --all
+./link.sh --all niri
 
 # View available module names
 ./link.sh --list
 ```
 
 ### Unlink Configurations
-`./unlink.sh` only removes symlinks verified to belong to HakuSpace. It will **never** delete real files, foreign symlinks, or application data:
+`./unlink.sh` only removes symlinks verified to belong to HakuSpace. It will **never** delete real files, foreign symlinks, or application data. Like `./link.sh`, `--all` covers common base configs + `core` only (pass WM modules explicitly):
 ```bash
 ./unlink.sh quickshell
 ./unlink.sh niri
 ./unlink.sh core
 ./unlink.sh --all
+./unlink.sh --all niri
 ```
 
 ### Initialize State & User Space
@@ -312,7 +321,7 @@ scripts/hakucfg.sh sync
 ```
 
 ### Run Diagnostics
-`./doctor.sh` is strictly read-only and will never alter your filesystem. It scans for broken links, missing configs, or overwritten real files and provides exact remediation commands:
+`./doctor.sh` is strictly read-only and will never alter your filesystem. It checks symlink integrity (in Symlink mode), runtime state (`scripts/state.sh check`), user space (`scripts/hakucfg.sh check`), core metadata and Settings owner attestation (`scripts/core_metadata.py`), migration status (`scripts/migrate.sh --audit`), and shared Quickshell/QtMultimedia runtime packages (`scripts/packages.sh --audit-runtime`), providing exact remediation commands:
 ```bash
 ./doctor.sh
 ```
@@ -380,7 +389,7 @@ Also review and restore any system-level choices made during installation:
 - NixOS integration under `/etc/nixos`
 
 ### 5. Optional Assets Cleanup
-If you installed `hakuspace-archive`, remove the checkout:
+`scripts/assets.sh` automatically removes its temporary `~/hakuspace-archive` checkout on completion or exit trap. Only run the command below if an older legacy checkout or a manual `HAKUSPACE_ARCHIVE_SOURCE` copy remains on disk:
 
 ```bash
 rm -rf ~/hakuspace-archive
