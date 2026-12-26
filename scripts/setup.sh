@@ -31,9 +31,9 @@ resolve_component() {
         cursor) SOURCE_PATH=''; SOURCE_URL="$HAKU_CURSOR_REPO_URL"; override="${HAKU_CURSOR_SOURCE:-}" ;;
         gtk) SOURCE_PATH=''; SOURCE_URL="$HAKU_GTK_REPO_URL"; override="${HAKU_GTK_THEME_SOURCE:-}" ;;
         symbols) SOURCE_PATH=''; SOURCE_URL="$HAKU_SYMBOLS_REPO_URL"; override="${HAKU_ICON_THEME_SOURCE:-}" ;;
-        cassettk) SOURCE_PATH=''; SOURCE_URL="$CASSETTK_REPO_URL"; override="${CASSETTK_SOURCE:-${HAKU_CASSETTK_SOURCE:-}}" ;;
-        cassetton) SOURCE_PATH=''; SOURCE_URL="$CASSETTON_REPO_URL"; override="${CASSETTON_SOURCE:-${HAKU_CASSETTON_SOURCE:-}}" ;;
-        cassettsor) SOURCE_PATH=''; SOURCE_URL="$CASSETTSOR_REPO_URL"; override="${CASSETTSOR_SOURCE:-${HAKU_CASSETTSOR_SOURCE:-}}" ;;
+        cassettk) SOURCE_PATH=''; SOURCE_URL="$CASSETTK_REPO_URL"; override="${HAKU_CASSETTK_SOURCE:-${CASSETTK_SOURCE:-}}" ;;
+        cassetton) SOURCE_PATH=''; SOURCE_URL="$CASSETTON_REPO_URL"; override="${HAKU_CASSETTON_SOURCE:-${CASSETTON_SOURCE:-}}" ;;
+        cassettsor) SOURCE_PATH=''; SOURCE_URL="$CASSETTSOR_REPO_URL"; override="${HAKU_CASSETTSOR_SOURCE:-${CASSETTSOR_SOURCE:-}}" ;;
         *) fail "Unknown component: $component"; return 1 ;;
     esac
     SOURCE_OVERRIDE=0

@@ -44,13 +44,7 @@ fi
 step_title "4 - DIRECTORIES"
 "$HAKU_DIR/scripts/directories.sh"
 
-# 6. NixOS Integration (Install phase)
-if [[ -n "$(command -v nixos-rebuild 2>/dev/null)" ]]; then
-    step_title "4.1 - NIXOS CONFIGURATION"
-    "$HAKU_DIR/scripts/nixos.sh" install
-fi
-
-# 7. Deploy Dotfiles
+# 6. Deploy Dotfiles
 step_title "5 - DEPLOY DOTFILES CONFIGURATIONS"
 # Always deploy ONCE configs first
 "$HAKU_DIR/scripts/once_configs.sh"
@@ -87,12 +81,6 @@ step_title "7 - FINAL SYSTEM & DESKTOP SETUP"
 "$HAKU_DIR/scripts/state.sh" init
 "$HAKU_DIR/scripts/hakucfg.sh" sync
 "$HAKU_DIR/scripts/shell_setup.sh"
-
-# NixOS rebuild if on NixOS
-if [[ -n "$(command -v nixos-rebuild 2>/dev/null)" ]]; then
-    "$HAKU_DIR/scripts/nixos.sh" rebuild
-fi
-
 "$HAKU_DIR/scripts/display_manager.sh"
 "$HAKU_DIR/scripts/desktop_defaults.sh"
 
