@@ -217,7 +217,7 @@ Có anchor thật từ chỗ bấm thì dùng nó, không có thì phải có qu
 
 Dùng chung một preference không có nghĩa là hiện chung một vị trí. Chuyển tương tác sang màn hình khác phải trả sạch focus, anchor và lease của màn hình cũ.
 Khi tháo màn hình, đổi scale hay đổi bố cục, không được để lại cửa sổ ma, vùng giữ chỗ cũ hay subscription bị trùng.
-Do Hikai chạy Quickshell với `QSG_RENDER_LOOP=basic`, các layer surface nhiều cửa sổ gắn thêm `components/base/SurfaceScaleResync.qml` để khi bạn đổi scale hoặc độ phân giải, khung viewport swapchain và vị trí neo tự đồng bộ lại mà không cần reload shell.
+Do Hikai chạy Quickshell với `QSG_RENDER_LOOP=basic`, các cửa sổ layer-shell kế thừa `components/base/LayerWindow.qml` (tích hợp sẵn `components/base/SurfaceScaleResync.qml`) để khi bạn đổi scale hoặc độ phân giải, khung viewport swapchain và vị trí neo tự đồng bộ lại mà không cần reload shell.
 
 ## IPC và tích hợp bên ngoài
 

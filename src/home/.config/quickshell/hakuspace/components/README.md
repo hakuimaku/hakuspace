@@ -80,7 +80,7 @@ Top-level `.qml` files in `components/` act as layer/window hosts, while subdire
 - `agent/`: Bottom-edge `AgentTrigger`, `AgentPanel` chat surface, character poses, and chat text helpers.
 - `appbar/`: Bottom taskbar mode, window buttons, menus, and hover previews.
 - `bar/`: Shared status bar modules (`StatusModules`, `LeftStatusModules`), `LeftBarGeometry.js`, tray menu controller, and OSD bridge.
-- `base/`: Reusable surface and interaction primitives (`LifecycleLoader`, `SafeZoneController`, `SafeZoneGeometry.js`, `FlarePanelWindow.qml`, `SurfaceScaleResync.qml`, `FloatingTooltip.qml`, `TooltipLayer.qml`, `HDrawer.qml`, `HTooltip.qml`, `MarqueeText.qml`, `MenuContent.qml`, `MenuPage.qml`).
+- `base/`: Reusable surface and interaction primitives (`LayerWindow.qml`, `LifecycleLoader`, `SafeZoneController`, `SafeZoneGeometry.js`, `FlarePanelWindow.qml`, `SurfaceScaleResync.qml`, `FloatingTooltip.qml`, `TooltipLayer.qml`, `HDrawer.qml`, `HTooltip.qml`, `MarqueeText.qml`, `MenuContent.qml`, `MenuPage.qml`).
 - `cava/`: Audio visualizer bar renderers (`CavaRendererHost`).
 - `dashboard/`: Media card, bio widget, calendar, cava visualizer, system gauges, device hub.
 - `desktop/`: Desktop widgets overlay (`DesktopWidgetsWindow` on `WlrLayer.Bottom`), drawer content, widget frame, and previews.

@@ -81,7 +81,7 @@ UI.Card {
 
 Defined in `config/Design.qml` and exposed through `services/Theme.qml` (reactive across dark/light mode):
 
-- **Surfaces:** `Theme.surfaceQuiet`, `Theme.surfaceControl`, `Theme.surfaceControlHover` (no-brighten alias matching `Theme.surfaceControl` tint opacity), `Theme.surfaceCard`, `Theme.surfaceCardHighlight`, `Theme.surfaceElevated`
+- **Surfaces:** `Theme.surfaceQuiet`, `Theme.surfaceControl`, `Theme.surfaceCard`, `Theme.surfaceCardHighlight`, `Theme.surfaceElevated`
 - **Borders:** `Theme.borderSubtle`, `Theme.borderFocus`, `Theme.controlBorderWidth` (`>= 2px`), `Theme.borderWidthHairline` (`>= 2px`)
 - **Status:** `Theme.info`, `Theme.warning`, `Theme.danger`, `Theme.dangerFill`, `Theme.success`
 - **Status backgrounds:** `Theme.infoBg`, `Theme.warningBg`, `Theme.dangerBg`, `Theme.successBg`

@@ -224,7 +224,7 @@ Use a real source anchor when one exists, and define the output policy for calls
 
 A shared preference does not imply shared placement. Transfer an interaction between outputs cleanly, releasing the old owner's focus, anchors and leases.
 Handle output removal, scale changes and layout changes without ghost surfaces, stale reservations or duplicated subscriptions.
-Because Hikai runs Quickshell under `QSG_RENDER_LOOP=basic`, multi-window layer surfaces attach `components/base/SurfaceScaleResync.qml` so monitor scale or resolution changes resynchronize swapchain viewport bounds and anchor layouts without reloading the shell.
+Because Hikai runs Quickshell under `QSG_RENDER_LOOP=basic`, layer-shell windows inherit `components/base/LayerWindow.qml` (embedding `components/base/SurfaceScaleResync.qml`) so monitor scale or resolution changes resynchronize swapchain viewport bounds and anchor layouts without reloading the shell.
 
 ## IPC And External Integration
 

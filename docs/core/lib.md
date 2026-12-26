@@ -47,9 +47,12 @@ This frontend helper provides a common selection interface for scripts.
 
 ## Window Manager Abstraction
 
+### `haku_wm.sh` / `haku_wm.py` (Unified Compositor Detection)
+Provides canonical compositor detection (`hyprland`, `niri`, `mango`, `labwc`, `unknown`) and display names shared across Bash and Python scripts in `src/core/`. Live compositor socket/instance variables (`HYPRLAND_INSTANCE_SIGNATURE`, `NIRI_SOCKET`, `MANGO_INSTANCE_SIGNATURE`) take precedence, followed by case-insensitive token/substring matching across `XDG_CURRENT_DESKTOP` and `XDG_SESSION_DESKTOP`.
+
 ### `reload_config.sh` (The Universal Reloader)
 HakuSpace supports four different Window Managers (Hyprland, Niri, MangoWM, and Labwc), which means applying a configuration change normally requires four different commands. This script abstracts that complexity away.
-- **What it does:** It intelligently detects your current active Window Manager using the `XDG_CURRENT_DESKTOP` environment variable.
+- **What it does:** Detects the active compositor through `haku_wm.sh` (`haku_detect_wm`).
 - **Execution:** 
   - If you're on Hyprland, it runs `hyprctl reload`.
   - On Niri, it runs `niri msg action load-config-file`.
