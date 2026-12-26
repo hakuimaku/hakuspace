@@ -23,6 +23,9 @@ if style_ok and type(style) == "table" and type(style.apply) == "function" then
     style.apply()
 end
 
+-- Apply HakuSpace dynamic display settings before user custom config.
+pcall(dofile, os.getenv("HOME") .. "/.local/state/hakuspace/dynamic/hyprland-display.lua")
+
 -- User custom config file.
 local ok, custom = pcall(require, "../../hakucfg/wm/hyprland-custom")
 if not ok then
