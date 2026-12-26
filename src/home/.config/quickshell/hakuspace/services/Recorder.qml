@@ -1,11 +1,45 @@
 pragma Singleton
 import QtQuick
+import Quickshell
 import Quickshell.Io
+import "."
 
 QtObject {
     id: root
     property bool isRecording: false
     property string recordTime: ""
+    readonly property bool actionBusy: controlAction.busy || (startAction.busy && !_pidPresent)
+    property string actionError: ""
+
+    function startRecording(mode, target, sourceId) {
+        if (startAction.busy || controlAction.busy) return false
+        const command = [Env.binDir + "/record_ctl.sh", "start", mode, "--target", target]
+        if (sourceId) command.push("--source", sourceId)
+        actionError = ""
+        return startAction.run(command, true)
+    }
+
+    function toggleOrStop() {
+        if (actionBusy) return false
+        actionError = ""
+        return controlAction.run([Env.binDir + "/record.sh"], true)
+    }
+
+    function reportActionError(error) {
+        if (!error) return
+        actionError = error
+        console.warn("Screen recorder:", error)
+        Quickshell.execDetached(["notify-send", "--", "Screen recorder failed", error])
+    }
+
+    // The start controller owns the timer until recording ends, so stop needs its own process.
+    property ActionProcess startAction: ActionProcess {
+        onFinished: error => root.reportActionError(error)
+    }
+
+    property ActionProcess controlAction: ActionProcess {
+        onFinished: error => root.reportActionError(error)
+    }
 
     property bool _pidPresent: false
     property bool _pidInitialized: false

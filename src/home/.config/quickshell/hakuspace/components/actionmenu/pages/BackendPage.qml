@@ -20,6 +20,7 @@ ActionMenu.ActionMenuPage {
     readonly property bool advisory: ShellHealth.hasAdvisory
     readonly property var issues: ShellHealth.issues
     property int selectedIndex: 0
+    property bool switchingBackend: false
 
     function syncSelectedIndex() {
         var preferredId = (degraded || advisory) ? "classic" : currentBackend;
@@ -35,15 +36,22 @@ ActionMenu.ActionMenuPage {
     onDegradedChanged: syncSelectedIndex()
     onAdvisoryChanged: syncSelectedIndex()
 
-    // Launches the headless backend transition without binding it to this ephemeral page.
     function activateBackend(backendId) {
-        if (!backendId) return;
+        if (!backendId || ShellActions.backendBusy) return;
         if (backendId === root.currentBackend) {
             root.requestClose();
             return;
         }
-        Quickshell.execDetached([Env.binDir + "/haku_backend.sh", "set", backendId]);
-        root.requestClose();
+        root.switchingBackend = ShellActions.switchBackend(backendId);
+    }
+
+    Connections {
+        target: ShellActions
+        function onBackendFinished(success) {
+            if (!root.switchingBackend) return;
+            root.switchingBackend = false;
+            if (success) root.requestClose();
+        }
     }
 
     function activateIndex(idx) {
@@ -118,6 +126,19 @@ ActionMenu.ActionMenuPage {
         z: 1
         anchors.fill: parent
         spacing: Theme.actionLayerListSpacing
+
+        Text {
+            Layout.fillWidth: true
+            visible: ShellActions.backendBusy || !!ShellActions.backendError
+            text: ShellActions.backendBusy ? "Switching backend…" : ShellActions.backendError
+            textFormat: Text.PlainText
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSm
+            color: ShellActions.backendBusy ? Theme.fgMuted : Theme.danger
+            wrapMode: Text.Wrap
+            maximumLineCount: 3
+            elide: Text.ElideRight
+        }
 
         UI.Banner {
             id: healthBanner

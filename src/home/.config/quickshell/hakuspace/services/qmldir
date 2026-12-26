@@ -15,6 +15,8 @@ singleton Audio 1.0 Audio.qml
 singleton Brightness 1.0 Brightness.qml
 singleton PpdProfile 1.0 PowerProfile.qml
 singleton Recorder 1.0 Recorder.qml
+ActionProcess 1.0 ActionProcess.qml
+singleton ShellActions 1.0 ShellActions.qml
 singleton Media 1.0 Media.qml
 singleton CenterState 1.0 CenterState.qml
 singleton Cava 1.0 Cava.qml

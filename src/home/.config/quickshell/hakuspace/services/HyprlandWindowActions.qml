@@ -7,12 +7,15 @@ import "."
 QtObject {
     id: root
     readonly property string signature: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || ""
-    readonly property bool supported: signature !== "" && WM.backendName === "hyprland"
+    readonly property bool supported: signature !== "" && WM.supportsWindowActions
     readonly property string controller: Env.binDir + "/hyprland_mode_ctl.sh"
     readonly property bool nativeAllowed: !supported || phase === "unavailable-controller"
     readonly property bool shared: supported && snapshot !== null && !!snapshot.epoch
     property string phase: "unknown"
-    property string error: ""
+    property string error: _actionError || _readerError
+    property string _actionError: ""
+    property string _readerError: ""
+    property var _pendingActions: []
     property string previousMessage: ""
     property var snapshot: null
     readonly property var windows: shared ? snapshot.windows.map(function(row) {
@@ -27,8 +30,20 @@ QtObject {
         if (!supported || !row || !snapshot || row.epoch !== snapshot.epoch
             || (row.epoch !== signature && !/^[0-9a-f]{32}$/.test(row.epoch))
             || !/^[0-9a-f]{1,16}$/.test(row.stableId)) return false
-        Quickshell.execDetached([controller, action, row.epoch, row.stableId])
+        const command = [controller, action, row.epoch, row.stableId]
+        if (!actionProcess.busy) return actionProcess.run(command, false)
+        if (_pendingActions.length >= 8) return false
+        _pendingActions.push(command)
         return true
+    }
+
+    property ActionProcess actionProcess: ActionProcess {
+        onFinished: error => {
+            root._actionError = error
+            if (error) console.warn("HyprlandWindowActions: window action failed:", error)
+            if (root._pendingActions.length > 0) root.actionProcess.run(root._pendingActions.shift(), false)
+            root.refresh()
+        }
     }
 
     property Timer timer: Timer {
@@ -45,8 +60,8 @@ QtObject {
         stderr: StdioCollector { id: readerStderr }
         onExited: (code, status) => {
             const failure = code === 0 ? "" : readerStderr.text.trim() || "exit code " + code
-            if (failure && failure !== root.error) console.warn("HyprlandWindowActions: window list failed:", failure)
-            root.error = failure
+            if (failure && failure !== root._readerError) console.warn("HyprlandWindowActions: window list failed:", failure)
+            root._readerError = failure
             let message = output.text.trim()
             if (message === "unavailable-controller" && !root.shared) {
                 root.phase = "unavailable-controller"

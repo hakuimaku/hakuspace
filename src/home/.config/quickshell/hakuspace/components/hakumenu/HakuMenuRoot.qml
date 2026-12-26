@@ -349,8 +349,8 @@ FocusScope {
                     return
                 }
                 if (["suspend", "reboot", "poweroff", "hibernate", "lock"].indexOf(id) < 0) return
+                if (!ShellActions.power(id)) return
                 UiState.closeHakuMenu()
-                Qt.callLater(function() { Quickshell.execDetached([Env.binDir + "/power_ctl.sh", id]) })
             }
         }
     }

@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import "../../../services"
 import "../../../config/UiCatalog.js" as UiCatalog
 import ".." as ActionMenu
@@ -22,15 +21,14 @@ ActionMenu.ActionMenuPage {
 
     // Triggers recording mode launch or pushes the audio source submenu.
     function activateIndex(idx) {
-        if (idx < 0 || idx >= modes.length) return;
+        if (Recorder.actionBusy || idx < 0 || idx >= modes.length) return;
         var mode = modes[idx];
         var btn = modesRepeater.itemAt(idx);
 
         if (mode.isSubmenu) {
             var geom = btn && btn.getSurfaceGeometry ? btn.getSurfaceGeometry() : null;
             root.pushSubmenu("pages/RecordSourcePage.qml", { captureTarget: root.captureTarget }, geom, "option");
-        } else {
-            Quickshell.execDetached([Env.binDir + "/record_ctl.sh", "start", mode.id, "--target", root.captureTarget]);
+        } else if (Recorder.startRecording(mode.id, root.captureTarget)) {
             root.requestClose();
         }
     }

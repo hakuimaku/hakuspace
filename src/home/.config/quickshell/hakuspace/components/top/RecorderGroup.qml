@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
 import ".."
@@ -14,12 +13,13 @@ TopModule {
     
     icon: isRecording ? UiCatalog.icons.recordStop : UiCatalog.icons.video
     text: (!compact && isRecording && recordTime !== "") ? " " + recordTime + " " : ""
-    tooltip: isRecording ? "Recording Time: " + recordTime : "Screen Recorder"
+    tooltip: Recorder.actionError || (Recorder.actionBusy ? "Updating screen recorder…"
+        : isRecording ? "Recording Time: " + recordTime : "Screen Recorder")
     
     borderWidth: 0
     isAccent: isRecording
     blink: isRecording
     blinkDuration: 500
     
-    onClicked: Quickshell.execDetached([Env.binDir + "/record.sh"])
+    onClicked: Recorder.toggleOrStop()
 }

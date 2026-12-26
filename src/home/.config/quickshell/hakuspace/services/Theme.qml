@@ -129,7 +129,6 @@ QtObject {
     // Semantic surface tiers and hairline borders derived from active polarity.
     readonly property color surfaceQuiet: Qt.tint(surface, Qt.alpha(overlayInk, Design.surfaceQuietOpacity))
     readonly property color surfaceControl: Qt.tint(surface, Qt.alpha(overlayInk, Design.surfaceControlOpacity))
-    readonly property color surfaceControlHover: Qt.tint(surface, Qt.alpha(overlayInk, Design.surfaceControlHoverOpacity))
     readonly property color surfaceCard: Qt.tint(surface, Qt.alpha(hoverMuted, Design.surfaceCardOpacity))
     readonly property color surfaceCardHighlight: Qt.tint(surface, Qt.alpha(hoverMuted, Design.surfaceCardHighlightOpacity))
     readonly property color surfaceElevated: surface

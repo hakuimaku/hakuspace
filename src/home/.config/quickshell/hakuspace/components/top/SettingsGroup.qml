@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
 import "../../config/UiCatalog.js" as UiCatalog
@@ -106,10 +105,15 @@ Row {
                     hoverEnabled: true
                     onEntered: { blTooltip.active = true; SoundEffects.play("ui.hover") }
                     onExited: blTooltip.active = false
-                    onClicked: Quickshell.execDetached([Env.binDir + "/nightlight_toggle.sh"])
+                    onClicked: if (!DisplayService.nightLightBusy) DisplayService.toggleNightLight()
                     onWheel: (wheel) => Brightness.change("brightnessctl set " + (wheel.angleDelta.y > 0 ? "1%+" : "1%-"))
                 }
-                HTooltip { id: blTooltip; target: blItem; text: "Brightness: " + root.backlight + "%" }
+                HTooltip {
+                    id: blTooltip
+                    target: blItem
+                    text: DisplayService.nightLightError
+                        || (DisplayService.nightLightBusy ? "Updating Night Light…" : "Brightness: " + root.backlight + "%")
+                }
             }
             
             Item {

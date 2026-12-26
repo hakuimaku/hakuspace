@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Io
 import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
@@ -53,23 +52,17 @@ ActionMenu.ActionMenuPage {
         }
     }
 
-    Process {
+    ActionProcess {
         id: prepareExitProc
-        onExited: (exitCode, exitStatus) => {
+        onFinished: error => {
             if (!root.exiting) return;
 
-            // The active Hikai WM backend already owns a proven-live compositor
-            // IPC connection. Let it deliver the quit request while Quickshell is
-            // still alive instead of asking a teardown script to rediscover IPC.
-            if (exitCode === 0 && WM.quitSession()) {
+            // The WM connection is still live after preparation, before session teardown.
+            if ((!error && WM.quitSession()) || ShellActions.exitSession()) {
                 root.requestClose();
-                return;
+            } else {
+                root.exiting = false;
             }
-
-            // Defensive fallback for an unsupported/failed backend. This keeps
-            // the old headless path available instead of leaving the UI stuck.
-            Quickshell.execDetached([Env.binDir + "/session_exit_ctl.sh", "execute"]);
-            root.requestClose();
         }
     }
 
@@ -84,10 +77,9 @@ ActionMenu.ActionMenuPage {
 
     // Prepares the Hikai session, then asks the active WM backend to quit.
     function doExit() {
-        if (root.exiting) return;
+        if (root.exiting || ShellActions.sessionBusy) return;
         root.exiting = true;
-        prepareExitProc.command = [Env.binDir + "/session_exit_ctl.sh", "prepare-hikai"];
-        prepareExitProc.running = true;
+        prepareExitProc.run([Env.binDir + "/session_exit_ctl.sh", "prepare-hikai"], false);
     }
 
     onScrollPrevious: {
@@ -376,7 +368,7 @@ ActionMenu.ActionMenuPage {
                 foregroundColor: (selected || focused) ? Theme.onDangerColor : Theme.danger
                 selectedForegroundColor: Theme.onDangerColor
 
-                label: "Exit Anyway"
+                label: root.exiting ? "Exiting…" : "Exit Anyway"
                 onPointerSelected: {
                     if (hovered) {
                         root.selectedActionIndex = 1;

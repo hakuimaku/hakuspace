@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Io
 import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
@@ -156,18 +155,13 @@ ActionMenu.ActionMenuPage {
     }
 
     function triggerRestartOption(idx) {
+        if (ShellActions.sessionBusy) return;
         switch (idx) {
         case 0: // Log out
-            if (WM.quitSession()) {
-                root.requestClose();
-                return;
-            }
-            Quickshell.execDetached([Env.binDir + "/session_exit_ctl.sh", "execute"]);
-            root.requestClose();
+            if (WM.quitSession() || ShellActions.exitSession()) root.requestClose();
             break;
         case 1: // Reboot
-            Quickshell.execDetached(["systemctl", "reboot"]);
-            root.requestClose();
+            if (ShellActions.reboot()) root.requestClose();
             break;
         case 2: // Later
             root.requestClose();

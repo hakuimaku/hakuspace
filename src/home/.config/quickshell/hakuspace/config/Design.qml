@@ -185,7 +185,6 @@ QtObject {
     // Semantic surface, border, and status tint opacities.
     readonly property real surfaceQuietOpacity: 0.05
     readonly property real surfaceControlOpacity: 0.08
-    readonly property real surfaceControlHoverOpacity: 0.08
     readonly property real surfaceCardOpacity: 0.38
     readonly property real surfaceCardHighlightOpacity: 0.62
     readonly property real borderSubtleLightOpacity: 0.12
@@ -240,11 +239,6 @@ QtObject {
 
     // Scale factor from the runtime base radius.
     readonly property real giantRadiusFactor: 4.0
-
-    // Backward-compatible aliases for radius factors.
-    readonly property real largeRadiusOffset: largeRadiusFactor
-    readonly property real hugRadiusOffset: hugRadiusFactor
-    readonly property real giantRadiusOffset: giantRadiusFactor
 
     // Shared shellTransitionBlack token.
     readonly property color shellTransitionBlack: "#000000"

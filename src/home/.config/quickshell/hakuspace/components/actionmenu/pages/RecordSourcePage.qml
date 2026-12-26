@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Io
 import "../../../config/UiCatalog.js" as UiCatalog
 import "../../../services"
@@ -92,8 +91,7 @@ ActionMenu.ActionMenuPage {
     function activateSource(idx) {
         if (idx < 0 || idx >= sources.length) return;
         var sourceId = sources[idx].id;
-        Quickshell.execDetached([Env.binDir + "/record_ctl.sh", "start", "mic-system", "--source", sourceId, "--target", root.captureTarget]);
-        root.requestClose();
+        if (Recorder.startRecording("mic-system", root.captureTarget, sourceId)) root.requestClose();
     }
 
     onScrollPrevious: {

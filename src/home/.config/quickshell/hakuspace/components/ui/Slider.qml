@@ -5,7 +5,6 @@ import "../../services"
 Controls.Slider {
     id: root
 
-    property bool compact: false
     property int trackHeight: 18
     property real markerValue: NaN
     property real markerHeight: trackHeight + Theme.spaceSm
