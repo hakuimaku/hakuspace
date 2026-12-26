@@ -28,15 +28,7 @@ build/
 
 # Agent-local test/tooling (kept outside the repo)
 /tools/
-/tests/*
-!/tests/test_core_metadata.py
-!/tests/test_release_migration.py
-!/tests/test_hyprland_mode.py
-!/tests/test_settings_protocol.py
-!/tests/test_settings_runtime.py
-!/tests/settings_runtime_fixture.qml
-!/tests/SettingsMutationFixture.qml
-!/tests/test_settings_mutation.py
+/tests/
 
 # Ignore local release summaries and reports
 /reports/
