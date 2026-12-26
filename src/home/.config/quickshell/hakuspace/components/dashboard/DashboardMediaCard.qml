@@ -180,51 +180,39 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
+                UI.Button {
                     id: playerPill
+                    variant: "pill"
                     visible: Media.available && Media.availablePlayers.length > 1
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(104, playerPillText.implicitWidth + 14)
                     height: 24
                     radius: Theme.radius
-                    color: Theme.surfaceSubtle(1.25)
-                    scale: (playerPillMouse.containsMouse && !root.reducedMotion) ? (1 + Theme.controlHoverScaleDelta) : 1.0
-
-                    Behavior on scale {
-                        enabled: !root.reducedMotion
-                        NumberAnimation {
-                            duration: playerPillMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: playerPillMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
-                        }
+                    idleColor: Theme.surfaceSubtle(1.25)
+                    foregroundColor: Theme.fgDim
+                    reducedMotion: root.reducedMotion
+                    Accessible.name: "Switch player: " + playerPillText.text
+                    onHoveredChanged: {
+                        if (hovered) DashboardTooltip.show(playerPill, "Switch player (" + Media.availablePlayers.length + ")")
+                        else DashboardTooltip.hide(playerPill)
+                    }
+                    onClicked: {
+                        DashboardTooltip.dismiss()
+                        Media.cyclePlayer(1)
                     }
 
                     Text {
                         id: playerPillText
                         anchors.centerIn: parent
-                        width: Math.max(0, parent.width - 10)
+                        width: Math.max(0, playerPill.width - 10)
                         horizontalAlignment: Text.AlignHCenter
                         text: (Media.selected && Media.selected.identity) ? Media.selected.identity : "Player"
                         font.family: Theme.fontFamily
                         font.pixelSize: Math.max(10, Theme.fontSize - 2)
                         font.weight: Font.Medium
-                        color: Theme.fgDim
+                        color: playerPill.foreground
                         elide: Text.ElideRight
-                    }
-
-                    MouseArea {
-                        id: playerPillMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        acceptedButtons: Qt.LeftButton
-                        onEntered: DashboardTooltip.show(playerPill, "Switch player (" + Media.availablePlayers.length + ")")
-                        onExited: DashboardTooltip.hide(playerPill)
-                        onClicked: {
-                            DashboardTooltip.dismiss()
-                            Media.cyclePlayer(1)
-                        }
                     }
                 }
             }

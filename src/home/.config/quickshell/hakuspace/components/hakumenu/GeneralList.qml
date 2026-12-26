@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import Quickshell
 import "../../services"
@@ -253,15 +253,21 @@ Item {
             currentIndex: count > 0 ? 0 : -1
             model: root.visibleItems
             // Keep Add reachable when every custom row is hidden, disabled or removed.
-            header: GeneralDivider {
-                width: generalList.width - vbar.reservedGutter
-                height: visible ? implicitHeight : 0
+            header: Item {
+                width: generalList.width
+                height: visible ? headerActions.implicitHeight : 0
                 visible: root.customItems.length === 0 && root.normalizedQuery().length === 0
-                showLine: false
-                showAdd: !GeneralMenuService.busy
-                showReload: !LockState.locked
-                onAddRequested: root.openEditor(null)
-                onReloadRequested: root.reloadQuickshell()
+
+                GeneralDivider {
+                    id: headerActions
+                    anchors.fill: parent
+                    anchors.rightMargin: vbar.reservedGutter
+                    showLine: false
+                    showAdd: !GeneralMenuService.busy
+                    showReload: !LockState.locked
+                    onAddRequested: root.openEditor(null)
+                    onReloadRequested: root.reloadQuickshell()
+                }
             }
             onCurrentIndexChanged: {
                 root.syncSelectionLabel();
@@ -279,7 +285,7 @@ Item {
                 transformOrigin: Item.Center
             }
 
-            ScrollBar.vertical: Motion.HScrollBar {
+            Controls.ScrollBar.vertical: Motion.HScrollBar {
                 id: vbar
             }
 
@@ -311,7 +317,7 @@ Item {
                         onReloadRequested: root.reloadQuickshell()
                     }
 
-                    Motion.MorphButton {
+                    UI.Button {
                         id: row
                         objectName: "general-row-" + rowWrap.modelData.id
                         z: 1
@@ -320,17 +326,13 @@ Item {
                         Layout.columnSpan: rail.visible ? 1 : 2
                         Layout.fillWidth: true
                         Layout.preferredHeight: root.rowHeight
-                        interactive: false
-                        externalHovered: rowInput.containsMouse
-                        externalPressed: rowInput.pressed
+                        variant: "ghost"
+                        activeFocusOnTab: false
+                        pointerArea.objectName: "general-row-input-" + rowWrap.modelData.id
+                        pointerArea.acceptedButtons: Qt.LeftButton | Qt.RightButton
                         radius: Theme.radius
                         selected: generalList.currentIndex === rowWrap.index
-                        selectedOverridesHover: true
-                        idleColor: "transparent"
                         selectedColor: "transparent"
-                        foregroundColor: Theme.fg
-                        selectedForegroundColor: Theme.onAccentColor
-                        hoverScaleDelta: Theme.controlHoverScaleDelta
                         pressScaleDelta: 0.012
 
                         Component.onCompleted: {
@@ -351,17 +353,14 @@ Item {
                                 root.syncSelectionLabel()
                             }
                         }
-                        Accessible.role: Accessible.Button
                         Accessible.name: rowWrap.modelData.label
-                        Accessible.onPressAction: root.activateIndex(rowWrap.index)
-                        MouseArea {
-                            id: rowInput
-                            objectName: "general-row-input-" + rowWrap.modelData.id
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: mouse => root.rowClicked(rowWrap.index, mouse.button)
+                        onClicked: root.rowClicked(rowWrap.index, Qt.LeftButton)
+
+                        Connections {
+                            target: row.pointerArea
+                            function onClicked(mouse) {
+                                if (mouse.button === Qt.RightButton) root.rowClicked(rowWrap.index, Qt.RightButton)
+                            }
                         }
 
                         Row {

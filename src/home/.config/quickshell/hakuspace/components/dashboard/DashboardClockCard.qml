@@ -201,28 +201,38 @@ Rectangle {
                         { delta: 5,  icon: UiCatalog.icons.nextFast, tip: "Increase 5 min" }
                     ]
 
-                    delegate: Rectangle {
+                    delegate: UI.Button {
                         id: adjustBtn
                         required property var modelData
-                        readonly property bool canAct: modelData.delta < 0 ? FocusTimer.canDecrease : FocusTimer.canIncrease
-                        property bool _didRepeat: false
 
                         width: adjustRow.btnWidth
                         height: 32
                         radius: Theme.radius
-                        color: Theme.surface
-                        border.width: 0
-                        opacity: canAct ? 1.0 : 0.38
-                        scale: (btnMouse.containsMouse && canAct && !root.reducedMotion) ? (1 + Theme.controlHoverScaleDelta) : 1.0
+                        idleColor: Theme.surface
+                        enabled: modelData.delta < 0 ? FocusTimer.canDecrease : FocusTimer.canIncrease
+                        disabledOpacity: 0.38
+                        icon: modelData.icon
+                        iconSize: 19
+                        reducedMotion: root.reducedMotion
+                        pointerArea.pressAndHoldInterval: 360
+                        Accessible.name: modelData.tip
+                        onHoveredChanged: {
+                            if (hovered) DashboardTooltip.show(adjustBtn, modelData.tip)
+                            else DashboardTooltip.hide(adjustBtn)
+                        }
+                        onPressedChanged: if (!pressed) holdRepeatTimer.stop()
+                        onClicked: adjustBtn.adjust()
 
-                        onCanActChanged: if (!canAct) holdRepeatTimer.stop()
+                        function adjust() {
+                            DashboardTooltip.dismiss()
+                            FocusTimer.adjustMinutes(modelData.delta)
+                        }
 
-                        Behavior on scale {
-                            enabled: !root.reducedMotion
-                            NumberAnimation {
-                                duration: btnMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: btnMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
+                        Connections {
+                            target: adjustBtn.pointerArea
+                            function onPressAndHold(mouse) {
+                                adjustBtn.adjust()
+                                if (adjustBtn.enabled) holdRepeatTimer.start()
                             }
                         }
 
@@ -230,50 +240,7 @@ Rectangle {
                             id: holdRepeatTimer
                             interval: 140
                             repeat: true
-                            running: false
-                            onTriggered: {
-                                if (!adjustBtn.canAct) {
-                                    stop()
-                                    return
-                                }
-                                adjustBtn._didRepeat = true
-                                FocusTimer.adjustMinutes(adjustBtn.modelData.delta)
-                            }
-                        }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: adjustBtn.modelData.icon
-                            font.family: Theme.iconFontFamily
-                            font.pixelSize: 19
-                            color: adjustBtn.canAct ? Theme.fg : Theme.fgMuted
-                        }
-
-                        MouseArea {
-                            id: btnMouse
-                            anchors.fill: parent
-                            enabled: adjustBtn.canAct
-                            hoverEnabled: true
-                            pressAndHoldInterval: 360
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            acceptedButtons: Qt.LeftButton
-                            onEntered: DashboardTooltip.show(adjustBtn, adjustBtn.modelData.tip)
-                            onExited: DashboardTooltip.hide(adjustBtn)
-                            onPressed: adjustBtn._didRepeat = false
-                            onPressAndHold: {
-                                if (!adjustBtn.canAct) return
-                                DashboardTooltip.dismiss()
-                                adjustBtn._didRepeat = true
-                                FocusTimer.adjustMinutes(adjustBtn.modelData.delta)
-                                holdRepeatTimer.start()
-                            }
-                            onReleased: holdRepeatTimer.stop()
-                            onCanceled: holdRepeatTimer.stop()
-                            onClicked: {
-                                if (adjustBtn._didRepeat || !adjustBtn.canAct) return
-                                DashboardTooltip.dismiss()
-                                FocusTimer.adjustMinutes(adjustBtn.modelData.delta)
-                            }
+                            onTriggered: adjustBtn.adjust()
                         }
                     }
                 }

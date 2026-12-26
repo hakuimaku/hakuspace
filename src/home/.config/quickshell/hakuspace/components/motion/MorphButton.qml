@@ -17,6 +17,7 @@ Rectangle {
     property bool customContent: false
     property string clickSound: "ui.click"
     property string hoverSound: "ui.hover"
+    readonly property alias pointerArea: hitArea
 
     property color idleColor: Theme.surface
     property color hoverColor: idleColor
@@ -195,7 +196,8 @@ Rectangle {
         onEntered: {
             if (root.hoverSound.length > 0) SoundEffects.play(root.hoverSound)
         }
-        onClicked: {
+        onClicked: mouse => {
+            if (mouse.button !== Qt.LeftButton) return
             if (root.clickSound.length > 0) SoundEffects.play(root.clickSound)
             root.clicked()
         }

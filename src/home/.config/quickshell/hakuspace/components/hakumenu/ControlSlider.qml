@@ -1,6 +1,7 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as Controls
 import "../../services"
+import "../ui" as UI
 
 Rectangle {
     id: root
@@ -64,32 +65,19 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
 
-            Item {
+            UI.Button {
+                variant: "ghost"
                 width: 20
                 height: 20
                 anchors.verticalCenter: parent.verticalCenter
-
-                Text {
-                    anchors.centerIn: parent
-                    text: root.icon
-                    font.family: Theme.iconFontFamily
-                    font.pixelSize: Theme.iconMd
-                    color: root.available ? Theme.accent : Theme.fgMuted
-                    scale: iconArea.containsMouse ? 1.15 : 1.0
-                    Behavior on scale { NumberAnimation { duration: HAnimation.fast } }
-                }
-
-                MouseArea {
-                    id: iconArea
-                    anchors.fill: parent
-                    enabled: root.iconInteractive && root.available && root.hoverEnabled
-                    hoverEnabled: true
-                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: {
-                        SoundEffects.play("ui.click")
-                        root.iconClicked()
-                    }
-                }
+                icon: root.icon
+                iconSize: Theme.iconMd
+                foregroundColor: root.available ? Theme.accent : Theme.fgMuted
+                interactive: root.iconInteractive && root.available && root.hoverEnabled
+                activeFocusOnTab: false
+                Accessible.ignored: !interactive
+                Accessible.name: root.title
+                onClicked: root.iconClicked()
             }
 
             Text {
@@ -112,7 +100,7 @@ Rectangle {
         }
     }
 
-    Slider {
+    Controls.Slider {
         id: slider
         anchors {
             left: parent.left
@@ -127,7 +115,7 @@ Rectangle {
         from: root.from
         to: root.to
         stepSize: root.stepSize
-        snapMode: Slider.SnapAlways
+        snapMode: Controls.Slider.SnapAlways
         live: true
         wheelEnabled: true
         enabled: root.available && root.hoverEnabled

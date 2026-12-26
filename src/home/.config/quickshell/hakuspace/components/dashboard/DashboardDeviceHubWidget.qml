@@ -1,5 +1,6 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as Controls
 import Quickshell
 import "../../config/UiCatalog.js" as UiCatalog
 import "../../services"
@@ -19,6 +20,8 @@ Item {
     property int _lastTabIndex: 0
     property real _tabSlideX: 0
     property real _tabOpacity: 1.0
+    readonly property var sinkDevices: _normalizeDevices(DeviceHubService.sinks)
+    readonly property var sourceDevices: _normalizeDevices(DeviceHubService.sources)
 
     ListModel { id: streamsModel }
     ListModel { id: sinksModel }
@@ -113,20 +116,21 @@ Item {
     }
 
     function _syncSinks() {
-        syncListModel(sinksModel, _normalizeDevices(DeviceHubService.sinks), "deviceName",
+        syncListModel(sinksModel, sinkDevices, "deviceName",
             ["deviceId", "description", "isDefault", "muted", "volumePercent"])
     }
 
     function _syncSources() {
-        syncListModel(sourcesModel, _normalizeDevices(DeviceHubService.sources), "deviceName",
+        syncListModel(sourcesModel, sourceDevices, "deviceName",
             ["deviceId", "description", "isDefault", "muted", "volumePercent"])
     }
+
+    onSinkDevicesChanged: _syncSinks()
+    onSourceDevicesChanged: _syncSources()
 
     Connections {
         target: DeviceHubService
         function onStreamsChanged() { root._syncStreams() }
-        function onSinksChanged() { root._syncSinks() }
-        function onSourcesChanged() { root._syncSources() }
     }
 
     function _tabIndexFor(tab) {
@@ -282,76 +286,58 @@ Item {
                             { key: "input", label: "Input" }
                         ]
 
-                        delegate: Item {
+                        delegate: UI.Button {
+                            id: tabButton
                             required property var modelData
-                            required property int index
-                            readonly property bool selected: root.audioTab === modelData.key
                             readonly property int streamCount: modelData.key === "apps" ? streamsModel.count : 0
 
                             width: Math.max(0, (segmentedLane.width - 4) / 3)
                             height: segmentedLane.height
+                            radius: Theme.radius
+                            variant: "ghost"
+                            selected: root.audioTab === modelData.key
+                            selectedColor: "transparent"
+                            foregroundColor: Theme.fgDim
+                            reducedMotion: root.reducedMotion
+                            clickSound: ""
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.name: modelData.label
+                            Accessible.checked: selected
+                            onClicked: {
+                                DashboardTooltip.dismiss()
+                                root.audioTab = modelData.key
+                            }
 
                             Row {
                                 anchors.centerIn: parent
                                 spacing: 5
-                                scale: (tabMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
-
-                                Behavior on scale {
-                                    enabled: !root.reducedMotion
-                                    NumberAnimation {
-                                        duration: tabMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                                        easing.type: Easing.BezierSpline
-                                        easing.bezierCurve: tabMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
-                                    }
-                                }
 
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: modelData.label
+                                    text: tabButton.modelData.label
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Math.max(11, Theme.fontSize - 1)
-                                    font.weight: selected ? Font.DemiBold : Font.Normal
-                                    color: selected ? Theme.onAccentColor : Theme.fgDim
-
-                                    Behavior on color {
-                                        enabled: !root.reducedMotion
-                                        ColorAnimation {
-                                            duration: HAnimation.selectionMorphDuration
-                                            easing.type: Easing.BezierSpline
-                                            easing.bezierCurve: HAnimation.selectionMorphCurve
-                                        }
-                                    }
+                                    font.weight: tabButton.selected ? Font.DemiBold : Font.Normal
+                                    color: tabButton.foreground
                                 }
 
                                 Rectangle {
-                                    visible: streamCount > 0
+                                    visible: tabButton.streamCount > 0
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: Math.max(16, badgeText.implicitWidth + 8)
                                     height: 16
                                     radius: 8
-                                    color: selected ? Qt.alpha(Theme.onAccentColor, 0.22) : Theme.surfaceSubtle(1.25)
+                                    color: tabButton.selected ? Qt.alpha(Theme.onAccentColor, 0.22) : Theme.surfaceSubtle(1.25)
 
                                     Text {
                                         id: badgeText
                                         anchors.centerIn: parent
-                                        text: String(streamCount)
+                                        text: String(tabButton.streamCount)
                                         font.family: Theme.iconFontFamily
                                         font.pixelSize: Math.max(9, Theme.fontSize - 3)
                                         font.weight: Font.Bold
-                                        color: selected ? Theme.onAccentColor : Theme.accent
+                                        color: tabButton.selected ? Theme.onAccentColor : Theme.accent
                                     }
-                                }
-                            }
-
-                            MouseArea {
-                                id: tabMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                acceptedButtons: Qt.LeftButton
-                                onClicked: {
-                                    DashboardTooltip.dismiss()
-                                    root.audioTab = modelData.key
                                 }
                             }
                         }
@@ -414,9 +400,9 @@ Item {
             onMovementStarted: DashboardTooltip.dismiss()
             onContentYChanged: DashboardTooltip.dismiss()
 
-            ScrollBar.vertical: Motion.HScrollBar {
+            Controls.ScrollBar.vertical: Motion.HScrollBar {
                 id: streamScrollBar
-                policy: ScrollBar.AsNeeded
+                policy: Controls.ScrollBar.AsNeeded
             }
 
             delegate: Item {
@@ -438,7 +424,7 @@ Item {
                     id: streamCard
                     readonly property bool isMuted: streamDelegate.muted
                     readonly property bool canSwitchSink: sinksModel.count > 1
-                    readonly property bool cardHovered: streamHover.hovered || streamSlider.hovered || streamSlider.pressed || streamMuteMouse.containsMouse || sinkPillMouse.containsMouse || streamPctMouse.containsMouse
+                    readonly property bool cardHovered: streamHover.hovered || streamSlider.hovered || streamSlider.pressed || streamMuteBtn.hovered || sinkPill.hovered || streamPctBtn.hovered
 
                     anchors.centerIn: parent
                     width: Math.max(0, parent.width - root.hoverInsetX * 2)
@@ -510,57 +496,42 @@ Item {
                             }
                         }
 
-                        Rectangle {
+                        UI.Button {
                             id: sinkPill
+                            variant: "accent"
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(126, Math.max(48, sinkPillText.implicitWidth + 18))
                             height: 24
                             radius: Theme.radius
-                            color: Theme.accent
-                            border.width: 0
-                            scale: (sinkPillMouse.containsMouse && streamCard.canSwitchSink && !root.reducedMotion) ? 1.05 : 1.0
-
-                            Behavior on scale {
-                                enabled: !root.reducedMotion
-                                NumberAnimation {
-                                    duration: sinkPillMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: sinkPillMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
+                            enabled: streamCard.canSwitchSink && !DeviceHubService.actionBusy
+                            disabledOpacity: 1
+                            disabledForegroundColor: foregroundColor
+                            reducedMotion: root.reducedMotion
+                            Accessible.name: "Switch output: " + sinkPillText.text
+                            onHoveredChanged: {
+                                if (hovered) DashboardTooltip.show(sinkPill, "Output: " + streamDelegate.sinkName + " (click to switch)")
+                                else DashboardTooltip.hide(sinkPill)
+                            }
+                            onClicked: {
+                                DashboardTooltip.dismiss()
+                                var nextSink = root.nextSinkForStream(streamDelegate.sinkId)
+                                if (nextSink && nextSink.name) {
+                                    DeviceHubService.moveStreamToSink(streamDelegate.streamId, nextSink.name)
                                 }
                             }
 
                             Text {
                                 id: sinkPillText
                                 anchors.centerIn: parent
-                                width: Math.max(0, parent.width - 12)
+                                width: Math.max(0, sinkPill.width - 12)
                                 horizontalAlignment: Text.AlignHCenter
                                 text: streamDelegate.sinkName || "Output"
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Math.max(10, Theme.fontSize - 2)
                                 font.weight: Font.DemiBold
-                                color: Theme.onAccentColor
+                                color: sinkPill.foreground
                                 elide: Text.ElideRight
-                            }
-
-                            MouseArea {
-                                id: sinkPillMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                enabled: streamCard.canSwitchSink && !DeviceHubService.actionBusy
-                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                acceptedButtons: Qt.LeftButton
-                                onEntered: DashboardTooltip.show(sinkPill, streamCard.canSwitchSink
-                                    ? ("Output: " + streamDelegate.sinkName + " (click to switch)")
-                                    : (streamDelegate.sinkName || "Output"))
-                                onExited: DashboardTooltip.hide(sinkPill)
-                                onClicked: {
-                                    DashboardTooltip.dismiss()
-                                    var nextSink = root.nextSinkForStream(streamDelegate.sinkId)
-                                    if (nextSink && nextSink.name) {
-                                        DeviceHubService.moveStreamToSink(streamDelegate.streamId, nextSink.name)
-                                    }
-                                }
                             }
                         }
                     }
@@ -575,49 +546,30 @@ Item {
                         anchors.rightMargin: 10
                         height: 34
 
-                        Rectangle {
+                        UI.Button {
                             id: streamMuteBtn
+                            variant: "pill"
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
                             width: 34
                             height: 34
-                            radius: 17
-                            color: Theme.surface
-                            scale: (streamMuteMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
-
-                            Behavior on scale {
-                                enabled: !root.reducedMotion
-                                NumberAnimation {
-                                    duration: streamMuteMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: streamMuteMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
-                                }
+                            idleColor: Theme.surface
+                            icon: streamCard.isMuted ? UiCatalog.icons.volumeOff : UiCatalog.icons.volumeHigh
+                            iconSize: 19
+                            foregroundColor: streamCard.isMuted ? Theme.danger : Theme.fg
+                            reducedMotion: root.reducedMotion
+                            Accessible.name: streamCard.isMuted ? "Unmute stream" : "Mute stream"
+                            onHoveredChanged: {
+                                if (hovered) DashboardTooltip.show(streamMuteBtn, Accessible.name)
+                                else DashboardTooltip.hide(streamMuteBtn)
                             }
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: streamCard.isMuted ? UiCatalog.icons.volumeOff : UiCatalog.icons.volumeHigh
-                                font.family: Theme.iconFontFamily
-                                font.pixelSize: 19
-                                color: streamCard.isMuted ? Theme.danger : Theme.fg
-                            }
-
-                            MouseArea {
-                                id: streamMuteMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                acceptedButtons: Qt.LeftButton
-                                onEntered: DashboardTooltip.show(streamMuteBtn, streamCard.isMuted ? "Unmute stream" : "Mute stream")
-                                onExited: DashboardTooltip.hide(streamMuteBtn)
-                                onClicked: {
-                                    DashboardTooltip.dismiss()
-                                    DeviceHubService.toggleStreamMute(streamDelegate.streamId)
-                                }
+                            onClicked: {
+                                DashboardTooltip.dismiss()
+                                DeviceHubService.toggleStreamMute(streamDelegate.streamId)
                             }
                         }
 
-                        Slider {
+                        Controls.Slider {
                             id: streamSlider
                             anchors.left: streamMuteBtn.right
                             anchors.leftMargin: 8
@@ -629,7 +581,7 @@ Item {
                             from: 0
                             to: 150
                             stepSize: 1
-                            snapMode: Slider.SnapAlways
+                            snapMode: Controls.Slider.SnapAlways
                             live: true
                             wheelEnabled: false
                             focusPolicy: Qt.NoFocus
@@ -763,56 +715,45 @@ Item {
                             }
                         }
 
-                        Item {
+                        UI.Button {
                             id: streamPctBtn
                             readonly property int shownPct: Math.round(streamSlider.value)
                             readonly property bool isUnity: shownPct === 100
                             readonly property bool isBoosted: shownPct > 100
+
+                            variant: "ghost"
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             width: 46
                             height: 26
-                            scale: (streamPctMouse.containsMouse && !isUnity && !root.reducedMotion) ? 1.05 : 1.0
-
-                            Behavior on scale {
-                                enabled: !root.reducedMotion
-                                NumberAnimation {
-                                    duration: streamPctMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: streamPctMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
-                                }
+                            enabled: !isUnity
+                            disabledOpacity: 1
+                            disabledForegroundColor: foregroundColor
+                            foregroundColor: streamCard.isMuted ? Theme.fgMuted
+                                : (isBoosted ? Theme.accent : (isUnity ? Theme.fg : Theme.fgDim))
+                            reducedMotion: root.reducedMotion
+                            Accessible.name: "Set volume to 100%"
+                            onHoveredChanged: {
+                                if (hovered) DashboardTooltip.show(streamPctBtn, "Click to set 100%")
+                                else DashboardTooltip.hide(streamPctBtn)
+                            }
+                            onClicked: {
+                                DashboardTooltip.dismiss()
+                                streamSlider.value = 100
+                                streamSlider._wheelHolding = true
+                                streamWheelHold.restart()
+                                streamSlider._lastEmitted = 100
+                                DeviceHubService.setStreamVolume(streamDelegate.streamId, 100)
                             }
 
                             Text {
-                                id: streamPctText
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: streamPctBtn.shownPct + "%"
                                 font.family: Theme.iconFontFamily
                                 font.pixelSize: Math.max(11, Theme.fontSize - 1)
                                 font.weight: (streamPctBtn.isUnity || streamPctBtn.isBoosted) ? Font.DemiBold : Font.Medium
-                                color: streamCard.isMuted ? Theme.fgMuted
-                                    : (streamPctBtn.isBoosted ? Theme.accent
-                                        : (streamPctBtn.isUnity ? Theme.fg : Theme.fgDim))
-                            }
-
-                            MouseArea {
-                                id: streamPctMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: !streamPctBtn.isUnity ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                acceptedButtons: Qt.LeftButton
-                                onEntered: if (!streamPctBtn.isUnity) DashboardTooltip.show(streamPctBtn, "Click to set 100%")
-                                onExited: DashboardTooltip.hide(streamPctBtn)
-                                onClicked: {
-                                    if (streamPctBtn.isUnity) return
-                                    DashboardTooltip.dismiss()
-                                    streamSlider.value = 100
-                                    streamSlider._wheelHolding = true
-                                    streamWheelHold.restart()
-                                    streamSlider._lastEmitted = 100
-                                    DeviceHubService.setStreamVolume(streamDelegate.streamId, 100)
-                                }
+                                color: streamPctBtn.foreground
                             }
                         }
                     }
@@ -823,6 +764,13 @@ Item {
         // Tab 2 & 3: Output Sinks & Input Sources
         ListView {
             id: deviceList
+            readonly property var devices: root.audioTab === "output" ? root.sinkDevices : root.sourceDevices
+            readonly property int defaultIndex: devices.findIndex(device => device.isDefault)
+            readonly property int cardHeight: 84
+            readonly property int headerHeight: 26
+            readonly property int headerInsetX: 10
+            readonly property int headerInsetY: 8
+            readonly property int badgeSize: 22
             visible: root.audioTab !== "apps"
             anchors.fill: parent
             topMargin: 6
@@ -836,9 +784,30 @@ Item {
             onMovementStarted: DashboardTooltip.dismiss()
             onContentYChanged: DashboardTooltip.dismiss()
 
-            ScrollBar.vertical: Motion.HScrollBar {
+            Controls.ScrollBar.vertical: Motion.HScrollBar {
                 id: deviceScrollBar
-                policy: ScrollBar.AsNeeded
+                policy: Controls.ScrollBar.AsNeeded
+            }
+
+            Motion.SelectionPill {
+                parent: deviceList.contentItem
+                z: 3
+                shown: deviceList.visible && deviceList.defaultIndex >= 0
+                targetX: root.hoverInsetX + deviceList.headerInsetX
+                targetY: deviceList.originY + Math.max(0, deviceList.defaultIndex) * (deviceList.cardHeight + deviceList.spacing)
+                    + deviceList.headerInsetY + (deviceList.headerHeight - deviceList.badgeSize) / 2
+                targetWidth: deviceList.badgeSize
+                targetHeight: deviceList.badgeSize
+                targetRadius: deviceList.badgeSize / 2
+                duration: root.reducedMotion ? 0 : HAnimation.spatial
+
+                Text {
+                    anchors.centerIn: parent
+                    text: UiCatalog.icons.check
+                    font.family: Theme.iconFontFamily
+                    font.pixelSize: 14
+                    color: Theme.onAccentColor
+                }
             }
 
             delegate: Item {
@@ -851,7 +820,7 @@ Item {
                 required property int volumePercent
 
                 width: ListView.view ? ListView.view.width : 0
-                height: 84
+                height: deviceList.cardHeight
                 z: deviceCard.cardHovered ? 2 : 0
 
                 Rectangle {
@@ -859,7 +828,7 @@ Item {
                     readonly property bool isDefault: deviceDelegate.isDefault
                     readonly property bool isMuted: deviceDelegate.muted
                     readonly property string targetKey: deviceDelegate.deviceName || deviceDelegate.deviceId
-                    readonly property bool cardHovered: deviceHover.hovered || deviceSlider.hovered || deviceSlider.pressed || defaultClickMouse.containsMouse || deviceMuteMouse.containsMouse || devicePctMouse.containsMouse
+                    readonly property bool cardHovered: deviceHover.hovered || deviceSlider.hovered || deviceSlider.pressed || deviceTopRow.hovered || deviceMuteBtn.hovered || devicePctBtn.hovered
 
                     anchors.centerIn: parent
                     width: Math.max(0, parent.width - root.hoverInsetX * 2)
@@ -885,48 +854,42 @@ Item {
                     }
 
                     // Top row: Solid Accent default badge (no outline border) + device name
-                    Item {
+                    UI.Button {
                         id: deviceTopRow
+                        variant: "ghost"
                         anchors.top: parent.top
-                        anchors.topMargin: 8
+                        anchors.topMargin: deviceList.headerInsetY
                         anchors.left: parent.left
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: deviceList.headerInsetX
                         anchors.right: parent.right
-                        anchors.rightMargin: 10
-                        height: 26
+                        anchors.rightMargin: deviceList.headerInsetX
+                        height: deviceList.headerHeight
+                        enabled: deviceCard.targetKey.length > 0 && !DeviceHubService.actionBusy
+                        disabledOpacity: 1
+                        reducedMotion: root.reducedMotion
+                        Accessible.name: deviceCard.isDefault ? deviceNameText.text + " (Default)" : "Set default: " + deviceNameText.text
+                        onHoveredChanged: {
+                            if (hovered) DashboardTooltip.show(deviceTopRow, Accessible.name)
+                            else DashboardTooltip.hide(deviceTopRow)
+                        }
+                        onClicked: {
+                            DashboardTooltip.dismiss()
+                            if (root.audioTab === "output") {
+                                DeviceHubService.setDefaultSink(deviceCard.targetKey)
+                            } else {
+                                DeviceHubService.setDefaultSource(deviceCard.targetKey)
+                            }
+                        }
 
                         Rectangle {
                             id: defaultBadge
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 22
-                            height: 22
-                            radius: 11
-                            border.width: 0
-                            color: deviceCard.isDefault ? Theme.accent : Theme.surface
-                            scale: (defaultClickMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
-
-                            Behavior on color {
-                                enabled: !root.reducedMotion
-                                ColorAnimation { duration: HAnimation.fast }
-                            }
-                            Behavior on scale {
-                                enabled: !root.reducedMotion
-                                NumberAnimation {
-                                    duration: defaultClickMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: defaultClickMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
-                                }
-                            }
-
-                            Text {
-                                visible: deviceCard.isDefault
-                                anchors.centerIn: parent
-                                text: UiCatalog.icons.check
-                                font.family: Theme.iconFontFamily
-                                font.pixelSize: 14
-                                color: Theme.onAccentColor
-                            }
+                            width: deviceList.badgeSize
+                            height: width
+                            radius: width / 2
+                            color: Theme.surface
+                            visible: !deviceCard.isDefault
                         }
 
                         Text {
@@ -942,27 +905,6 @@ Item {
                             color: deviceCard.isDefault ? Theme.fg : Theme.fgDim
                             elide: Text.ElideRight
                         }
-
-                        MouseArea {
-                            id: defaultClickMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            enabled: deviceCard.targetKey.length > 0 && !DeviceHubService.actionBusy
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            acceptedButtons: Qt.LeftButton
-                            onEntered: DashboardTooltip.show(deviceTopRow, deviceCard.isDefault
-                                ? (deviceNameText.text + " (Default)")
-                                : ("Set default: " + deviceNameText.text))
-                            onExited: DashboardTooltip.hide(deviceTopRow)
-                            onClicked: {
-                                DashboardTooltip.dismiss()
-                                if (root.audioTab === "output") {
-                                    DeviceHubService.setDefaultSink(deviceCard.targetKey)
-                                } else {
-                                    DeviceHubService.setDefaultSource(deviceCard.targetKey)
-                                }
-                            }
-                        }
                     }
 
                     // Bottom row: Mute button + Shell-standard Pill Slider + Click-to-100% readout
@@ -975,56 +917,39 @@ Item {
                         anchors.rightMargin: 10
                         height: 34
 
-                        Rectangle {
+                        UI.Button {
                             id: deviceMuteBtn
+                            variant: "pill"
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
                             width: 34
                             height: 34
-                            radius: 17
-                            color: Theme.surface
-                            scale: (deviceMuteMouse.containsMouse && !root.reducedMotion) ? 1.05 : 1.0
-
-                            Behavior on scale {
-                                enabled: !root.reducedMotion
-                                NumberAnimation {
-                                    duration: deviceMuteMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: deviceMuteMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
-                                }
+                            idleColor: Theme.surface
+                            enabled: deviceCard.targetKey.length > 0
+                            disabledOpacity: 1
+                            disabledForegroundColor: foregroundColor
+                            icon: root.audioTab === "output"
+                                ? (deviceCard.isMuted ? UiCatalog.icons.volumeOff : UiCatalog.icons.volumeHigh)
+                                : (deviceCard.isMuted ? UiCatalog.icons.microphoneOff : UiCatalog.icons.microphone)
+                            iconSize: 19
+                            foregroundColor: deviceCard.isMuted ? Theme.danger : Theme.fg
+                            reducedMotion: root.reducedMotion
+                            Accessible.name: deviceCard.isMuted ? "Unmute" : "Mute"
+                            onHoveredChanged: {
+                                if (hovered) DashboardTooltip.show(deviceMuteBtn, Accessible.name)
+                                else DashboardTooltip.hide(deviceMuteBtn)
                             }
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: root.audioTab === "output"
-                                    ? (deviceCard.isMuted ? UiCatalog.icons.volumeOff : UiCatalog.icons.volumeHigh)
-                                    : (deviceCard.isMuted ? UiCatalog.icons.microphoneOff : UiCatalog.icons.microphone)
-                                font.family: Theme.iconFontFamily
-                                font.pixelSize: 19
-                                color: deviceCard.isMuted ? Theme.danger : Theme.fg
-                            }
-
-                            MouseArea {
-                                id: deviceMuteMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                enabled: deviceCard.targetKey.length > 0
-                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                acceptedButtons: Qt.LeftButton
-                                onEntered: DashboardTooltip.show(deviceMuteBtn, deviceCard.isMuted ? "Unmute" : "Mute")
-                                onExited: DashboardTooltip.hide(deviceMuteBtn)
-                                onClicked: {
-                                    DashboardTooltip.dismiss()
-                                    if (root.audioTab === "output") {
-                                        DeviceHubService.toggleSinkMute(deviceCard.targetKey)
-                                    } else {
-                                        DeviceHubService.toggleSourceMute(deviceCard.targetKey)
-                                    }
+                            onClicked: {
+                                DashboardTooltip.dismiss()
+                                if (root.audioTab === "output") {
+                                    DeviceHubService.toggleSinkMute(deviceCard.targetKey)
+                                } else {
+                                    DeviceHubService.toggleSourceMute(deviceCard.targetKey)
                                 }
                             }
                         }
 
-                        Slider {
+                        Controls.Slider {
                             id: deviceSlider
                             anchors.left: deviceMuteBtn.right
                             anchors.leftMargin: 8
@@ -1036,7 +961,7 @@ Item {
                             from: 0
                             to: 150
                             stepSize: 1
-                            snapMode: Slider.SnapAlways
+                            snapMode: Controls.Slider.SnapAlways
                             live: true
                             wheelEnabled: false
                             enabled: deviceCard.targetKey.length > 0
@@ -1179,57 +1104,45 @@ Item {
                             }
                         }
 
-                        Item {
+                        UI.Button {
                             id: devicePctBtn
                             readonly property int shownPct: Math.round(deviceSlider.value)
                             readonly property bool isUnity: shownPct === 100
                             readonly property bool isBoosted: shownPct > 100
+
+                            variant: "ghost"
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             width: 46
                             height: 26
-                            scale: (devicePctMouse.containsMouse && !isUnity && !root.reducedMotion) ? 1.05 : 1.0
-
-                            Behavior on scale {
-                                enabled: !root.reducedMotion
-                                NumberAnimation {
-                                    duration: devicePctMouse.containsMouse ? HAnimation.buttonHoverDuration : HAnimation.buttonReleaseDuration
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: devicePctMouse.containsMouse ? HAnimation.buttonHoverCurve : HAnimation.buttonReleaseCurve
-                                }
+                            enabled: !isUnity && deviceSlider.enabled
+                            disabledOpacity: 1
+                            disabledForegroundColor: foregroundColor
+                            foregroundColor: deviceCard.isMuted ? Theme.fgMuted
+                                : (isBoosted ? Theme.accent : (isUnity ? Theme.fg : Theme.fgDim))
+                            reducedMotion: root.reducedMotion
+                            Accessible.name: "Set volume to 100%"
+                            onHoveredChanged: {
+                                if (hovered) DashboardTooltip.show(devicePctBtn, "Click to set 100%")
+                                else DashboardTooltip.hide(devicePctBtn)
+                            }
+                            onClicked: {
+                                DashboardTooltip.dismiss()
+                                deviceSlider.value = 100
+                                deviceSlider._wheelHolding = true
+                                deviceWheelHold.restart()
+                                deviceSlider._lastEmitted = 100
+                                deviceSlider.applyVolume(100)
                             }
 
                             Text {
-                                id: devicePctText
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: devicePctBtn.shownPct + "%"
                                 font.family: Theme.iconFontFamily
                                 font.pixelSize: Math.max(11, Theme.fontSize - 1)
                                 font.weight: (devicePctBtn.isUnity || devicePctBtn.isBoosted) ? Font.DemiBold : Font.Medium
-                                color: deviceCard.isMuted ? Theme.fgMuted
-                                    : (devicePctBtn.isBoosted ? Theme.accent
-                                        : (devicePctBtn.isUnity ? Theme.fg : Theme.fgDim))
-                            }
-
-                            MouseArea {
-                                id: devicePctMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                enabled: deviceSlider.enabled
-                                cursorShape: (!devicePctBtn.isUnity && enabled) ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                acceptedButtons: Qt.LeftButton
-                                onEntered: if (!devicePctBtn.isUnity && enabled) DashboardTooltip.show(devicePctBtn, "Click to set 100%")
-                                onExited: DashboardTooltip.hide(devicePctBtn)
-                                onClicked: {
-                                    if (devicePctBtn.isUnity) return
-                                    DashboardTooltip.dismiss()
-                                    deviceSlider.value = 100
-                                    deviceSlider._wheelHolding = true
-                                    deviceWheelHold.restart()
-                                    deviceSlider._lastEmitted = 100
-                                    deviceSlider.applyVolume(100)
-                                }
+                                color: devicePctBtn.foreground
                             }
                         }
                     }
