@@ -13,6 +13,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from haku_state import bin_dir
+from haku_wm import detect_wm
 
 BIN_DIR = Path(os.environ.get("HAKUSPACE_QUICK_ACTIONS_BIN_DIR") or bin_dir())
 SCRIPTS = {
@@ -50,7 +51,7 @@ def state(key):
     if not path.is_file():
         return {"available": False, "enabled": False}
     if key == "nightLight":
-        helper = "hyprsunset" if os.environ.get("XDG_CURRENT_DESKTOP") == "Hyprland" else "gammastep"
+        helper = "hyprsunset" if detect_wm() == "hyprland" else "gammastep"
         if not shutil.which(helper):
             return {"available": False, "enabled": False}
     result = command([str(path), check_arg])

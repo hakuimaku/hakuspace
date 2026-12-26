@@ -16,6 +16,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.append(str(Path(__file__).resolve().parents[1] / "lib"))
+from haku_wm import detect_wm
+
 # shortcut: 96 KiB fits Linux's per-environment-string limit, use stdin transport for larger files.
 MAX_BYTES = 96 * 1024
 DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
@@ -225,12 +228,15 @@ def validate_candidate(file_id, content):
     return {"validatorUnavailable": False, "validationMessage": "Validation passed"}
 
 
-def reload_file(file_id):
-    """Reload only the active compositor; reject unrelated documents explicitly."""
-    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+def require_reload_wm(file_id):
     wm = {"wm/niri-custom.kdl": "niri", "wm/hyprland-custom.lua": "hyprland", "wm/mango-custom.conf": "mango"}.get(file_id)
-    if not wm or wm not in desktop.split(":"):
+    if wm != detect_wm():
         fail("Save & Reload is available only for the active compositor's custom config; use Save only")
+    return wm
+
+
+def reload_file(file_id):
+    wm = require_reload_wm(file_id)
     command = {"niri": ["niri", "msg", "action", "load-config-file"], "hyprland": ["hyprctl", "reload"], "mango": ["mmsg", "dispatch", "reload_config"]}[wm]
     result = subprocess.run(command, capture_output=True, text=True, timeout=15)
     if result.returncode:
@@ -262,10 +268,7 @@ def save_reload(file_id, restore=False):
             content = os.environ.get("HAKUSPACE_CONFIG_TEXT")
         validation = validate_candidate(file_id, content)
         # Check reload support before committing bytes or replacing the last working backup.
-        desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":")
-        wm = {"wm/niri-custom.kdl": "niri", "wm/hyprland-custom.lua": "hyprland", "wm/mango-custom.conf": "mango"}.get(file_id)
-        if not wm or wm not in desktop:
-            fail("Save & Reload is available only for the active compositor's custom config; use Save only")
+        require_reload_wm(file_id)
         if not restore:
             save_backup(fd, name, current)
         saved = write_file(file_id, content, current["revision"])

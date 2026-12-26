@@ -9,6 +9,16 @@
 
 set -u
 
+WM_LIB_DIR="$(dirname -- "${BASH_SOURCE[0]}")"
+if [[ ! -f "$WM_LIB_DIR/haku_wm.sh" ]]; then
+    if [[ -f "$WM_LIB_DIR/../lib/haku_wm.sh" ]]; then
+        WM_LIB_DIR="$WM_LIB_DIR/../lib"
+    else
+        WM_LIB_DIR="${HAKU_BIN_DIR:-$HOME/.local/bin}"
+    fi
+fi
+source "$WM_LIB_DIR/haku_wm.sh" || exit 1
+
 # Include EXIT_APP_LIST_USER and RAM_THRESHOLD_MB. Seed the optional user list
 # so nounset mode preserves the legacy empty-array behavior when no setting is
 # provided.
@@ -104,25 +114,6 @@ prepare_hikai_exit() {
     rm -rf "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hakuspace" 2>/dev/null
 }
 
-detect_wm() {
-    local desktop="${XDG_CURRENT_DESKTOP:-}"
-    desktop="${desktop,,}"
-
-    # Use the same compositor-specific environment that Quickshell uses for its
-    # WM backend. Hikai may be started before XDG_CURRENT_DESKTOP is imported.
-    if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" || "$desktop" == *hyprland* ]]; then
-        printf '%s\n' hyprland
-    elif [[ -n "${NIRI_SOCKET:-}" || "$desktop" == *niri* ]]; then
-        printf '%s\n' niri
-    elif [[ -n "${MANGO_INSTANCE_SIGNATURE:-}" || "$desktop" == *mango* ]]; then
-        printf '%s\n' mango
-    elif [[ -n "${LABWC_PID:-}" || "$desktop" == *labwc* ]]; then
-        printf '%s\n' labwc
-    else
-        printf '%s\n' unknown
-    fi
-}
-
 quit_wm() {
     local wm="$1"
 
@@ -151,7 +142,10 @@ quit_wm() {
 execute_exit() {
     local wm
     local quit_status
-    wm="$(detect_wm)"
+    wm="$(haku_detect_wm)"
+    if [[ "$wm" == unknown && -n "${LABWC_PID:-}" ]]; then
+        wm=labwc
+    fi
 
     # Graceful kill.
     pkill -SIGTERM -u "$USER" -f "$APP_PATTERN" 2>/dev/null

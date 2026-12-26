@@ -6,11 +6,16 @@
 # This script toggles the night light mode
 # hyprsunset (hyprland) or gammastep (other WM)
 
-if [[ -f "${HAKU_BIN_DIR:-$HOME/.local/bin}/haku_state.sh" ]]; then
-    source "${HAKU_BIN_DIR:-$HOME/.local/bin}/haku_state.sh" || exit 1
-else
-    source "$(dirname -- "${BASH_SOURCE[0]}")/../lib/haku_state.sh" || exit 1
+WM_LIB_DIR="$(dirname -- "${BASH_SOURCE[0]}")"
+if [[ ! -f "$WM_LIB_DIR/haku_wm.sh" ]]; then
+    if [[ -f "$WM_LIB_DIR/../lib/haku_wm.sh" ]]; then
+        WM_LIB_DIR="$WM_LIB_DIR/../lib"
+    else
+        WM_LIB_DIR="${HAKU_BIN_DIR:-$HOME/.local/bin}"
+    fi
 fi
+source "$WM_LIB_DIR/haku_wm.sh" || exit 1
+source "$WM_LIB_DIR/haku_state.sh" || exit 1
 STATE_FILE="$(haku_state_path system.nightlight.enabled)" || exit 1
 
 # Include NIGHT_LIGHT_TEMPERATURE variable from setting.sh
@@ -56,8 +61,7 @@ stop_nightlight() {
 }
 
 run_nightlight() {
-    local desktop="${XDG_CURRENT_DESKTOP,,}"
-    if [[ "$desktop" == "hyprland" ]]; then
+    if haku_is_wm hyprland; then
         nohup hyprsunset --temperature "$NIGHT_LIGHT_TEMPERATURE" </dev/null >/dev/null 2>&1 &
         echo "Night light mode enabled with hyprsunset at $NIGHT_LIGHT_TEMPERATURE K"
     else

@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from haku_state import bin_dir
+from haku_wm import display_name
 
 
 def command(argv):
@@ -209,6 +210,7 @@ def read():
         "shell": Path(os.environ.get("SHELL") or "").name,
         "sessionType": os.environ.get("XDG_SESSION_TYPE", ""),
         "desktop": os.environ.get("XDG_CURRENT_DESKTOP", ""),
+        "wmDisplay": display_name(),
         "distroPretty": release.get("PRETTY_NAME", ""),
         "distroId": release.get("ID", ""),
         "distroVersion": release.get("VERSION_ID", ""),

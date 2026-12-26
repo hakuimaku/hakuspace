@@ -83,6 +83,8 @@
     "lib/haku_state.sh",
     "lib/haku_state_migrate.py",
     "lib/haku_theme.sh",
+    "lib/haku_wm.py",
+    "lib/haku_wm.sh",
     "lib/reload_config.sh",
     "shared/accent_color_picker.sh",
     "shared/accent_palette.py",

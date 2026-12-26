@@ -19,13 +19,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-WM_DISPLAY_NAMES = {
-    "hyprland": "Hyprland",
-    "niri": "Niri",
-    "mango": "MangoWM",
-    "labwc": "LabWC",
-    "wayland": "Wayland",
-}
+sys.path.append(str(Path(__file__).resolve().parents[1] / "lib"))
+from haku_wm import detect_wm as detect_session_wm, display_name
 
 MODE_ORDER = ("pc-only", "duplicate", "extend", "second-only")
 INTERNAL_PREFIXES = ("eDP", "LVDS", "DSI")
@@ -106,20 +101,11 @@ def attach_session_env_for_rollback() -> bool:
 
 
 def detect_wm() -> str:
-    """Resolve the active compositor using socket env vars before XDG_CURRENT_DESKTOP."""
-    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        return "hyprland"
-    if os.environ.get("NIRI_SOCKET"):
-        return "niri"
-    if os.environ.get("MANGO_INSTANCE_SIGNATURE"):
-        return "mango"
+    wm = detect_session_wm()
+    if wm != "unknown":
+        return wm
     if os.environ.get("LABWC_PID"):
         return "labwc"
-
-    xdg = (os.environ.get("XDG_CURRENT_DESKTOP") or "").lower()
-    for candidate in ("hyprland", "niri", "mango", "labwc"):
-        if candidate in xdg:
-            return candidate
     return "wayland"
 
 
@@ -515,7 +501,7 @@ def detect_active_mode(
 
 def build_status(requested_external: str | None = None) -> dict[str, Any]:
     wm = detect_wm()
-    wm_display = WM_DISPLAY_NAMES.get(wm, "Wayland")
+    wm_display = "Wayland" if wm == "wayland" else display_name(wm)
     wl_mirror_available = shutil.which("wl-mirror") is not None
     duplicate_method = "native" if wm == "hyprland" else "wl-mirror"
 
@@ -941,7 +927,7 @@ def rollback_pc_only(notify: bool = False) -> int:
     stop_mirror()
 
     wm = detect_wm()
-    wm_display = WM_DISPLAY_NAMES.get(wm, "Wayland")
+    wm_display = "Wayland" if wm == "wayland" else display_name(wm)
     outputs, query_err = query_outputs(wm)
     if query_err:
         err = f"Rollback failed on {wm_display}: {query_err}"

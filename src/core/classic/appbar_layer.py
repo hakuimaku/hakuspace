@@ -38,7 +38,9 @@ except (ValueError, ImportError):
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.append(str(Path(__file__).resolve().parents[1] / "lib"))
 from appbar_preview import AppBarPreviewPopover, POPOVER_CLOSE_DELAY_MS, PeekController
+from haku_wm import detect_wm
 from wlr_toplevel import WaylandProtocolError, WlrToplevelClient
 
 signal.signal(signal.SIGUSR1, signal.SIG_IGN)
@@ -876,7 +878,8 @@ class AppBarController:
         self._known_handles = set()
         self._show_desktop_handles = set()
         self._rebuilding = False
-        self._is_niri = bool(os.environ.get("NIRI_SOCKET"))
+        wm = detect_wm()
+        self._is_niri = wm == "niri"
         self._hover_peek_enabled = (
             os.environ.get("HAKUSPACE_APPBAR_HOVER_PEEK", "1") != "0"
             if hover_peek is None
@@ -889,7 +892,7 @@ class AppBarController:
         self._hypr_request = None
         self._hypr_snapshot = None
         self._hypr_rows = []
-        self._hypr_signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+        self._hypr_signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "") if wm == "hyprland" else ""
         desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":")
         controller = Path(os.environ.get("HAKU_BIN_DIR", str(Path.home() / ".local/bin"))) / "hyprland_mode_ctl.sh"
         self._hypr_ctl = str(controller) if self._hypr_signature and (desktop == [""] or "hyprland" in desktop) and os.access(controller, os.X_OK) else None

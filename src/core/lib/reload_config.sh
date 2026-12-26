@@ -3,9 +3,7 @@
 # HAKU-META: {"v":1,"scope":"lib","kind":"controller","domain":"compositor","interface":"reload_config.sh"}
 # HAKU-TAGS: reload, compositor, night-light
 
-# This script reloads the configuration for 4 WMs: Hyprland, Niri, MangoWM and Labwc
-
-XDG_CURRENT_DESKTOP=$(echo "$XDG_CURRENT_DESKTOP" | tr '[:upper:]' '[:lower:]')
+source "$(dirname -- "${BASH_SOURCE[0]}")/haku_wm.sh" || exit 1
 HAKU_BIN_DIR="${HAKU_BIN_DIR:-$HOME/.local/bin}"
 
 nightlight_was_active=0
@@ -13,7 +11,7 @@ if pgrep -x "hyprsunset" >/dev/null 2>&1 || pgrep -x "gammastep" >/dev/null 2>&1
     nightlight_was_active=1
 fi
 
-case "$XDG_CURRENT_DESKTOP" in
+case "$(haku_detect_wm)" in
     hyprland)
         hyprctl reload
         ;;

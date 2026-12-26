@@ -11,8 +11,12 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
+
+sys.path.append(str(Path(__file__).resolve().parents[1] / "lib"))
+from haku_wm import detect_wm
 
 
 MONITOR_NAME_RE = re.compile(r"[A-Za-z0-9_.:-]+")
@@ -20,13 +24,8 @@ DISPLAY_MODE_RE = re.compile(r"([1-9]\d*)x([1-9]\d*)@(\d+(?:\.\d+)?)(?:Hz)?")
 
 
 def compositor():
-    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        return "hyprland"
-    if os.environ.get("NIRI_SOCKET"):
-        return "niri"
-    if os.environ.get("MANGO_INSTANCE_SIGNATURE"):
-        return "mango"
-    return ""
+    wm = detect_wm()
+    return wm if wm in ("hyprland", "niri", "mango") else ""
 
 
 def dynamic_dir():

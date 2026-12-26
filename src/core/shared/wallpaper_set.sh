@@ -20,13 +20,23 @@ fi
 
 AWWW_OPTS=${AWWW_OPTS:-"--transition-type random --transition-step 90 --transition-fps 60"}
 
-source "${HAKU_BIN_DIR:-$HOME/.local/bin}/haku_cache.sh" || exit 1
+WM_LIB_DIR="$(dirname -- "${BASH_SOURCE[0]}")"
+if [[ ! -f "$WM_LIB_DIR/haku_wm.sh" ]]; then
+    if [[ -f "$WM_LIB_DIR/../lib/haku_wm.sh" ]]; then
+        WM_LIB_DIR="$WM_LIB_DIR/../lib"
+    else
+        WM_LIB_DIR="${HAKU_BIN_DIR:-$HOME/.local/bin}"
+    fi
+fi
+source "$WM_LIB_DIR/haku_wm.sh" || exit 1
+source "$WM_LIB_DIR/haku_cache.sh" || exit 1
 
 WALLPAPER="${1:-}"
 # Native commits reuse image application and cache generation without reentering IPC.
 NATIVE_COMMIT=${HAKUSPACE_WALLPAPER_NATIVE_COMMIT:-0}
 CACHE_DIR="$HAKUSPACE_CACHE_DIR/wallpaper"
 WALLPAPER_CTL="$HAKU_BIN_DIR/wallpaper_ctl.py"
+[[ -f "$WALLPAPER_CTL" ]] || WALLPAPER_CTL="$WM_LIB_DIR/../hikai/wallpaper_ctl.py"
 mkdir -p "$CACHE_DIR"
 
 GEN_WIDE_OPTS=${GEN_WIDE_OPTS:-"-resize 800x250^ -gravity Center -crop 800x250+0+0 +repage"}
@@ -69,8 +79,7 @@ get_active_monitor() {
 make_cache_img() {
     local is_successfull=1
 
-    # Make Niri backdrop only when the current session is Niri (never via global pgrep)
-    if [[ -n "${NIRI_SOCKET:-}" || "${XDG_CURRENT_DESKTOP,,}" == *niri* ]]; then
+    if haku_is_wm niri; then
         if { [[ "$NATIVE_COMMIT" != 1 ]] || ensure_awww awww-daemon-backdrop; } && \
             magick "${WALLPAPER}[0]" -background black -alpha remove -set option:filter:blur 1.0 -blur 0x15 "$CACHE_DIR/backdrop.jpg" 2>/dev/null; then
             awww img -n "awww-daemon-backdrop" --transition-type none "$CACHE_DIR/backdrop.jpg"
@@ -92,7 +101,7 @@ make_cache_img() {
         echo "Set Wallpaper" "Failed to generate cache images wallpaper via ImageMagick" >&2
         notify-send "Set Wallpaper" "Failed to generate cache images wallpaper via ImageMagick"
     fi
-    python3 "$HAKU_BIN_DIR/haku_cache.py" || return 1
+    python3 "$WM_LIB_DIR/haku_cache.py" || return 1
     return 0
 }
 

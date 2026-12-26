@@ -7,8 +7,16 @@
 # delegates backend transitions to haku_backend.sh.
 
 set -u
-# shellcheck source=/dev/null
-source "${HAKU_BIN_DIR:-$HOME/.local/bin}/haku_backend_lib.sh" || exit 1
+WM_LIB_DIR="$(dirname -- "${BASH_SOURCE[0]}")"
+if [[ ! -f "$WM_LIB_DIR/haku_wm.sh" ]]; then
+    if [[ -f "$WM_LIB_DIR/../lib/haku_wm.sh" ]]; then
+        WM_LIB_DIR="$WM_LIB_DIR/../lib"
+    else
+        WM_LIB_DIR="${HAKU_BIN_DIR:-$HOME/.local/bin}"
+    fi
+fi
+source "$WM_LIB_DIR/haku_wm.sh" || exit 1
+source "$WM_LIB_DIR/haku_backend_lib.sh" || exit 1
 HAKU_BACKEND="$HAKU_BIN_DIR/haku_backend.sh"
 
 command -v rofi >/dev/null 2>&1 || {
@@ -20,7 +28,8 @@ current=$(haku_backend_get)
 [[ "$current" == "hikai" ]] || current="classic"
 
 is_labwc=0
-if [[ -n "${LABWC_PID:-}" || "${XDG_CURRENT_DESKTOP,,}" == *labwc* ]]; then
+wm="$(haku_detect_wm)"
+if [[ "$wm" == labwc || ( "$wm" == unknown && -n "${LABWC_PID:-}" ) ]]; then
     is_labwc=1
 fi
 

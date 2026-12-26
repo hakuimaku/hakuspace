@@ -8,7 +8,16 @@
 
 set -euo pipefail
 
-source "${HAKU_BIN_DIR:-$HOME/.local/bin}/haku_theme.sh" || exit 1
+WM_LIB_DIR="$(dirname -- "${BASH_SOURCE[0]}")"
+if [[ ! -f "$WM_LIB_DIR/haku_wm.sh" ]]; then
+    if [[ -f "$WM_LIB_DIR/../lib/haku_wm.sh" ]]; then
+        WM_LIB_DIR="$WM_LIB_DIR/../lib"
+    else
+        WM_LIB_DIR="${HAKU_BIN_DIR:-$HOME/.local/bin}"
+    fi
+fi
+source "$WM_LIB_DIR/haku_wm.sh" || exit 1
+source "$WM_LIB_DIR/haku_theme.sh" || exit 1
 
 ANIM_FILE="${HAKUSPACE_NIRI_ANIMATION_FILE:-$THEME_ROOT/niri-animation.kdl}"
 MARKER_RE='^[[:space:]]*//[[:space:]]*[A-Z][A-Za-z0-9]*-[A-Za-z0-9_]+[[:space:]]*$'
@@ -19,7 +28,7 @@ fail() {
 }
 
 require_niri() {
-    if [[ "${XDG_CURRENT_DESKTOP:-}" != *"niri"* && "${NIRI_BYPASS:-}" != "1" ]]; then
+    if [[ "${NIRI_BYPASS:-}" != "1" ]] && ! haku_is_wm niri; then
         fail "Niri is currently not in use."
         return 1
     fi

@@ -23,22 +23,22 @@ paths=(
     "$HOME/.zshrc"
 )
 
-# Add WM-specific configs only if running
-if [[ $XDG_CURRENT_DESKTOP == "Hyprland" ]]; then
-    paths+=("$HOME/.config/hypr")
+WM_LIB_DIR="$(dirname -- "${BASH_SOURCE[0]}")"
+if [[ ! -f "$WM_LIB_DIR/haku_wm.sh" ]]; then
+    if [[ -f "$WM_LIB_DIR/../lib/haku_wm.sh" ]]; then
+        WM_LIB_DIR="$WM_LIB_DIR/../lib"
+    else
+        WM_LIB_DIR="${HAKU_BIN_DIR:-$HOME/.local/bin}"
+    fi
 fi
+source "$WM_LIB_DIR/haku_wm.sh" || exit 1
 
-if [[ $XDG_CURRENT_DESKTOP == "niri" ]]; then
-    paths+=("$HOME/.config/niri")
-fi
-
-if [[ $XDG_CURRENT_DESKTOP == "mango" ]]; then
-    paths+=("$HOME/.config/mango")
-fi
-
-if [[ $XDG_CURRENT_DESKTOP == "labwc" ]]; then
-    paths+=("$HOME/.config/labwc")
-fi
+case "$(haku_detect_wm)" in
+    hyprland) paths+=("$HOME/.config/hypr") ;;
+    niri) paths+=("$HOME/.config/niri") ;;
+    mango) paths+=("$HOME/.config/mango") ;;
+    labwc) paths+=("$HOME/.config/labwc") ;;
+esac
 
 # Keep only existing paths
 existing=()

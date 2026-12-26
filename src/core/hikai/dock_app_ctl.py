@@ -12,6 +12,8 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
+sys.path.append(str(Path(__file__).resolve().parents[1] / "lib"))
+from haku_wm import detect_wm
 from setting_ctl import inspect
 
 
@@ -28,11 +30,12 @@ def ram_threshold():
 
 # Match complete compositor app IDs; never treat them as process-name patterns.
 def window_pids(app_ids):
-    if os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'):
+    wm = detect_wm()
+    if wm == 'hyprland':
         command, app_key = ['hyprctl', '-j', 'clients'], 'class'
-    elif os.environ.get('NIRI_SOCKET'):
+    elif wm == 'niri':
         command, app_key = ['niri', 'msg', '-j', 'windows'], 'app_id'
-    elif os.environ.get('MANGO_INSTANCE_SIGNATURE'):
+    elif wm == 'mango':
         command, app_key = ['mmsg', 'get', 'all-clients'], 'appid'
     else:
         raise ValueError('This compositor does not expose app PIDs for termination.')

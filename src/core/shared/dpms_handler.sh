@@ -18,7 +18,16 @@ EOF
         exit 0
 fi
 
-WM=$(echo "$XDG_CURRENT_DESKTOP" | tr '[:upper:]' '[:lower:]')
+WM_LIB_DIR="$(dirname -- "${BASH_SOURCE[0]}")"
+if [[ ! -f "$WM_LIB_DIR/haku_wm.sh" ]]; then
+    if [[ -f "$WM_LIB_DIR/../lib/haku_wm.sh" ]]; then
+        WM_LIB_DIR="$WM_LIB_DIR/../lib"
+    else
+        WM_LIB_DIR="${HAKU_BIN_DIR:-$HOME/.local/bin}"
+    fi
+fi
+source "$WM_LIB_DIR/haku_wm.sh" || exit 1
+WM=$(haku_detect_wm)
 
 if [ "$WM" = "hyprland" ]; then
     hyprctl eval "hl.dispatch(hl.dsp.dpms({ action = \"$1\" }))"
