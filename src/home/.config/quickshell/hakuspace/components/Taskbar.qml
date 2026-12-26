@@ -180,6 +180,7 @@ Item {
         visible: !!root.modelData && BarTransitionState.bottomWindowMapped
         contentItem.visible: root.visualActive
         color: "transparent"
+        Base.SurfaceScaleResync { surface: taskbarWindow }
         mask: Region {
             x: 0; y: taskbarWindow.height - root.triggerHeight
             width: root.autoHideActive && !root.menuOwned && !root.shown ? taskbarWindow.width : 0

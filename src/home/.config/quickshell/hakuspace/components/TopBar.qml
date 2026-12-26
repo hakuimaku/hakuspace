@@ -52,6 +52,7 @@ PanelWindow {
     implicitHeight: Math.max(1, Math.ceil(root.barH))
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "hakuspace-bar"
+    SurfaceScaleResync { surface: root }
 
     function reveal() { if (autoHideActive) revealed = true }
     function close() { revealed = false }

@@ -211,6 +211,7 @@ Item {
         visible: ChromeLayout.statusBarMode && (root.enabledDock || morph.height > 0)
         color: "transparent"
         implicitHeight: Math.ceil(root.targetHeight + appContent.headroom + 64)
+        Base.SurfaceScaleResync { surface: dockWindow }
         // Keyboard navigation ends when an application or another panel takes focus.
         Connections {
             target: dockWindow.contentItem.Window.window

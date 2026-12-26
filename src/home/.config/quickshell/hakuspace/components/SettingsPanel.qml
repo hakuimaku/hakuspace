@@ -5,6 +5,7 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import "../services"
+import "base" as Base
 import "motion/PanelRevealGeometry.js" as Reveal
 import "settings" as SettingsPages
 import "settings/SettingsNavigation.js" as Navigation
@@ -12,6 +13,7 @@ import "../config/SettingsCatalog.js" as Catalog
 
 PanelWindow {
     id: root
+    Base.SurfaceScaleResync { surface: root }
     // Release only after the surface has finished its visual close.
     readonly property bool releaseReady: !panelOpen && !morphAnim.running && morphProgress === 0
     required property var modelData

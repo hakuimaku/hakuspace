@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../services"
+import "base" as Base
 import "flare" as Flare
 import "flare/FlareGeometry.js" as FlareGeometry
 import "notification"
@@ -33,10 +34,24 @@ Item {
         ? Math.max(0, Math.min(popupWidth, modelData.width - ScreenGeometry.contentLeftEdge - ScreenGeometry.rightInset - Theme.pad))
         : Math.max(0, Math.min(popupWidth, frameBounds.end - frameBounds.start))
     readonly property var bellItem: NotificationStore.bellItemForScreen(modelData ? modelData.name : "", ChromeLayout.statusEdge)
+    property int anchorRevision: 0
+    function refreshAnchor() { Qt.callLater(function() { if (root) root.anchorRevision += 1 }) }
+    Connections {
+        target: root.modelData
+        function onWidthChanged() { root.refreshAnchor() }
+        function onHeightChanged() { root.refreshAnchor() }
+    }
+    Connections {
+        target: root.bellItem ? root.bellItem.Window.window : null
+        function onWidthChanged() { root.refreshAnchor() }
+        function onHeightChanged() { root.refreshAnchor() }
+    }
     readonly property var anchorRect: {
         var item = bellItem
         var parent = item && item.parent ? item.parent.parent : null
-        var _ = (item ? item.width + item.height : 0) + (parent ? parent.x + parent.y : 0)
+        var _ = anchorRevision
+            + (item ? item.x + item.y + item.width + item.height : 0)
+            + (parent ? parent.x + parent.y : 0)
         return NotificationStore.anchorRectForScreen(modelData)
     }
     readonly property var resolvedSpan: {
@@ -218,6 +233,7 @@ Item {
         color: "transparent"
         visible: root.displayPopups.length > 0 || root.revealHeight > 0
         mask: Region { item: groupBackground }
+        Base.SurfaceScaleResync { surface: contentLayer }
 
         Rectangle {
             id: groupBackground

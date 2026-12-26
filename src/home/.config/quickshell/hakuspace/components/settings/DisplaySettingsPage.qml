@@ -3,7 +3,6 @@ import QtQuick.Controls
 import Quickshell.Io
 import "../../services"
 import "../motion" as Motion
-import "../ui" as UI
 import "../../config/UiCatalog.js" as UiCatalog
 
 Item {
@@ -24,7 +23,7 @@ Item {
     readonly property var scaleOptions: {
         var values = [1, 1.25, 1.5, 1.75, 2]
         if (selectedMonitor && !values.includes(Number(selectedMonitor.scale))) values.push(Number(selectedMonitor.scale))
-        return values.sort((a, b) => a - b).map(v => ({value: v, label: v.toFixed(2).replace(/0$/, "") + UiCatalog.icons.close}))
+        return values.sort((a, b) => a - b).map(v => ({value: v, label: v.toFixed(2).replace(/0$/, "") + "×"}))
     }
     function resetDraft() {
         draftMode = liveMode || (selectedMonitor && selectedMonitor.modes[0]) || ""
@@ -185,12 +184,17 @@ Item {
                     Text {
                         visible: !root.selectedMonitor
                         width: parent.width
-                        text: DisplayService.loading ? "Loading…" : "No monitor available"
+                        text: DisplayService.loading
+                            ? "Loading…"
+                            : (WM.labwcSession
+                                ? "Monitor settings on LabWC are not managed by Hikai. Classic mode is recommended on LabWC."
+                                : "No monitor available")
                         color: Theme.fgDescription
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize
+                        wrapMode: Text.Wrap
                     }
-                    UI.Dropdown {
+                    SettingsChoiceRow {
                         visible: DisplayService.monitors.length > 1
                         width: parent.width
                         options: DisplayService.monitors.map(m => ({value: m.name, label: m.name, subtitle: m.description || ""}))
@@ -198,7 +202,6 @@ Item {
                         enabled: !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
                         disabledOpacity: 1
                         shortcutTarget: root.shortcutTarget
-                        hoverScaleDelta: Theme.controlHoverScaleDelta
                         Accessible.name: "Monitor"
                         onChosen: value => root.monitorName = value
                     }
@@ -222,14 +225,13 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize - 1
                         }
-                        UI.Dropdown {
+                        SettingsChoiceRow {
                             width: parent.width
                             options: root.selectedMonitor ? root.selectedMonitor.modes : []
                             value: root.draftMode
                             enabled: !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
                             disabledOpacity: 1
                             shortcutTarget: root.shortcutTarget
-                            hoverScaleDelta: Theme.controlHoverScaleDelta
                             Accessible.name: "Resolution & Refresh"
                             onChosen: value => root.draftMode = value
                         }
@@ -239,25 +241,32 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize - 1
                         }
-                        UI.Dropdown {
+                        SettingsChoiceRow {
                             width: parent.width
                             options: root.scaleOptions
                             value: root.draftScale
                             enabled: !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
                             disabledOpacity: 1
                             shortcutTarget: root.shortcutTarget
-                            hoverScaleDelta: Theme.controlHoverScaleDelta
                             Accessible.name: "Scale"
                             onChosen: value => root.draftScale = Number(value)
                         }
                         SettingsActionButton {
+                            width: Math.max(108, implicitWidth)
+                            height: Theme.controlHeight
                             text: DisplayService.busy ? "Applying…" : "Apply"
-                            hoverScaleDelta: Theme.controlHoverScaleDelta
+                            idleColor: Theme.surfaceControl
+                            selected: enabled
+                            activeFocusOnTab: enabled
+                            focused: activeFocus
+                            Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
                             enabled: !!root.selectedMonitor && !!root.draftMode && !DisplayService.busy && !DisplayService.loading && !root.projectionBusy
                                 && (root.draftMode !== root.liveMode || root.draftScale !== Number(root.selectedMonitor.scale))
                             disabledOpacity: root.selectedMonitor && root.draftMode
                                 && (root.draftMode !== root.liveMode || root.draftScale !== Number(root.selectedMonitor.scale)) ? 1 : Theme.disabledOpacity
                             onClicked: DisplayService.apply(root.monitorName, root.draftMode, root.draftScale)
+                            Keys.onReturnPressed: clicked()
+                            Keys.onSpacePressed: clicked()
                         }
                     }
                     Text {
@@ -273,20 +282,25 @@ Item {
                 SettingsSectionCard {
                     width: body.width
                     title: "Display Projection"
-                    UI.Dropdown {
+                    SettingsChoiceRow {
                         width: parent.width
                         options: UiCatalog.actionMenuDisplayShareModes.map(m => ({value: m.id, label: m.label, icon: m.icon}))
                         value: root.projectionMode
-                        enabled: !!root.projectionStatus.ok && !root.projectionBusy && !projectionCheck.running && !DisplayService.busy
-                        disabledOpacity: (!!root.projectionStatus.ok) ? 1 : Theme.disabledOpacity
+                        enabled: !!root.projectionStatus.ok && !!root.projectionStatus.connected && !root.projectionBusy && !projectionCheck.running && !DisplayService.busy
+                        disabledOpacity: (!!root.projectionStatus.ok && !!root.projectionStatus.connected) ? 1 : Theme.disabledOpacity
                         shortcutTarget: root.shortcutTarget
-                        hoverScaleDelta: Theme.controlHoverScaleDelta
                         Accessible.name: "Display Projection"
                         onChosen: value => root.projectionMode = value
                     }
                     SettingsActionButton {
+                        width: Math.max(108, implicitWidth)
+                        height: Theme.controlHeight
                         text: root.projectionBusy ? "Applying…" : "Apply"
-                        hoverScaleDelta: Theme.controlHoverScaleDelta
+                        idleColor: Theme.surfaceControl
+                        selected: enabled
+                        activeFocusOnTab: enabled
+                        focused: activeFocus
+                        Keys.forwardTo: root.shortcutTarget ? [root.shortcutTarget] : []
                         enabled: !root.projectionBusy && !DisplayService.busy && !DisplayService.loading && !projectionCheck.running
                             && root.projectionMode !== root.projectionStatus.activeMode
                             && (root.projectionStatus.modes || []).some(m => m.id === root.projectionMode && m.available)
@@ -298,6 +312,8 @@ Item {
                             projectionApply.command = ["python3", Env.binDir + "/display_share_ctl.py", "apply", root.projectionMode]
                             projectionApply.running = true
                         }
+                        Keys.onReturnPressed: clicked()
+                        Keys.onSpacePressed: clicked()
                     }
                     Text {
                         visible: root.projectionError.length > 0 || !root.projectionStatus.connected

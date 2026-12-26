@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../services"
+import "base" as Base
 import "flare" as Flare
 
 // Map on Top only while a non-fullscreen popup is active so idle costs zero GL surfaces.
@@ -42,6 +43,7 @@ PanelWindow {
     color: "transparent"
     visible: root.flareActive
     mask: Region {}
+    Base.SurfaceScaleResync { surface: root }
 
     Loader {
         anchors.fill: parent

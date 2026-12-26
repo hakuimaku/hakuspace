@@ -3,6 +3,7 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import "../services"
+import "base" as Base
 
 Item {
     id: rootItem
@@ -45,6 +46,7 @@ Item {
         // Keep compositor geometry fixed when Settings opens or switches layouts.
         exclusionMode: ExclusionMode.Ignore
         mask: Region {}
+        Base.SurfaceScaleResync { surface: visualWindow }
 
         // Draw only the small corner masks and rails instead of repainting an output-sized image.
         Item {

@@ -10,11 +10,16 @@ QtObject {
     property bool loading: false
     property bool busy: false
     property string compositor: ""
-    property string error: ""
+    property string statusError: ""
+    property string actionError: ""
+    readonly property string error: actionError || statusError
     property var monitors: []
 
     function acquire() {
-        if (++_subscribers === 1) refresh()
+        if (++_subscribers === 1) {
+            actionError = ""
+            refresh()
+        }
     }
     function release() { _subscribers = Math.max(0, _subscribers - 1) }
     function refresh() {
@@ -25,7 +30,7 @@ QtObject {
     function apply(name, mode, scale) {
         if (busy || loading) return
         busy = true
-        error = ""
+        actionError = ""
         actionProc.command = ["python3", Env.binDir + "/display_ctl.py", "apply", name, mode, String(scale)]
         actionProc.running = true
     }
@@ -40,11 +45,11 @@ QtObject {
                 root.available = !!data.available
                 root.compositor = data.compositor || ""
                 root.monitors = data.monitors || []
-                if (code !== 0) root.error = data.error || "Display unavailable"
+                root.statusError = code === 0 ? "" : (data.error || "Display unavailable")
             } catch (e) {
                 root.available = false
                 root.monitors = []
-                root.error = statusErr.text.trim() || "Could not read monitors"
+                root.statusError = statusErr.text.trim() || "Could not read monitors"
             }
             if (root._refreshPending) {
                 root._refreshPending = false
@@ -59,8 +64,8 @@ QtObject {
             root.busy = false
             try {
                 var data = JSON.parse(actionOut.text)
-                root.error = data.ok && code === 0 ? "" : data.error || "Apply failed"
-            } catch (e) { root.error = actionErr.text.trim() || "Apply failed" }
+                root.actionError = data.ok && code === 0 ? "" : data.error || "Apply failed"
+            } catch (e) { root.actionError = actionErr.text.trim() || "Apply failed" }
             root._refreshPending = false
             root.refresh()
         }
