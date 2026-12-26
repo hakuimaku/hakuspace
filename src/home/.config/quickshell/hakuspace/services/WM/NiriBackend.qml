@@ -13,6 +13,9 @@ Item {
 
     property var workspacesData: []
     property var windowsData: ({})
+    property int _streamFailures: 0
+    readonly property var _restartDelays: [1000, 2000, 5000, 15000]
+    property var _actionQueue: []
 
     // Merge workspace snapshots with window events into the shared WM model.
     function _update() {
@@ -99,13 +102,17 @@ Item {
     Process {
         id: niriStreamProc
         running: false
-        command: ["niri", "msg", "-j", "event-stream"]
+        // A missing IPC client must reach onExited and count toward backoff.
+        command: ["sh", "-c", "exec niri msg -j event-stream"]
+        stderr: StdioCollector { id: streamStderr }
 
         stdout: SplitParser {
             onRead: data => {
                 if (!data) return;
                 try {
                     var event = JSON.parse(data);
+                    if (!event || typeof event !== "object" || Array.isArray(event) || Object.keys(event).length !== 1)
+                        throw new Error("Expected a Niri event");
                     if (event.WorkspacesChanged) {
                         backend.workspacesData = event.WorkspacesChanged.workspaces;
                         backend._update();
@@ -209,35 +216,66 @@ Item {
                         }
                     }
 
-                } catch(e) {}
+                    backend._streamFailures = 0;
+                    if (WM.backendName === "niri") WM.streamError = "";
+                } catch(e) {
+                    console.warn("NiriBackend: failed to parse event:", e);
+                }
             }
         }
 
         // Clear stale state and reconnect if the event stream stops.
-        onExited: {
+        onExited: code => {
             if (WM.backendName !== "niri") return;
             backend.workspacesData = [];
             backend.windowsData = ({});
             backend._update();
-            niriRestartTimer.start();
+            const failures = ++backend._streamFailures;
+            const detail = streamStderr.text.trim() || "Niri event stream disconnected (code " + code + ").";
+            if (failures >= 2) WM.streamError = detail;
+            if (failures <= backend._restartDelays.length) {
+                niriRestartTimer.interval = backend._restartDelays[failures - 1];
+                niriRestartTimer.restart();
+            }
         }
     }
 
     Timer {
         id: niriRestartTimer
-        interval: 1000
         onTriggered: niriStreamProc.running = true
+    }
+
+    function retryStream() {
+        if (niriStreamProc.running) return;
+        niriRestartTimer.stop();
+        _streamFailures = 0;
+        niriStreamProc.running = true;
     }
 
     Process {
         id: niriActionProc
+        stderr: StdioCollector { id: actionStderr }
+        onExited: code => {
+            if (code !== 0)
+                console.warn("NiriBackend: action failed:", niriActionProc.command, actionStderr.text.trim() || "exit code " + code);
+        }
+        onRunningChanged: if (!running) Qt.callLater(backend._startNextAction)
+    }
+
+    function _enqueueAction(command) {
+        _actionQueue.push(command);
+        _startNextAction();
+    }
+
+    function _startNextAction() {
+        if (niriActionProc.running || !_actionQueue.length) return;
+        niriActionProc.command = _actionQueue.shift();
+        niriActionProc.running = true;
     }
 
     // Quits Niri using the same live IPC client used by workspace actions.
     function quitSession() {
-        niriActionProc.running = false;
-        niriActionProc.command = ["niri", "msg", "action", "quit", "--skip-confirmation"];
-        niriActionProc.running = true;
+        _enqueueAction(["niri", "msg", "action", "quit", "--skip-confirmation"]);
     }
 
     // Activates target monitor and workspace index via niri IPC action commands.
@@ -255,9 +293,7 @@ Item {
         var output = ws.output;
         var idx = ws.idx;
         // Focus the monitor first because workspace indices are output-local.
-        niriActionProc.command = ["bash", "-c", "niri msg action focus-monitor '" + output + "' && niri msg action focus-workspace " + idx];
-        niriActionProc.running = false;
-        niriActionProc.running = true;
+        _enqueueAction(["bash", "-c", 'niri msg action focus-monitor "$1" && niri msg action focus-workspace "$2"', "--", String(output), String(idx)]);
     }
 
     // Secondary action handler (unsupported on Niri).

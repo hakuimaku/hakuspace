@@ -12,6 +12,12 @@ QtObject {
     property var iconSources: ({})
     property bool iconSourcesReady: false
     property var buckets: ({})
+    property string error: ""
+    property int consecutiveFailures: 0
+    property bool restartBackoffActive: false
+    property bool watcherFailed: false
+    property bool _watcherStopping: false
+    readonly property var _restartDelays: [1000, 2000, 5000, 15000]
     // Retain seen ad-hoc icon names (tray icons, notifications) so rapid switches never fall back to missing Qt theme icons.
     property var trackedIcons: ["input-keyboard-symbolic", "input-keyboard"]
 
@@ -49,24 +55,66 @@ QtObject {
 
     onIconRequestChanged: if (iconWatcher.running) iconWatcher.write(iconRequest + "\n")
 
+    readonly property bool watcherWanted: ChromeLayout.taskbarActive
+        || ChromeLayout.dockbarActive
+        || UiState.activePanel === "windowNavigator"
+        || UiState.activePanel === "hakuMenu"
+        || root.bucketIcons.length > 0
+        || root.trayIcons.length > 0
+
+    onWatcherWantedChanged: {
+        // Demand can return before the previous watcher finishes terminating.
+        if (!watcherWanted && iconWatcher && iconWatcher.running) _watcherStopping = true
+    }
+
+    function retryWatcher() {
+        consecutiveFailures = 0
+        error = ""
+        watcherFailed = false
+        restartBackoffActive = false
+    }
+
+    property Timer watcherRestartTimer: Timer {
+        // Suppress the running binding until this delay has elapsed.
+        running: root.restartBackoffActive
+        onTriggered: root.restartBackoffActive = false
+    }
+
     property Process iconWatcher: Process {
-        running: ChromeLayout.taskbarActive
-            || ChromeLayout.dockbarActive
-            || UiState.activePanel === "windowNavigator"
-            || UiState.activePanel === "hakuMenu"
-            || root.bucketIcons.length > 0
-            || root.trayIcons.length > 0
-            || root.trackedIcons.length > 0
+        running: root.watcherWanted && !root.restartBackoffActive && !root.watcherFailed && !root._watcherStopping
         stdinEnabled: true
-        command: ["python3", "-u", Env.binDir + "/dock_icon_watch.py"]
+        // A missing executable must produce an exit status for the retry policy.
+        command: ["sh", "-c", 'exec "$@"', "--", "python3", "-u", Env.binDir + "/dock_icon_watch.py"]
         onStarted: write(root.iconRequest + "\n")
+        stderr: StdioCollector { id: watcherStderr }
+        onExited: code => {
+            if (root._watcherStopping) {
+                Qt.callLater(() => { root._watcherStopping = false })
+                return
+            }
+            if (!root.watcherWanted) return
+            root.consecutiveFailures += 1
+            root.error = watcherStderr.text.trim() || "Icon watcher exited (code " + code + ")."
+            if (root.consecutiveFailures > root._restartDelays.length) {
+                root.watcherFailed = true
+            } else {
+                root.watcherRestartTimer.interval = root._restartDelays[root.consecutiveFailures - 1]
+                root.restartBackoffActive = true
+            }
+        }
         stdout: SplitParser {
             onRead: data => {
                 try {
-                    root.iconSources = JSON.parse(data)
+                    const sources = JSON.parse(data)
+                    if (!sources || typeof sources !== "object" || Array.isArray(sources))
+                        throw new Error("Expected an icon source map")
+                    root.iconSources = sources
                     root.iconSourcesReady = true
+                    root.consecutiveFailures = 0
+                    root.error = ""
+                    root.watcherFailed = false
                 } catch (error) {
-                    console.warn("Could not update resolved icons")
+                    console.warn("Could not update resolved icons:", error)
                 }
             }
         }

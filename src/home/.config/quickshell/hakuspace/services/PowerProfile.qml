@@ -7,6 +7,9 @@ QtObject {
     // Poll only while visible controls subscribe; actions still refresh immediately.
     property int subscribers: 0
     property string profile: ""
+    readonly property string error: _actionError || _pollError
+    property string _actionError: ""
+    property string _pollError: ""
     property bool refreshPending: false
     property bool _pendingSound: false
 
@@ -58,7 +61,11 @@ QtObject {
     property Process poll: Process {
         running: false
         command: ["powerprofilesctl", "get"]
-        onExited: {
+        stderr: StdioCollector { id: pollStderr }
+        onExited: code => {
+            const message = code === 0 ? "" : pollStderr.text.trim() || "exit code " + code
+            if (message && message !== root._pollError) console.warn("PowerProfile: profile read failed:", message)
+            root._pollError = message
             if (root.refreshPending) {
                 root.refreshPending = false
                 Qt.callLater(root.refresh)
@@ -79,6 +86,11 @@ QtObject {
     }
 
     property Process action: Process {
-        onExited: root.refresh()
+        stderr: StdioCollector { id: actionStderr }
+        onExited: code => {
+            root._actionError = code === 0 ? "" : actionStderr.text.trim() || "exit code " + code
+            if (root._actionError) console.warn("PowerProfile: profile change failed:", root._actionError)
+            root.refresh()
+        }
     }
 }

@@ -30,6 +30,13 @@ Item {
 
     property string activeWindowClass: ""
     property string activeWindowTitle: ""
+    property string streamError: ""
+
+    function retryStream() {
+        const backend = backendItem;
+        const retry = backend ? Reflect.get(backend, "retryStream") : null;
+        if (typeof retry === "function") retry.call(backend);
+    }
     
     // Requests a compositor-native session exit through the active backend.
     // Returns true when a backend accepted the request.

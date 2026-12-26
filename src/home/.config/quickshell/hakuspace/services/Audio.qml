@@ -8,6 +8,9 @@ QtObject {
     property int subscribers: 0
     property int volume: -1
     property bool muted: false
+    readonly property string error: _actionError || _pollError
+    property string _actionError: ""
+    property string _pollError: ""
     property bool refreshPending: false
     property bool pendingFeedback: false
     property var queuedCommands: []
@@ -56,7 +59,11 @@ QtObject {
     }
     property Process poll: Process {
         running: false
-        onExited: {
+        stderr: StdioCollector { id: pollStderr }
+        onExited: code => {
+            const message = code === 0 ? "" : pollStderr.text.trim() || "exit code " + code
+            if (message && message !== root._pollError) console.warn("Audio: volume read failed:", message)
+            root._pollError = message
             if (root.refreshPending) {
                 root.refreshPending = false
                 Qt.callLater(root.refresh)
@@ -80,7 +87,10 @@ QtObject {
         }
     }
     property Process action: Process {
+        stderr: StdioCollector { id: actionStderr }
         onExited: exitCode => {
+            root._actionError = exitCode === 0 ? "" : actionStderr.text.trim() || "exit code " + exitCode
+            if (root._actionError) console.warn("Audio: volume change failed:", root._actionError)
             root.actionBusy = false
             if (exitCode === 0) root.hadSuccessfulAction = true
             // Refresh once after the final command, then release the OSD feedback.

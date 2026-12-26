@@ -12,6 +12,9 @@ Item {
     }
     
     property var tagsData: []
+    property int _streamFailures: 0
+    readonly property var _restartDelays: [1000, 2000, 5000, 15000]
+    property var _actionQueue: []
     
     // Synchronizes Mango tag status and client counts into the shared WM workspaces model.
     function _update() {
@@ -48,7 +51,9 @@ Item {
     // Load a snapshot before consuming the live tag stream.
     Process {
         id: mangoInitProc
-        command: ["mmsg", "get", "all-tags"]
+        // A missing IPC client must reach onExited so the stream can start.
+        command: ["sh", "-c", "exec mmsg get all-tags"]
+        stderr: StdioCollector { id: snapshotStderr }
         stdout: SplitParser {
             onRead: data => {
                 if (!data) return;
@@ -58,55 +63,90 @@ Item {
                         backend.tagsData = parsed.all_tags;
                         backend._update();
                     }
-                } catch(e) {}
+                } catch(e) {
+                    console.warn("MangoBackend: failed to parse snapshot:", e);
+                }
             }
         }
-        onExited: {
-            if (!mangoStreamProc.running) mangoStreamProc.running = true;
+        onExited: code => {
+            if (code !== 0)
+                console.warn("MangoBackend: snapshot failed:", snapshotStderr.text.trim() || "exit code " + code);
+            if (WM.backendName === "mango" && !mangoStreamProc.running) mangoStreamProc.running = true;
         }
     }
     
     Process {
         id: mangoStreamProc
         running: false
-        command: ["mmsg", "watch", "all-tags"]
+        command: ["sh", "-c", "exec mmsg watch all-tags"]
+        stderr: StdioCollector { id: streamStderr }
         
         stdout: SplitParser {
             onRead: data => {
                 if (!data) return;
                 try {
                     var parsed = JSON.parse(data);
-                    if (parsed.all_tags) {
+                    if (parsed && Array.isArray(parsed.all_tags)) {
                         backend.tagsData = parsed.all_tags;
                         backend._update();
+                        backend._streamFailures = 0;
+                        if (WM.backendName === "mango") WM.streamError = "";
                     }
-                } catch(e) {}
+                } catch(e) {
+                    console.warn("MangoBackend: failed to parse event:", e);
+                }
             }
         }
         
         // Retry the watcher after a disconnect while Mango remains active.
-        onExited: {
-            if (WM.backendName === "mango") {
-                mangoRestartTimer.start();
+        onExited: code => {
+            if (WM.backendName !== "mango") return;
+            const failures = ++backend._streamFailures;
+            const detail = streamStderr.text.trim() || "Mango tag stream disconnected (code " + code + ").";
+            if (failures >= 2) WM.streamError = detail;
+            if (failures <= backend._restartDelays.length) {
+                mangoRestartTimer.interval = backend._restartDelays[failures - 1];
+                mangoRestartTimer.restart();
             }
         }
     }
     
     Timer {
         id: mangoRestartTimer
-        interval: 1000
         onTriggered: mangoStreamProc.running = true
     }
     
+    function retryStream() {
+        if (mangoStreamProc.running || mangoInitProc.running) return;
+        mangoRestartTimer.stop();
+        _streamFailures = 0;
+        mangoStreamProc.running = true;
+    }
+
     Process {
         id: mangoActionProc
+        stderr: StdioCollector { id: actionStderr }
+        onExited: code => {
+            if (code !== 0)
+                console.warn("MangoBackend: action failed:", mangoActionProc.command, actionStderr.text.trim() || "exit code " + code);
+        }
+        onRunningChanged: if (!running) Qt.callLater(backend._startNextAction)
+    }
+
+    function _enqueueAction(command) {
+        _actionQueue.push(command);
+        _startNextAction();
+    }
+
+    function _startNextAction() {
+        if (mangoActionProc.running || !_actionQueue.length) return;
+        mangoActionProc.command = _actionQueue.shift();
+        mangoActionProc.running = true;
     }
     
     // Quits Mango through the same live mmsg IPC path used by workspace actions.
     function quitSession() {
-        mangoActionProc.running = false;
-        mangoActionProc.command = ["mmsg", "dispatch", "quit"];
-        mangoActionProc.running = true;
+        _enqueueAction(["mmsg", "dispatch", "quit"]);
     }
 
     // Switches active desktop view to the requested tag index in Mango.
@@ -115,9 +155,7 @@ Item {
         if (parts.length < 3) return;
         var idx = parts[2];
         // Mango dispatch expects view,<tag>,0 for the selected tag.
-        mangoActionProc.command = ["mmsg", "dispatch", "view," + idx + ",0"];
-        mangoActionProc.running = false;
-        mangoActionProc.running = true;
+        _enqueueAction(["mmsg", "dispatch", "view," + idx + ",0"]);
     }
     
     // Toggles visibility of the requested tag index in Mango.
@@ -125,8 +163,6 @@ Item {
         var parts = key.split(":");
         if (parts.length < 3) return;
         var idx = parts[2];
-        mangoActionProc.command = ["mmsg", "dispatch", "toggleview," + idx + ",0"];
-        mangoActionProc.running = false;
-        mangoActionProc.running = true;
+        _enqueueAction(["mmsg", "dispatch", "toggleview," + idx + ",0"]);
     }
 }

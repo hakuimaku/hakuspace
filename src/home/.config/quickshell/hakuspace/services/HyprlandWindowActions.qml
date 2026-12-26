@@ -12,6 +12,7 @@ QtObject {
     readonly property bool nativeAllowed: !supported || phase === "unavailable-controller"
     readonly property bool shared: supported && snapshot !== null && !!snapshot.epoch
     property string phase: "unknown"
+    property string error: ""
     property string previousMessage: ""
     property var snapshot: null
     readonly property var windows: shared ? snapshot.windows.map(function(row) {
@@ -41,7 +42,11 @@ QtObject {
         command: ["sh", "-c", "if [ -x \"$1\" ]; then exec \"$1\" list; fi; printf '%s\\n' unavailable-controller",
             "hakuspace", root.controller]
         stdout: StdioCollector { id: output }
+        stderr: StdioCollector { id: readerStderr }
         onExited: (code, status) => {
+            const failure = code === 0 ? "" : readerStderr.text.trim() || "exit code " + code
+            if (failure && failure !== root.error) console.warn("HyprlandWindowActions: window list failed:", failure)
+            root.error = failure
             let message = output.text.trim()
             if (message === "unavailable-controller" && !root.shared) {
                 root.phase = "unavailable-controller"

@@ -384,7 +384,12 @@ QtObject {
             } catch (e) { root.fail(String(e)) }
         }
     }
-    property Process handoff: Process {}
+    property Process handoff: Process {
+        stderr: StdioCollector { id: handoffStderr }
+        onExited: code => {
+            if (code !== 0) console.warn("WallpaperService: handoff failed:", handoffStderr.text.trim() || "exit code " + code)
+        }
+    }
     property Process imageClearer: Process {
         stderr: StdioCollector { id: clearErr }
         onExited: code => {
@@ -400,8 +405,18 @@ QtObject {
             Qt.callLater(root.advanceRequest)
         }
     }
-    property Process canceller: Process {}
-    property Process accent: Process {}
+    property Process canceller: Process {
+        stderr: StdioCollector { id: cancelStderr }
+        onExited: code => {
+            if (code !== 0) console.warn("WallpaperService: cancellation failed:", cancelStderr.text.trim() || "exit code " + code)
+        }
+    }
+    property Process accent: Process {
+        stderr: StdioCollector { id: accentStderr }
+        onExited: code => {
+            if (code !== 0) console.warn("WallpaperService: accent sync failed:", accentStderr.text.trim() || "exit code " + code)
+        }
+    }
     property Process maintenance: Process {
         stdout: StdioCollector { id: cacheOut }
         stderr: StdioCollector { id: cacheErr }
@@ -420,7 +435,12 @@ QtObject {
             Qt.callLater(root.startNextBuild)
         }
     }
-    property Process statusWriter: Process {}
+    property Process statusWriter: Process {
+        stderr: StdioCollector { id: statusStderr }
+        onExited: code => {
+            if (code !== 0) console.warn("WallpaperService: status write failed:", statusStderr.text.trim() || "exit code " + code)
+        }
+    }
     property Process preloader: Process {
         stdout: StdioCollector { id: warmOut }
         stderr: StdioCollector { id: warmErr }

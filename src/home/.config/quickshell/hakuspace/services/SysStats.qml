@@ -12,6 +12,7 @@ QtObject {
     property int ram: 0
     property int temp: 0
     property bool hasTemp: true
+    property string error: ""
 
     // Public properties (Extended)
     property int rootFsUsed: 0
@@ -120,7 +121,11 @@ QtObject {
     }
 
     property var statProc: Process {
-        onExited: {
+        stderr: StdioCollector { id: statStderr }
+        onExited: code => {
+            const message = code === 0 ? "" : statStderr.text.trim() || "exit code " + code;
+            if (message && message !== root.error) console.warn("SysStats: snapshot failed:", message);
+            root.error = message;
             if (root.refreshPending) {
                 root.refreshPending = false;
                 Qt.callLater(root._triggerPoll);

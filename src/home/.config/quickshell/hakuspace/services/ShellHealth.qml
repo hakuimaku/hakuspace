@@ -79,6 +79,24 @@ QtObject {
             })
         }
 
+        if (WM.streamError !== "") {
+            list.push({
+                id: "wmStream",
+                label: "Window Manager IPC",
+                severity: "error",
+                detail: WM.streamError
+            })
+        }
+
+        if (IconResolver.watcherFailed) {
+            list.push({
+                id: "iconWatcher",
+                label: "Icon Resolver",
+                severity: "error",
+                detail: IconResolver.error || "The icon watcher failed."
+            })
+        }
+
         if (!WallpaperSettingsStore.ready || WallpaperSettingsStore.error !== "" || WallpaperService.error !== "") {
             list.push({
                 id: "wallpaper",
@@ -122,10 +140,11 @@ QtObject {
     readonly property bool showIndicator: degraded || hasAdvisory
     readonly property string faultSignature: (issues || []).map(item => item.id + ":" + item.detail).join("|")
 
-    function retryFailingServices() {
+    function retryFailingServices(retryStreams = true) {
         lastCheckedAtMs = Date.now()
-        for (var i = 0; i < issues.length; i++) {
-            var id = issues[i].id
+        const currentIssues = issues
+        for (var i = 0; i < currentIssues.length; i++) {
+            var id = currentIssues[i].id
             if (id === "shellSettings") {
                 if (!ShellSettingsStore.loading && !ShellSettingsStore.saving) ShellSettingsStore.reload()
             } else if (id === "generalSettings") {
@@ -136,6 +155,10 @@ QtObject {
                 IdleService.retryReadiness()
             } else if (id === "cava") {
                 if (CavaService.enabled) CavaService.restart()
+            } else if (retryStreams && id === "iconWatcher") {
+                IconResolver.retryWatcher()
+            } else if (retryStreams && id === "wmStream") {
+                WM.retryStream()
             }
         }
     }
@@ -261,7 +284,8 @@ QtObject {
                 return
             }
             root.retryAttempts += 1
-            root.retryFailingServices()
+            // These streams own their automatic retry limits.
+            root.retryFailingServices(false)
         }
     }
 
