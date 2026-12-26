@@ -135,8 +135,34 @@ Item {
     Column {
         anchors.fill: parent
         spacing: 6
-        SettingsActionButton { width: 150; height: 34; text: "Refresh system info"; enabled: !InfoStore.loading; activeFocusOnTab: true; focused: activeFocus; onClicked: InfoStore.refresh(); Keys.onReturnPressed: clicked(); Keys.onSpacePressed: clicked() }
-        Text { text: "About"; color: Theme.fg; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize + 5; font.weight: Font.DemiBold }
+        Item {
+            width: parent.width
+            height: Math.max(aboutHeading.implicitHeight, refreshInfoButton.height)
+            Text {
+                id: aboutHeading
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: "About"
+                color: Theme.fg
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize + 5
+                font.weight: Font.DemiBold
+            }
+            SettingsActionButton {
+                id: refreshInfoButton
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(150, implicitWidth)
+                height: 34
+                text: "Refresh system info"
+                enabled: !InfoStore.loading
+                activeFocusOnTab: true
+                focused: activeFocus
+                onClicked: InfoStore.refresh()
+                Keys.onReturnPressed: clicked()
+                Keys.onSpacePressed: clicked()
+            }
+        }
         Text { width: parent.width; text: scroll.activeFocus ? "↑ / ↓ · Page Up / Down · Home / End to scroll · F6 for actions" : "HakuSpace and the system behind your session."; color: Theme.fgDescription; font.family: Theme.fontFamily; font.pixelSize: Math.max(10, Theme.fontSize - 1); wrapMode: Text.Wrap }
         Flickable {
             id: scroll

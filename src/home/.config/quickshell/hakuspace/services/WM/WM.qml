@@ -24,7 +24,9 @@ Item {
         dockbar: !ChromeLayout.taskbarMode,
         wallpaperRotation: AppState.wallpaperRotationActive
     })
-    readonly property string displayName: ({hyprland: "Hyprland", niri: "Niri", mango: "Mango", none: "Wayland", ext: "Wayland"})[backendName] || "Wayland"
+    readonly property string displayName: labwcSession
+        ? "LabWC"
+        : (({hyprland: "Hyprland", niri: "Niri", mango: "Mango", none: "Wayland", ext: "Wayland"})[backendName] || "Wayland")
 
     property string activeWindowClass: ""
     property string activeWindowTitle: ""

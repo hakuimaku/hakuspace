@@ -12,16 +12,17 @@ ActionMenu.ActionMenuPage {
     title: "Shell Backend"
     subtitle: "Current: " + (currentBackend === "hikai" ? "Hikai" : "Classic")
     icon: UiCatalog.icons.backend
-    geometryProfile: degraded ? "exitReport" : "option"
+    geometryProfile: (degraded || advisory) ? "exitReport" : "option"
 
     readonly property var backends: UiCatalog.actionMenuShellBackends
     readonly property string currentBackend: AppState.shellBackend
     readonly property bool degraded: ShellHealth.degraded
+    readonly property bool advisory: ShellHealth.hasAdvisory
     readonly property var issues: ShellHealth.issues
     property int selectedIndex: 0
 
     function syncSelectedIndex() {
-        var preferredId = degraded ? "classic" : currentBackend;
+        var preferredId = (degraded || advisory) ? "classic" : currentBackend;
         for (var i = 0; i < backends.length; i++) {
             if (backends[i].id === preferredId) {
                 selectedIndex = i;
@@ -32,6 +33,7 @@ ActionMenu.ActionMenuPage {
 
     Component.onCompleted: syncSelectedIndex()
     onDegradedChanged: syncSelectedIndex()
+    onAdvisoryChanged: syncSelectedIndex()
 
     // Launches the headless backend transition without binding it to this ephemeral page.
     function activateBackend(backendId) {
@@ -193,18 +195,32 @@ ActionMenu.ActionMenuPage {
             }
         }
 
+        UI.Banner {
+            id: advisoryBanner
+            objectName: "backendAdvisoryBanner"
+            visible: root.advisory && !root.degraded
+            Layout.fillWidth: true
+            tone: "warning"
+            variant: "card"
+            emphasized: true
+            icon: UiCatalog.icons.warning
+            title: ShellHealth.advisoryTitle
+            message: ShellHealth.advisoryDetail
+        }
+
         Repeater {
             id: backendsRepeater
             model: root.backends
             delegate: ActionMenu.ActionMenuButton {
                 id: btn
-                readonly property bool isRecommendedFallback: root.degraded && modelData.id === "classic" && root.currentBackend !== "classic"
+                readonly property bool isRecommendedFallback: (root.degraded || root.advisory) && modelData.id === "classic" && root.currentBackend !== "classic"
+                readonly property bool isNotRecommended: root.advisory && modelData.id === "hikai"
                 Layout.fillWidth: true
                 icon: modelData.icon
                 label: modelData.label
                 secondaryText: isRecommendedFallback
-                    ? "Recommended fallback"
-                    : modelData.secondary
+                    ? (root.degraded ? "Recommended fallback" : "Recommended on LabWC")
+                    : (isNotRecommended ? "Limited support on LabWC · Not recommended" : modelData.secondary)
                 badge: modelData.id === root.currentBackend ? "Active" : (isRecommendedFallback ? "Recommended" : "")
                 badgeColor: isRecommendedFallback ? Theme.warning : Theme.accent
                 selected: root.selectedIndex === index

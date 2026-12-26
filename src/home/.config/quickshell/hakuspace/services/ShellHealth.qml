@@ -112,7 +112,14 @@ QtObject {
     readonly property int issueCount: (issues || []).length
     readonly property bool hasIssues: active && issueCount > 0
     readonly property bool degraded: hasIssues && graceElapsed
-    readonly property bool showIndicator: degraded
+    // LabWC runs on NullBackend without compositor IPC; surface a non-fault advisory instead of degraded bugs.
+    readonly property bool compositorAdvisory: active && WM.labwcSession
+    readonly property bool hasAdvisory: compositorAdvisory
+    readonly property string advisoryTitle: compositorAdvisory ? "Limited support on LabWC" : ""
+    readonly property string advisoryDetail: compositorAdvisory
+        ? "LabWC is intended primarily for Classic mode. Hikai cannot access LabWC workspaces, window titles, or display settings — this is a compositor limitation, not a bug. Switching back to Classic is recommended."
+        : ""
+    readonly property bool showIndicator: degraded || hasAdvisory
     readonly property string faultSignature: (issues || []).map(item => item.id + ":" + item.detail).join("|")
 
     function retryFailingServices() {
@@ -204,6 +211,10 @@ QtObject {
             active: active,
             checking: hasIssues && !graceElapsed,
             degraded: degraded,
+            hasAdvisory: hasAdvisory,
+            compositorAdvisory: compositorAdvisory,
+            advisoryTitle: advisoryTitle,
+            advisoryDetail: advisoryDetail,
             issueCount: issueCount,
             issues: issues,
             retryAttempts: retryAttempts,

@@ -205,10 +205,10 @@ Item {
         }
     }
 
-    // Conditional ShellHealth inline banner (hidden when system is healthy)
+    // Conditional ShellHealth inline banner (hidden when system is healthy and fully supported)
     UI.Banner {
         id: healthBanner
-        visible: ShellHealth.hasIssues
+        visible: ShellHealth.hasIssues || ShellHealth.hasAdvisory
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.leftMargin: root.hoverInsetX
@@ -216,12 +216,18 @@ Item {
         anchors.rightMargin: root.hoverInsetX
         tone: ShellHealth.degraded ? "danger" : "warning"
         variant: "inline"
-        message: ShellHealth.issueCount + " shell issue(s)"
-        actionText: "Retry"
+        message: ShellHealth.hasIssues ? (ShellHealth.issueCount + " shell issue(s)") : ShellHealth.advisoryTitle
+        actionText: ShellHealth.hasIssues ? "Retry" : "Switch"
         reducedMotion: root.reducedMotion
         onActionClicked: {
             DashboardTooltip.dismiss()
-            ShellHealth.retryFailingServices()
+            if (ShellHealth.hasIssues) {
+                ShellHealth.retryFailingServices()
+            } else {
+                var screenName = UiState.navigationScreenName || UiState.interactionScreenName
+                    || (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : "")
+                if (screenName) UiState.openActionMenu(screenName, "backend")
+            }
         }
     }
 
