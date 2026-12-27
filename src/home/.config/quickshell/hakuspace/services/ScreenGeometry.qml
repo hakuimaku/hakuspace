@@ -6,8 +6,8 @@ import "ScreenGeometry.js" as Geometry
 
 QtObject {
     // Physical display geometry is independent from component styling radii.
-    readonly property real roundedRadius: ShellSettingsStore.roundedScreenRadius
-    readonly property real borderThickness: ShellSettingsStore.roundedScreenBorderThickness
+    readonly property real roundedRadius: ShellSettingsStore.roundedScreenEnabled ? ShellSettingsStore.roundedScreenRadius : 0
+    readonly property real borderThickness: ShellSettingsStore.roundedScreenEnabled ? ShellSettingsStore.roundedScreenBorderThickness : 0
     readonly property real topBorderThickness: ChromeLayout.topBarReserved ? 0 : borderThickness
     // Top-only overlays keep their physical edge in every status layout.
     readonly property real topChromeHeight: ChromeLayout.topBarReserved ? Theme.topBarHeight : topBorderThickness

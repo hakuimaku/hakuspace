@@ -49,12 +49,16 @@ QtObject {
     readonly property string colorMode: values.appearance.colorMode
     readonly property string surfaceTone: values.appearance.surfaceTone
     readonly property bool workareaEdgeEmphasis: values.appearance.workareaEdgeEmphasis !== false
+    readonly property bool workareaEdgeBorder: values.appearance.workareaEdgeBorder !== false
+    readonly property string workareaEdgeBorderColor: values.appearance.workareaEdgeBorderColor === "accent" ? "accent" : "default"
+    readonly property bool workareaEdgeShadow: values.appearance.workareaEdgeShadow !== false
     readonly property bool visualEcosystem: values.appearance.visualEcosystem !== false
     readonly property bool visualEcosystemGtk: values.appearance.visualEcosystemGtk !== false
     readonly property bool visualEcosystemIcons: values.appearance.visualEcosystemIcons !== false
     readonly property bool visualEcosystemCursor: values.appearance.visualEcosystemCursor !== false
     readonly property bool hyprbarFollowColorMode: values.appearance.hyprbarFollowColorMode !== false
     readonly property string hyprbarColorMode: values.appearance.hyprbarColorMode === "light" ? "light" : "dark"
+    readonly property bool roundedScreenEnabled: values.roundedScreen.enabled !== false
     readonly property int roundedScreenRadius: values.roundedScreen.radius
     readonly property int roundedScreenBorderThickness: values.roundedScreen.borderThickness
     readonly property bool showWorkspaces: values.topbar.workspaces
@@ -135,11 +139,15 @@ QtObject {
                 if (key === "iconSize" && (!Number.isInteger(value) || value < 24 || value > 72 || value % 4 !== 0)) return false
                 if (key === "hoverLift" && (!Number.isInteger(value) || value < 0 || value > 48)) return false
                 if (key === "hoverScale" && (!Number.isInteger(value) || value < 0 || value > 100)) return false
-                if (section === "roundedScreen" && (!Number.isInteger(value) || value < 0 || value > (key === "radius" ? 24 : 6))) return false
+                if (section === "roundedScreen") {
+                    if (key === "enabled") { if (typeof value !== "boolean") return false }
+                    else if (!Number.isInteger(value) || value < 0 || value > (key === "radius" ? 24 : 6)) return false
+                }
                 if (key === "baseRadius" && (!Number.isInteger(value) || value < 0 || value > 24)) return false
                 if (key === "colorMode" && ["dark", "light"].indexOf(value) < 0) return false
                 if (key === "surfaceTone" && ["ink", "dark", "soft"].indexOf(value) < 0) return false
-                if (key === "workareaEdgeEmphasis" && typeof value !== "boolean") return false
+                if (["workareaEdgeEmphasis", "workareaEdgeBorder", "workareaEdgeShadow"].indexOf(key) >= 0 && typeof value !== "boolean") return false
+                if (key === "workareaEdgeBorderColor" && ["default", "accent"].indexOf(value) < 0) return false
                 if (["visualEcosystem", "visualEcosystemGtk", "visualEcosystemIcons", "visualEcosystemCursor", "hyprbarFollowColorMode"].indexOf(key) >= 0 && typeof value !== "boolean") return false
                 if (key === "hyprbarColorMode" && ["dark", "light"].indexOf(value) < 0) return false
                 if (section === "sound") {

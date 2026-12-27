@@ -19,7 +19,7 @@ QtObject {
     readonly property int defaultBorderWidth: 0
 
     // Workarea edge emphasis (border and shadow where shell chrome meets workarea).
-    readonly property int workareaBorderWidth: 1
+    readonly property int workareaBorderWidth: 2
     readonly property color workareaBorderColorDark: "#333333"
     readonly property color workareaBorderColorLight: "#dddddd"
     readonly property color workareaShadowColorDark: "#000000"

@@ -12,7 +12,7 @@ QtObject {
         && Quickshell.screens.length <= 8
         && Quickshell.screens.every(screen => frames.some(frame => frame && frame.modelData === screen && frame.geometrySettled))
     readonly property var layoutInputs: Object.freeze(["chrome.statusEdge", "chrome.barVisibilityMode", "dock.visibilityMode",
-        "dock.exclusiveSpace", "dock.iconSize", "roundedScreen.radius", "roundedScreen.borderThickness"])
+        "dock.exclusiveSpace", "dock.iconSize", "roundedScreen.enabled", "roundedScreen.radius", "roundedScreen.borderThickness"])
 
     function attach(frame) { frames = frames.concat(frame) }
     function detach(frame) { frames = frames.filter(item => item !== frame) }

@@ -59,18 +59,22 @@ QtObject {
                                          : (isLight ? Design.hoverDefaultLight : Design.hoverDefaultDark)
     // Neutral overlays reverse polarity with the surface.
     readonly property color overlayInk: isLight ? Design.overlayInkLight : Design.overlayInkDark
-    readonly property bool workareaEdgeEnabled: ShellSettingsStore.workareaEdgeEmphasis
-    readonly property int workareaBorderWidth: workareaEdgeEnabled ? Design.workareaBorderWidth : 0
-    readonly property color workareaBorderColor: workareaEdgeEnabled
-        ? (isLight ? Design.workareaBorderColorLight : Design.workareaBorderColorDark)
+    readonly property bool workareaEdgeBorderEnabled: ShellSettingsStore.workareaEdgeEmphasis && ShellSettingsStore.workareaEdgeBorder !== false
+    readonly property bool workareaEdgeShadowEnabled: ShellSettingsStore.workareaEdgeEmphasis && ShellSettingsStore.workareaEdgeShadow !== false
+    readonly property bool workareaEdgeEnabled: workareaEdgeBorderEnabled || workareaEdgeShadowEnabled
+    readonly property int workareaBorderWidth: workareaEdgeBorderEnabled ? Design.workareaBorderWidth : 0
+    readonly property color workareaBorderColor: workareaEdgeBorderEnabled
+        ? (ShellSettingsStore.workareaEdgeBorderColor === "accent"
+            ? accent
+            : (isLight ? Design.workareaBorderColorLight : Design.workareaBorderColorDark))
         : "transparent"
-    readonly property color workareaShadowColor: workareaEdgeEnabled
+    readonly property color workareaShadowColor: workareaEdgeShadowEnabled
         ? Qt.alpha(isLight ? Design.workareaShadowColorLight : Design.workareaShadowColorDark,
             isLight ? Design.workareaShadowLightOpacity : Design.workareaShadowDarkOpacity)
         : "transparent"
-    readonly property real workareaShadowDepth: workareaEdgeEnabled ? Design.workareaShadowDepth : 0
+    readonly property real workareaShadowDepth: workareaEdgeShadowEnabled ? Design.workareaShadowDepth : 0
     readonly property real workareaShadowBlur: Design.workareaShadowBlur
-    readonly property int workareaShadowMargin: workareaEdgeEnabled ? Design.workareaShadowMargin : 0
+    readonly property int workareaShadowMargin: workareaEdgeShadowEnabled ? Design.workareaShadowMargin : 0
 
     // Shared tooltip policy tokens (workarea status-bar flare vs in-layer floating bubble).
     readonly property int tooltipShowDelayMs: Design.tooltipShowDelayMs

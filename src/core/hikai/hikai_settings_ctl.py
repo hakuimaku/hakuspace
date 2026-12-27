@@ -83,6 +83,15 @@ FIELDS = {
         'Theme Mode', 'Use a dark or light appearance for shell panels and controls.', aliases=('colorMode',)),
     'shell.appearance.workareaEdgeEmphasis': Scalar('shell.appearance.workareaEdgeEmphasis', True, (),
         'Shell edge border & shadow', 'Draw a subtle border and drop shadow where the shell meets the workarea.'),
+    'shell.appearance.workareaEdgeBorder': Scalar('shell.appearance.workareaEdgeBorder', True, (),
+        'Edge border', 'Draw a subtle border where the shell meets the workarea.',
+        dependencies=(('shell.appearance.workareaEdgeEmphasis', True, 'collapse'),)),
+    'shell.appearance.workareaEdgeBorderColor': Scalar('shell.appearance.workareaEdgeBorderColor', 'default', ('default', 'accent'),
+        'Edge border color', 'Use the neutral theme border color or match the active accent color.',
+        dependencies=(('shell.appearance.workareaEdgeEmphasis', True, 'collapse'), ('shell.appearance.workareaEdgeBorder', True, 'collapse'))),
+    'shell.appearance.workareaEdgeShadow': Scalar('shell.appearance.workareaEdgeShadow', True, (),
+        'Edge shadow', 'Cast a subtle drop shadow where the shell meets the workarea.',
+        dependencies=(('shell.appearance.workareaEdgeEmphasis', True, 'collapse'),)),
     'shell.appearance.visualEcosystem': Scalar('shell.appearance.visualEcosystem', True, (),
         'Visual ecosystem', 'Automatically apply HakuSpace GTK, icon, and cursor themes across Hikai and Classic.'),
     'shell.appearance.visualEcosystemGtk': Scalar('shell.appearance.visualEcosystemGtk', True, (),
@@ -111,10 +120,14 @@ FIELDS = {
         'Buttons & controls', 'Button clicks, switches and slider ticks.', dependencies=(('shell.sound.enabled', True, 'collapse'),)),
     'shell.sound.hover': Scalar('shell.sound.hover', True, (),
         'Hover feedback', 'Subtle tactile sound when hovering status bar modules and interactive buttons.', dependencies=(('shell.sound.enabled', True, 'collapse'),)),
+    'shell.roundedScreen.enabled': Scalar('shell.roundedScreen.enabled', True, (),
+        'Rounded Screen', 'Round the outer corners and frame border around the desktop.'),
     'shell.roundedScreen.radius': Scalar('shell.roundedScreen.radius', 20, (0, 24, 1),
-        'Screen corner radius', 'Round the outer corners of the desktop frame.', unit='px', ui_step=1),
+        'Screen corner radius', 'Round the outer corners of the desktop frame.', unit='px', ui_step=1,
+        dependencies=(('shell.roundedScreen.enabled', True, 'collapse'),)),
     'shell.roundedScreen.borderThickness': Scalar('shell.roundedScreen.borderThickness', 4, (0, 6, 1),
-        'Screen border', 'Set the width of the border around the desktop.', unit='px', ui_step=1),
+        'Screen border', 'Set the width of the border around the desktop.', unit='px', ui_step=1,
+        dependencies=(('shell.roundedScreen.enabled', True, 'collapse'),)),
     'shell.dock.visibilityMode': Scalar('shell.dock.visibilityMode', 'autohide', ('autohide', 'always'),
         'Dockbar visibility', 'Keep Dockbar visible or reveal it when the pointer approaches.', aliases=('visibility',), dependencies=(('runtime.layout.mode', ('topbar', 'leftbar'), 'disable'),)),
     'shell.dock.exclusiveSpace': Scalar('shell.dock.exclusiveSpace', False, (),
@@ -180,7 +193,7 @@ FIELDS = {
 
 # Preserve the historical document key order as well as the values.
 def schema_defaults():
-    values = {"version": 21, "chrome": {"statusEdge": "top"}}
+    values = {"version": 22, "chrome": {"statusEdge": "top"}}
     for setting_id, field in FIELDS.items():
         _, section, key = setting_id.split(".")
         values.setdefault(section, {})[key] = field.default
@@ -282,7 +295,7 @@ def validate(values, partial=False):
         raise ValueError("expected a shell settings object with known fields")
     if not partial and set(values) != set(DEFAULTS):
         raise ValueError("missing shell settings fields")
-    if "version" in values and (type(values["version"]) is not int or values["version"] != 21):
+    if "version" in values and (type(values["version"]) is not int or values["version"] != 22):
         raise ValueError("unsupported schema version")
     for section in ("appearance", "roundedScreen", "topbar", "dock", "idle", "chrome", "sound"):
         if section not in values:
@@ -501,6 +514,22 @@ def migrate(values):
                 for key in keys:
                     values[section].setdefault(key, DEFAULTS[section][key])
         values["version"] = 21
+        return migrate(values)[0], True
+    if type(original_version) is int and original_version == 21:
+        values = copy.deepcopy(values)
+        if type(values.get("appearance")) is dict:
+            for key in ("workareaEdgeBorder", "workareaEdgeShadow"):
+                current = values["appearance"].get(key)
+                if key not in values["appearance"] or type(current) is not bool:
+                    values["appearance"][key] = DEFAULTS["appearance"][key]
+            color = values["appearance"].get("workareaEdgeBorderColor")
+            if "workareaEdgeBorderColor" not in values["appearance"] or color not in ("default", "accent"):
+                values["appearance"]["workareaEdgeBorderColor"] = DEFAULTS["appearance"]["workareaEdgeBorderColor"]
+        if type(values.get("roundedScreen")) is dict:
+            enabled = values["roundedScreen"].get("enabled")
+            if "enabled" not in values["roundedScreen"] or type(enabled) is not bool:
+                values["roundedScreen"]["enabled"] = DEFAULTS["roundedScreen"]["enabled"]
+        values["version"] = 22
         return validate(values), True
     return validate(values), False
 
@@ -1068,8 +1097,13 @@ def classify_geometry(ident, preference, obs, runtime, values=None):
     elif ident == BASE_RADIUS:
         agrees = consumer == [value, (8*value+3)//6, (14*value+3)//6, 4*value]
     else:
-        edge_emphasis = bool((values or {}).get("appearance", {}).get("workareaEdgeEmphasis", False))
-        agrees = bool(consumer) and all(qualified_frame(frame, value, edge_emphasis)
+        appearance = (values or {}).get("appearance", {})
+        edge_emphasis = bool(appearance.get("workareaEdgeEmphasis", False)) and (
+            bool(appearance.get("workareaEdgeBorder", True)) or bool(appearance.get("workareaEdgeShadow", True))
+        )
+        rounded_enabled = bool((values or {}).get("roundedScreen", {}).get("enabled", True))
+        expected_radius = value if rounded_enabled else 0
+        agrees = bool(consumer) and all(qualified_frame(frame, expected_radius, edge_emphasis)
                                        for frame in consumer)
     checks = (
         (runtime["shell"] != "hikai", "inactive", "classic_shell"),
