@@ -182,7 +182,8 @@ FocusScope {
                     return activeTab ? activeTab.underlineTarget : null
                 }
                 normalColor: Theme.accent
-                duration: root.reducedMotion ? 0 : HAnimation.spatial
+                duration: root.reducedMotion ? 0 : (root.underlineStyle ? HAnimation.buttonPressDuration : HAnimation.spatial)
+                trailFactor: root.underlineStyle ? 1.2 : HAnimation.trailFactor
             }
             Repeater {
                 id: tabRepeater
@@ -224,7 +225,7 @@ FocusScope {
                         readonly property real radius: 1.5
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
-                        width: Math.max(48, Math.ceil(underlineLabel.implicitWidth) + Theme.spaceMd)
+                        width: Math.min(parent.width, Math.max(96, Math.ceil(underlineLabel.implicitWidth) + Theme.spaceXl * 2))
                         height: 2.5
                     }
 
