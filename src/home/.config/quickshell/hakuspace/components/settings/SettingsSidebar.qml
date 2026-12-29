@@ -25,9 +25,49 @@ Rectangle {
         }
         contentWidth: width
         contentHeight: body.implicitHeight + Theme.spaceXl
+        interactive: false
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        ScrollBar.vertical: Motion.HScrollBar { id: sidebarScrollBar }
+        property real wheelTargetY: 0
+        ScrollBar.vertical: Motion.HScrollBar {
+            id: sidebarScrollBar
+            onPressedChanged: if (pressed) scrollAnim.stop()
+        }
+        NumberAnimation {
+            id: scrollAnim
+            target: scroll
+            property: "contentY"
+            duration: HAnimation.normal
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: HAnimation.shellCurve
+        }
+        // Smooth wheel scrolling without Flickable kinetic deceleration swallowing the first click.
+        WheelHandler {
+            target: null
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                const maxY = Math.max(0, scroll.contentHeight - scroll.height)
+                if (maxY <= 0) {
+                    event.accepted = false
+                    return
+                }
+                const usePixelDelta = event.pixelDelta.y !== 0
+                    && ((event.device && event.device.pointerType === PointerDevice.TouchPad) || event.angleDelta.y === 0)
+                if (usePixelDelta) {
+                    scrollAnim.stop()
+                    scroll.contentY = Math.max(0, Math.min(maxY, scroll.contentY - event.pixelDelta.y))
+                    scroll.wheelTargetY = scroll.contentY
+                } else {
+                    const baseY = scrollAnim.running ? scroll.wheelTargetY : scroll.contentY
+                    const nextY = Math.max(0, Math.min(maxY, baseY - (event.angleDelta.y / 120) * 72))
+                    scroll.wheelTargetY = nextY
+                    scrollAnim.from = scroll.contentY
+                    scrollAnim.to = nextY
+                    scrollAnim.restart()
+                }
+                event.accepted = true
+            }
+        }
         // One moving surface morphs between the selected category rows.
         Motion.SelectionPill {
             id: selectionPill
@@ -109,6 +149,7 @@ Rectangle {
                             Accessible.role: Accessible.PageTab
                             Accessible.name: modelData
                             Accessible.selected: selected
+                            onPressedChanged: if (pressed) scrollAnim.stop()
                             onClicked: root.selectedRequested(modelData)
                             Keys.onReturnPressed: clicked()
                             Keys.onSpacePressed: clicked()
