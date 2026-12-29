@@ -14,7 +14,7 @@ Base.LayerWindow {
     screen: modelData
     visible: DesktopWidgetService.widgetsVisible
     anchors { top: true; bottom: true; left: true; right: true }
-    WlrLayershell.layer: WlrLayer.Bottom
+    WlrLayershell.layer: draggingWidgetId !== "" && !hiddenByFullscreen ? WlrLayer.Top : WlrLayer.Bottom
     WlrLayershell.namespace: "hakuspace-desktop-widgets"
     WlrLayershell.keyboardFocus: editingWidgetId !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Normal
