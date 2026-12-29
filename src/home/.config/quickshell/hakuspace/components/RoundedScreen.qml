@@ -90,7 +90,17 @@ Item {
             readonly property real bw: Theme.workareaBorderWidth
             readonly property real sd: Theme.workareaShadowDepth
             readonly property color sc: Theme.workareaShadowColor
-            readonly property color scMid: Qt.alpha(sc, sc.a * 0.35)
+            readonly property color scNear: Qt.alpha(sc, sc.a * 0.45)
+            readonly property color scFar: Qt.alpha(sc, sc.a * 0.12)
+
+            // Match corner radial shadow falloff to straight edges even when r < sd.
+            function shadowAt(u) {
+                if (u <= 0) return sc
+                if (u >= 1) return "transparent"
+                if (u < 0.25) return Qt.alpha(sc, sc.a * (1.0 - (u / 0.25) * 0.55))
+                if (u < 0.60) return Qt.alpha(sc, sc.a * (0.45 - ((u - 0.25) / 0.35) * 0.33))
+                return Qt.alpha(sc, sc.a * (0.12 * (1.0 - (u - 0.60) / 0.40)))
+            }
 
             // Straight inner drop shadows cast into the workarea (disjoint from corner arcs).
             Rectangle {
@@ -101,7 +111,8 @@ Item {
                 height: Math.min(frame.sd, frame.innerH)
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: frame.sc }
-                    GradientStop { position: 0.45; color: frame.scMid }
+                    GradientStop { position: 0.25; color: frame.scNear }
+                    GradientStop { position: 0.60; color: frame.scFar }
                     GradientStop { position: 1.0; color: "transparent" }
                 }
             }
@@ -113,7 +124,8 @@ Item {
                 height: Math.min(frame.sd, frame.innerH)
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 0.55; color: frame.scMid }
+                    GradientStop { position: 0.40; color: frame.scFar }
+                    GradientStop { position: 0.75; color: frame.scNear }
                     GradientStop { position: 1.0; color: frame.sc }
                 }
             }
@@ -127,7 +139,8 @@ Item {
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0.0; color: frame.sc }
-                    GradientStop { position: 0.45; color: frame.scMid }
+                    GradientStop { position: 0.25; color: frame.scNear }
+                    GradientStop { position: 0.60; color: frame.scFar }
                     GradientStop { position: 1.0; color: "transparent" }
                 }
             }
@@ -141,7 +154,8 @@ Item {
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 0.55; color: frame.scMid }
+                    GradientStop { position: 0.40; color: frame.scFar }
+                    GradientStop { position: 0.75; color: frame.scNear }
                     GradientStop { position: 1.0; color: frame.sc }
                 }
             }
@@ -167,6 +181,9 @@ Item {
                             preferredRendererType: Shape.CurveRenderer
                             readonly property real ri: Math.max(0, r - frame.sd)
                             readonly property real sr: Math.max(0.5, r - frame.bw * 0.5)
+                            readonly property real p0: frame.sd > 0 ? Math.max(0, 1.0 - frame.sd / Math.max(1, r)) : 1.0
+                            readonly property real p1: frame.sd > 0 ? Math.max(0, 1.0 - (frame.sd * 0.60) / Math.max(1, r)) : 1.0
+                            readonly property real p2: frame.sd > 0 ? Math.max(0, 1.0 - (frame.sd * 0.25) / Math.max(1, r)) : 1.0
                             ShapePath {
                                 strokeColor: "transparent"
                                 fillColor: "transparent"
@@ -174,8 +191,9 @@ Item {
                                     centerX: r; centerY: r
                                     focalX: r; focalY: r
                                     centerRadius: Math.max(1, r)
-                                    GradientStop { position: Math.max(0, 1.0 - frame.sd / Math.max(1, r)); color: "transparent" }
-                                    GradientStop { position: Math.max(0, 1.0 - (frame.sd * 0.55) / Math.max(1, r)); color: frame.scMid }
+                                    GradientStop { position: p0; color: frame.shadowAt(frame.sd > 0 ? ((1.0 - p0) * r) / frame.sd : 1.0) }
+                                    GradientStop { position: p1; color: frame.shadowAt(frame.sd > 0 ? ((1.0 - p1) * r) / frame.sd : 1.0) }
+                                    GradientStop { position: p2; color: frame.shadowAt(frame.sd > 0 ? ((1.0 - p2) * r) / frame.sd : 1.0) }
                                     GradientStop { position: 1.0; color: frame.sc }
                                 }
                                 startX: r; startY: 0

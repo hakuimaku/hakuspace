@@ -65,14 +65,25 @@ QtObject {
     readonly property bool workareaEdgeShadowEnabled: ShellSettingsStore.workareaEdgeEmphasis && ShellSettingsStore.workareaEdgeShadow !== false
     readonly property bool workareaEdgeEnabled: workareaEdgeBorderEnabled || workareaEdgeShadowEnabled
     readonly property int workareaBorderWidth: workareaEdgeBorderEnabled ? Design.workareaBorderWidth : 0
+    readonly property real surfaceLuma: 0.2126 * surface.r + 0.7152 * surface.g + 0.0722 * surface.b
+    // Additive sRGB shift keeps ~12-13 L* edge separation across neutral, extra, and tinted surfaces.
+    function shiftSurface(color, delta) {
+        return Qt.rgba(
+            Math.max(0, Math.min(1, color.r + delta)),
+            Math.max(0, Math.min(1, color.g + delta)),
+            Math.max(0, Math.min(1, color.b + delta)),
+            color.a
+        )
+    }
+    readonly property color workareaBorderNeutral: shiftSurface(
+        surface, surfaceLuma >= 0.5 ? -Design.workareaBorderLightDrop : Design.workareaBorderDarkLift)
     readonly property color workareaBorderColor: workareaEdgeBorderEnabled
-        ? (ShellSettingsStore.workareaEdgeBorderColor === "accent"
-            ? accent
-            : (isLight ? Design.workareaBorderColorLight : Design.workareaBorderColorDark))
+        ? (ShellSettingsStore.workareaEdgeBorderColor === "accent" ? accent : workareaBorderNeutral)
         : "transparent"
+    readonly property real workareaShadowOpacity: Design.workareaShadowMinOpacity
+        + (Design.workareaShadowMaxOpacity - Design.workareaShadowMinOpacity) * (1.0 - surfaceLuma)
     readonly property color workareaShadowColor: workareaEdgeShadowEnabled
-        ? Qt.alpha(isLight ? Design.workareaShadowColorLight : Design.workareaShadowColorDark,
-            isLight ? Design.workareaShadowLightOpacity : Design.workareaShadowDarkOpacity)
+        ? Qt.alpha(Design.workareaShadowColor, workareaShadowOpacity)
         : "transparent"
     readonly property real workareaShadowDepth: workareaEdgeShadowEnabled ? Design.workareaShadowDepth : 0
     readonly property real workareaShadowBlur: Design.workareaShadowBlur

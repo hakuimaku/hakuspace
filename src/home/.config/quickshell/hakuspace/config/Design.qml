@@ -18,15 +18,14 @@ QtObject {
     // Fallback borderWidth before generated theme overrides.
     readonly property int defaultBorderWidth: 0
 
-    // Workarea edge emphasis (border and shadow where shell chrome meets workarea).
+    // Workarea edge emphasis (derived from Theme.surface so any surface tone adapts automatically).
     readonly property int workareaBorderWidth: 2
-    readonly property color workareaBorderColorDark: "#333333"
-    readonly property color workareaBorderColorLight: "#dddddd"
-    readonly property color workareaShadowColorDark: "#000000"
-    readonly property color workareaShadowColorLight: "#000000"
-    readonly property real workareaShadowDarkOpacity: 0.42
-    readonly property real workareaShadowLightOpacity: 0.18
-    readonly property real workareaShadowDepth: 14
+    readonly property real workareaBorderDarkLift: 0.115
+    readonly property real workareaBorderLightDrop: 0.14
+    readonly property color workareaShadowColor: "#000000"
+    readonly property real workareaShadowMinOpacity: 0.14
+    readonly property real workareaShadowMaxOpacity: 0.50
+    readonly property real workareaShadowDepth: 16
     readonly property real workareaShadowBlur: 0.55
     readonly property int workareaShadowMargin: 16
 
