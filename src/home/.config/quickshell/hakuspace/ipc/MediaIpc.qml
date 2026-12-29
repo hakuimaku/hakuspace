@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
 import Quickshell.Io
 import "../services"
 
@@ -30,10 +29,7 @@ Scope {
         // Prefer the current wallpaper owner, then the active window's output.
         function defaultScreenName(): string {
             if (UiState.activePanel === "wallpaper") return UiState.wallpaperScreenName
-            var top = ToplevelManager.activeToplevel
-            if (top && top.screens.length) return top.screens[0].name
-            var focused = WM.workspaces.find(workspace => workspace.focused)
-            return focused && focused.output ? focused.output : Quickshell.screens.length ? Quickshell.screens[0].name : ""
+            return ScreenGeometry.focusedScreen ? ScreenGeometry.focusedScreen.name : ""
         }
         function openDefault() { UiState.openWallpaperQuick(defaultScreenName()) }
         function toggleDefault() { UiState.toggleWallpaperQuick(defaultScreenName()) }

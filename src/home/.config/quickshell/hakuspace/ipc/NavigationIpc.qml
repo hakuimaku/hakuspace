@@ -11,7 +11,7 @@ Scope {
         enabled: true
         function openDefault() {
             if (Quickshell.screens.length > 0)
-                UiState.openNavigation(Quickshell.screens[0].name, ScreenGeometry.fallbackModuleAnchor(Quickshell.screens[0].name, Theme.pad, Theme.fontSize * 1.8))
+                UiState.openNavigation(ScreenGeometry.focusedScreen.name, ScreenGeometry.fallbackModuleAnchor(ScreenGeometry.focusedScreen.name, Theme.pad, Theme.fontSize * 1.8))
         }
         function open(screenName: string) {
             for (var screen of Quickshell.screens) {
@@ -23,13 +23,13 @@ Scope {
         }
         function openDashboard() {
             if (Quickshell.screens.length > 0) {
-                UiState.openNavigation(Quickshell.screens[0].name, ScreenGeometry.fallbackModuleAnchor(Quickshell.screens[0].name, Theme.pad, Theme.fontSize * 1.8))
+                UiState.openNavigation(ScreenGeometry.focusedScreen.name, ScreenGeometry.fallbackModuleAnchor(ScreenGeometry.focusedScreen.name, Theme.pad, Theme.fontSize * 1.8))
                 UiState.beginNavigationHandoff("dashboard")
             }
         }
         function toggleDefault() {
             if (Quickshell.screens.length > 0)
-                UiState.toggleNavigation(Quickshell.screens[0].name, ScreenGeometry.fallbackModuleAnchor(Quickshell.screens[0].name, Theme.pad, Theme.fontSize * 1.8))
+                UiState.toggleNavigation(ScreenGeometry.focusedScreen.name, ScreenGeometry.fallbackModuleAnchor(ScreenGeometry.focusedScreen.name, Theme.pad, Theme.fontSize * 1.8))
         }
         function close() { UiState.closeNavigation() }
         function status(): string {
@@ -85,7 +85,7 @@ Scope {
         }
         function openDefault() {
             if (Quickshell.screens.length > 0)
-                UiState.openHakuMenu(Quickshell.screens[0].name)
+                UiState.openHakuMenu(ScreenGeometry.focusedScreen.name)
         }
         function close() { UiState.closeHakuMenu() }
         function setMode(mode: string) { UiState.setHakuMenuMode(mode) }
@@ -105,11 +105,11 @@ Scope {
         }
         function openDefault(flow: string) {
             if (Quickshell.screens.length > 0)
-                UiState.openActionMenu(Quickshell.screens[0].name, flow)
+                UiState.openActionMenu(ScreenGeometry.focusedScreen.name, flow)
         }
         function toggleDefault(flow: string) {
             if (Quickshell.screens.length > 0)
-                UiState.toggleActionMenu(Quickshell.screens[0].name, flow)
+                UiState.toggleActionMenu(ScreenGeometry.focusedScreen.name, flow)
         }
         function close() { UiState.closeActionMenu() }
         function scrollNext() { UiState.actionMenuScrollNextRequested() }
@@ -131,9 +131,9 @@ Scope {
         function open(mode: string) {
             if (Quickshell.screens.length === 0) return
             if (mode === "drun") {
-                UiState.openHakuMenu(Quickshell.screens[0].name, "drun")
+                UiState.openHakuMenu(ScreenGeometry.focusedScreen.name, "drun")
             } else if (mode === "emoji") {
-                UiState.openActionMenu(Quickshell.screens[0].name, "emoji")
+                UiState.openActionMenu(ScreenGeometry.focusedScreen.name, "emoji")
             }
         }
     }

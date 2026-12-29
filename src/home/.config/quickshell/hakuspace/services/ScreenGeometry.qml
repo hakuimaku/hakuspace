@@ -1,10 +1,18 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
 import "../config"
 import "ScreenGeometry.js" as Geometry
 
 QtObject {
+    readonly property var focusedScreen: {
+        var top = ToplevelManager.activeToplevel
+        if (top && top.screens.length) return top.screens[0]
+        var focused = WM.workspaces.find(workspace => workspace.focused)
+        return (focused && Quickshell.screens.find(screen => screen.name === focused.output)) || Quickshell.screens[0]
+    }
+
     // Physical display geometry is independent from component styling radii.
     readonly property real roundedRadius: ShellSettingsStore.roundedScreenEnabled ? ShellSettingsStore.roundedScreenRadius : 0
     readonly property real borderThickness: ShellSettingsStore.roundedScreenEnabled ? ShellSettingsStore.roundedScreenBorderThickness : 0
