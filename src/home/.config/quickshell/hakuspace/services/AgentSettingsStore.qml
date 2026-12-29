@@ -21,7 +21,8 @@ QtObject {
     property bool canReclone: false
     property string checkoutError: ""
     property string checkoutNotice: ""
-    readonly property bool updating: ["clone", "update", "reclone"].includes(AgentService.operation)
+    property var llmTargets: []
+    readonly property bool updating: ["clone", "update", "reclone", "delete", "delete-llm"].includes(AgentService.operation)
     readonly property bool anyBusy: loading || saving || updating
     readonly property bool ready: revision !== "" && !loading && !AgentService.unavailable
     readonly property bool dirty: Object.keys(changes).length > 0
@@ -51,6 +52,7 @@ QtObject {
         checkoutError = ""
         checkoutNotice = ""
         canReclone = false
+        if (action === "clone") llmTargets = []
         const run = () => checkoutJob.exec(["bash", Quickshell.shellPath("services/agent-repo.sh"),
                                             action, AgentService.checkout])
         if (AgentService.sourceState !== "ready") {
@@ -66,14 +68,65 @@ QtObject {
         })
     }
 
+    function deleteAgent() {
+        if (anyBusy || AgentService.busy) return
+        AgentService.operation = "delete"
+        checkoutError = ""
+        checkoutNotice = ""
+        canReclone = false
+        error = ""
+        saved = false
+        checkoutJob.exec(["bash", Quickshell.shellPath("services/agent-repo.sh"),
+                          "delete", AgentService.checkout])
+    }
+
+    function deleteLlm() {
+        if (anyBusy || AgentService.busy || !llmTargets.length) return
+        AgentService.operation = "delete-llm"
+        checkoutError = ""
+        checkoutNotice = ""
+        const paths = llmTargets.map(item => item.path).filter(Boolean)
+        if (!paths.length) {
+            AgentService.operation = ""
+            return
+        }
+        checkoutJob.exec(["bash", Quickshell.shellPath("services/agent-repo.sh"),
+                          "delete-llm"].concat(paths))
+    }
+
     readonly property Process checkoutJob: Process {
         stdout: StdioCollector { id: summary }
         stderr: StdioCollector { id: diagnostics }
         onExited: (code, status) => {
+            const action = AgentService.operation
             AgentService.operation = ""
             if (status !== 0 || code !== 0) {
-                root.checkoutError = diagnostics.text.trim() || "Git operation failed."
-                root.canReclone = code === 20
+                root.checkoutError = diagnostics.text.trim() || (action === "delete" ? "Could not delete Tensey Agent."
+                    : action === "delete-llm" ? "Could not delete LLM files." : "Git operation failed.")
+                root.canReclone = action === "update" && code === 20
+                return
+            }
+            if (action === "delete") {
+                let parsed = null
+                try { parsed = JSON.parse(summary.text) } catch (_) {}
+                root.llmTargets = Array.isArray(parsed?.llm_targets) ? parsed.llm_targets : []
+                root.fields = ({})
+                root.values = ({})
+                root.changes = ({})
+                root.sliderMaxima = ({})
+                root.revision = ""
+                root.conflict = false
+                root.error = ""
+                root.saved = false
+                AgentService.resetUninstalled()
+                root.checkoutNotice = root.llmTargets.length
+                    ? "Tensey Agent removed cleanly. You can also remove the configured LLM below."
+                    : "Tensey Agent removed cleanly."
+                return
+            }
+            if (action === "delete-llm") {
+                root.llmTargets = []
+                root.checkoutNotice = summary.text.trim() || "Deleted LLM files."
                 return
             }
             root.checkoutNotice = summary.text.trim()

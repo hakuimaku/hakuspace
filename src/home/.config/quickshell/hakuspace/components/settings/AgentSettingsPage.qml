@@ -8,6 +8,8 @@ SettingsCategoryPage {
     id: root
     category: "Agent"
     property bool confirmClone: false
+    property bool confirmDeleteAgent: false
+    property bool confirmDeleteLlm: false
     Component.onCompleted: AgentSettingsStore.reload()
 
     function titleFor(key) {
@@ -33,8 +35,9 @@ SettingsCategoryPage {
 
     component Action: SettingsActionButton {
         id: button
-        width: Math.max(Theme.controlHeight * 2, label.advanceWidth + Theme.cardPadding * 2)
+        width: Math.max(Theme.controlHeight * 2, label.advanceWidth + (button.icon.length > 0 ? button.iconSize + button.contentSpacing : 0) + Theme.cardPadding * 2)
         height: Theme.controlHeight
+        idleColor: variant === "danger" ? Theme.dangerFill : Theme.surfaceQuiet
         hoverScaleOnly: true
         hoverXScaleDelta: 0
         activeFocusOnTab: true
@@ -68,7 +71,12 @@ SettingsCategoryPage {
             Action {
                 text: AgentSettingsStore.dirty ? "Discard and reload" : "Reload"
                 enabled: !AgentSettingsStore.anyBusy
-                onClicked: { root.confirmClone = false; AgentSettingsStore.reload(true) }
+                onClicked: {
+                    root.confirmClone = false
+                    root.confirmDeleteAgent = false
+                    root.confirmDeleteLlm = false
+                    AgentSettingsStore.reload(true)
+                }
             }
             Hint {
                 id: status
@@ -100,6 +108,8 @@ SettingsCategoryPage {
                     enabled: !!AgentService.sourceState && !AgentService.busy && !AgentSettingsStore.anyBusy && !AgentSettingsStore.dirty
                     onClicked: {
                         root.confirmClone = false
+                        root.confirmDeleteAgent = false
+                        root.confirmDeleteLlm = false
                         AgentSettingsStore.checkout(AgentService.sourceState === "missing" ? "clone" : "update")
                     }
                 }
@@ -109,16 +119,55 @@ SettingsCategoryPage {
                     text: root.confirmClone ? "Confirm clone again" : "Clone again"
                     enabled: !AgentService.busy && !AgentSettingsStore.anyBusy && !AgentSettingsStore.dirty
                     onClicked: {
+                        root.confirmDeleteAgent = false
+                        root.confirmDeleteLlm = false
                         if (root.confirmClone) AgentSettingsStore.checkout("reclone")
                         root.confirmClone = !root.confirmClone
+                    }
+                }
+                Action {
+                    objectName: "agentDelete"
+                    visible: !!AgentService.sourceState && AgentService.sourceState !== "missing"
+                    text: root.confirmDeleteAgent ? "Confirm delete Tensey" : "Delete Tensey Agent"
+                    icon: UiCatalog.icons.trash
+                    variant: root.confirmDeleteAgent ? "danger" : "tonal"
+                    enabled: !AgentService.busy && !AgentSettingsStore.anyBusy
+                    onClicked: {
+                        root.confirmClone = false
+                        root.confirmDeleteLlm = false
+                        if (root.confirmDeleteAgent) AgentSettingsStore.deleteAgent()
+                        root.confirmDeleteAgent = !root.confirmDeleteAgent
+                    }
+                }
+                Action {
+                    objectName: "agentDeleteLlm"
+                    visible: AgentService.sourceState === "missing" && AgentSettingsStore.llmTargets.length > 0
+                    text: root.confirmDeleteLlm ? "Confirm delete LLM" : "Delete LLM"
+                    icon: UiCatalog.icons.trash
+                    variant: root.confirmDeleteLlm ? "danger" : "tonal"
+                    enabled: !AgentService.busy && !AgentSettingsStore.anyBusy
+                    onClicked: {
+                        root.confirmClone = false
+                        root.confirmDeleteAgent = false
+                        if (root.confirmDeleteLlm) AgentSettingsStore.deleteLlm()
+                        root.confirmDeleteLlm = !root.confirmDeleteLlm
                     }
                 }
             }
             Hint {
                 visible: !!text
-                text: root.confirmClone ? "Replace the checkout after checking a fresh copy?"
-                    : AgentSettingsStore.checkoutError || (AgentService.unavailable ? AgentService.setupHint : AgentSettingsStore.checkoutNotice)
-                color: AgentSettingsStore.checkoutError || AgentService.sourceState === "invalid" ? Theme.danger : Theme.fgDescription
+                text: {
+                    if (root.confirmClone) return "Replace the checkout after checking a fresh copy?"
+                    if (root.confirmDeleteAgent) return "Stop Tensey Agent and permanently delete its checkout, config, history, memory, cache, and runtime files?"
+                    if (root.confirmDeleteLlm) return "Permanently delete these LLM directories/files?\n" + AgentSettingsStore.llmTargets.map(item => "• " + item.path).join("\n")
+                    if (AgentSettingsStore.checkoutError) return AgentSettingsStore.checkoutError
+                    if (AgentService.sourceState === "missing" && AgentSettingsStore.llmTargets.length > 0)
+                        return (AgentSettingsStore.checkoutNotice ? AgentSettingsStore.checkoutNotice + "\n" : "")
+                            + "Detected LLM paths:\n" + AgentSettingsStore.llmTargets.map(item => "• " + item.path).join("\n")
+                    return AgentService.unavailable ? (AgentSettingsStore.checkoutNotice || AgentService.setupHint) : AgentSettingsStore.checkoutNotice
+                }
+                color: root.confirmDeleteAgent || root.confirmDeleteLlm || AgentSettingsStore.checkoutError || AgentService.sourceState === "invalid"
+                    ? Theme.danger : Theme.fgDescription
             }
         }
     }

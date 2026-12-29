@@ -67,6 +67,22 @@ QtObject {
         onTriggered: root.expireMemoryProposals()
     }
 
+    function resetUninstalled() {
+        sourceState = "missing"
+        runtime = ({})
+        error = ""
+        stopError = ""
+        thermalSupport = ""
+        clearThermal()
+        conversations = []
+        memories = []
+        memoryCapacity = null
+        memoryCapacityError = ""
+        memoryProposals = []
+        memoryProposalNotice = ""
+        select(null, "", [])
+    }
+
     function status() {
         return {runtime: runtime, operation: operation, conversationId: conversationId,
                 historySaved: historySaved, finishReason: finishReason, usage: usage, error: error}
