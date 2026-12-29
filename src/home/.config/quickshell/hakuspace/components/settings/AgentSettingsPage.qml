@@ -97,21 +97,81 @@ SettingsCategoryPage {
 
     leadingContent: Component {
         SettingsSectionCard {
-            title: "Repository"
+            title: "Tensey Agent"
             Hint { text: AgentService.checkout }
+            Row {
+                width: parent.width
+                visible: AgentService.sourceState === "missing"
+                spacing: Theme.spaceSm
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, parent.width - defaultLlmToggle.width - parent.spacing)
+                    spacing: Theme.spaceXs
+                    Hint {
+                        text: "Install default LLM"
+                        color: Theme.fg
+                        font.pixelSize: Theme.fontSize
+                        font.weight: Font.Medium
+                    }
+                    Hint {
+                        text: "Also download Gemma 4 E2B and llama-server (~3.1 GB) so local chat works right away."
+                    }
+                }
+                SettingsSwitch {
+                    id: defaultLlmToggle
+                    objectName: "agentInstallWithLlm"
+                    anchors.verticalCenter: parent.verticalCenter
+                    Accessible.name: "Install default LLM"
+                    checked: AgentSettingsStore.installWithDefaultLlm
+                    enabled: !AgentService.busy && !AgentSettingsStore.anyBusy
+                    shortcutTarget: root.shortcutTarget
+                    onToggled: value => AgentSettingsStore.installWithDefaultLlm = value
+                }
+            }
             Flow {
                 width: parent.width
                 spacing: Theme.spaceSm
                 Action {
                     objectName: "agentCheckout"
-                    text: AgentSettingsStore.updating ? "Working…" : AgentService.sourceState === "missing" ? "Clone" : "Update"
+                    icon: AgentService.sourceState === "missing" ? UiCatalog.icons.add : UiCatalog.icons.refresh
+                    text: {
+                        if (AgentSettingsStore.installingLlm) return "Installing LLM…"
+                        if (AgentSettingsStore.updating) return "Working…"
+                        return AgentService.sourceState === "missing" ? "Install" : "Update"
+                    }
+                    selected: AgentService.sourceState === "missing" && enabled
                     enabled: !!AgentService.sourceState && !AgentService.busy && !AgentSettingsStore.anyBusy && !AgentSettingsStore.dirty
                     onClicked: {
                         root.confirmClone = false
                         root.confirmDeleteAgent = false
                         root.confirmDeleteLlm = false
-                        AgentSettingsStore.checkout(AgentService.sourceState === "missing" ? "clone" : "update")
+                        if (AgentService.sourceState === "missing")
+                            AgentSettingsStore.installAgent(AgentSettingsStore.installWithDefaultLlm)
+                        else
+                            AgentSettingsStore.checkout("update")
                     }
+                }
+                Action {
+                    objectName: "agentInstallDefaultLlm"
+                    visible: AgentService.sourceState === "ready" && AgentSettingsStore.llmChecked && !AgentSettingsStore.llmReady && !AgentSettingsStore.installingLlm
+                    icon: UiCatalog.icons.add
+                    text: "Install Default LLM"
+                    selected: enabled
+                    enabled: !AgentService.busy && !AgentSettingsStore.anyBusy && !AgentSettingsStore.dirty
+                    onClicked: {
+                        root.confirmClone = false
+                        root.confirmDeleteAgent = false
+                        root.confirmDeleteLlm = false
+                        AgentSettingsStore.installLlm()
+                    }
+                }
+                Action {
+                    objectName: "agentCancelLlm"
+                    visible: AgentSettingsStore.installingLlm
+                    icon: UiCatalog.icons.close
+                    text: AgentSettingsStore.cancellingLlm ? "Cancelling…" : "Cancel"
+                    enabled: !AgentSettingsStore.cancellingLlm
+                    onClicked: AgentSettingsStore.cancelLlmInstall()
                 }
                 Action {
                     objectName: "agentReclone"
@@ -127,7 +187,7 @@ SettingsCategoryPage {
                 }
                 Action {
                     objectName: "agentDelete"
-                    visible: !!AgentService.sourceState && AgentService.sourceState !== "missing"
+                    visible: !!AgentService.sourceState && AgentService.sourceState !== "missing" && !AgentSettingsStore.installingLlm
                     text: root.confirmDeleteAgent ? "Confirm delete Tensey" : "Delete Tensey Agent"
                     icon: UiCatalog.icons.trash
                     variant: root.confirmDeleteAgent ? "danger" : "tonal"
@@ -154,9 +214,24 @@ SettingsCategoryPage {
                     }
                 }
             }
+            Rectangle {
+                width: parent.width
+                height: 6
+                radius: 3
+                visible: AgentSettingsStore.installingLlm
+                color: Theme.surfaceQuiet
+                Rectangle {
+                    width: parent.width * Math.max(0, Math.min(100, AgentSettingsStore.llmProgressPercent)) / 100
+                    height: parent.height
+                    radius: parent.radius
+                    color: Theme.accent
+                }
+            }
             Hint {
                 visible: !!text
                 text: {
+                    if (AgentSettingsStore.installingLlm)
+                        return AgentSettingsStore.llmProgressText || "Downloading default LLM…"
                     if (root.confirmClone) return "Replace the checkout after checking a fresh copy?"
                     if (root.confirmDeleteAgent) return "Stop Tensey Agent and permanently delete its checkout, config, history, memory, cache, and runtime files?"
                     if (root.confirmDeleteLlm) return "Permanently delete these LLM directories/files?\n" + AgentSettingsStore.llmTargets.map(item => "• " + item.path).join("\n")
@@ -164,6 +239,17 @@ SettingsCategoryPage {
                     if (AgentService.sourceState === "missing" && AgentSettingsStore.llmTargets.length > 0)
                         return (AgentSettingsStore.checkoutNotice ? AgentSettingsStore.checkoutNotice + "\n" : "")
                             + "Detected LLM paths:\n" + AgentSettingsStore.llmTargets.map(item => "• " + item.path).join("\n")
+                    if (AgentService.sourceState === "ready" && AgentSettingsStore.llmChecked && !AgentSettingsStore.llmReady) {
+                        const missing = []
+                        if (!AgentSettingsStore.llmServerExists) missing.push("llama-server")
+                        if (!AgentSettingsStore.llmModelExists) missing.push("model (.gguf)")
+                        const note = "Missing " + missing.join(" and ") + ". Click Install Default LLM (Gemma 4 E2B + llama-server, ~3.1 GB) or set custom paths below."
+                        return AgentSettingsStore.checkoutNotice ? AgentSettingsStore.checkoutNotice + "\n" + note : note
+                    }
+                    if (AgentService.sourceState === "ready" && AgentSettingsStore.checkoutNotice)
+                        return AgentSettingsStore.checkoutNotice
+                    if (AgentService.sourceState === "ready")
+                        return "Update refreshes the Tensey Agent repository only and keeps your LLM files untouched."
                     return AgentService.unavailable ? (AgentSettingsStore.checkoutNotice || AgentService.setupHint) : AgentSettingsStore.checkoutNotice
                 }
                 color: root.confirmDeleteAgent || root.confirmDeleteLlm || AgentSettingsStore.checkoutError || AgentService.sourceState === "invalid"
