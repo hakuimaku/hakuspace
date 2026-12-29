@@ -77,7 +77,7 @@ FIELDS = {
         'Bottom edge trigger', 'Open Agent after hovering the bottom edge for 2 seconds, or require a click while hovering.'),
     'shell.appearance.baseRadius': Scalar('radius', 12, (0, 24, 1),
         'Shell radius', 'Round the corners of shell panels and controls.', aliases=('radius',), unit='px', ui_step=1),
-    'shell.appearance.surfaceTone': Scalar('surface', 'dark', ('ink', 'dark', 'soft'),
+    'shell.appearance.surfaceTone': Scalar('surface', 'dark', ('ink', 'dark', 'soft', 'slate'),
         'Surface tone', 'Choose the background tone used by shell panels.', aliases=('surface',)),
     'shell.appearance.colorMode': Scalar('colorMode', 'dark', ('dark', 'light'),
         'Theme Mode', 'Use a dark or light appearance for shell panels and controls.', aliases=('colorMode',)),

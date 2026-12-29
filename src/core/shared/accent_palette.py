@@ -50,8 +50,8 @@ def derive(seed):
                 failing = candidate
         return result
 
-    # The least contrasting surfaces also protect the other two tones in each mode.
-    return {"seed": seed, "dark": variant("#171717", 1, 4.5), "light": variant("#d6d6d6", 0, 7)}
+    # Guard dark AA on the lightest dark tone; 7:1 on #d6d6d6 keeps light AA (>= 5.4:1) on #bebebe without crushing chroma.
+    return {"seed": seed, "dark": variant("#232323", 1, 4.5), "light": variant("#d6d6d6", 0, 7)}
 
 
 if __name__ == "__main__":

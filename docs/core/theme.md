@@ -207,7 +207,7 @@ the active mode. Switching to Classic applies Classic's retro GTK/icon/cursor
 suite (`Cassettk` / `Cassetton` / `Cassettsor`) and `prefer-light` while keeping
 Hikai's saved `appearance.colorMode` intact; returning to Hikai restores it without
 reanalyzing the wallpaper. Renderer children do not write desktop preferences.
-Surface tones use `ink`, `dark`, and `soft` across both Dark and Light palettes.
+Surface tones use `ink`, `dark`, `soft`, and `slate` across both Dark and Light palettes.
 
 `theme_ctl.sh set-accent HEX` accepts a seed. Manual selection and wallpaper extraction
 share `accent_palette.py`, which preserves hue/saturation while adjusting lightness

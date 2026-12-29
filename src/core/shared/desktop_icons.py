@@ -357,7 +357,7 @@ def _load_hikai_theme_tokens():
     if color_mode not in ("dark", "light"):
         color_mode = "dark"
     surface_tone = appearance.get("surfaceTone", "dark")
-    if surface_tone not in ("ink", "dark", "soft"):
+    if surface_tone not in ("ink", "dark", "soft", "slate"):
         surface_tone = "dark"
     try:
         base_radius = int(appearance.get("baseRadius", 12))
@@ -376,6 +376,8 @@ def _load_hikai_theme_tokens():
         ("ink", False): ("#000000", "#202020"),
         ("soft", True): ("#d6d6d6", "#c0c0c0"),
         ("soft", False): ("#171717", "#333333"),
+        ("slate", True): ("#bebebe", "#a8a8a8"),
+        ("slate", False): ("#232323", "#3b3b3b"),
         ("dark", True): ("#eeeeee", "#d7d7d7"),
         ("dark", False): ("#0b0b0b", "#2b2b2b"),
     }

@@ -76,6 +76,12 @@ QtObject {
     // Dark palette surfaceSoft color.
     readonly property color surfaceSoftDark: "#171717"
 
+    // Light palette surfaceSlate color.
+    readonly property color surfaceSlateLight: "#bebebe"
+
+    // Dark palette surfaceSlate color.
+    readonly property color surfaceSlateDark: "#232323"
+
     // Light palette surfaceDark color.
     readonly property color surfaceDefaultLight: "#eeeeee"
 
@@ -105,6 +111,12 @@ QtObject {
 
     // Dark palette hoverSoft color.
     readonly property color hoverSoftDark: "#333333"
+
+    // Light palette hoverSlate color.
+    readonly property color hoverSlateLight: "#a8a8a8"
+
+    // Dark palette hoverSlate color.
+    readonly property color hoverSlateDark: "#3b3b3b"
 
     // Light palette hoverDark color.
     readonly property color hoverDefaultLight: "#d7d7d7"

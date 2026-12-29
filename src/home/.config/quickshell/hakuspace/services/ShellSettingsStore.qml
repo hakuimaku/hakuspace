@@ -145,7 +145,7 @@ QtObject {
                 }
                 if (key === "baseRadius" && (!Number.isInteger(value) || value < 0 || value > 24)) return false
                 if (key === "colorMode" && ["dark", "light"].indexOf(value) < 0) return false
-                if (key === "surfaceTone" && ["ink", "dark", "soft"].indexOf(value) < 0) return false
+                if (key === "surfaceTone" && ["ink", "dark", "soft", "slate"].indexOf(value) < 0) return false
                 if (["workareaEdgeEmphasis", "workareaEdgeBorder", "workareaEdgeShadow"].indexOf(key) >= 0 && typeof value !== "boolean") return false
                 if (key === "workareaEdgeBorderColor" && ["default", "accent"].indexOf(value) < 0) return false
                 if (["visualEcosystem", "visualEcosystemGtk", "visualEcosystemIcons", "visualEcosystemCursor", "hyprbarFollowColorMode"].indexOf(key) >= 0 && typeof value !== "boolean") return false

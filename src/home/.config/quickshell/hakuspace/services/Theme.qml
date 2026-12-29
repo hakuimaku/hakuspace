@@ -45,6 +45,7 @@ QtObject {
     readonly property color accent: isLight ? accentLight : accentDark
     readonly property color surface: ShellSettingsStore.surfaceTone === "ink" ? (isLight ? Design.surfaceInkLight : Design.surfaceInkDark)
                                       : ShellSettingsStore.surfaceTone === "soft" ? (isLight ? Design.surfaceSoftLight : Design.surfaceSoftDark)
+                                      : ShellSettingsStore.surfaceTone === "slate" ? (isLight ? Design.surfaceSlateLight : Design.surfaceSlateDark)
                                       : (isLight ? Design.surfaceDefaultLight : Design.surfaceDefaultDark)
     readonly property color onAccentColor: isLight ? Design.onAccentLight : Design.onAccentDark
     readonly property color onAccentMuted: Qt.alpha(onAccentColor, Design.onAccentMutedOpacity)
@@ -56,6 +57,7 @@ QtObject {
     readonly property color surfaceHi: accent
     readonly property color hoverMuted: ShellSettingsStore.surfaceTone === "ink" ? (isLight ? Design.hoverInkLight : Design.hoverInkDark)
                                          : ShellSettingsStore.surfaceTone === "soft" ? (isLight ? Design.hoverSoftLight : Design.hoverSoftDark)
+                                         : ShellSettingsStore.surfaceTone === "slate" ? (isLight ? Design.hoverSlateLight : Design.hoverSlateDark)
                                          : (isLight ? Design.hoverDefaultLight : Design.hoverDefaultDark)
     // Neutral overlays reverse polarity with the surface.
     readonly property color overlayInk: isLight ? Design.overlayInkLight : Design.overlayInkDark

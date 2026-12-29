@@ -176,7 +176,7 @@ Column {
             Component {
                 id: segmented
                 SettingsSegmentedControl {
-                    options: row.descriptor.id === "surface" ? [{value: "ink", label: Theme.isLight ? "Pure White" : "Ink"}, {value: "dark", label: Theme.isLight ? "White" : "Dark"}, {value: "soft", label: Theme.isLight ? "Gray White" : "Soft"}] : row.descriptor.options
+                    options: row.descriptor.id === "surface" ? [{value: "ink", label: Theme.isLight ? "Pure White" : "Ink"}, {value: "dark", label: Theme.isLight ? "White" : "Dark"}, {value: "soft", label: Theme.isLight ? "Gray White" : "Soft"}, {value: "slate", label: Theme.isLight ? "Silver" : "Slate"}] : row.descriptor.options
                     value: row.value; shortcutTarget: root.shortcutTarget
                     onChosen: value => row.set(value, false)
                 }

@@ -103,7 +103,7 @@ def design_tokens(text):
 def hikai_style(size, accents):
     _, prefs, _, _ = hikai_preferences()
     appearance = prefs["appearance"]
-    tone = {"ink": "Ink", "dark": "Default", "soft": "Soft"}[appearance["surfaceTone"]]
+    tone = {"ink": "Ink", "dark": "Default", "soft": "Soft", "slate": "Slate"}[appearance["surfaceTone"]]
     follow = appearance.get("hyprbarFollowColorMode", True)
     mode = appearance["colorMode"] if follow else appearance.get("hyprbarColorMode", "dark")
     polarity = mode.title()
