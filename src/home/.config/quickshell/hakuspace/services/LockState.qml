@@ -20,7 +20,9 @@ QtObject {
     property int failureCount: 0
     property int clearGeneration: 0
     property int unlockDelayMs: root.reducedMotion ? 180 : 850
+    property int unlockSoundDelayMs: root.reducedMotion ? 0 : 280
     property bool reducedMotion: Quickshell.env("HAKUSPACE_REDUCED_MOTION") === "1"
+    property int _unlockSoundSessionId: 0
 
     // Transient secret held only until PamContext requests its conversation response.
     property string _pendingPassword: ""
@@ -66,6 +68,7 @@ QtObject {
         }
 
         unlockTimer.stop()
+        unlockSoundTimer.stop()
         pamWatchdog.stop()
         if (pam.active) pam.abort()
         root._wipeSecret()
@@ -166,7 +169,13 @@ QtObject {
                 root.successSinceMs = Date.now()
                 root.authState = "Success"
                 root.statusMessage = "UNLOCKING"
-                SoundEffects.play("lock.unlock")
+                root._unlockSoundSessionId = root.lockSessionId
+                if (root.unlockSoundDelayMs > 0) {
+                    unlockSoundTimer.interval = root.unlockSoundDelayMs
+                    unlockSoundTimer.restart()
+                } else {
+                    SoundEffects.play("lock.unlock")
+                }
                 unlockTimer.interval = Math.max(1, root.unlockDelayMs)
                 unlockTimer.restart()
             } else if (result === PamResult.Failed || result === PamResult.MaxTries) {
@@ -201,6 +210,19 @@ QtObject {
         interval: root.unlockDelayMs
         repeat: false
         onTriggered: root._completeUnlockAfterPamSuccess()
+    }
+
+    // Offset unlock sound slightly to match the slowed visual unlock release.
+    property Timer unlockSoundTimer: Timer {
+        id: unlockSoundTimer
+        interval: Math.max(1, root.unlockSoundDelayMs)
+        repeat: false
+        onTriggered: {
+            if (root._unlockSoundSessionId === root.lockSessionId
+                    && (!root.locked || root.authState === "Success")) {
+                SoundEffects.play("lock.unlock")
+            }
+        }
     }
 
     // Guard against a stalled PAM module so the UI can recover cleanly while staying locked.
