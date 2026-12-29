@@ -135,6 +135,7 @@ Options:
     --status            Print enabled or disabled
     --reload            Hot-reload desktop icons config, style, and files
     reload-style        Hot-reload desktop icons CSS/config via SIGUSR1
+    --stop              Stop desktop icons process without changing saved state
     --restart           Stop and restart desktop icons process
     -h, --help          Show this help message
 EOF
@@ -189,6 +190,12 @@ if [[ "${1:-}" == "--reload" || "${1:-}" == "reload" ]]; then
     else
         echo "Desktop icons are not running. Use --toggle to enable them."
     fi
+    exit 0
+fi
+
+# Stop running desktop icons without changing saved enabled state
+if [[ "${1:-}" == "--stop" || "${1:-}" == "stop" ]]; then
+    kill_desktop_icons
     exit 0
 fi
 

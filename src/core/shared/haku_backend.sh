@@ -17,7 +17,7 @@ kill_classic_stack() {
         echo "1" > "$(haku_state_path cava.enabled)"
     fi
     pkill -f cava_layer.py
-    pkill -f desktop_icons.py
+    "$HAKU_BIN_DIR/desktop_icons_manager.sh" --stop 9>&- || true
     pkill -f appbar_layer.py
     rm -f /tmp/cava-layer.pid "$(haku_runtime_dir)/appbar-layer.pid"
 }
@@ -293,7 +293,7 @@ switch_to_hikai() {
     fi
     kill_classic_stack
     if ! "$HAKU_BIN_DIR/idle_backend_ctl.sh" stop-classic 9>&- ||
-        ! "$HAKU_BIN_DIR/desktop_icons_manager.sh" --startup 9>&- || ! transition_ipc showChrome ||
+        ! transition_ipc showChrome ||
         ! commit_backend "$QS_BACKEND_NAME"; then
         rollback_classic yes
         return 1
@@ -302,8 +302,8 @@ switch_to_hikai() {
     # Reload tray icons after switching from Classic's Cassetton to Hikaide-Symbols.
     timeout 2s qs -c hakuspace ipc call shell reloadTray >/dev/null 2>&1 9>&- || true
     sync_backend_styles || true
-    # Cava reads the backend preference to select Hikai's existing dynamic-mode policy.
-    if ! "$HAKU_BIN_DIR/cava_manager.sh" --startup 9>&- || ! start_qs_supervisor; then
+    # Desktop icons and Cava read the committed backend and synced theme on startup.
+    if ! start_hikai_auxiliary_stack || ! start_qs_supervisor; then
         rollback_classic yes
         return 1
     fi
@@ -383,6 +383,9 @@ verify_backend() {
             process_absent -x "$proc" || return 1
         done
         haku_qs_alive && notification_owned_by 'qs|quickshell' || return 1
+        if [[ $(cat "$(haku_state_path desktop.icons.enabled)" 2>/dev/null) == 1 ]]; then
+            pgrep -f desktop_icons.py >/dev/null || return 1
+        fi
     else
         [[ "$idle_count" == 1 ]] || return 1
         haku_qs_alive && return 1
