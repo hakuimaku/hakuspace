@@ -952,7 +952,43 @@ def status_result(state, reason=None, *, busy=False):
     return {
         "requested": state["requested"], "effective": "unknown", "prepared": False,
         "quarantine": state["quarantine"], "reason": reason, "busy": busy,
+        "barsHidden": False,
     }
+
+
+def set_bars_visibility(store, state, session, action):
+    policy_data = state["policy"]
+    if (not policy_data or policy_data["session"] != session.record
+            or state["quarantine"] or state["pending"]):
+        raise Failure("window_policy_unverified")
+    policy = WindowPolicy(store, session, state)
+    if not running_policy_worker(policy) or not has_owner(session, state["owned"], session.plugin_handle()):
+        raise Failure("window_policy_unverified")
+    desired_hidden = (not policy.bars_hidden()) if action == "toggle" else (action == "hide")
+    policy.mutate(f"""
+local scope=_G.hakuspace_window_policy
+if not scope or scope.epoch~='{policy.data['epoch']}' or not scope.toggle_bars then return 'missing scope' end
+if scope.bars_hidden~={str(desired_hidden).lower()} then scope.toggle_bars() end
+return 'done'
+""")
+    policy.verify_scope()
+
+
+def delete_plugin(store, state, session):
+    if state["policy"] or state["owned"] or state["pending"] or state["quarantine"]:
+        recover(store, state, session)
+    store.artifact.unlink(missing_ok=True)
+    store.manifest.unlink(missing_ok=True)
+    (store.directory / "window-geometry.json").unlink(missing_ok=True)
+    if store.directory.is_dir():
+        fsync_dir(store.directory)
+    runtime_dir = session.runtime / "hakuspace" / "hyprland-titlebars"
+    try:
+        if runtime_dir.is_dir() and not runtime_dir.is_symlink():
+            runtime_dir.rmdir()
+    except OSError:
+        pass
+    store.write(DEFAULT.copy())
 
 
 def minimize_snapshot(store, session):
@@ -1019,6 +1055,7 @@ def observation(store, state, session, include_fallback=True):
                 if store.read() != state:
                     raise Failure("window_policy_pending")
                 result["effective"] = "floating"
+                result["barsHidden"] = WindowPolicy(store, session, state).bars_hidden()
             else:
                 result["reason"] = "plugin_conflict"
         elif lease and lease["session"] == session.record and session.mapping_present(lease):
@@ -1062,8 +1099,9 @@ def observe_status(store, state, session, check=False):
 def args_parse():
     parser = argparse.ArgumentParser(prog="hyprland_mode_ctl.sh", description="Manage the HakuSpace Hyprland titlebar lifecycle")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("status", "check", "toggle", "recover", "reconcile", "list"):
+    for name in ("status", "check", "toggle", "recover", "reconcile", "list", "delete"):
         commands.add_parser(name)
+    commands.add_parser("bars").add_argument("bars_action", choices=("show", "hide", "toggle"))
     for name in ("minimize", "restore", "activate", "close", "_minimize-button"):
         command = commands.add_parser(name)
         command.add_argument("epoch")
@@ -1135,6 +1173,10 @@ def main():
                 recover(store, state, session)
             elif args.command == "reconcile":
                 reconcile(store, state, session)
+            elif args.command == "bars":
+                set_bars_visibility(store, state, session, args.bars_action)
+            elif args.command == "delete":
+                delete_plugin(store, state, session)
             elif args.command in {"minimize", "restore", "activate", "close", "_minimize-button"}:
                 minimize_action(args, store, state, session)
             else:
