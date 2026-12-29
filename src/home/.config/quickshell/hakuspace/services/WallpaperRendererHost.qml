@@ -98,7 +98,7 @@ QtObject {
         }
     }
     property Process renderer: Process {
-        command: ["quickshell", "-p", Quickshell.shellPath("components/wallpaper/WallpaperRenderer.qml")]
+        command: ["quickshell", "-p", Quickshell.shellPath("wallpaper.qml")]
         environment: ({HAKUSPACE_WALLPAPER_RENDER_SOCKET: root.socketPath})
         running: false
         onExited: code => {
