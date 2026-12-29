@@ -135,12 +135,31 @@ Item {
         activateIndex(appList.currentIndex)
     }
 
-    Component.onCompleted: syncIconBucket()
-    Component.onDestruction: IconResolver.clearBucket("drun")
-    onApplicationIconsChanged: if (visible) syncIconBucket()
+    // Defer bucket registration past the open morph so dock_icon_watch does not trigger mid-animation icon reloads.
+    Timer {
+        id: iconSyncTimer
+        interval: 420
+        repeat: false
+        onTriggered: root.syncIconBucket()
+    }
+
+    function scheduleIconBucket() {
+        if (visible) iconSyncTimer.restart()
+        else {
+            iconSyncTimer.stop()
+            IconResolver.clearBucket("drun")
+        }
+    }
+
+    Component.onCompleted: scheduleIconBucket()
+    Component.onDestruction: {
+        iconSyncTimer.stop()
+        IconResolver.clearBucket("drun")
+    }
+    onApplicationIconsChanged: if (visible) scheduleIconBucket()
     onQueryChanged: Qt.callLater(resetSelection)
     onVisibleChanged: {
-        syncIconBucket()
+        scheduleIconBucket()
         if (visible) Qt.callLater(publishCurrentLabel)
     }
 

@@ -88,12 +88,16 @@ Item {
             ShapePath {
                 fillColor: root.surfaceColor
                 strokeColor: "transparent"
-                PathSvg {
-                    path: "M 0 " + (-root.seamOverlap) + " L " + (leftEar.er + root.seamOverlap) + " " + (-root.seamOverlap) + " "
-                          + "L " + (leftEar.er + root.seamOverlap) + " " + leftEar.er + " "
-                          + "L " + leftEar.er + " " + leftEar.er + " "
-                          + "A " + leftEar.er + " " + leftEar.er + " 0 0 0 0 0 Z"
+                startX: 0; startY: -root.seamOverlap
+                PathLine { x: leftEar.er + root.seamOverlap; y: -root.seamOverlap }
+                PathLine { x: leftEar.er + root.seamOverlap; y: leftEar.er }
+                PathLine { x: leftEar.er; y: leftEar.er }
+                PathArc {
+                    x: 0; y: 0
+                    radiusX: leftEar.er; radiusY: leftEar.er
+                    direction: PathArc.Counterclockwise
                 }
+                PathLine { x: 0; y: -root.seamOverlap }
             }
         }
 
@@ -110,13 +114,16 @@ Item {
             ShapePath {
                 fillColor: root.surfaceColor
                 strokeColor: "transparent"
-                PathSvg {
-                    path: "M 0 " + (-root.seamOverlap) + " L " + (rightEar.er + root.seamOverlap) + " " + (-root.seamOverlap) + " "
-                          + "L " + (rightEar.er + root.seamOverlap) + " 0 "
-                          + "A " + rightEar.er + " " + rightEar.er + " 0 0 0 "
-                          + root.seamOverlap + " " + rightEar.er + " "
-                          + "L 0 " + rightEar.er + " Z"
+                startX: 0; startY: -root.seamOverlap
+                PathLine { x: rightEar.er + root.seamOverlap; y: -root.seamOverlap }
+                PathLine { x: rightEar.er + root.seamOverlap; y: 0 }
+                PathArc {
+                    x: root.seamOverlap; y: rightEar.er
+                    radiusX: rightEar.er; radiusY: rightEar.er
+                    direction: PathArc.Counterclockwise
                 }
+                PathLine { x: 0; y: rightEar.er }
+                PathLine { x: 0; y: -root.seamOverlap }
             }
         }
 
