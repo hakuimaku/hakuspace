@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import socket
 import stat
 import subprocess
@@ -31,6 +32,7 @@ from hyprland_minimize import Minimize, unmanaged_action, window_snapshot
 
 
 PLUGIN = "hyprbars"
+PLUGIN_REPO = "https://github.com/omacom/omarchy-hyprland-titlebars.git"
 MODES = {"tiling", "floating"}
 MANIFEST = {
     "schema": 1,
@@ -41,6 +43,8 @@ MANIFEST = {
     "abi": "11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947_aq_0.16_hu_0.14_hg_0.8_hc_0.1_hlg_0.6",
     "compiler": "GCC 16.2.1 20260810",
 }
+HEX64 = re.compile(r"[a-f0-9]{64}")
+HEX40 = re.compile(r"[a-f0-9]{40}")
 DEFAULT = {
     "schema": 2, "requested": "tiling", "owned": None, "pending": None, "quarantine": None, "failure": None,
     "policy": None,
@@ -226,9 +230,16 @@ class Session:
         except (ValueError, UnicodeError) as exc:
             raise Failure("invalid_ipc_reply") from exc
 
-    def verify_abi(self):
+    def version_info(self):
         version = self.json_ipc("version")
-        if not isinstance(version, dict) or version.get("abiHash") != MANIFEST["abi"] or version.get("dirty") is not False:
+        if not isinstance(version, dict) or not isinstance(version.get("abiHash"), str) or not version["abiHash"]:
+            raise Failure("invalid_ipc_reply")
+        return version
+
+    def verify_abi(self, expected_abi=None):
+        version = self.json_ipc("version")
+        target = expected_abi or MANIFEST["abi"]
+        if not isinstance(version, dict) or version.get("abiHash") != target or version.get("dirty") is not False:
             raise Failure("abi_mismatch")
 
     def plugin_handle(self):
@@ -355,6 +366,28 @@ def valid_lease(lease):
     )
 
 
+def plugin_checkout_dir():
+    raw = os.environ.get("XDG_DATA_HOME", "")
+    base = Path(raw) if raw.startswith("/") else Path.home() / ".local" / "share"
+    return base / "hakuspace" / "hyprbars"
+
+
+def valid_manifest(data):
+    if data == MANIFEST:
+        return True
+    return (
+        isinstance(data, dict)
+        and data.keys() == {"schema", "origin", "version", "revision", "artifact_sha256", "abi", "compiler"}
+        and data["schema"] == 2
+        and data["origin"] == PLUGIN_REPO
+        and isinstance(data["version"], str) and 0 < len(data["version"]) <= 64
+        and isinstance(data["revision"], str) and bool(HEX40.fullmatch(data["revision"]))
+        and isinstance(data["artifact_sha256"], str) and bool(HEX64.fullmatch(data["artifact_sha256"]))
+        and isinstance(data["abi"], str) and 0 < len(data["abi"]) <= 256
+        and isinstance(data["compiler"], str) and len(data["compiler"]) <= 256
+    )
+
+
 class Store:
     def __init__(self):
         self.directory = state_root() / "hyprland-mode"
@@ -363,6 +396,7 @@ class Store:
         self.rollback_fence = self.directory / "installation-rollback.json"
         self.artifact = self.directory / "titlebars.so"
         self.manifest = self.directory / "prepared.json"
+        self.checkout = plugin_checkout_dir()
 
     def read(self):
         if not self.directory.exists() and not self.directory.is_symlink():
@@ -451,24 +485,39 @@ class Store:
         write_json(self.journal, state)
 
     @staticmethod
-    def verified_bytes(path, private=True):
+    def verified_bytes(path, expected_sha256=None, private=True):
         try:
             data = read_regular(path, MAX_ARTIFACT, private=private)
         except FileNotFoundError as exc:
             raise Failure("artifact_missing") from exc
-        if hashlib.sha256(data).hexdigest() != MANIFEST["artifact_sha256"]:
+        target_hash = expected_sha256 or MANIFEST["artifact_sha256"]
+        if hashlib.sha256(data).hexdigest() != target_hash:
             raise Failure("artifact_integrity")
         return data
 
-    def prepared_bytes(self):
-        if read_json(self.manifest) != MANIFEST:
+    def prepared_manifest(self):
+        data = read_json(self.manifest)
+        if not valid_manifest(data):
             raise Failure("manifest_unavailable")
-        return self.verified_bytes(self.artifact)
+        return data
+
+    def prepared_bytes(self):
+        manifest = self.prepared_manifest()
+        return self.verified_bytes(self.artifact, manifest["artifact_sha256"])
 
     def prepare(self, source):
-        data = self.verified_bytes(source, private=False)
+        data = self.verified_bytes(source, MANIFEST["artifact_sha256"], private=False)
         atomic_write(self.artifact, data)
         write_json(self.manifest, MANIFEST)
+
+    def install_built(self, source, manifest):
+        if not valid_manifest(manifest):
+            raise Failure("invalid_json", "Invalid built plugin manifest")
+        data = self.verified_bytes(source, manifest["artifact_sha256"], private=False)
+        if not data.startswith(b"\x7fELF"):
+            raise Failure("invalid_file", "Built plugin is not a valid ELF shared library")
+        atomic_write(self.artifact, data)
+        write_json(self.manifest, manifest)
 
 
 def read_titlebar(policy, inputs=None):
@@ -874,7 +923,13 @@ def rollback_load(store, state, session, lease, error):
 
 
 def load(store, state, session):
-    session.verify_abi()
+    manifest = None
+    try:
+        manifest = store.prepared_manifest()
+    except Failure:
+        pass
+    expected_abi = manifest["abi"] if isinstance(manifest, dict) and isinstance(manifest.get("abi"), str) else None
+    session.verify_abi(expected_abi)
     session.verify_config()
     verify_clear(session)
     lease = session.create_lease(store.prepared_bytes())
@@ -932,7 +987,13 @@ def transition(store, state, session, mode):
             load(store, state, session)
             state = store.read()
         with session.deadline.reserve(6):
-            session.verify_abi()
+            manifest = None
+            try:
+                manifest = store.prepared_manifest()
+            except Failure:
+                pass
+            expected_abi = manifest["abi"] if isinstance(manifest, dict) and isinstance(manifest.get("abi"), str) else None
+            session.verify_abi(expected_abi)
             session.verify_config()
             start_window_policy(store, state, session)
     except (Failure, ThemeProtocolError, OSError, ValueError, TypeError, KeyError) as exc:
@@ -951,9 +1012,149 @@ def transition(store, state, session, mode):
 def status_result(state, reason=None, *, busy=False):
     return {
         "requested": state["requested"], "effective": "unknown", "prepared": False,
+        "installed": False, "version": None,
         "quarantine": state["quarantine"], "reason": reason, "busy": busy,
         "barsHidden": False,
     }
+
+
+def _build_env():
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    pkg_check = subprocess.run(["pkg-config", "--exists", "hyprland"], env=env, capture_output=True)
+    if pkg_check.returncode == 0:
+        return env
+    user = env.get("USER") or ""
+    if user:
+        hyprpm_pc = Path(f"/var/cache/hyprpm/{user}/headersRoot/share/pkgconfig")
+        if (hyprpm_pc / "hyprland.pc").is_file():
+            existing = env.get("PKG_CONFIG_PATH", "")
+            env["PKG_CONFIG_PATH"] = f"{hyprpm_pc}:{existing}" if existing else str(hyprpm_pc)
+            if subprocess.run(["pkg-config", "--exists", "hyprland"], env=env, capture_output=True).returncode == 0:
+                return env
+    raise Failure(
+        "headers_missing",
+        "Hyprland development headers were not found. Install hyprland headers or run 'hyprpm update'.",
+    )
+
+
+def _run_build_cmd(args, *, env, cwd=None, timeout=120, reason="build_failed"):
+    try:
+        result = subprocess.run(
+            args, cwd=cwd, env=env, capture_output=True, text=True, errors="replace", timeout=timeout,
+        )
+    except FileNotFoundError as exc:
+        raise Failure("build_tools_missing", f"Missing required tool: {args[0]}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise Failure(reason, f"{args[0]} timed out") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip().splitlines()
+        summary = detail[-1][:280] if detail else f"{args[0]} exited {result.returncode}"
+        raise Failure(reason, summary)
+    return result.stdout.strip()
+
+
+def _sync_plugin_checkout(checkout, env, update=False):
+    if checkout.is_symlink():
+        raise Failure("invalid_file", "Refusing to use symlinked Hyprbar source directory")
+    checkout.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+
+    def fresh_clone():
+        stage = Path(tempfile.mkdtemp(prefix="hyprbars.tmp.", dir=checkout.parent))
+        try:
+            target = stage / "src"
+            _run_build_cmd(
+                ["git", "clone", "--depth", "1", "--branch", "main", "--", PLUGIN_REPO, str(target)],
+                env=env, timeout=60, reason="clone_failed",
+            )
+            if checkout.exists():
+                shutil.rmtree(checkout)
+            os.replace(target, checkout)
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
+
+    if update and (checkout / ".git").is_dir():
+        try:
+            origin = _run_build_cmd(
+                ["git", "-C", str(checkout), "remote", "get-url", "origin"],
+                env=env, timeout=10, reason="clone_failed",
+            )
+            if origin != PLUGIN_REPO:
+                fresh_clone()
+            else:
+                _run_build_cmd(
+                    ["git", "-C", str(checkout), "fetch", "--depth", "1", "--tags", "origin", "main"],
+                    env=env, timeout=60, reason="clone_failed",
+                )
+                _run_build_cmd(
+                    ["git", "-C", str(checkout), "checkout", "-B", "main", "origin/main"],
+                    env=env, timeout=15, reason="clone_failed",
+                )
+        except Failure:
+            fresh_clone()
+    else:
+        fresh_clone()
+
+
+def build_and_install_plugin(store, state, session, *, update=False):
+    store.verify_enable_allowed()
+    missing = [tool for tool in ("git", "cmake", "pkg-config") if shutil.which(tool) is None]
+    compiler_bin = shutil.which("c++") or shutil.which("g++")
+    if compiler_bin is None:
+        missing.append("g++")
+    if missing:
+        raise Failure(
+            "build_tools_missing",
+            f"Missing build tools: {', '.join(missing)}. Install base-devel and cmake first.",
+        )
+    env = _build_env()
+    version_info = session.version_info()
+    if version_info.get("dirty") is not False:
+        raise Failure("abi_mismatch", "Hyprland reports a dirty build ABI")
+    live_abi = version_info["abiHash"]
+
+    was_floating = bool(update and state["requested"] == "floating" and state["owned"] and not state["quarantine"])
+    if state["policy"] or state["owned"] or state["pending"] or state["quarantine"]:
+        recover(store, state, session)
+
+    _sync_plugin_checkout(store.checkout, env, update=update)
+
+    with tempfile.TemporaryDirectory(prefix="hakuspace-hyprbar-build.") as build_root:
+        build_dir = Path(build_root) / "build"
+        cmake_args = ["cmake", "-S", str(store.checkout), "-B", str(build_dir), "-DCMAKE_BUILD_TYPE=Release"]
+        if shutil.which("ninja"):
+            cmake_args.extend(["-G", "Ninja"])
+        _run_build_cmd(cmake_args, env=env, timeout=45, reason="build_failed")
+        jobs = str(max(1, os.cpu_count() or 1))
+        _run_build_cmd(["cmake", "--build", str(build_dir), "-j", jobs], env=env, timeout=120, reason="build_failed")
+        built = build_dir / "titlebars.so"
+        if not built.is_file():
+            raise Failure("build_failed", "Build succeeded without producing titlebars.so")
+        artifact_hash = hashlib.sha256(read_regular(built, MAX_ARTIFACT, private=False)).hexdigest()
+        version = _run_build_cmd(
+            ["git", "-C", str(store.checkout), "describe", "--tags", "--always"],
+            env=env, timeout=10, reason="build_failed",
+        ) or "main"
+        revision = _run_build_cmd(
+            ["git", "-C", str(store.checkout), "rev-parse", "HEAD"],
+            env=env, timeout=10, reason="build_failed",
+        )
+        compiler_line = _run_build_cmd(
+            [compiler_bin, "--version"], env=env, timeout=10, reason="build_failed",
+        ).splitlines()[0][:256]
+        manifest = {
+            "schema": 2,
+            "origin": PLUGIN_REPO,
+            "version": version[:64],
+            "revision": revision,
+            "artifact_sha256": artifact_hash,
+            "abi": live_abi,
+            "compiler": compiler_line,
+        }
+        store.install_built(built, manifest)
+
+    if was_floating:
+        session.deadline = Deadline(18)
+        transition(store, store.read(), session, "floating")
 
 
 def set_bars_visibility(store, state, session, action):
@@ -982,6 +1183,16 @@ def delete_plugin(store, state, session):
     (store.directory / "window-geometry.json").unlink(missing_ok=True)
     if store.directory.is_dir():
         fsync_dir(store.directory)
+    if store.checkout.is_symlink():
+        store.checkout.unlink(missing_ok=True)
+    elif store.checkout.is_dir():
+        shutil.rmtree(store.checkout, ignore_errors=True)
+    if store.checkout.parent.is_dir():
+        for leftover in store.checkout.parent.glob("hyprbars.tmp.*"):
+            if leftover.is_symlink():
+                leftover.unlink(missing_ok=True)
+            elif leftover.is_dir():
+                shutil.rmtree(leftover, ignore_errors=True)
     runtime_dir = session.runtime / "hakuspace" / "hyprland-titlebars"
     try:
         if runtime_dir.is_dir() and not runtime_dir.is_symlink():
@@ -1033,11 +1244,30 @@ def minimize_action(args, store, state, session):
 
 def observation(store, state, session, include_fallback=True):
     result = status_result(state, state["failure"] if include_fallback else None)
+    manifest = None
     try:
         store.prepared_bytes()
-        session.verify_abi()
+        try:
+            manifest = store.prepared_manifest()
+        except Failure:
+            manifest = None
+        if isinstance(manifest, dict):
+            result["version"] = manifest.get("version")
+        result["installed"] = True
+        expected_abi = manifest["abi"] if isinstance(manifest, dict) and isinstance(manifest.get("abi"), str) else None
+        session.verify_abi(expected_abi)
         result["prepared"] = True
     except Failure as exc:
+        if exc.reason == "abi_mismatch":
+            result["installed"] = True
+        elif store.artifact.is_file() or store.manifest.is_file():
+            try:
+                manifest = store.prepared_manifest()
+                if isinstance(manifest, dict):
+                    result["version"] = manifest.get("version")
+            except Failure:
+                pass
+            result["installed"] = True
         result["reason"] = exc.reason
     try:
         lease = active_lease(state)
@@ -1099,7 +1329,7 @@ def observe_status(store, state, session, check=False):
 def args_parse():
     parser = argparse.ArgumentParser(prog="hyprland_mode_ctl.sh", description="Manage the HakuSpace Hyprland titlebar lifecycle")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("status", "check", "toggle", "recover", "reconcile", "list", "delete"):
+    for name in ("status", "check", "toggle", "recover", "reconcile", "list", "install", "update", "delete"):
         commands.add_parser(name)
     commands.add_parser("bars").add_argument("bars_action", choices=("show", "hide", "toggle"))
     for name in ("minimize", "restore", "activate", "close", "_minimize-button"):
@@ -1136,7 +1366,7 @@ def main():
             return 1
         return 0
     args = args_parse()
-    deadline = Deadline(4 if args.command in {"reconcile", "list"} else 18)
+    deadline = Deadline(180 if args.command in {"install", "update"} else 4 if args.command in {"reconcile", "list"} else 18)
     store = Store()
     try:
         if args.command in {"status", "check"}:
@@ -1173,6 +1403,10 @@ def main():
                 recover(store, state, session)
             elif args.command == "reconcile":
                 reconcile(store, state, session)
+            elif args.command == "install":
+                build_and_install_plugin(store, state, session, update=False)
+            elif args.command == "update":
+                build_and_install_plugin(store, state, session, update=True)
             elif args.command == "bars":
                 set_bars_visibility(store, state, session, args.bars_action)
             elif args.command == "delete":
