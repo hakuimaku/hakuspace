@@ -13,7 +13,7 @@ SettingsCategoryPage {
                 width: parent.width
                 active: WindowModeSettings.supported && root.visible
                 visible: active
-                sourceComponent: WindowManagementCard {}
+                sourceComponent: WindowManagementCard { shortcutTarget: root.shortcutTarget }
             }
             SettingsSectionCard {
                 width: parent.width

@@ -36,6 +36,8 @@ Item {
     readonly property bool showBackend: matches("Shell Backend Hikai Classic")
     readonly property bool showSurface: matches("Surface Dockbar Desktop Icons Desktop Widgets Clock Calendar Note Random Wallpaper")
     readonly property bool showCava: matches("Cava Underbar Position Top Bottom Left Right Auto Dynamic Color Surface Accent")
+    readonly property bool showWm: WindowModeSettings.supported && matches("WM Window Mode Tiling Floating Hyprbar Titlebar Follow Theme Dark Light Auto")
+    readonly property bool wmLeaseActive: root.visible && WindowModeSettings.supported
     property string actionError: ""
 
     signal launched(bool closeMenu)
@@ -96,6 +98,14 @@ Item {
         SettingsCoordinator.set("cava-dynamic", value === "auto", false)
         if (value !== "auto") SettingsCoordinator.set("cava-position", value, false)
     }
+    function setHyprbarColorMode(value) {
+        SettingsCoordinator.set("shell.appearance.hyprbarFollowColorMode", value === "auto", false)
+        if (value !== "auto") SettingsCoordinator.set("shell.appearance.hyprbarColorMode", value, false)
+    }
+    onWmLeaseActiveChanged: {
+        if (wmLeaseActive) WindowModeSettings.acquire("hakumenu-theme")
+        else WindowModeSettings.release("hakumenu-theme")
+    }
     onSearchChanged: Qt.callLater(resetSelection)
     onVisibleChanged: {
         if (visible) {
@@ -104,7 +114,11 @@ Item {
             Qt.callLater(resetSelection)
         } else highlightedLabelChanged("")
     }
-    Component.onCompleted: Qt.callLater(resetSelection)
+    Component.onCompleted: {
+        if (wmLeaseActive) WindowModeSettings.acquire("hakumenu-theme")
+        Qt.callLater(resetSelection)
+    }
+    Component.onDestruction: WindowModeSettings.release("hakumenu-theme")
 
     FileView {
         id: iconsState
@@ -494,21 +508,91 @@ Item {
                     }
                 }
             }
-            BentoCard {
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.minimumHeight: backendButton.implicitHeight + root.cardPad * 2
-                visible: root.showBackend
-                BentoButton {
-                    id: backendButton
-                    anchors.fill: parent
-                    anchors.margins: root.cardPad
-                    implicitHeight: root.controlHeight
-                    icon: UiCatalog.icons.backend
-                    text: "Shell Backend · " + (root.hikaiBackend ? "Hikai" : "Classic")
-                    onClicked: {
-                        var screenName = UiState.hakuMenuScreenName
-                        root.launched(true)
-                        UiState.openActionMenu(screenName, "backend")
+                Layout.fillHeight: true
+                Layout.preferredHeight: root.showWm ? 44 : 24
+                Layout.minimumHeight: Math.max(backendCard.visible ? backendCard.Layout.minimumHeight : 0, wmCard.visible ? wmCard.Layout.minimumHeight : 0)
+                visible: root.showBackend || root.showWm
+                spacing: root.gridGap
+
+                BentoCard {
+                    id: backendCard
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 44
+                    Layout.minimumWidth: backendButton.implicitWidth + root.cardPad * 2
+                    Layout.minimumHeight: backendButton.implicitHeight + root.cardPad * 2
+                    visible: root.showBackend
+                    BentoButton {
+                        id: backendButton
+                        anchors.fill: parent
+                        anchors.margins: root.cardPad
+                        implicitHeight: root.controlHeight
+                        icon: UiCatalog.icons.backend
+                        text: "Shell Backend · " + (root.hikaiBackend ? "Hikai" : "Classic")
+                        onClicked: {
+                            var screenName = UiState.hakuMenuScreenName
+                            root.launched(true)
+                            UiState.openActionMenu(screenName, "backend")
+                        }
+                    }
+                }
+
+                BentoCard {
+                    id: wmCard
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 56
+                    Layout.minimumWidth: wmContents.implicitWidth + root.cardPad * 2
+                    Layout.minimumHeight: wmContents.implicitHeight + root.cardPad * 2
+                    visible: root.showWm
+                    ColumnLayout {
+                        id: wmContents
+                        anchors.fill: parent
+                        anchors.margins: root.cardPad
+                        spacing: Theme.spaceSm
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            spacing: Theme.spaceSm
+                            BentoButton {
+                                Layout.fillHeight: true
+                                Layout.minimumHeight: root.controlHeight
+                                icon: UiCatalog.icons.window
+                                text: "Hyprbar"
+                                tooltip: "Toggle Hyprbar (SUPER + SHIFT + W)"
+                                selected: WindowModeSettings.barsEnabled
+                                enabled: WindowModeSettings.canToggleBars
+                                disabledOpacity: Theme.disabledOpacity
+                                onClicked: WindowModeSettings.setBarsVisible(!WindowModeSettings.barsEnabled)
+                            }
+                            BentoSegment {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.minimumHeight: root.controlHeight
+                                options: [{value: "tiling", label: "Tiling"}, {value: "floating", label: "Floating"}]
+                                value: WindowModeSettings.displayedMode === "tiling" || WindowModeSettings.displayedMode === "floating"
+                                    ? WindowModeSettings.displayedMode : ""
+                                enabled: WindowModeSettings.canTiling || WindowModeSettings.canFloating
+                                opacity: (WindowModeSettings.canTiling || WindowModeSettings.canFloating) ? 1 : Theme.disabledOpacity
+                                onChosen: value => WindowModeSettings.submit(value)
+                            }
+                        }
+                        BentoSegment {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: root.controlHeight
+                            options: [
+                                {value: "auto", label: "Auto"},
+                                {value: "dark", label: "Dark", icon: UiCatalog.icons.moon},
+                                {value: "light", label: "Light", icon: UiCatalog.icons.sun}
+                            ]
+                            value: ShellSettingsStore.hyprbarFollowColorMode ? "auto" : ShellSettingsStore.hyprbarColorMode
+                            enabled: root.hikaiBackend && ShellSettingsStore.ready && !ShellSettingsStore.loading && !ShellSettingsStore.saving
+                            opacity: root.hikaiBackend && ShellSettingsStore.ready ? 1 : Theme.disabledOpacity
+                            onChosen: value => root.setHyprbarColorMode(value)
+                        }
                     }
                 }
             }
@@ -518,10 +602,11 @@ Item {
                 variant: "inline"
                 tone: "danger"
                 message: root.actionError || ShellSettingsStore.error || SettingsCoordinator.runtimeError
+                    || (WindowModeSettings.supported ? (WindowModeSettings.actionError || WindowModeSettings.readError) : "")
             }
             BentoCaption {
                 Layout.alignment: Qt.AlignHCenter
-                visible: !root.showAccent && !root.showAppearance && !root.showSurface && !root.showCava && !root.showBackend
+                visible: !root.showAccent && !root.showAppearance && !root.showSurface && !root.showCava && !root.showBackend && !root.showWm
                 text: "No Theme actions"
             }
         }

@@ -12,6 +12,8 @@ QtObject {
     readonly property string controller: Env.binDir + "/hyprland_mode_ctl.sh"
 
     property bool active: false
+    property var _consumers: ({})
+    readonly property bool polling: active || Object.keys(_consumers).length > 0
     property var snapshot: null
     property string readError: ""
     property string actionError: ""
@@ -20,7 +22,9 @@ QtObject {
     property var queued: []
     readonly property bool busy: !!action || snapshot?.busy === true
     readonly property string effective: snapshot?.effective || "unknown"
-    readonly property string displayedMode: action && action !== "check" ? "unknown" : effective
+    readonly property string displayedMode: ["floating", "tiling", "recover", "delete"].includes(action) ? "unknown" : effective
+    readonly property bool barsHidden: snapshot?.barsHidden === true
+    readonly property bool barsEnabled: effective === "floating" && !barsHidden
     readonly property string reason: snapshot?.reason || ""
     readonly property string statusMessage: effective === "tiling" && reason === "config_errors"
         ? "The last switch failed because Hyprland reported configuration errors." : explanation(reason)
@@ -33,11 +37,19 @@ QtObject {
     readonly property bool canRecover: !action && allowed("recover")
     readonly property bool canTiling: !action && allowed("tiling")
     readonly property bool canFloating: !action && allowed("floating")
+    readonly property bool canToggleBars: !action && !snapshot?.busy && effective === "floating" && !recoverable
+    readonly property bool canPrepare: !action && !snapshot?.busy && (!snapshot || reason !== "other_session_active")
+    readonly property bool canDeleteHyprbar: !action && !snapshot?.busy && !!snapshot
+        && (snapshot.prepared || effective === "floating" || recoverable)
     readonly property string progress: {
         if (action === "floating") return "Switching to Floating…"
         if (action === "tiling") return "Switching to Tiling…"
         if (action === "recover") return "Recovering Tiling…"
         if (action === "check") return "Checking controller…"
+        if (action === "bars-show") return "Showing Hyprbar…"
+        if (action === "bars-hide") return "Hiding Hyprbar…"
+        if (action === "prepare") return "Updating Hyprbar plugin…"
+        if (action === "delete") return "Removing Hyprbar…"
         return snapshot?.busy ? "A controller operation is in progress…" : ""
     }
 
@@ -71,17 +83,34 @@ QtObject {
             && (data.quarantine === null || typeof data.quarantine === "string")
     }
 
+    function acquire(consumerId) {
+        if (!consumerId || _consumers[consumerId]) return
+        const next = Object.assign({}, _consumers)
+        next[consumerId] = true
+        _consumers = next
+    }
+
+    function release(consumerId) {
+        if (!consumerId || !_consumers[consumerId]) return
+        const next = Object.assign({}, _consumers)
+        delete next[consumerId]
+        _consumers = next
+    }
+
     function refresh() {
-        if (supported && active && !runner.running && !action)
+        if (supported && polling && !runner.running && !action)
             execute(["status"])
     }
-    onActiveChanged: if (active) refresh()
+    onPollingChanged: if (polling) refresh()
 
     function allowed(target) {
         if (snapshot?.busy) return false
         if (target === "check") return true
         if (target === "recover") return recoverable
         if (target === "tiling") return effective === "floating" && !recoverable
+        if (target === "bars-show" || target === "bars-hide") return effective === "floating" && !recoverable
+        if (target === "prepare") return !snapshot || reason !== "other_session_active"
+        if (target === "delete") return !!snapshot && (snapshot.prepared || effective === "floating" || recoverable)
         return target === "floating" && effective === "tiling" && snapshot.prepared
             && !recoverable && !["plugin_conflict", "other_session_active"].includes(reason)
     }
@@ -92,6 +121,37 @@ QtObject {
         actionErrorState = ""
         action = target
         queued = target === "floating" || target === "tiling" ? ["set", target] : [target]
+        if (!runner.running) startQueued()
+    }
+
+    function setBarsVisible(visible) {
+        const target = visible ? "bars-show" : "bars-hide"
+        if (!supported || action || !allowed(target)) return
+        actionError = ""
+        actionErrorState = ""
+        action = target
+        queued = ["bars", visible ? "show" : "hide"]
+        if (!runner.running) startQueued()
+    }
+
+    function prepareArtifact(filePath) {
+        const path = String(filePath || "").trim()
+        if (!path || !supported || action || !allowed("prepare")) return
+        actionError = ""
+        actionErrorState = ""
+        action = "prepare"
+        queued = reason === "installation_rollback_disabled"
+            ? ["prepare", "--rearm", "--artifact", path]
+            : ["prepare", "--artifact", path]
+        if (!runner.running) startQueued()
+    }
+
+    function deleteHyprbar() {
+        if (!supported || action || !allowed("delete")) return
+        actionError = ""
+        actionErrorState = ""
+        action = "delete"
+        queued = ["delete"]
         if (!runner.running) startQueued()
     }
 
@@ -146,7 +206,7 @@ QtObject {
     property Timer poll: Timer {
         interval: 900
         repeat: true
-        running: root.active && root.supported
+        running: root.polling && root.supported
         onTriggered: root.refresh()
     }
     property Process runner: Process {
