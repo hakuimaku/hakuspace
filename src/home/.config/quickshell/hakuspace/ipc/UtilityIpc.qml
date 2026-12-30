@@ -35,7 +35,7 @@ Scope {
             }
         }
         function openDefault() {
-            if (AppState.shellBackend === "hikai" && Quickshell.screens.length) UiState.openTaskManager(Quickshell.screens[0].name)
+            if (AppState.shellBackend === "hikai" && Quickshell.screens.length) UiState.openTaskManager(ScreenGeometry.focusedScreen.name)
         }
         function toggle() {
             if (UiState.taskManagerOpen) UiState.closeTaskManager()
@@ -63,11 +63,11 @@ Scope {
         }
         function openDefault() {
             if (Quickshell.screens.length > 0)
-                UiState.openSettings(Quickshell.screens[0].name)
+                UiState.openSettings(ScreenGeometry.focusedScreen.name)
         }
         function toggleDefault() {
             if (Quickshell.screens.length > 0)
-                UiState.toggleSettings(Quickshell.screens[0].name)
+                UiState.toggleSettings(ScreenGeometry.focusedScreen.name)
         }
         function close() { UiState.closeSettings() }
     }
@@ -78,7 +78,7 @@ Scope {
         function toggle() {
             if (UiState.tempNoteOpen) UiState.closeTempNote()
             else if (Quickshell.screens.length > 0)
-                UiState.openTempNote(Quickshell.screens[0].name)
+                UiState.openTempNote(ScreenGeometry.focusedScreen.name)
         }
     }
 
@@ -86,7 +86,7 @@ Scope {
         target: "notif"
         function toggleCenter() {
             if (!NotificationStore._started || Quickshell.screens.length === 0) return
-            var screen = Quickshell.screens[0]
+            var screen = ScreenGeometry.focusedScreen
             UiState.toggleNotifications(screen.name, ScreenGeometry.barAnchor(screen.height, screen.width - Theme.pad - Theme.fontSize * 2,
                                         Theme.fontSize * 2))
         }
@@ -109,7 +109,7 @@ Scope {
         }
         function openDefault() {
             if (AppState.shellBackend === "hikai" && Quickshell.screens.length > 0)
-                UiState.openAgent(Quickshell.screens[0].name)
+                UiState.openAgent(ScreenGeometry.focusedScreen.name)
         }
         function toggle() {
             if (AppState.shellBackend !== "hikai") return
