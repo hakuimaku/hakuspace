@@ -15,10 +15,11 @@ ShellRoot {
     Component.onCompleted: BarTransitionState.hostActive = true
     // Stop wallpaper workers before Quickshell interrupts the departing configuration.
     Component.onDestruction: WallpaperService.shutdown()
-    // Keep idle and logind hooks resident even before the first diagnostic IPC call.
+    // Keep idle, sound, health and display hotplug recovery hooks resident at startup.
     readonly property bool nativeIdleEnabled: IdleService.enabled
     readonly property bool soundEffectsEnabled: SoundEffects.enabled
     readonly property bool shellHealthDegraded: ShellHealth.degraded
+    readonly property bool displayRecoveryActive: DisplayService.hotplugRecoveryActive
 
     DesktopColorScheme {}
 

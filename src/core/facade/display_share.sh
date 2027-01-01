@@ -27,6 +27,7 @@ Headless API:
     --apply MODE [--external OUT] [--notify]
                                       Apply pc-only|duplicate|extend|second-only
     --rollback [--notify]             Safely restore PC Screen Only (works from another TTY)
+    --restore [--notify]              Restore saved projection mode (falls back to primary)
     --stop-mirror                     Stop any managed wl-mirror session
     -h, --help                        Show this help message
 EOF_HELP
@@ -54,6 +55,10 @@ case "${1:-}" in
     --rollback)
         shift
         exec "$DISPLAY_SHARE_CTL" rollback "$@"
+        ;;
+    --restore)
+        shift
+        exec "$DISPLAY_SHARE_CTL" restore "$@"
         ;;
     --stop-mirror)
         shift
