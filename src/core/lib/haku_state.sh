@@ -32,6 +32,7 @@ haku_state_path() {
         system.visual-reconcile.pending) name='[system].visual-reconcile.pending' ;;
         system.idle-inhibit.enabled) name='[system].idle-inhibit.enabled' ;;
         system.nightlight.enabled) name='[system].nightlight.enabled' ;;
+        system.display-projection.json) name='[system].display-projection.json' ;;
         cava.enabled) name='[cava].enabled' ;;
         cava.position) name='[cava].position' ;;
         cava.dynamic-position) name='[cava].dynamic-position' ;;

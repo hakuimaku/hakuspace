@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "lib"))
+from haku_state import state_path
 from haku_wm import detect_wm as detect_session_wm, display_name
 
 MODE_ORDER = ("pc-only", "duplicate", "extend", "second-only")
@@ -119,6 +120,50 @@ def runtime_dir() -> Path:
 
 def mirror_state_path() -> Path:
     return runtime_dir() / "display-share-mirror.json"
+
+
+def projection_state_path() -> Path:
+    override = os.environ.get("DISPLAY_SHARE_STATE_FILE")
+    if override:
+        return Path(override)
+    return state_path("system.display-projection.json")
+
+
+def read_projection_state() -> dict[str, Any] | None:
+    path = projection_state_path()
+    if not path.is_file() or path.is_symlink():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    mode = data.get("mode")
+    if mode not in MODE_ORDER:
+        return None
+    external = data.get("external")
+    clean_ext = external.strip() if isinstance(external, str) and external.strip() else None
+    return {"mode": mode, "external": clean_ext}
+
+
+def write_projection_state(mode: str, external: str | None = None) -> None:
+    if mode not in MODE_ORDER:
+        return
+    target = projection_state_path()
+    if target.is_symlink():
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".display-projection-", dir=target.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump({"mode": mode, "external": external or ""}, handle)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, target)
+    finally:
+        Path(tmp_name).unlink(missing_ok=True)
 
 
 def notify_error(message: str) -> None:
@@ -869,7 +914,12 @@ def _apply_wlr_randr(wm: str, mode: str, primary: dict[str, Any], external: dict
     return f"Unsupported mode: {mode}"
 
 
-def apply_mode(mode: str, requested_external: str | None = None, notify: bool = False) -> int:
+def apply_mode(
+    mode: str,
+    requested_external: str | None = None,
+    notify: bool = False,
+    persist: bool = True,
+) -> int:
     status = build_status(requested_external)
     if not status["ok"]:
         err = status["error"] or "Failed to inspect display outputs"
@@ -914,11 +964,58 @@ def apply_mode(mode: str, requested_external: str | None = None, notify: bool = 
             notify_error(err)
         return 1
 
+    if persist:
+        write_projection_state(mode, external["name"] if (external is not None and mode != "pc-only") else None)
+
     if external is not None and mode in ("extend", "second-only"):
         needs_settle = (not external["enabled"]) or bool(external["mirrorOf"])
         sync_awww_wallpaper(primary["name"], external["name"], settle=needs_settle)
 
     return 0
+
+
+def _fallback_primary(status: dict[str, Any], notify: bool = False) -> int:
+    if not status.get("ok") or status.get("primary") is None:
+        return 0
+    if status.get("activeMode") == "pc-only":
+        return 0
+    return apply_mode("pc-only", notify=notify, persist=False)
+
+
+def restore_saved_mode(notify: bool = False) -> int:
+    """Restore the last applied projection mode on login, falling back safely to primary."""
+    saved = read_projection_state()
+    if saved is None:
+        status = build_status(None)
+        primary = status.get("primary")
+        any_enabled = bool(primary and primary["enabled"]) or any(
+            ext["enabled"] for ext in status.get("externals", [])
+        )
+        return 0 if any_enabled else _fallback_primary(status, notify=notify)
+
+    mode = saved["mode"]
+    requested_external = saved["external"] if mode != "pc-only" else None
+    status = build_status(requested_external)
+
+    # Re-evaluate against any connected external if the previously saved port is absent.
+    if requested_external and not status["ok"]:
+        requested_external = None
+        status = build_status(None)
+
+    if not status["ok"] or status["primary"] is None:
+        return 0
+
+    target_entry = next((m for m in status["modes"] if m["id"] == mode), None)
+    if target_entry is None or not target_entry["available"]:
+        return _fallback_primary(status, notify=notify)
+
+    if status["activeMode"] == mode:
+        return 0
+
+    rc = apply_mode(mode, requested_external=requested_external, notify=notify, persist=False)
+    if rc != 0 and mode != "pc-only":
+        return _fallback_primary(build_status(None), notify=notify)
+    return rc
 
 
 def rollback_pc_only(notify: bool = False) -> int:
@@ -972,6 +1069,7 @@ def rollback_pc_only(notify: bool = False) -> int:
             notify_error(err)
         return 1
 
+    write_projection_state("pc-only", None)
     print(f"Rolled back to PC Screen Only ({pri_name}) on {wm_display}")
     return 0
 
@@ -1005,6 +1103,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p_rollback = sub.add_parser("rollback", help="Safely restore PC Screen Only (works from another TTY)")
     p_rollback.add_argument("--notify", action="store_true", help="Send desktop notification on error")
 
+    p_restore = sub.add_parser("restore", help="Restore saved display projection mode with primary fallback")
+    p_restore.add_argument("--notify", action="store_true", help="Send desktop notification on error")
+
     sub.add_parser("stop-mirror", help="Stop any managed wl-mirror process")
     return parser.parse_args(argv)
 
@@ -1022,6 +1123,8 @@ def main(argv: list[str] | None = None) -> int:
         return apply_mode(args.mode, requested_external=args.external, notify=args.notify)
     if args.command == "rollback":
         return rollback_pc_only(notify=args.notify)
+    if args.command == "restore":
+        return restore_saved_mode(notify=args.notify)
     if args.command == "stop-mirror":
         stop_mirror()
         return 0

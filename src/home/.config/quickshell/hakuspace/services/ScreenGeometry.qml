@@ -8,9 +8,13 @@ import "ScreenGeometry.js" as Geometry
 QtObject {
     readonly property var focusedScreen: {
         var top = ToplevelManager.activeToplevel
-        if (top && top.screens.length) return top.screens[0]
+        var topScreen = top && top.screens.length ? top.screens.find(screen => screen && screen.name) : null
+        if (topScreen) return topScreen
         var focused = WM.workspaces.find(workspace => workspace.focused)
-        return (focused && Quickshell.screens.find(screen => screen.name === focused.output)) || Quickshell.screens[0]
+        return (focused && Quickshell.screens.find(screen => screen && screen.name === focused.output))
+            || Quickshell.screens.find(screen => screen && screen.name)
+            || Quickshell.screens[0]
+            || null
     }
 
     // Physical display geometry is independent from component styling radii.

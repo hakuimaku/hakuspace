@@ -72,6 +72,9 @@ start_session() {
     if [[ "$wm" == labwc ]]; then
         run_optional timeout 5s systemctl --user --no-block start labwc-session.target
     fi
+    if [[ -x "$HAKU_BIN_DIR/display_share_ctl.py" ]]; then
+        run_optional "$HAKU_BIN_DIR/display_share_ctl.py" restore
+    fi
 
     if ! pgrep -u "$EUID" -f '^([^[:space:]]*/)?polkit-mate-authentication-agent-1([[:space:]]|$)' >/dev/null; then
         start_daemon "$HAKU_BIN_DIR/polkit_start.sh"

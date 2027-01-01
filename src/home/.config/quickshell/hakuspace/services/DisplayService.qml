@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import Quickshell
 import Quickshell.Io
 
 QtObject {
@@ -47,6 +48,47 @@ QtObject {
     property bool _projectionDraftFailed: false
     property bool _applyingProjectionDraft: false
     property bool _applyProjectionAfterMonitor: false
+    readonly property string _screenSignature: Quickshell.screens.map(s => (s && s.name) ? s.name : "").filter(Boolean).sort().join(",")
+    property string _lastScreenSignature: ""
+    readonly property bool _displaySuspended: IdleService.displayOff || IdleService.sleepPending
+    readonly property bool hotplugRecoveryActive: _lastScreenSignature.length > 0
+
+    Component.onCompleted: _lastScreenSignature = _screenSignature
+
+    on_ScreenSignatureChanged: {
+        const hadScreens = _lastScreenSignature.length > 0
+        const changed = _screenSignature !== _lastScreenSignature
+        if (_screenSignature.length > 0) _lastScreenSignature = _screenSignature
+        if (hadScreens && (changed || !_screenSignature) && !_displaySuspended) {
+            projectionRestoreTimer.restart()
+        }
+    }
+
+    on_DisplaySuspendedChanged: {
+        if (!_displaySuspended && _lastScreenSignature.length > 0 && !_screenSignature) {
+            projectionRestoreTimer.restart()
+        } else if (_displaySuspended) {
+            projectionRestoreTimer.stop()
+        }
+    }
+
+    property Timer projectionRestoreTimer: Timer {
+        interval: 250
+        repeat: false
+        onTriggered: {
+            if (root._displaySuspended) return
+            if (root.projectionBusy || root.busy || projectionRestoreProc.running) return
+            projectionRestoreProc.running = true
+        }
+    }
+
+    property Process projectionRestoreProc: Process {
+        command: ["python3", Env.binDir + "/display_share_ctl.py", "restore"]
+        onExited: {
+            root.refreshProjection()
+            root.refresh()
+        }
+    }
 
     function refresh() {
         if (loading || busy || projectionBusy) return
