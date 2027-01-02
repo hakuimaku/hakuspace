@@ -13,6 +13,17 @@ source "$HAKU_DIR/scripts/functions.sh"
 source "$HAKU_DIR/scripts/filesystem.sh"
 source "$HAKU_DIR/scripts/runtime.sh"
 
+check_core_catalog() (
+    if [[ ! -d "$SOURCE_CORE" ]]; then
+        log_warn "Source directory not found: $SOURCE_CORE"
+        return 1
+    fi
+    local -a files=()
+    mapfile -d '' -t files < <(registry_core_files)
+    local validator="$HAKU_DIR/scripts/core_metadata.py"
+    printf '%s\0' "${files[@]}" | python3 "$validator" "$SOURCE_CORE" --check-source-catalog
+)
+
 deploy_core() (
     local mode="${1:-symlink}"
     local skip_backup="${2:-0}"
@@ -114,6 +125,7 @@ deploy_core() (
 # CLI Handling
 MODE="${HAKUSPACE_DEPLOY_MODE:-symlink}"
 SKIP_BACKUP=0
+CHECK_ONLY=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -125,8 +137,12 @@ while [[ $# -gt 0 ]]; do
             SKIP_BACKUP=1
             shift
             ;;
+        --check)
+            CHECK_ONLY=1
+            shift
+            ;;
         --help|-h)
-            echo "Usage: $0 [--mode symlink|copy] [--skip-backup]"
+            echo "Usage: $0 [--mode symlink|copy] [--skip-backup] [--check]"
             exit 0
             ;;
         *)
@@ -137,5 +153,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
-    deploy_core "$MODE" "$SKIP_BACKUP"
+    if [[ "$CHECK_ONLY" -eq 1 ]]; then
+        check_core_catalog
+    else
+        deploy_core "$MODE" "$SKIP_BACKUP"
+    fi
 fi

@@ -97,6 +97,7 @@ link_module() {
 
 link_all() {
     local skip_backup="${1:-0}"
+    "$HAKU_DIR/scripts/core.sh" --check || return 1
     log_info "Linking all registered base configs..."
 
     while IFS='|' read -r src dst; do

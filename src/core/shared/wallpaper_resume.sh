@@ -45,16 +45,16 @@ fi
 
 # Satrtup awww daemon
 if [[ "$is_mpvpaper" == true ]]; then
-    awww-daemon --no-cache &
+    awww-daemon --no-cache </dev/null >/dev/null 2>&1 &
     echo "Resumed awww daemon without cache"
 else
-    awww-daemon &
+    awww-daemon </dev/null >/dev/null 2>&1 &
     echo "Resumed awww daemon"
 fi
 
 # Niri specific resume for awww backdrop daemon
 if haku_is_wm niri; then
-    awww-daemon -n awww-daemon-backdrop &
+    awww-daemon -n awww-daemon-backdrop </dev/null >/dev/null 2>&1 &
     echo "Resumed awww backdrop daemon for Niri."
 fi
 

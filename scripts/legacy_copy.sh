@@ -63,6 +63,7 @@ copy_wm_configs() {
 deploy_copy_all() {
     local wms=("$@")
 
+    "$HAKU_DIR/scripts/core.sh" --check || return 1
     log_info "Deploying base configs via copy..."
     while IFS='|' read -r src dst; do
         [[ -z "$src" ]] && continue
