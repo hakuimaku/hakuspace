@@ -131,6 +131,10 @@ def boot_id():
     return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
 
 
+def is_hyprland_exe(name):
+    return name.removesuffix(" (deleted)") in {"Hyprland", ".Hyprland-wrapped"}
+
+
 def same_process(record):
     try:
         return record["boot"] == boot_id() and record["start"] == process_start(record["pid"])
@@ -199,7 +203,7 @@ class Session:
         process = Path(f"/proc/{pid}")
         start = process_start(pid)
         if (pid < 2 or start is None or process.stat().st_uid != os.getuid()
-                or (process / "exe").readlink().name != "Hyprland"):
+                or not is_hyprland_exe((process / "exe").readlink().name)):
             raise Failure("invalid_session", "The selected instance does not name a live Hyprland process")
         return {
             "runtime": str(self.runtime), "signature": self.signature, "pid": pid, "uid": os.getuid(),
